@@ -11,6 +11,7 @@
 		0075EC5E93453D850FEEF81F /* JourneyModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7CBFA0C6538CCB5E3B2B0B7 /* JourneyModels.swift */; };
 		0219386E4E4B912F99D9A121 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8973AE6B8C93BC3385082D4E /* ProfileView.swift */; };
 		03B3C0338A376CAB6BF02FEB /* JourneyHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12261B453FFF472774A539C9 /* JourneyHost.swift */; };
+		08BB4EAD07F1D94F1A600225 /* BoardAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22E6685D7F599A1990B68D22 /* BoardAnalytics.swift */; };
 		06F52E38224283AD3D9B67C4 /* PrimaryButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2431C78E9C9239620D33AC8B /* PrimaryButton.swift */; };
 		0868414B4C545596685E14CC /* LoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11CE18D20DCCAB6C048E0ED /* LoadingView.swift */; };
 		0B747781578743C583789812 /* AiReportParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13EC808621986B172C0EF82F /* AiReportParityTests.swift */; };
@@ -156,6 +157,7 @@
 		0C2D70DCE7819001D0A1734F /* H5ParityUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = H5ParityUITests.swift; sourceTree = "<group>"; };
 		0DDC649DCC534DC4F787CD65 /* ServiceLampView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceLampView.swift; sourceTree = "<group>"; };
 		12261B453FFF472774A539C9 /* JourneyHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyHost.swift; sourceTree = "<group>"; };
+		22E6685D7F599A1990B68D22 /* BoardAnalytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardAnalytics.swift; sourceTree = "<group>"; };
 		1375DAABECE33F06082825BE /* DiyMaterialAppearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyMaterialAppearanceTests.swift; sourceTree = "<group>"; };
 		13EC808621986B172C0EF82F /* AiReportParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiReportParityTests.swift; sourceTree = "<group>"; };
 		16A9EF044DDA26E5E131FD91 /* AvatarEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarEditor.swift; sourceTree = "<group>"; };
@@ -650,6 +652,7 @@
 		E0F17AD3BA449C7240F0845F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				22E6685D7F599A1990B68D22 /* BoardAnalytics.swift */,
 				006294936C9F9297CF0B3D70 /* Configuration.swift */,
 				389090D2C716583E337285CD /* DongFangApp.swift */,
 				12261B453FFF472774A539C9 /* JourneyHost.swift */,
@@ -1001,6 +1004,7 @@
 				16F67C85E519384FCCAE3C6C /* JourneyCenterView.swift in Sources */,
 				9D24CADFF7B0F4FACF622C5A /* JourneyDetailView.swift in Sources */,
 				03B3C0338A376CAB6BF02FEB /* JourneyHost.swift in Sources */,
+				08BB4EAD07F1D94F1A600225 /* BoardAnalytics.swift in Sources */,
 				0075EC5E93453D850FEEF81F /* JourneyModels.swift in Sources */,
 				0868414B4C545596685E14CC /* LoadingView.swift in Sources */,
 				41E700E93396DB96237B2997 /* LoginRequiredView.swift in Sources */,

@@ -1201,6 +1201,7 @@ struct PointsView: View {
             else { RewardsView(initialTab: mode == 0 ? 1 : 0, embedded: true, onBalanceChange: { balance = $0 }).id(mode) }
         }.background(Color.bgPrimary)
             .navigationTitle(L10n.text("积分中心")).navigationBarTitleDisplayMode(.inline)
+            .boardVisit(.points)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L10n.text("明细")) { history = 0 } } }
             .task(id: auth.userId) { balance = nil; if auth.isLoggedIn { let account: PointsAccount? = try? await APIClient.shared.request(.pointsAccount); balance = account?.balance } }
             .sheet(isPresented: $showRules) { PointsRulesSheet() }
@@ -1222,6 +1223,7 @@ struct PointsHistoryView: View {
             if tab < 2 { PointsRecordsView(initialTab: tab == 0 ? 0 : 2, embedded: true).id(tab) }
             else { RewardsView(initialTab: tab == 2 ? 2 : tab == 3 ? 4 : 3, embedded: true).id(tab) }
         }.background(Color.bgPrimary).navigationTitle(L10n.text("积分记录")).navigationBarTitleDisplayMode(.inline)
+            .boardVisit(.points)
     }
 }
 struct PointsHomeEntry: View {

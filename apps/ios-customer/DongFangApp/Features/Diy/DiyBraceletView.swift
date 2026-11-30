@@ -63,6 +63,7 @@ struct DiyBraceletView: View {
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
         .task { if viewModel.designs.isEmpty { await viewModel.loadDesigns() } }
+        .boardVisit(.diy)
     }
 
     private var workbench: some View {

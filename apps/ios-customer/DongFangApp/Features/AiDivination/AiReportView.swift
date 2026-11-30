@@ -142,6 +142,7 @@ struct AiReportWorkspace: View {
         }
         }.background(reportPaper).foregroundStyle(Color.textPrimary)
         .navigationTitle(L10n.text("问玄 · 专题")).toolbar(.visible, for: .navigationBar)
+        .boardVisit(.ai)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .task(id: selectedPhoto) {

@@ -192,6 +192,7 @@ struct AiReportTopicEntry: View {
             else { VStack(spacing: 16) { if error.isEmpty { ProgressView(L10n.text("正在加载专题…")) } else { Text(L10n.lookup(error)); Button(L10n.text("重试")) { Task { await load() } } } }.task { await load() } }
         }.requireAuth(title: L10n.text("登录后生成个人报告"), subtitle: L10n.text("请确认自己的资料后开始，示例不会用于个人测算"))
         .navigationTitle(L10n.text("专题资料")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+        .boardVisit(.ai)
     }
     private func load() async {
         guard AuthStore.shared.isLoggedIn else { return }

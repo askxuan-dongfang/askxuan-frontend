@@ -51,6 +51,7 @@ struct MasterProfileView: View {
         .background(Color.bgPrimary)
         .secondaryPage()
         .toolbar(.hidden, for: .navigationBar)
+        .boardVisit(.wish)
         .task {
             if viewModel.master == nil {
                 await viewModel.load(id: masterId)

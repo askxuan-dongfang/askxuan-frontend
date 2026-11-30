@@ -85,6 +85,7 @@ struct MasterListView: View {
         }
         .refreshable { await viewModel.load() }
         .scrollDismissesKeyboard(.interactively)
+        .boardVisit(.wish)
         .navigationDestination(for: Master.self) { master in
             MasterProfileView(masterId: master.id)
         }

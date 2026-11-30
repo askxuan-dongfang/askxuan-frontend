@@ -80,6 +80,7 @@ struct DiyDesignView: View {
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { darkSurface = colorScheme == .dark }
+        .boardVisit(.diy, action: .design)
         .onChange(of: colorScheme) { _, scheme in darkSurface = scheme == .dark }
         .onChange(of: viewModel.beadSlots.map(\.id)) { _, ids in
             if let replacingBeadId, !ids.contains(replacingBeadId) { self.replacingBeadId = nil }
@@ -512,6 +513,7 @@ struct DiyDesignView: View {
         viewModel.designDescription = designDescriptionInput.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             let saved = await viewModel.saveDesign()
+            if saved { BoardAnalytics.action(.diy, .save) }
             if saved && checkoutAfterSave && viewModel.currentDesign != nil {
                 showOrderPage = true
             } else if saved { showMyDesigns = true }

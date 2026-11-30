@@ -46,6 +46,22 @@
         <p class="stats-note">{{ $t('订单数为真实渠道已付款订单，消费为实付减成功退款；不含模拟付款、体验订单和测试余额。') }}<span v-if="detail.statsUpdatedAt"> {{ $t('统计时间') }}：{{ formatDate(detail.statsUpdatedAt) }}</span></p>
         <div class="dfx-card detail-section"><div class="section-title">{{ $t('登录身份') }}</div><div class="profile-grid"><div class="profile-item"><span class="label">{{ $t('凭据状态') }}</span><span>{{ $t(credentialLabel(detail.identity)) }}</span></div><div class="profile-item"><span class="label">{{ $t('本人邮箱') }}</span><span>{{ detail.identity.email || $t('未绑定') }}<el-tag v-if="detail.identity.email" :type="detail.identity.emailVerified ? 'success' : 'info'" size="small">{{ $t(detail.identity.emailVerified ? '已验证' : '未验证') }}</el-tag></span></div><div v-if="detail.identity.verifiedAt" class="profile-item"><span class="label">{{ $t('验证时间') }}</span><span>{{ formatDate(detail.identity.verifiedAt) }}</span></div></div><p class="stats-note">{{ $t(recoveryLabel(detail.identity)) }}</p></div>
 
+        <div v-if="canReadBoards" v-loading="boardLoading" class="dfx-card detail-section">
+          <div class="section-title">{{ $t('近 30 天板块使用') }}</div>
+          <div v-if="boardError" class="stats-note" role="status">
+            {{ $t('板块使用暂不可用') }}
+            <el-button link type="primary" @click="loadBoards">{{ $t('重新加载') }}</el-button>
+          </div>
+          <el-table v-else-if="boardUsage.length" :data="boardUsage" row-key="board" size="small">
+            <el-table-column :label="$t('板块')" min-width="145">
+              <template #default="{ row }">{{ $t(boardTitles[row.board as BoardName]) }}</template>
+            </el-table-column>
+            <el-table-column prop="days" :label="$t('使用天数')" min-width="90" />
+            <el-table-column prop="lastUsed" :label="$t('最近使用（北京时间）')" min-width="175" />
+          </el-table>
+          <p v-else-if="!boardLoading" class="stats-note">{{ $t('暂无板块使用记录') }}</p>
+        </div>
+
         <!-- 偏好标签 -->
         <div class="dfx-card detail-section">
           <div class="section-title">{{ $t("偏好标签") }}</div>
@@ -60,13 +76,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Back } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import StatCard from '@/components/StatCard.vue'
 import { getUserDetail } from '@/api/user'
+import { boardTitles, getUserBoardActivity, type BoardName, type UserBoardActivity } from '@/api/boardAnalytics'
+import { isAdminSessionExpired } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
 import { formatDate, maskMobile } from '@/utils/format'
 import { credentialLabel, recoveryLabel } from '@/utils/accountIdentity'
 import type { AdminUserDetailResp } from '@/types'
@@ -75,6 +94,30 @@ const route = useRoute()
 const loading = ref(false)
 const detail = ref<AdminUserDetailResp | null>(null)
 const loadError = ref('')
+const auth = useAuthStore()
+const canReadBoards = computed(() => auth.roles.includes('platform_super'))
+const boardUsage = ref<UserBoardActivity[]>([])
+const boardLoading = ref(false)
+const boardError = ref(false)
+let boardRequest = 0
+
+async function loadBoards() {
+  const id = ++boardRequest
+  boardUsage.value = []
+  boardError.value = false
+  boardLoading.value = false
+  if (!detail.value || !canReadBoards.value) return
+  boardLoading.value = true
+  try {
+    const rows = await getUserBoardActivity(String(route.params.id))
+    if (id === boardRequest) boardUsage.value = rows
+  } catch (error) {
+    if (id === boardRequest && !isAdminSessionExpired(error)) boardError.value = true
+  } finally {
+    if (id === boardRequest) boardLoading.value = false
+  }
+}
+watch([() => detail.value?.user.userId, canReadBoards], loadBoards)
 
 const genderText = computed(() => {
   const g = detail.value?.user.gender

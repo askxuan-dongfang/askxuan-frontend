@@ -88,6 +88,7 @@ struct TempleListView: View {
         }
         .refreshable { await viewModel.load() }
         .scrollDismissesKeyboard(.interactively)
+        .boardVisit(.wish)
         .navigationDestination(for: Temple.self) { temple in
             TempleDetailView(templeId: temple.id, templeName: temple.name)
         }

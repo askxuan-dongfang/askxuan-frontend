@@ -26,6 +26,7 @@ struct ServicesView: View {
             if loading { ProgressView(L10n.text("正在加载服务")) }
             if let error { ContentUnavailableView { Label(L10n.text("服务暂不可用"), systemImage: "wifi.exclamationmark") } description: { Text(L10n.lookup(error)) } actions: { Button(L10n.text("重试")) { Task { await load() } } } }
         }.background(Color.bgPrimary).navigationTitle(L10n.text("预约服务")).navigationBarTitleDisplayMode(.inline)
+            .boardVisit(.wish)
             .task { await load() }.refreshable { await load() }
     }
     @MainActor private func load() async {

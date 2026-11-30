@@ -48,6 +48,7 @@ struct BookingView: View {
 		.onChange(of: viewModel.selectedServiceId) { _, _ in
 			Task { await viewModel.refreshAvailability() }
 		}
+        .boardVisit(.wish)
         .alert(L10n.text("提交失败"), isPresented: .init(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }

@@ -77,6 +77,7 @@ struct ShopView: View {
             }.softScrollEdge(.bottom).scrollDismissesKeyboard(.interactively)
         }.background(Color.bgPrimary).foregroundStyle(Color.textPrimary)
             .toolbar(.hidden, for: .navigationBar)
+            .boardVisit(.shop)
             .task { if loadsRemoteData { if viewModel.products.isEmpty { await viewModel.load() }; await viewModel.loadCategories() } }
             .refreshable { if loadsRemoteData { await viewModel.load(); await viewModel.loadCategories() } }
     }
@@ -256,6 +257,7 @@ struct ShopProductDetailView: View {
         }
         .background(Color.bgPrimary)
         .navigationTitle(L10n.text("商品详情"))
+        .boardVisit(.shop, action: .product)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -360,8 +362,13 @@ struct ShopProductDetailView: View {
                 }
             }
             DFPrimaryButton(title: purchaseMode == "buy" ? L10n.text("确认并去结算") : purchaseMode == "add" ? L10n.text("确认加入购物车") : L10n.text("确定"), isEnabled: canPurchase) {
-                if purchaseMode == "add" { cart.add(product: viewModel.product, sku: selectedSku, quantity: quantity); added = true }
+                if purchaseMode == "add" {
+                    cart.add(product: viewModel.product, sku: selectedSku, quantity: quantity)
+                    BoardAnalytics.action(.shop, .cart)
+                    added = true
+                }
                 if purchaseMode == "buy" {
+                    BoardAnalytics.action(.shop, .cart)
                     directItems = [ShopCartItem(productId: viewModel.product.id, skuId: selectedSku?.id ?? 0,
                         productName: viewModel.product.name, skuSpec: selectedSku.map { "\($0.specName)：\($0.specValue)" } ?? "默认规格",
                         image: viewModel.product.mainImage, unitPrice: unitPrice, quantity: quantity, stock: availableStock, isExperience: viewModel.product.isExperience)]
@@ -418,6 +425,7 @@ struct ShopCartView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.bgPrimary)
         .navigationTitle(L10n.text("购物车"))
+        .boardVisit(.shop)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             if !cart.items.isEmpty {
@@ -516,6 +524,7 @@ struct ShopCheckoutView: View {
         }
         .background(Color.bgPrimary)
         .navigationTitle(L10n.text("确认订单"))
+        .boardVisit(.shop)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showResult) {
             if let order = viewModel.completedOrder, let payment = viewModel.payment {
