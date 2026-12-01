@@ -104,6 +104,7 @@ struct DiyMyDesignsView: View {
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
+        .boardVisit(.diy)
         .sheet(isPresented: $showEditor, onDismiss: { Task { await load() } }) { NavigationStack { DiyDesignView(viewModel: editorModel) } }
         .confirmationDialog(L10n.lookup(publishesSelection ? "将发布已付款且确认的定稿版本，供其他人分享、复制和定制。" : "下架后，仅你可见；已有副本与订单保留。"), isPresented: $showPublicationConfirm, titleVisibility: .visible) {
             Button(L10n.lookup(publishesSelection ? "确认发布" : "确认下架")) { updatePublication() }

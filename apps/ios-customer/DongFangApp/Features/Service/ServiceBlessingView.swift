@@ -53,6 +53,7 @@ struct ServiceContainerView: View {
         }
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
+        .boardVisit(.wish)
         .task {
             if viewModel.blessingServices.isEmpty { await viewModel.load() }
         }

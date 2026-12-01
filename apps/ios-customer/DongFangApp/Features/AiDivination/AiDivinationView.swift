@@ -482,6 +482,7 @@ struct AiDivinationView: View {
         .sheet(isPresented: $showsModelPicker) { modelSelectionSheet.appSheetSurface() }
         .navigationBarHidden(true)
         .task { await viewModel.bootstrap() }
+        .boardVisit(.ai)
         .sheet(item: $clarification) { value in
             AiClarificationView(clarification: value) { inputs in
                 guard let clarificationSession, viewModel.selectedSessionId == clarificationSession else { return }

@@ -159,7 +159,9 @@ struct HomeView: View {
                         }.foregroundStyle(.white).padding(20).padding(.bottom, viewModel.banners.count > 1 ? 12 : 0)
                     }.frame(width: geometry.size.width, height: 184).clipShape(RoundedRectangle(cornerRadius: 12))
                     }.frame(height: 184)
-                }.buttonStyle(CardPressButtonStyle()).tag(index)
+                }.buttonStyle(CardPressButtonStyle())
+                    .boardEntry(BoardAnalytics.board(for: banner.route), placement: .banner, enabled: index == currentBanner)
+                    .tag(index)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: viewModel.banners.count > 1 ? .automatic : .never))
@@ -171,10 +173,10 @@ struct HomeView: View {
         return HStack(spacing: columnSpacing) {
             NavigationLink(value: HomeRoute.templeList) {
                 entryCard(icon: "building.columns", title: "找寺庙", detail: "访寺院，了解文化与服务", pattern: .temple, width: cardWidth)
-            }.accessibilityIdentifier("home-temples")
+            }.boardEntry(.wish).accessibilityIdentifier("home-temples")
             NavigationLink(value: HomeRoute.masterList) {
                 entryCard(icon: "person.crop.circle", title: "找师傅", detail: "按心愿，寻找合适的师傅", pattern: .master, width: cardWidth)
-            }.accessibilityIdentifier("home-masters")
+            }.boardEntry(.wish).accessibilityIdentifier("home-masters")
         }
         .fixedSize(horizontal: false, vertical: true)
         .buttonStyle(CardPressButtonStyle())
@@ -218,6 +220,7 @@ struct HomeView: View {
                     ForEach(viewModel.intentionEntries) { entry in
                         NavigationLink(value: HomeRoute.intention(entry)) { intentionItem(entry, width: cardWidth) }
                             .buttonStyle(CardPressButtonStyle())
+                            .boardEntry(.wish)
                             .accessibilityIdentifier("home-intention-" + entry.id)
                     }
                 }
@@ -259,12 +262,14 @@ struct HomeView: View {
                     } label: {
                         Text(L10n.text("设计广场")).fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
                     }
+                    .boardEntry(.diy)
                     .accessibilityIdentifier("home-diy-plaza")
                     NavigationLink {
                         DiyMyDesignsView().requireAuth(title: L10n.text("登录后查看我的设计"), subtitle: L10n.text("登录后同步和管理你的手串设计"))
                     } label: {
                         Text(L10n.text("我的设计")).fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
                     }
+                    .boardEntry(.diy)
                     .accessibilityIdentifier("home-diy-mine")
                 }
                 .font(AppTypography.caption).foregroundStyle(Color.accentDefault)
@@ -301,6 +306,7 @@ struct HomeView: View {
                 .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(CardPressButtonStyle())
+            .boardEntry(.diy)
             .accessibilityIdentifier("home-diy")
 
             if !viewModel.featuredDesigns.isEmpty {
@@ -384,6 +390,7 @@ struct HomeView: View {
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(CardPressButtonStyle())
+        .boardEntry(.points)
         .accessibilityIdentifier(identifier)
     }
 
@@ -591,6 +598,7 @@ private struct IntentionHubView: View {
             }.padding(.vertical, 12)
         }
         .navigationTitle(L10n.lookup(entry.title))
+        .boardVisit(.wish)
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
     }

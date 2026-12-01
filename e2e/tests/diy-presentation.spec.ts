@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { isBusinessMutation } from '../fixtures/business-mutation';
 
 const materials = [
   { id: 1, name: '测试木珠', category: 'wood', shape: 'round', diameterMm: 10, colorHex: '#76583d' },
@@ -22,7 +23,7 @@ async function setup(page: Page, motion = false) {
   // Every API response is local, including unanticipated requests from the shell.
   await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
-    if (request.method() !== 'GET') writes.push(`${request.method()} ${path}`);
+    if (isBusinessMutation(request.method(), path)) writes.push(`${request.method()} ${path}`);
     const data = path.endsWith('/diy/materials') ? { list: materials, total: materials.length }
       : path.endsWith('/chats/incoming-call') ? { call: null }
       : path.endsWith('/chats/unread') ? { count: 0 } : { list: [], total: 0 };

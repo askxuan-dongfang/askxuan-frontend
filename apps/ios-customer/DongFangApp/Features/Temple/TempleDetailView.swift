@@ -51,6 +51,7 @@ struct TempleDetailView: View {
             if viewModel.temple == nil { await viewModel.load(id: templeId) }
             await syncFavoriteState()
         }
+        .boardVisit(.wish)
         .navigationDestination(for: Master.self) { master in
             MasterProfileView(masterId: master.id)
         }

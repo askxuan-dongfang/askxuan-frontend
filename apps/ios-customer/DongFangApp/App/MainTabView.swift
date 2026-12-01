@@ -22,6 +22,7 @@ struct MainTabView: View {
         return 0
     }()
     @StateObject private var authStore = AuthStore.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let appearance = UITabBarAppearance()
@@ -100,12 +101,30 @@ struct MainTabView: View {
             .tabItem { Label(L10n.text("我的"), systemImage: "person.crop.circle") }
             .tag(4)
         }
+        .boardVisit(.platform)
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { showBoardTabs() }
+        }
+        .onChange(of: navigationPaths[selectedTab].isEmpty) { _, atRoot in
+            if atRoot { showBoardTabs() }
+        }
+        .onChange(of: selectedTab) { old, new in
+            guard scenePhase == .active, navigationPaths[old].isEmpty else { return }
+            if new == 2 { BoardAnalytics.entry(.ai, .navigation, clicked: true) }
+            if new == 3 { BoardAnalytics.entry(.shop, .navigation, clicked: true) }
+        }
         .background(GrowthSyncHost(identity: authStore.isLoggedIn ? "\(authStore.sessionID)" : ""))
         .safeAreaInset(edge: .top) { GrowthUpgradeBanner(identity: authStore.isLoggedIn ? "\(authStore.sessionID)" : "") }
         .tint(.brandDefault)
         .sensoryFeedback(.selection, trigger: selectedTab)
         // 特性 7：iOS 26+ 滚动时液态玻璃 TabBar 自动最小化为浮动 dock
         .tabBarMinimizeOnScroll()
+    }
+
+    private func showBoardTabs() {
+        guard scenePhase == .active, navigationPaths[selectedTab].isEmpty else { return }
+        BoardAnalytics.entry(.ai, .navigation)
+        BoardAnalytics.entry(.shop, .navigation)
     }
 }
 

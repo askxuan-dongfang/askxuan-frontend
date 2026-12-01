@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { isBusinessMutation } from '../fixtures/business-mutation';
 import {emptyCreatorWallet} from '../fixtures/creator-wallet';
 const bead = { position:0, materialId:1, materialName:'测试木珠', spec:'10mm', unitPrice:10, subtype:'wood', diameterMm:10 };
 const design = { id:1, userId:'42', authorName:'返回测试用户', useCount:0, fiveElements:[], meanings:[], name:'返回测试手串', status:'public', revision:1, totalPrice:10, designData:JSON.stringify({version:2,wristSizeMm:160,beads:[bead],items:[{...bead,quantity:1}]}) };
@@ -15,7 +16,7 @@ async function setup(page: Page, options: FixtureOptions = {}) {
  await page.route('**/api/v1/**', async route => {
   const req=route.request(),url=new URL(req.url()),path=url.pathname;
   if(req.method()==='GET')options.reads?.push(url);
-  if(req.method()!=='GET')writes.push(path);
+  if(isBusinessMutation(req.method(),path))writes.push(path);
   let data:any={list:[],total:0};
   if(path.endsWith('/bookings/journeys'))data={list:[],total:0,counts:{active:0,receipt:0,complete:0,confirmed:0,executing:0,revision:0}};
   else if(path.endsWith('/users/profile'))data={userId:42,nickname:'返回测试用户',mobile:'',avatar:''};

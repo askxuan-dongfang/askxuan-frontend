@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {isBusinessMutation} from '../fixtures/business-mutation';
 const now=Math.floor(Date.now()/1000);
 const emptyJourneyIndex={list:[],total:0,page:1,counts:{active:0,pending:0,confirmed:0,executing:0,receipt:0,complete:0,revision:0}};
 const campaign={id:1,title:'秋日有礼 · 一份温暖的相逢',kind:'pool',prizeName:'东方香囊礼盒',image:'',description:'以草木香气，为日常留一份安静。\n礼盒含香囊一枚与便携礼袋。',rules:'每人每期消耗 10 积分参与一次。平台承担奖品与中国大陆地区配送费用。中奖后请填写完整地址。',prizeValue:12800,budget:18000,pointsCost:10,prizeQuantity:1,capacity:100,participantCount:99,awardedCount:0,startsAt:now-3600,endsAt:now+3600,status:'published',phase:'open',version:1,drawnAt:0,poolDigest:'',announcement:'',algorithm:'crypto-rand-uniform-v1'};
@@ -43,7 +44,11 @@ test('insufficient balance and cancelled confirmation never submit a join',async
 for(const width of [320,390,566,768])test(`wheel is a compact game with secondary rules and records ${width}`,async({page})=>{
  await auth(page);await page.setViewportSize({width,height:900});let writes=0;
  const mine={id:2,campaignId:2,code:'WX-FOCUS-LOST',outcome:'lost',createdAt:now,title:'幸运转盘',pointsSpent:10};
- await page.route('**/api/v1/**',async r=>{if(r.request().method()!=='GET')writes++;await r.fulfill({json:{code:0,data:{campaign:{...campaign,id:2,kind:'wheel',participantCount:1},mine,winners:[],pointsBalance:90}}})});
+ await page.route('**/api/v1/**',async r=>{
+  const req=r.request();
+  if(isBusinessMutation(req.method(),new URL(req.url()).pathname))writes++;
+  await r.fulfill({json:{code:0,data:{campaign:{...campaign,id:2,kind:'wheel',participantCount:1},mine,winners:[],pointsBalance:90}}})
+ });
  await page.goto('http://127.0.0.1:5386/c/rewards/2');
  await expect(page.locator('.reward-facts,.reward-ticket,.reward-detail-page > .reward-record,.reward-cta,.reward-notice')).toHaveCount(0);
  await expect(page.getByRole('button',{name:/上次：.*查看/})).toBeInViewport();

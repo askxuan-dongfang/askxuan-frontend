@@ -63,6 +63,7 @@ struct DiyDetailView: View {
         .sheet(isPresented: $showLogin, onDismiss: {
             if auth.isLoggedIn, let action = pendingAction { pendingAction = nil; performAction(action) }
         }) { NavigationStack { LoginView() }.appVisualDefaults() }
+        .boardVisit(.diy)
         .onChange(of: auth.isLoggedIn) { _, loggedIn in if loggedIn { showLogin = false } }
         .sheet(isPresented: $showEditor) { NavigationStack { DiyDesignView(viewModel: editorModel) } }
         .alert(L10n.text("提示"), isPresented: Binding(get: { viewModel.errorMessage != nil }, set: { if !$0 { viewModel.errorMessage = nil } })) { Button(L10n.text("好的"), role: .cancel) {} } message: { Text(L10n.lookup(viewModel.errorMessage ?? "")) }

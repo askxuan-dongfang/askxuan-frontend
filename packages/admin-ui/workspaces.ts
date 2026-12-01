@@ -4,7 +4,7 @@ export interface AdminWorkspace { title: string; icon: string; children: Workspa
 // Paths and permissions belong to the existing router. A pending item creates no route.
 export const adminWorkspaces: AdminWorkspace[] = [
   { title: '工作台', icon: 'Odometer', children: [
-    { path: '/dashboard', title: '平台总览' }, { path: '/commerce/dashboard', title: '现金商城工作台' }
+    { path: '/dashboard', title: '平台总览' }, { path: '/dashboard/boards', title: '板块分析' }, { path: '/commerce/dashboard', title: '现金商城工作台' }
   ] },
   { title: '机构与人员', icon: 'OfficeBuilding', children: [
     { path: '/temple/list', title: '寺院列表' }, { path: '/master/list', title: '法师列表' }, { path: '/user/list', title: '用户列表' }
