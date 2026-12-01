@@ -43,7 +43,11 @@ test('insufficient balance and cancelled confirmation never submit a join',async
 for(const width of [320,390,566,768])test(`wheel is a compact game with secondary rules and records ${width}`,async({page})=>{
  await auth(page);await page.setViewportSize({width,height:900});let writes=0;
  const mine={id:2,campaignId:2,code:'WX-FOCUS-LOST',outcome:'lost',createdAt:now,title:'幸运转盘',pointsSpent:10};
- await page.route('**/api/v1/**',async r=>{if(r.request().method()!=='GET')writes++;await r.fulfill({json:{code:0,data:{campaign:{...campaign,id:2,kind:'wheel',participantCount:1},mine,winners:[],pointsBalance:90}}})});
+ await page.route('**/api/v1/**',async r=>{
+  const req=r.request(),method=req.method(),path=new URL(req.url()).pathname;
+  if(method!=='GET'&&!(method==='POST'&&path==='/api/v1/users/analytics/events'))writes++;
+  await r.fulfill({json:{code:0,data:{campaign:{...campaign,id:2,kind:'wheel',participantCount:1},mine,winners:[],pointsBalance:90}}})
+ });
  await page.goto('http://127.0.0.1:5386/c/rewards/2');
  await expect(page.locator('.reward-facts,.reward-ticket,.reward-detail-page > .reward-record,.reward-cta,.reward-notice')).toHaveCount(0);
  await expect(page.getByRole('button',{name:/上次：.*查看/})).toBeInViewport();

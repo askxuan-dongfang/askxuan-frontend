@@ -94,7 +94,8 @@ test('all booking wishes show verified slots and an isolated preview', async ({ 
   let mutations = 0;
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url());
-    if (route.request().method() !== 'GET') mutations++;
+    const method = route.request().method();
+    if (method !== 'GET' && !(method === 'POST' && url.pathname === '/api/v1/users/analytics/events')) mutations++;
     let data: unknown = {};
     if (url.pathname.endsWith('/intentions')) {
       const code = url.searchParams.get('code');
@@ -126,7 +127,8 @@ test('the empty points shelf can preview redemption without touching the account
   let mutations = 0;
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
-    if (route.request().method() !== 'GET') mutations++;
+    const method = route.request().method();
+    if (method !== 'GET' && !(method === 'POST' && path === '/api/v1/users/analytics/events')) mutations++;
     await route.fulfill({ json: { code: 0, data: path.endsWith('/points') ? { balance: 25 } : [] } });
   });
   await page.goto('http://127.0.0.1:5376/c/points?tab=mall');

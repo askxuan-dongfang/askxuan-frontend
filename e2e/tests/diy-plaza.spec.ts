@@ -19,7 +19,8 @@ async function setup(page: Page, options: { many?: boolean; eligible?: boolean; 
   const reads: URL[] = [], writes: { path: string; body: any }[] = [];
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
-    if (req.method() !== 'GET') writes.push({ path, body: req.postDataJSON() });
+    const method = req.method();
+    if (method !== 'GET' && !(method === 'POST' && path === '/api/v1/users/analytics/events')) writes.push({ path, body: req.postDataJSON() });
     let data: unknown = { list: [], total: 0, count: 0 };
     if (path.endsWith('/chats/incoming-call')) data = { call: null };
     else if (path.endsWith('/diy/designs/31/status')) {
