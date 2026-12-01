@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test'
+import {isBusinessMutation} from '../fixtures/business-mutation'
 const address={id:1,name:'测试用户',phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'测试地址',isDefault:true}
 const product={id:1,name:'山间木珠手串',description:'天然木色，陪伴日常',mainImage:'',status:'on_shelf',price:200,stock:8,skus:[{id:1,specName:'尺寸',specValue:'8mm',stock:8,price:200}]}
 const order={id:11,orderNo:'O-COMMERCE',userId:'1',addressId:1,totalAmount:200,payAmount:200,status:'pending_payment',note:'',createTime:'2026-09-08',items:[{id:1,productId:1,productName:product.name,price:200,quantity:1}]}
@@ -94,8 +95,7 @@ test('all booking wishes show verified slots and an isolated preview', async ({ 
   let mutations = 0;
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url());
-    const method = route.request().method();
-    if (method !== 'GET' && !(method === 'POST' && url.pathname === '/api/v1/users/analytics/events')) mutations++;
+    if (isBusinessMutation(route.request().method(), url.pathname)) mutations++;
     let data: unknown = {};
     if (url.pathname.endsWith('/intentions')) {
       const code = url.searchParams.get('code');
@@ -127,8 +127,7 @@ test('the empty points shelf can preview redemption without touching the account
   let mutations = 0;
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
-    const method = route.request().method();
-    if (method !== 'GET' && !(method === 'POST' && path === '/api/v1/users/analytics/events')) mutations++;
+    if (isBusinessMutation(route.request().method(), path)) mutations++;
     await route.fulfill({ json: { code: 0, data: path.endsWith('/points') ? { balance: 25 } : [] } });
   });
   await page.goto('http://127.0.0.1:5376/c/points?tab=mall');

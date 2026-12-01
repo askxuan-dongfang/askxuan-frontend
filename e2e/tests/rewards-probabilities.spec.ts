@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {isBusinessMutation} from '../fixtures/business-mutation';
 
 const now=Math.floor(Date.now()/1000);
 const prizes=[{id:11,name:'平安香囊',kind:'physical',probabilityBps:1234},{id:12,name:'礼品卡 50 元',kind:'code',probabilityBps:250},{id:13,name:'商城兑换券',kind:'link',probabilityBps:500}].map(p=>({...p,image:'',value:5000,quantity:1000,awardedCount:900,stockCount:0,platform:p.kind==='physical'?'':'测试平台',instructions:p.kind==='physical'?'':'仅本地测试',expiresAt:p.kind==='physical'?0:now+864000,redemptionUrl:''}));
@@ -8,7 +9,7 @@ for(const width of [320,1280])test(`prize details and fixed odds without invento
  await page.setViewportSize({width,height:900});
  await page.addInitScript(()=>{localStorage.setItem('h5_token','local-only');localStorage.setItem('h5-auth',JSON.stringify({state:{token:'local-only',role:'customer',userId:99026},version:0}));});
  let writes=0;
- await page.route('**/api/v1/**',async r=>{if(r.request().method()!=='GET')writes++;await r.fulfill({json:{code:0,data:{campaign,mine:null,winners:[],pointsBalance:100}}});});
+ await page.route('**/api/v1/**',async r=>{const req=r.request();if(isBusinessMutation(req.method(),new URL(req.url()).pathname))writes++;await r.fulfill({json:{code:0,data:{campaign,mine:null,winners:[],pointsBalance:100}}});});
  await page.goto('http://127.0.0.1:5386/c/rewards/4');
  await expect(page.locator('.wheel-prize-preview')).toHaveCount(0);
  await expect(page.locator('.wheel-experience')).not.toContainText(/库存|有货|没货|剩余.*份/);

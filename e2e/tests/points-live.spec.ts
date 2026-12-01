@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {isBusinessMutation} from '../fixtures/business-mutation';
 const now=Math.floor(Date.now()/1000);
 const campaign={id:2,title:'秋日好礼 · 积分幸运转盘',kind:'wheel',prizeName:'平安香囊礼袋',image:'',description:'一份草木香，送给幸运的你。',rules:'每人每期一次，积分参与。',prizeValue:3900,budget:100000,pointsCost:10,prizeQuantity:20,capacity:200,participantCount:0,awardedCount:0,startsAt:now-3600,endsAt:now+86400,status:'published',phase:'open',version:1,drawnAt:0,poolDigest:'',announcement:'',algorithm:'crypto-rand'};
 async function auth(page:Page){await page.addInitScript(()=>{localStorage.setItem('h5_token','test');localStorage.setItem('h5-auth',JSON.stringify({state:{role:'customer',token:'test',userId:1},version:0}));localStorage.setItem('askxuan-reward-demo-v1:customer:1',JSON.stringify({balance:999999,entries:[],orders:[]}))})}
@@ -20,7 +21,7 @@ for(const width of [320,390,566,768])test(`real wheel plays inside category and 
 });
 test('no local fallback for empty or failed catalog and legacy links redirect',async({page})=>{
  await auth(page);let fail=false,writes=0,negativeRequests=0;
- await page.route('**/api/v1/**',async r=>{const path=new URL(r.request().url()).pathname;if(r.request().method()!=='GET')writes++;if(path.includes('-9100'))negativeRequests++;await r.fulfill(fail?{status:503,json:{code:503,message:'活动暂不可用'}}:{json:{code:0,data:path.endsWith('/points')?{balance:15}:[]}})});
+ await page.route('**/api/v1/**',async r=>{const req=r.request(),path=new URL(req.url()).pathname;if(isBusinessMutation(req.method(),path))writes++;if(path.includes('-9100'))negativeRequests++;await r.fulfill(fail?{status:503,json:{code:503,message:'活动暂不可用'}}:{json:{code:0,data:path.endsWith('/points')?{balance:15}:[]}})});
  await page.goto('http://127.0.0.1:5386/c/rewards/-91001');await expect(page).toHaveURL(/tab=wheel/);await expect(page.getByText('下一份惊喜，正在准备')).toBeVisible();await expect(page.locator('body')).not.toContainText('999999');await expect(page.locator('body')).not.toContainText('演示');expect(negativeRequests).toBe(0);fail=true;await page.reload();await expect(page.getByRole('button',{name:'重新加载'})).toBeVisible();await expect(page.getByRole('button',{name:/积分转一次/})).toHaveCount(0);expect(writes).toBe(0);
 });
 test('reduced motion honors server result without animation delay',async({page})=>{
