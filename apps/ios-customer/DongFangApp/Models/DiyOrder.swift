@@ -411,6 +411,7 @@ struct DiyOrderCreateRequest: Codable {
     let blessServiceCode: String?
     let addressId: Int64
     var expectedBlessFee: Double? = nil
+    var requestId: String? = nil
 }
 
 struct DiyOrderAvailabilityRequest: Codable {

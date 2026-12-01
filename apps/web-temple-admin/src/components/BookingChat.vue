@@ -17,6 +17,7 @@ const area = ref<HTMLElement>()
 const history = ref<HTMLElement>()
 let alive = true
 let syncing = false
+let syncedThrough = 0
 let timer: ReturnType<typeof setInterval>
 let pending: { clientMessageId: string; content: string } | null = null
 const endpoint = `/chats/${encodeURIComponent(props.id)}`
@@ -31,19 +32,20 @@ async function sync(first = false) {
   try {
     const [detail, result] = await Promise.all([
       client.get<{ canChat: boolean; peerName: string }>(endpoint),
-      client.get<Window>(endpoint + '/messages', { params: { size: 100, afterId: first ? undefined : messages.value.at(-1)?.id } })
+      client.get<Window>(endpoint + '/messages', { params: { size: 100, afterId: first ? undefined : syncedThrough } })
     ])
     if (!alive) return
     conversation.value = detail
     if (first) more.value = result.hasMore
     const follow = first || !history.value || history.value.scrollHeight - history.value.scrollTop - history.value.clientHeight < 40
     merge(result.list)
+    if (result.list.length) syncedThrough = result.list[result.list.length - 1].id
     await nextTick()
     if (follow && history.value) history.value.scrollTop = history.value.scrollHeight
     error.value = ''
     const rect = area.value?.getBoundingClientRect()
-    if (document.hasFocus() && document.visibilityState === 'visible' && rect && rect.top < innerHeight && rect.bottom > 0 && follow && messages.value.length) {
-      await client.post(endpoint + '/read', { throughId: messages.value.at(-1)!.id })
+    if (document.hasFocus() && document.visibilityState === 'visible' && rect && rect.top < innerHeight && rect.bottom > 0 && follow && syncedThrough > 0) {
+      await client.post(endpoint + '/read', { throughId: syncedThrough })
     }
   } catch (e) { if (alive) error.value = e instanceof Error ? e.message : uiText('加载失败') }
   finally { syncing = false }

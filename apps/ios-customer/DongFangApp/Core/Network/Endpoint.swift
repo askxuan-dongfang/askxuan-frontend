@@ -811,6 +811,7 @@ struct DiyDesignOrderCreateRequest: Codable {
     let blessServiceCode: String?
     let addressId: Int64
     var expectedBlessFee: Double? = nil
+    var requestId: String? = nil
 }
 
 /// APNs mock 设备 token 注册请求

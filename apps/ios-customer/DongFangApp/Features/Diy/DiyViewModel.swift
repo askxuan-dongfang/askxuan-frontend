@@ -591,57 +591,56 @@ final class DiyViewModel: ObservableObject {
         }
     }
 
-    func createOrder(designId: Int64, addressId: Int64,
-                     blessServiceCode: String?, expectedBlessFee: Double) async -> DiyOrder? {
-        let items = cartItems.map(makeOrderItem)
-        guard await refreshOrderAvailability(designId: designId, items: items) else { return nil }
-        isSubmitting = true
-        errorMessage = nil
-        let request = DiyOrderCreateRequest(
-            userId: authStore.userId,
-            designId: designId,
-            items: items,
-            blessServiceCode: blessServiceCode,
-            addressId: addressId,
-            expectedBlessFee: expectedBlessFee
-        )
-
-        do {
-            let order: DiyOrder = try await apiClient.request(.diyOrderCreate(request))
-            currentOrder = order
-            successMessage = "订单已创建"
-            isSubmitting = false
-            return order
-        } catch {
-            await refreshConsecrations(after: error)
-            errorMessage = error.localizedDescription
-            isSubmitting = false
-            return nil
+    func checkoutKey(designId: Int64, addressId: Int64, blessing: String?, fromDesign: Bool) -> String {
+        let selection = fromDesign ? [] : cartItems.map(makeOrderItem).map {
+            [String($0.materialId), $0.spec, String($0.quantity), $0.subtype ?? ""]
         }
+        let fields = [[authStore.userId, String(designId), String(addressId), blessing ?? "", fromDesign ? "square" : "cart"]] + selection
+        return "diy.checkout." + Data(fields.flatMap { row in row.map { "\($0.utf8.count):\($0)" } }.joined().utf8).base64EncodedString()
     }
 
-    func createOrderFromDesign(designId: Int64, addressId: Int64,
-                               blessServiceCode: String?, expectedBlessFee: Double) async -> DiyOrder? {
-        guard await refreshOrderAvailability(designId: designId, items: nil) else { return nil }
-        isSubmitting = true
-        errorMessage = nil
-        let request = DiyDesignOrderCreateRequest(
-            userId: authStore.userId,
-            blessServiceCode: blessServiceCode,
-            addressId: addressId,
-            expectedBlessFee: expectedBlessFee
-        )
+    func hasPendingCheckout(designId: Int64, addressId: Int64, blessing: String?, fromDesign: Bool) -> Bool {
+        draftStore.data(forKey: checkoutKey(designId: designId, addressId: addressId, blessing: blessing, fromDesign: fromDesign)) != nil
+    }
 
+    func createOrder(designId: Int64, addressId: Int64, blessServiceCode: String?, expectedBlessFee: Double) async -> DiyOrder? {
+        await checkout(designId: designId, addressId: addressId, blessing: blessServiceCode, fee: expectedBlessFee, fromDesign: false)
+    }
+
+    func createOrderFromDesign(designId: Int64, addressId: Int64, blessServiceCode: String?, expectedBlessFee: Double) async -> DiyOrder? {
+        await checkout(designId: designId, addressId: addressId, blessing: blessServiceCode, fee: expectedBlessFee, fromDesign: true)
+    }
+
+    private func checkout(designId: Int64, addressId: Int64, blessing: String?, fee: Double, fromDesign: Bool) async -> DiyOrder? {
+        guard !isSubmitting else { return nil }
+        isSubmitting = true
+        defer { isSubmitting = false }
+        errorMessage = nil
+        let key = checkoutKey(designId: designId, addressId: addressId, blessing: blessing, fromDesign: fromDesign)
         do {
-            let order: DiyOrder = try await apiClient.request(.diyOrderCreateFromDesign(designId, request))
+            let request: DiyOrderCreateRequest
+            if let saved = draftStore.data(forKey: key) {
+                request = try JSONDecoder().decode(DiyOrderCreateRequest.self, from: saved)
+            } else {
+                let items = fromDesign ? [] : cartItems.map(makeOrderItem)
+                guard await refreshOrderAvailability(designId: designId, items: fromDesign ? nil : items) else { return nil }
+                request = DiyOrderCreateRequest(userId: authStore.userId, designId: designId, items: items,
+                    blessServiceCode: blessing, addressId: addressId, expectedBlessFee: fee, requestId: UUID().uuidString)
+                draftStore.set(try JSONEncoder().encode(request), forKey: key)
+            }
+            let endpoint: Endpoint = fromDesign
+                ? .diyOrderCreateFromDesign(designId, DiyDesignOrderCreateRequest(userId: request.userId, blessServiceCode: request.blessServiceCode,
+                      addressId: request.addressId, expectedBlessFee: request.expectedBlessFee, requestId: request.requestId))
+                : .diyOrderCreate(request)
+            let order: DiyOrder = try await apiClient.request(endpoint)
+            draftStore.set(key, forKey: "diy.checkout.order." + order.orderNo)
             currentOrder = order
             successMessage = "订单已创建"
-            isSubmitting = false
             return order
         } catch {
+            if case let APIError.serverError(code, _) = error, code == 40908 || code == 40909 { draftStore.removeObject(forKey: key) }
             await refreshConsecrations(after: error)
             errorMessage = error.localizedDescription
-            isSubmitting = false
             return nil
         }
     }
@@ -668,6 +667,10 @@ final class DiyViewModel: ObservableObject {
     func loadPayment(id: Int64) async -> PaymentRecord? {
         do {
             let payment: PaymentRecord = try await apiClient.request(.paymentById(id))
+            if payment.status == "success", let key = draftStore.string(forKey: "diy.checkout.order." + payment.orderNo) {
+                draftStore.removeObject(forKey: key)
+                draftStore.removeObject(forKey: "diy.checkout.order." + payment.orderNo)
+            }
             currentPayment = payment
             return payment
         } catch {

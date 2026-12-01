@@ -6,6 +6,38 @@ import UIKit
 struct DiyPublicationContractTests {
     private let legacy = #"{"id":99,"userId":"99029","name":"既有设计","totalPrice":28,"status":"private","orderNo":"DIY-PAID","orderStatus":"in_making"}"#
 
+    @Test(arguments: [false, true])
+    func interruptedCheckoutSurvivesReopening(fromDesign: Bool) async throws {
+        let suite = "DiyInterruptedCheckout.\(UUID())"
+        let store = try #require(UserDefaults(suiteName: suite))
+        defer { store.removePersistentDomain(forName: suite) }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [InterruptedCheckoutProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let api = APIClient(session: session)
+        let first = DiyViewModel(apiClient: api, draftStore: store)
+        let key = first.checkoutKey(designId: 51, addressId: 3, blessing: nil, fromDesign: fromDesign)
+        if fromDesign {
+            _ = await first.createOrderFromDesign(designId: 51, addressId: 3, blessServiceCode: nil, expectedBlessFee: 8)
+        } else {
+            _ = await first.createOrder(designId: 51, addressId: 3, blessServiceCode: nil, expectedBlessFee: 8)
+        }
+        let saved = try #require(store.data(forKey: key))
+        let intent = try JSONDecoder().decode(DiyOrderCreateRequest.self, from: saved)
+        #expect(UUID(uuidString: intent.requestId ?? "") != nil)
+        #expect(intent.expectedBlessFee == 8)
+        let reopened = DiyViewModel(apiClient: api, draftStore: store)
+        #expect(reopened.hasPendingCheckout(designId: 51, addressId: 3, blessing: nil, fromDesign: fromDesign))
+        #expect(!reopened.hasPendingCheckout(designId: 51, addressId: 4, blessing: nil, fromDesign: fromDesign))
+        if fromDesign {
+            _ = await reopened.createOrderFromDesign(designId: 51, addressId: 3, blessServiceCode: nil, expectedBlessFee: 99)
+        } else {
+            _ = await reopened.createOrder(designId: 51, addressId: 3, blessServiceCode: nil, expectedBlessFee: 99)
+        }
+        #expect(store.data(forKey: key) == saved)
+    }
+
     @Test func existingOrderDoesNotGrantPublicationWithoutAuthoritativeEligibility() throws {
         let item = try JSONDecoder().decode(MyDesignItem.self, from: Data(legacy.utf8))
         #expect(item.hasOrder)
@@ -647,5 +679,24 @@ struct DiyDirectDragTests {
         #expect(model.beadSlots.count == 1)
         model.undo(); #expect(model.beadSlots.map(\.id) == before)
         model.redo(); #expect(model.beadSlots.map(\.id) == Array(before.dropFirst()))
+    }
+}
+
+
+private final class InterruptedCheckoutProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url, url.path.hasSuffix("/orders/availability") else {
+            client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            return
+        }
+        let body = #"{"code":0,"message":"success","data":{"orderable":true,"materialFee":2,"originalMaterialFee":2,"priceChanged":false,"issues":[]}}"#
+        let reply = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: reply, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

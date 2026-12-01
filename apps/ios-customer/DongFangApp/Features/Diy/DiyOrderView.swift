@@ -414,6 +414,12 @@ struct DiyOrderView: View {
     }
 
     // MARK: - 底部提交栏
+    private var canSubmitCheckout: Bool {
+        guard let address = selectedAddress else { return false }
+        return viewModel.isCurrentDesignOrderable || viewModel.hasPendingCheckout(designId: designId,
+            addressId: address.id, blessing: selectedBlessingService?.serviceCode, fromDesign: orderSource == .design)
+    }
+
     private var submitBar: some View {
         HStack(spacing: AppSpacing.md) {
             VStack(alignment: .leading, spacing: 2) {
@@ -426,8 +432,8 @@ struct DiyOrderView: View {
             }
             Spacer()
 
-            DFPrimaryButton(title: pendingOrder != nil ? L10n.text("继续支付") : viewModel.isCurrentDesignOrderable ? L10n.text("提交订单") : L10n.text("材料需替换"), icon: "checkmark.circle.fill",
-                            isEnabled: pendingOrder != nil || (selectedAddress != nil && viewModel.isCurrentDesignOrderable),
+            DFPrimaryButton(title: pendingOrder != nil ? L10n.text("继续支付") : canSubmitCheckout ? L10n.text("提交订单") : L10n.text("材料需替换"), icon: "checkmark.circle.fill",
+                            isEnabled: pendingOrder != nil || canSubmitCheckout,
                             isLoading: viewModel.isSubmitting) {
                 Task {
                     let order = await submitOrder()
