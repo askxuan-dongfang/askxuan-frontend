@@ -1,4 +1,4 @@
-import client from './client'
+import client, { type RequestConfig } from './client'
 
 export interface SkillPolicy { code: string; enabled: boolean; prompt: string; useTool: boolean }
 export interface RetrievalPolicy {candidateCount:number;resultCount:number;rerankModel:string;rerankRequired:boolean;graphEnabled:boolean}
@@ -27,8 +27,17 @@ export interface AgentWorkspace {
 export interface DebugRun {
   id: string; actor: string; revision: number; providerRevision: number; kind: string; skillCode: string; model: string; status: string
   result: string; clarification: string; interruptId: string; error: string; startedAt: string
-  events: { stage: string; label: string; at: string }[]; modelAttempts: number; toolAttempts: number
+  events: { stage: string; label: string; at: string; server?: string; tool?: string; latencyMs?: number }[]
+  modelAttempts: number; toolAttempts: number
   promptTokens: number | null; completionTokens: number | null
+  latencyMs?: number
+  context?: { window: number; outputBudget: number; estimatedInputTokens: number; reservedTokens: number; droppedMessages: number }
+  knowledge?: {
+    searches: { mode: string; hitCount: number; failed?: boolean; rerankStatus?: string; graphStatus?: string }[]
+    citations: { citation: number; title: string; source: string; locator: string }[]
+  }
+  clarificationSkillCode?: string
+  clarificationFields?: InputField[]
 }
 export interface ProductionRun { id: number; runNo: string; skillCode: string; skillVersion: string; model: string; status: string; stage: string; startedAt: string; latencyMs: number; promptTokens: number; completionTokens: number; costMicros: number }
 export interface ToolTrace { name: string; status: string; latencyMs: number; createdAt: string }
@@ -42,7 +51,7 @@ export const agentOperationsApi = {
   startEvaluation: (revision: number) => client.post<EvaluationRun>(`${base}/evaluations`, { revision }),
   evaluation: (id: string) => client.get<EvaluationRun>(`${base}/evaluations/${encodeURIComponent(id)}`),
   evaluations: () => client.get<{ list: EvaluationRun[] }>(`${base}/evaluations`),
-  workspace: () => client.get<AgentWorkspace>(base),
+  workspace: (config?: RequestConfig) => client.get<AgentWorkspace>(base, config),
   save: (revision: number, config: AgentConfig) => client.put(base, { revision, config }),
   publish: (revision: number, note: string) => client.post<{ version: number }>(`${base}/publish`, { revision, note }),
   rollback: (revision: number, version: number, note: string) => client.post(`${base}/rollback`, { revision, version, note }),

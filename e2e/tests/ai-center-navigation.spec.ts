@@ -30,11 +30,12 @@ test('development routes retain the shared draft and guard exits', async ({ page
   await page.goBack()
   await page.goBack()
   await expect(page.getByLabel('智能体名称', { exact: true })).toHaveValue('保留的草稿')
-  const models = page.getByRole('navigation', { name: '共享资源' }).getByRole('link', { name: '模型与连接' })
-  const configurationStage = page.getByRole('navigation', { name: '开发流程' }).getByRole('link', { name: '配置', exact: true })
+  const center = page.getByRole('navigation', { name: 'AI 开发中心', exact: true })
+  const models = center.getByRole('link', { name: '模型与连接' })
+  const agent = center.getByRole('link', { name: '问事智能体', exact: true })
   await models.click()
   await expect(page).toHaveURL(/\/ai\/connections\/models$/)
-  await configurationStage.click()
+  await agent.click()
   await expect(page.getByLabel('智能体名称', { exact: true })).toHaveValue('保留的草稿')
   await models.click()
   await page.getByText('运营中心', { exact: true }).click()
@@ -48,6 +49,18 @@ test('development routes retain the shared draft and guard exits', async ({ page
   await page.getByRole('button', { name: '离开', exact: true }).click()
   await expect(page).toHaveURL(/\/ai\/report-pricing$/)
   await expect(page.getByRole('navigation', { name: '开发流程' })).toHaveCount(0)
+})
+test('AI center home derives the next action from the saved draft and release gate', async ({ page }) => {
+  await setup(page, 'platform_super', { tested: false })
+  await page.goto('/ai')
+  await expect(page.getByRole('heading', { name: '问事智能体工作台', exact: true })).toBeVisible()
+  await expect(page.getByText('修订 1', { exact: true })).toBeVisible()
+  await expect(page.getByText('待通过', { exact: true })).toBeVisible()
+  await expect(page.getByText('v1', { exact: true })).toBeVisible()
+  const next = page.getByRole('link', { name: '调试当前草稿', exact: true })
+  await expect(next).toHaveAttribute('href', '/ai/debug')
+  await next.click()
+  await expect(page).toHaveURL(/\/ai\/debug$/)
 })
 test('single-agent release shows the saved model and engine and links to a missing evaluation', async ({ page }) => {
   await setup(page, 'platform_super', { tested: false })
@@ -82,6 +95,7 @@ test('desktop can test the saved draft beside the editor and retain its result b
   await expect(preview.getByText('草稿试跑完成', { exact: true })).toBeVisible()
   await preview.getByText('执行轨迹 · 1', { exact: true }).click()
   await expect(preview.getByRole('listitem').filter({ hasText: '读取已保存草稿' })).toBeVisible()
+  await preview.getByRole('tab', { name: '回答', exact: true }).click()
   const config = page.getByRole('navigation', { name: '配置', exact: true })
   await config.getByRole('link', { name: '知识与上下文', exact: true }).click()
   await expect(preview.getByText('草稿试跑完成', { exact: true })).toBeVisible()
@@ -95,8 +109,13 @@ test('mobile can reach all development stages and shared resources', async ({ pa
   await page.goto('/ai/report-pricing')
   await page.getByRole('button', { name: '打开主导航' }).click()
   await page.getByRole('menuitem', { name: 'AI 开发中心', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '问事智能体工作台', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '查看发布条件', exact: true })).toBeVisible()
+  const center = page.getByRole('navigation', { name: 'AI 开发中心', exact: true })
+  await expect(center.getByRole('link', { name: '知识引擎' })).toBeInViewport()
+  await expect(center.getByRole('link', { name: '模型与连接' })).toBeInViewport()
+  await center.getByRole('link', { name: '问事智能体' }).click()
   await expect(page.getByRole('heading', { name: '职责与模型', exact: true })).toBeVisible()
-  await expect(page.getByText('问事智能体', { exact: true })).toBeInViewport()
   const stages = page.getByRole('navigation', { name: '开发流程' })
   const stagesBounds = await stages.boundingBox()
   expect(stagesBounds).not.toBeNull()
@@ -107,9 +126,6 @@ test('mobile can reach all development stages and shared resources', async ({ pa
   for (const label of ['配置', '调试与评测', '发布', '运行']) {
     await expect(stages.getByRole('link', { name: label, exact: true })).toBeInViewport()
   }
-  const resources = page.getByRole('navigation', { name: '共享资源' })
-  await expect(resources.getByRole('link', { name: '知识中心' })).toBeInViewport()
-  await expect(resources.getByRole('link', { name: '模型与连接' })).toBeInViewport()
   await expect(page.getByRole('region', { name: '调试预览', exact: true })).toBeHidden()
   await page.getByRole('link', { name: '进入单次调试' }).click()
   await expect(page.getByRole('button', { name: '开始调试' })).toBeVisible()
@@ -140,7 +156,7 @@ test('leaving the original connection for the library guards unsaved keys', asyn
   await page.getByRole('button', {name:'继续编辑',exact:true}).click()
   await expect(page.getByLabel('API Key', {exact:true})).toHaveValue('fixture-unsaved')
 })
-for (const [path, title] of [['agent','职责与模型'],['tools','技能与工具'],['context','知识与上下文'],['debug','单次调试'],['evaluations','质量评测'],['releases','版本与发布'],['runs','运行监控'],['knowledge','知识中心']] ) {
+for (const [path, title] of [['agent','职责与模型'],['tools','技能与工具'],['context','知识与上下文'],['debug','单次调试'],['evaluations','质量评测'],['releases','版本与发布'],['runs','运行监控'],['knowledge','知识引擎']] ) {
   test(`direct entry and reload: ${path}`, async ({ page }) => {
     const fixture = path === 'debug' ? { runtimeMode: 'classic' } : path === 'releases' ? { draftModel: '' } : {}
     const calls = await setup(page, 'platform_super', fixture); await page.goto('/ai/' + path)
@@ -162,6 +178,7 @@ for (const [path, title] of [['agent','职责与模型'],['tools','技能与工�
 }
 for (const role of ['shop_admin','platform_service']) test(`${role} cannot access any development workspace`, async ({ page }) => {
   const calls = await setup(page, role)
+  await page.goto('/ai'); await expect(page).not.toHaveURL(/\/ai\/?$/)
   for (const path of ['agent','tools','context','debug','evaluations','releases','runs','report-pricing','knowledge','connections/models','connections/search','connections/knowledge']) {
     await page.goto('/ai/' + path); await expect(page).not.toHaveURL(/\/ai\//)
   }

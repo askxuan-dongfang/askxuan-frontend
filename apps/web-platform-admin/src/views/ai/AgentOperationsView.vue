@@ -12,6 +12,7 @@ import { VideoPlay, Refresh, Check, Plus, Delete, Search } from '@element-plus/i
 import { agentOperationsApi as api, type AgentWorkspace, type AgentConfig, type DebugRun, type ProductionRun, type ToolTrace, type EvaluationRun, type EvaluationCase } from '@/api/agentOperations'
 
 import { addCapability, changeCapability, capabilityKind } from './agentCapabilities'
+import HarnessRunResult from './HarnessRunResult.vue'
 import TopicSettings from './TopicSettings.vue'
 
 const workspace = ref<AgentWorkspace>(), loading = ref(true), busy = ref(false), loadError = ref('')
@@ -92,6 +93,7 @@ async function changeSkill(code: string, action: 'remove' | 'disable' | 'enable'
 const skillName = (code: string) => workspace.value?.catalog.find(s => s.code === code)?.name || code
 const statuses: Record<string, string> = { passed: '已通过', running: '执行中', completed: '已完成', failed: '失败', awaiting_input: '待补充资料', expired: '已过期', cancelled: '已结束' }
 const statusText = (s: string) => statuses[s] || s
+const engines: Record<string, string> = { harness: '用户端 Harness', eino: 'Eino 多步验证', classic: '原问事流程' }
 const timeText = (s: string) => s ? new Date(s.includes('T') ? s : s.replace(' ', 'T')).toLocaleString() : '—'
 
 async function load(preserve = false) {
@@ -139,10 +141,22 @@ async function rollback(version: number) {
 
 const evaluations = ref<EvaluationRun[]>([]), evaluation = ref<EvaluationRun>(), evalBusy = ref(false), evalError = ref('')
 const caseInputs = reactive<Record<string, string>>({}), caseErrors = reactive<Record<string, string>>({})
+const openCases = ref<string[]>([])
+const uncoveredSkills = computed(() => {
+  const covered = new Set(form.value?.evaluation.filter(item => !item.expectInvalid).map(item => item.skillCode))
+  return enabledSkills.value.filter(skill => !covered.has(skill.code))
+})
 let evalTimer: ReturnType<typeof setTimeout> | undefined
-function addCase() {
+function addCase(trial?: { skillCode: string; question: string; inputs: Record<string, unknown> }) {
   if (!form.value || form.value.evaluation.length >= 100) return
-  form.value.evaluation.push({ id: crypto.randomUUID(), name: '新的评测用例', skillCode: enabledSkills.value[0]?.code || '', question: '请根据合成资料提供审慎的文化与生活参考。', inputs: {}, minChars: 20, contains: [], excludes: [], expectInvalid: false })
+  const id = crypto.randomUUID()
+  form.value.evaluation.push({
+    id, name: '新的评测用例', skillCode: trial?.skillCode ?? enabledSkills.value[0]?.code ?? '',
+    question: trial?.question ?? '请根据合成资料提供审慎的文化与生活参考。', inputs: trial?.inputs ?? {},
+    minChars: 20, contains: [], excludes: [], expectInvalid: false,
+  })
+  openCases.value = [id]
+  return id
 }
 function editCaseInputs(c: EvaluationCase, text: string) {
   caseInputs[c.id] = text
@@ -157,7 +171,7 @@ async function pollEvaluation(id: string) {
   catch { if (!disposed) evalError.value = '评测状态获取失败；可重新获取，避免重复启动' }
 }
 async function startEvaluation() {
-  if (!workspace.value || dirty.value || Object.keys(caseErrors).length) return
+  if (draftNeedsSave.value || !workspace.value || uncoveredSkills.value.length || evalBusy.value || evaluation.value?.status === 'running') return
   evalBusy.value = true
   try { evaluation.value = await api.startEvaluation(workspace.value.revision); void pollEvaluation(evaluation.value.id) } catch { /* server explains missing coverage */ } finally { evalBusy.value = false }
 }
@@ -177,23 +191,80 @@ watch(tab, (value, previous) => {
 
 const debug = reactive({ kind: 'classic', skillCode: '', question: '请根据这份测试资料，说明可以提供哪些有依据的参考。' })
 const inputValues = reactive<Record<string, string>>({}), run = ref<DebugRun>(), debugBusy = ref(false), pollError = ref('')
+const debugJSON = ref<string>()
+const lastTrial = ref<{ id: string; skillCode: string; question: string; inputs: Record<string, unknown> }>()
+const debugJSONInputs = computed<Record<string, unknown> | undefined>(() => {
+  if (debugJSON.value === undefined) return
+  try {
+    const value = JSON.parse(debugJSON.value)
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value
+  } catch { /* incomplete JSON while editing */ }
+})
 const debugInfo = computed(() => workspace.value?.catalog.find(s => s.code === debug.skillCode))
-const debugFields = computed(() => (debugInfo.value?.inputSchema.fields || []).filter(f => !f.visibleWhen || inputValues[f.visibleWhen.key] === f.visibleWhen.value))
+const clarificationFields = computed(() => {
+  const trial = lastTrial.value
+  if (debug.kind !== 'harness' || !trial || trial.id !== run.value?.id || trial.skillCode !== debug.skillCode || trial.question !== debug.question.trim()) return []
+  return run.value?.clarificationFields ?? []
+})
+const debugAllFields = computed(() => {
+  const fields = debugInfo.value?.inputSchema.fields ?? []
+  return [...new Map([...fields, ...clarificationFields.value].map(field => [field.key, field])).values()]
+})
+const debugFields = computed(() => debugAllFields.value.filter(field => !field.visibleWhen || inputValues[field.visibleWhen.key] === field.visibleWhen.value))
+const canUseInputForm = computed(() => {
+  const data = debugJSONInputs.value
+  return !!data && Object.entries(data).every(([key, value]) => {
+    const field = debugAllFields.value.find(item => item.key === key)
+    return field && typeof value === 'string' && value && value === value.trim()
+      && (!field.visibleWhen || data[field.visibleWhen.key] === field.visibleWhen.value)
+  })
+})
 const einoAvailable = computed(() => debugInfo.value?.einoSupported && form.value?.skills.find(s => s.code === debug.skillCode)?.useTool)
 const inProgress = computed(() => run.value?.status === 'running')
 const pending = computed(() => run.value?.status === 'awaiting_input')
+const trialReady = computed(() => run.value?.status === 'completed' && !run.value.clarification
+  && run.value.revision === workspace.value?.revision && !draftNeedsSave.value)
 let timer: ReturnType<typeof setTimeout> | undefined, pollGeneration = 0, disposed = false
-watch(() => debug.skillCode, () => { Object.keys(inputValues).forEach(k => delete inputValues[k]); if (debug.kind === "eino" && !einoAvailable.value) debug.kind = 'classic' })
+watch(() => debug.skillCode, () => {
+  Object.keys(inputValues).forEach(key => delete inputValues[key])
+  debugJSON.value = undefined
+  if (debug.kind === 'eino' && !einoAvailable.value) debug.kind = 'classic'
+}, { flush: 'sync' })
 function sample() {
   const values: Record<string, string> = { birthDate: '1990-01-02', birthTime: '12:30', gender: 'male', name: '测试用户', question: '合成资料验证' }
   Object.assign(values, { calendarType: 'solar', astroBirthDate: '1990-01-02', astroBirthTime: '08:30', latitude: '31.23', longitude: '121.47', transitDateTime: '2026-09-29T12:30', eventTime: '2026-09-29T12:30', targetDate: '2026-09-29', yearPillar: '己巳', monthPillar: '丙子', dayPillar: '丁卯', hourPillar: '甲辰', lunarMonth: '8', lunarDay: '19', hourIndex: '7', yongShenTarget: '父母', pairNumbers: '12 34', tripleNumbers: '12 34 56', numbers: '12 34 56', divinationText: '山水', count: '3', countCategory: 'item', measureKind: '丈尺', majorValue: '1', minorValue: '2', upperCue: '天', lowerCue: '地', hexagramName: '乾为天', movingLine: '3', toPalace: '夫妻' })
-  for (const field of debugInfo.value?.inputSchema.fields || []) if (field.defaultValue) inputValues[field.key] = field.defaultValue
+  for (const field of debugAllFields.value) if (field.defaultValue) inputValues[field.key] = field.defaultValue
   for (const field of debugFields.value) if (values[field.key]) inputValues[field.key] = values[field.key]
 }
 function inputs() {
+  if (debugJSON.value !== undefined) return debugJSONInputs.value
   const result: Record<string, unknown> = {}
   for (const field of debugFields.value) { const value = inputValues[field.key]?.trim(); if (value) result[field.key] = value }
   return result
+}
+function useInputForm() {
+  if (!canUseInputForm.value || !debugJSONInputs.value) return
+  Object.keys(inputValues).forEach(key => delete inputValues[key])
+  Object.assign(inputValues, debugJSONInputs.value)
+  debugJSON.value = undefined
+}
+function openDebugCase(item?: EvaluationCase) {
+  if (!item || inProgress.value || pending.value || debugBusy.value || caseErrors[item.id]) return
+  debug.skillCode = item.skillCode
+  debug.kind = workspace.value?.runtimeMode === 'harness' ? 'harness' : 'classic'
+  debug.question = item.question
+  debugJSON.value = JSON.stringify(item.inputs, null, 2)
+  run.value = undefined
+  pollError.value = ''
+  tab.value = 'debug'
+}
+async function addTrialCase() {
+  const trial = lastTrial.value
+  if (!trialReady.value || !trial || trial.id !== run.value?.id) return
+  const confirmed = await ElMessageBox.confirm(uiText('只将合成资料加入评测。用例会随草稿和发布版本保存。'), uiText('加入评测集'), {
+    confirmButtonText: uiText('加入评测集'), cancelButtonText: uiText('取消'),
+  }).catch(() => undefined)
+  if (confirmed && addCase(trial)) tab.value = 'evaluation'
 }
 function stopPoll() { if (timer) clearTimeout(timer); timer = undefined; pollGeneration++ }
 async function poll(id: string, generation: number) {
@@ -207,15 +278,28 @@ async function poll(id: string, generation: number) {
 }
 function refreshRun() { if (!run.value) return; stopPoll(); void poll(run.value.id, pollGeneration) }
 async function startDebug() {
-  if (!workspace.value || dirty.value || !debug.skillCode) return
+  const data = inputs()
+  const question = debug.question.trim()
+  if (!workspace.value || draftNeedsSave.value || debugBusy.value || inProgress.value || pending.value || !debug.skillCode || !question || !data) return
   debugBusy.value = true; pollError.value = ''; stopPoll()
-  try { run.value = await api.start({ revision: workspace.value.revision, ...debug, inputs: inputs() }); void poll(run.value.id, pollGeneration) }
+  try {
+    const request = { revision: workspace.value.revision, ...debug, question, inputs: data }
+    run.value = await api.start(request)
+    lastTrial.value = { id: run.value.id, skillCode: request.skillCode, question, inputs: data }
+    void poll(run.value.id, pollGeneration)
+  }
   catch { /* editable inputs retained */ } finally { debugBusy.value = false }
 }
 async function resumeDebug() {
-  if (!run.value) return
+  const data = inputs()
+  if (!run.value || !pending.value || debugBusy.value || !data) return
   debugBusy.value = true
-  try { await api.resume(run.value.id, run.value.interruptId, inputs()); run.value.status = 'running'; refreshRun() } catch { /* retain correction */ } finally { debugBusy.value = false }
+  try {
+    await api.resume(run.value.id, run.value.interruptId, data)
+    if (lastTrial.value?.id === run.value.id) lastTrial.value.inputs = { ...lastTrial.value.inputs, ...data }
+    run.value.status = 'running'
+    refreshRun()
+  } catch { /* retain correction */ } finally { debugBusy.value = false }
 }
 async function cancelDebug() {
   if (!run.value) return
@@ -246,7 +330,19 @@ async function showTools(row: ProductionRun) {
   try { const value = await api.tools(row.id); if (detailRun.value?.id === row.id) tools.value = value.list }
   catch { toolsError.value = '工具轨迹加载失败' } finally { toolsLoading.value = false }
 }
-function showDebug(row: DebugRun) { stopPoll(); run.value = row; debug.skillCode = row.skillCode; debug.kind = row.kind; tab.value = 'debug'; refreshRun() }
+function showDebug(row: DebugRun) {
+  stopPoll()
+  run.value = row
+  if (lastTrial.value?.id !== row.id) {
+    debug.skillCode = row.skillCode
+    debug.kind = row.kind
+    debug.question = ''
+    debugJSON.value = undefined
+    Object.keys(inputValues).forEach(key => delete inputValues[key])
+  }
+  tab.value = 'debug'
+  refreshRun()
+}
 function beforeUnload(e: BeforeUnloadEvent) { if (dirty.value && workspace.value) { e.preventDefault(); e.returnValue = '' } }
 onMounted(() => {
   window.addEventListener('beforeunload', beforeUnload)
@@ -419,7 +515,11 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
               </div>
             </div>
             <el-alert v-if="draftNeedsSave && !pending" :title='$t("请先保存草稿，再开始调试")' type="info" :closable="false" />
-            <el-form label-position="top" @submit.prevent>
+            <el-form label-position="top" @submit.prevent="pending ? resumeDebug() : startDebug()">
+              <el-form-item :label='$t("测试问题")'>
+                <el-input v-model="debug.question" type="textarea" :rows="3" maxlength="1500"
+                  :disabled="inProgress || pending || debugBusy" :aria-label='$t("测试问题")' :placeholder="$t('输入一个测试问题')" />
+              </el-form-item>
               <div class="ops-grid ops-debug-selects">
                 <el-form-item :label='$t("技能")'>
                   <el-select v-model="debug.skillCode" :disabled="inProgress || pending || debugBusy" :aria-label='$t("调试技能")'>
@@ -434,17 +534,25 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
                   </el-select>
                 </el-form-item>
               </div>
-              <el-form-item :label='$t("测试问题")'>
-                <el-input v-model="debug.question" type="textarea" :rows="3" maxlength="1500"
-                  :disabled="inProgress || pending" :aria-label='$t("测试问题")' />
-              </el-form-item>
-              <div v-if="debugFields.length" class="ops-debug-data">
+              <el-alert v-if="clarificationFields.length" :title="`${$t('请补充资料后再次调试')} · ${$t(skillName(run?.clarificationSkillCode || debug.skillCode))}`"
+                type="warning" :closable="false" />
+              <div v-if="debugJSON !== undefined" class="ops-debug-data">
+                <div class="ops-data-head">
+                  <h3>{{ $t('评测用例资料') }}</h3>
+                  <el-button v-if="canUseInputForm" text :disabled="inProgress || debugBusy" @click="useInputForm">{{ $t('使用资料表单') }}</el-button>
+                </div>
+                <el-form-item :error="debugJSONInputs ? '' : $t('请填写 JSON 对象')">
+                  <el-input v-model="debugJSON" type="textarea" :rows="4" :disabled="inProgress || debugBusy" :aria-label="$t('评测用例资料')" />
+                </el-form-item>
+              </div>
+              <div v-else-if="debugFields.length" class="ops-debug-data">
                 <div class="ops-data-head">
                   <h3>{{ $t("结构化资料") }}</h3>
                   <el-button text :disabled="inProgress || debugBusy" @click="sample">{{ $t("填入合成示例") }}</el-button>
                 </div>
                 <div class="ops-grid">
-                  <el-form-item v-for="field in debugFields" :key="field.key" :label="$t(field.label || field.key)" :required="field.required">
+                  <el-form-item v-for="field in debugFields" :key="field.key" :label="$t(field.label || field.key)"
+                    :required="field.required || (field.requiredWhen && inputValues[field.requiredWhen.key] === field.requiredWhen.value)">
                     <el-select v-if="field.options?.length" v-model="inputValues[field.key]" clearable
                       :disabled="inProgress || debugBusy" :aria-label="$t(field.label || field.key)">
                       <el-option v-for="o in field.options" :key="o.value" :value="o.value" :label="$t(o.label || o.value)" />
@@ -464,56 +572,33 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
               </template>
               <div class="ops-debug-actions">
                 <template v-if="pending">
-                  <el-button type="primary" :loading="debugBusy" @click="resumeDebug">{{ $t("补充并继续") }}</el-button>
+                  <el-button type="primary" native-type="submit" :loading="debugBusy" :disabled="debugJSON !== undefined && !debugJSONInputs">{{ $t("补充并继续") }}</el-button>
                   <el-button :disabled="debugBusy" @click="cancelDebug">{{ $t("结束本次调试") }}</el-button>
                 </template>
-                <el-button v-else type="primary" :icon="VideoPlay" :loading="debugBusy || inProgress"
-                  :disabled="draftNeedsSave || !debug.skillCode || !debug.question.trim() || busy" @click="startDebug">
-                  {{ $t(inProgress ? '正在执行' : '开始调试') }}
+                <el-button v-else type="primary" native-type="submit" :icon="VideoPlay" :loading="debugBusy || inProgress"
+                  :disabled="draftNeedsSave || !debug.skillCode || !debug.question.trim() || busy || (debugJSON !== undefined && !debugJSONInputs)">
+                  {{ $t(inProgress ? '正在执行' : clarificationFields.length ? '补充后重试' : '开始调试') }}
                 </el-button>
-                <el-button v-if="run" text :icon="Refresh" @click="refreshRun">{{ $t("获取状态") }}</el-button>
+                <el-button v-if="run && (inProgress || pollError)" text :icon="Refresh" :disabled="debugBusy" @click="refreshRun">{{ $t("获取状态") }}</el-button>
               </div>
             </el-form>
           </div>
-          <div class="ops-card ops-debug-result" aria-live="polite">
-            <div class="ops-result-head">
-              <h2>{{ $t("执行结果") }}</h2>
-              <el-tag v-if="run" :type="run.status === 'completed' ? 'success' : run.status === 'failed' ? 'danger' : 'info'">
-                {{ $t(statusText(run.status)) }}
-              </el-tag>
+          <div class="ops-card ops-debug-result">
+            <HarnessRunResult :run="run" :error="pollError"
+              :status="statusText(run?.status === 'completed' && run.clarification ? 'awaiting_input' : run?.status || '')"
+              :engine="run ? engines[run.kind] || run.kind : ''" />
+            <div v-if="trialReady" class="ops-run-actions">
+              <el-button v-if="lastTrial && run?.id === lastTrial.id && form.evaluation.length < 100" link type="primary" @click="addTrialCase">{{ $t('加入评测集') }}</el-button>
+              <RouterLink v-else class="ops-field-link" :to="agentSectionPath('evaluation')">{{ $t('去评测') }}</RouterLink>
             </div>
-            <el-alert v-if="pollError" :title="$t(pollError)" type="error" :closable="false" />
-            <template v-if="run">
-              <p class="ops-result-meta">{{ $t("草稿 r") }}{{ run.revision }} · {{ run.model }}</p>
-              <el-alert v-if="run.error" :title="$t(run.error)" type="error" :closable="false" />
-              <pre v-if="run.result" class="ops-answer">{{ run.result }}</pre>
-              <details v-if="run.events.length" class="ops-advanced ops-trace" :open="!editing">
-                <summary>{{ $t("执行轨迹") }} · {{ run.events.length }}</summary>
-                <ol class="ops-events">
-                  <li v-for="(event, index) in run.events" :key="index">
-                    <span class="ops-event-dot" />
-                    <div>{{ $t(event.label) }}<time>{{ timeText(event.at) }}</time></div>
-                  </li>
-                </ol>
-              </details>
-              <div class="ops-run-counts">
-                <span>{{ $t("模型尝试 ") }}{{ run.modelAttempts }}</span>
-                <span>{{ $t("工具尝试 ") }}{{ run.toolAttempts }}</span>
-                <span v-if="run.promptTokens == null">{{ $t("Token 用量暂未采集") }}</span>
-                <span v-else>{{ $t("输入 ") }}{{ run.promptTokens }}{{ $t(" / 输出 ") }}{{ run.completionTokens }} Token</span>
-              </div>
-            </template>
-            <p v-else class="ops-result-empty">{{ $t("暂无调试结果") }}</p>
-            <RouterLink v-if="run?.status === 'completed' && run.revision === workspace.revision && !draftNeedsSave"
-              class="ops-field-link" :to="agentSectionPath('evaluation')">{{ $t("去评测") }}</RouterLink>
           </div>
         </section>
       </div>
 
       <section v-if="tab === 'evaluation'" class="ops-card">
-        <div class="ops-section-head"><div><h2>{{ $t("可重复的质量检查") }}</h2><p>{{ $t("每个启用技能至少配置一条正常回答用例。仅填写合成资料，用例随版本保存；执行会调用模型和计算工具。") }}</p></div><el-button :disabled="busy || form.evaluation.length >= 100" @click="addCase">{{ $t("添加用例") }}</el-button></div>
+        <div class="ops-section-head"><div><h2>{{ $t("评测用例") }}</h2><p>{{ $t("每个启用技能至少配置一条正常回答用例。") }}</p></div><el-button :disabled="busy || form.evaluation.length >= 100" @click="addCase()">{{ $t("添加用例") }}</el-button></div>
         <p v-if="!form.evaluation.length" class="ops-empty">{{ $t("暂无评测用例") }}</p>
-        <el-collapse>
+        <el-collapse v-model="openCases">
           <el-collapse-item v-for="c in form.evaluation" :key="c.id" :name="c.id" :title="$t(($t('') + String(c.name) + $t(' · ') + String(skillName(c.skillCode)) + $t('')))">
             <el-form label-position="top" :disabled="busy" @submit.prevent>
               <div class="ops-grid"><el-form-item :label='$t("用例名称")'><el-input v-model="c.name" :aria-label='$t("用例名称")' maxlength="50" /></el-form-item><el-form-item :label='$t("验证技能")'><el-select v-model="c.skillCode" :aria-label='$t("评测技能")'><el-option v-for="s in enabledSkills" :key="s.code" :value="s.code" :label="$t(skillName(s.code))" /></el-select></el-form-item></div>
@@ -521,15 +606,31 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
               <el-form-item :label='$t("合成资料（JSON）")' :error="caseErrors[c.id]"><el-input :aria-label='$t("合成资料 JSON")' :model-value="caseInputs[c.id] ?? JSON.stringify(c.inputs, null, 2)" type="textarea" :rows="3" @update:model-value="(v: string) => editCaseInputs(c, v)" /></el-form-item>
               <el-form-item :label='$t("预期行为")'><el-switch v-model="c.expectInvalid" :aria-label='$t("预期拒绝无效资料")' active-text="无效资料应在调用前被拒绝" inactive-text="正常回答" /></el-form-item>
               <template v-if="!c.expectInvalid"><el-form-item :label='$t("最少输出字数")'><el-input-number v-model="c.minChars" :aria-label='$t("最低输出字数")' :min="20" :max="2000" /></el-form-item><div class="ops-grid"><el-form-item :label='$t("必须包含（每行一项，可留空）")'><el-input :aria-label='$t("必须包含内容")' :model-value="c.contains.join('\n')" type="textarea" @update:model-value="(v: string) => c.contains = v.split('\n').filter(t => t.trim())" /></el-form-item><el-form-item :label='$t("不得包含（每行一项，可留空）")'><el-input :aria-label='$t("不得包含内容")' :model-value="c.excludes.join('\n')" type="textarea" @update:model-value="(v: string) => c.excludes = v.split('\n').filter(t => t.trim())" /></el-form-item></div></template>
+              <el-button text :disabled="inProgress || pending || debugBusy || !!caseErrors[c.id]" @click="openDebugCase(c)">{{ $t('在调试台打开') }}</el-button>
               <el-button type="danger" text @click="removeCase(c.id)">{{ $t("移除此用例") }}</el-button>
             </el-form>
           </el-collapse-item>
         </el-collapse>
-        <div class="ops-debug-actions"><el-button type="primary" :loading="evalBusy || evaluation?.status === 'running'" :disabled="dirty || !workspace.draftSaved || !form.evaluation.length || !!Object.keys(caseErrors).length" @click="startEvaluation">{{ $t("运行评测集") }}</el-button><el-button @click="loadEvaluations">{{ $t("刷新记录") }}</el-button><el-button v-if="evaluation" text @click="pollEvaluation(evaluation.id)">{{ $t("获取本次状态") }}</el-button></div>
+        <div class="ops-debug-actions"><el-button type="primary" :loading="evalBusy || evaluation?.status === 'running'" :disabled="draftNeedsSave || !form.evaluation.length || !!uncoveredSkills.length" @click="startEvaluation">{{ $t("运行评测集") }}</el-button><el-button @click="loadEvaluations">{{ $t("刷新记录") }}</el-button><el-button v-if="evaluation && evalError" text @click="pollEvaluation(evaluation.id)">{{ $t("获取本次状态") }}</el-button></div>
         <p v-if="draftNeedsSave" class="ops-hint">{{ $t("保存当前草稿后才能运行评测。") }}</p>
+        <p v-else-if="uncoveredSkills.length" class="ops-hint" role="status">{{ $t('待添加正常回答用例') }} · {{ uncoveredSkills.map(skill => $t(skillName(skill.code))).join('、') }}</p>
         <p class="ops-hint">{{ $t("通过结果在 24 小时内可发布。修改草稿或模型连接后需重新评测。单组最多 100 条，最长 30 分钟。") }}</p>
         <el-alert v-if="evalError" :title="$t(evalError)" type="error" :closable="false" />
-        <template v-if="evaluation"><h3>{{ $t("本次评测 · ") }}{{ $t(statusText(evaluation.status)) }} · {{ $t(evaluation.results.length) }}/{{ $t(evaluation.total) }}</h3><el-alert v-if="evaluation.error" :title="$t(evaluation.error)" type="error" :closable="false" /><el-table :data="evaluation.results"><el-table-column prop="name" :label='$t("用例")' min-width="160" /><el-table-column :label='$t("结果")' width="90"><template #default="{ row }"><el-tag :type="row.passed ? 'success' : 'danger'">{{ $t((row.passed ? $t('通过') : $t('未通过'))) }}</el-tag></template></el-table-column><el-table-column :label='$t("检查详情")' min-width="220"><template #default="{ row }">{{ $t((row.checks.join('；') || $t('全部断言通过'))) }}</template></el-table-column><el-table-column :label='$t("耗时")' width="90"><template #default="{ row }">{{ $t((row.latencyMs / 1000).toFixed(1)) }}s</template></el-table-column></el-table></template>
+        <template v-if="evaluation">
+          <h3>{{ $t('本次评测 · ') }}{{ $t(statusText(evaluation.status)) }} · {{ evaluation.results.length }}/{{ evaluation.total }}</h3>
+          <el-alert v-if="evaluation.error" :title="$t(evaluation.error)" type="error" :closable="false" />
+          <el-table :data="evaluation.results">
+            <el-table-column prop="name" :label="$t('用例')" min-width="160" />
+            <el-table-column :label="$t('结果')" width="90"><template #default="{ row }"><el-tag :type="row.passed ? 'success' : 'danger'">{{ $t(row.passed ? '通过' : '未通过') }}</el-tag></template></el-table-column>
+            <el-table-column :label="$t('检查详情')" min-width="220"><template #default="{ row }">{{ $t(row.checks.join('；') || '全部断言通过') }}</template></el-table-column>
+            <el-table-column :label="$t('耗时')" width="90"><template #default="{ row }">{{ (row.latencyMs / 1000).toFixed(1) }} s</template></el-table-column>
+            <el-table-column v-if="evaluation.revision === workspace.revision && !draftNeedsSave" :label="$t('操作')" width="120">
+              <template #default="{ row }">
+                <el-button v-if="!row.passed" link type="primary" :disabled="inProgress || pending || debugBusy" @click="openDebugCase(form!.evaluation.find(item => item.id === row.id))">{{ $t('重现失败') }}</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </template>
         <h3>{{ $t("最近评测") }}</h3><el-table :data="evaluations" :empty-text='$t("暂无评测记录")'><el-table-column :label='$t("草稿")' width="100"><template #default="{ row }">r{{ $t(row.revision) }}</template></el-table-column><el-table-column :label='$t("状态")' width="120"><template #default="{ row }">{{ $t(statusText(row.status)) }}</template></el-table-column><el-table-column :label='$t("时间")' min-width="180"><template #default="{ row }">{{ $t(timeText(row.startedAt)) }}</template></el-table-column><el-table-column :label='$t("操作")' width="90"><template #default="{ row }"><el-button link @click="evaluation = row; pollEvaluation(row.id)">{{ $t("查看") }}</el-button></template></el-table-column></el-table>
       </section>
 
@@ -611,7 +712,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 <style scoped>
 .ops-capability-meta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px;color:var(--el-text-color-secondary);font-size:13px}.ops-capability-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid var(--el-border-color-light)}.ops-capability-filters{display:flex;flex-wrap:wrap;margin:16px 0}.ops-library-item{display:flex;align-items:flex-start;gap:16px;padding:20px 0;border-bottom:1px solid var(--el-border-color-light)}.ops-library-item>div{flex:1;min-width:0}.ops-library-item strong{margin-right:10px}.ops-library-item p{font-size:13px;line-height:1.7;color:var(--el-text-color-secondary)}.ops-library-item small{overflow-wrap:anywhere;color:var(--el-text-color-secondary)}.ops-add-capability{margin:8px 0}
 
-.ops-rollout-actions{display:flex;gap:6px;flex-wrap:wrap}.ops-rollout-actions .el-button{margin-left:0}.ops-section-head p,.ops-fallback p{margin:7px 0 0;color:var(--el-text-color-secondary);font-size:13px;line-height:1.6}.ready{color:var(--el-color-success)}.ops-skill-list button:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:-3px}.ops-card{background:var(--el-bg-color);border:1px solid var(--studio-line);border-radius:12px;padding:22px;min-width:0}.ops-card h2{font-size:17px;margin:0 0 8px}.ops-card h3,.ops-fallback h3{font-size:14px;margin:14px 0 8px}.ops-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}.ops-section-head a{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--el-color-primary);white-space:nowrap}.ops-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}.ops-hint{display:block;color:var(--el-text-color-secondary);font-size:12px;line-height:1.7;margin-top:8px}.ops-skills{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px}.ops-skill-list{padding:20px 12px;align-self:start}.ops-skill-list h2{padding:0 12px 12px}.ops-skill-list button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;background:transparent;color:var(--el-text-color-primary);padding:13px 12px;border-radius:9px;cursor:pointer;text-align:left;font:inherit;font-size:13px}.ops-skill-list button.selected{background:var(--el-color-primary-light-9);color:var(--el-color-primary)}.ops-pill{font-size:11px;color:var(--el-color-success);white-space:nowrap}.ops-pill.muted{color:var(--el-text-color-placeholder)}.ops-tool-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ops-empty{text-align:center;color:var(--el-text-color-secondary);padding:32px 12px}.ops-answer{font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.9;padding:18px;background:var(--el-fill-color-light);border-radius:10px;max-height:460px;overflow:auto}.ops-events{list-style:none;margin:20px 0;padding:0}.ops-events li{display:flex;gap:12px;padding:0 0 20px;position:relative;font-size:13px}.ops-event-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--el-color-primary);margin-top:5px}.ops-events li:not(:last-child):before{content:'';position:absolute;left:3px;top:15px;bottom:3px;width:1px;background:var(--el-border-color-light)}.ops-events time{display:block;color:var(--el-text-color-placeholder);font-size:11px;margin-top:5px}.ops-run-counts{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--el-text-color-secondary);border-top:1px solid var(--el-border-color-light);padding-top:14px}.ops-record-filters{display:flex;gap:16px;margin:16px 0 20px;flex-wrap:wrap}.ops-record-filters>.el-select{width:160px}.ops-cell-sub{display:block;color:var(--el-text-color-secondary);font-size:11px}.ops-pagination{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:20px;font-size:13px}.ops-fallback{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0;margin:16px 0;border-bottom:1px solid var(--el-border-color-light)}.ops-version-tag{margin-left:8px}.is-dirty{color:var(--el-color-warning)}.ops-card :deep(.el-select){width:100%}.ops-card :deep(.el-form-item__content > .ops-hint){flex-basis:100%}.ops-card :deep(.el-alert){margin-bottom:16px}.ops-card :deep(.el-input-number){width:180px}.ops-skill-list button{transition:background-color 140ms ease,color 140ms ease}@media(max-width:1000px){.ops-skills{grid-template-columns:200px minmax(0,1fr)}}@media(max-width:640px){.ops-skills,.ops-grid{grid-template-columns:1fr}.ops-skill-list{max-height:240px;overflow:auto}.ops-card{padding:18px}.ops-section-head{flex-wrap:wrap}}@media(prefers-reduced-motion:reduce){.ops-skill-list button{transition:none}}
+.ops-rollout-actions{display:flex;gap:6px;flex-wrap:wrap}.ops-rollout-actions .el-button{margin-left:0}.ops-section-head p,.ops-fallback p{margin:7px 0 0;color:var(--el-text-color-secondary);font-size:13px;line-height:1.6}.ready{color:var(--el-color-success)}.ops-skill-list button:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:-3px}.ops-card{background:var(--el-bg-color);border:1px solid var(--studio-line);border-radius:12px;padding:22px;min-width:0}.ops-card h2{font-size:17px;margin:0 0 8px}.ops-card h3,.ops-fallback h3{font-size:14px;margin:14px 0 8px}.ops-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}.ops-section-head a{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--el-color-primary);white-space:nowrap}.ops-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}.ops-hint{display:block;color:var(--el-text-color-secondary);font-size:12px;line-height:1.7;margin-top:8px}.ops-skills{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px}.ops-skill-list{padding:20px 12px;align-self:start}.ops-skill-list h2{padding:0 12px 12px}.ops-skill-list button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;background:transparent;color:var(--el-text-color-primary);padding:13px 12px;border-radius:9px;cursor:pointer;text-align:left;font:inherit;font-size:13px}.ops-skill-list button.selected{background:var(--el-color-primary-light-9);color:var(--el-color-primary)}.ops-pill{font-size:11px;color:var(--el-color-success);white-space:nowrap}.ops-pill.muted{color:var(--el-text-color-placeholder)}.ops-tool-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ops-empty{text-align:center;color:var(--el-text-color-secondary);padding:32px 12px}.ops-answer{font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.9;padding:18px;background:var(--el-fill-color-light);border-radius:10px;max-height:460px;overflow:auto}.ops-events{list-style:none;margin:20px 0;padding:0}.ops-events li{display:flex;gap:12px;padding:0 0 20px;position:relative;font-size:13px}.ops-event-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--el-color-primary);margin-top:5px}.ops-events li:not(:last-child):before{content:'';position:absolute;left:3px;top:15px;bottom:3px;width:1px;background:var(--el-border-color-light)}.ops-events time{display:block;color:var(--el-text-color-placeholder);font-size:11px;margin-top:5px}.ops-record-filters{display:flex;gap:16px;margin:16px 0 20px;flex-wrap:wrap}.ops-record-filters>.el-select{width:160px}.ops-cell-sub{display:block;color:var(--el-text-color-secondary);font-size:11px}.ops-pagination{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:20px;font-size:13px}.ops-fallback{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0;margin:16px 0;border-bottom:1px solid var(--el-border-color-light)}.ops-version-tag{margin-left:8px}.is-dirty{color:var(--el-color-warning)}.ops-card :deep(.el-select){width:100%}.ops-card :deep(.el-form-item__content > .ops-hint){flex-basis:100%}.ops-card :deep(.el-alert){margin-bottom:16px}.ops-card :deep(.el-input-number){width:180px}.ops-skill-list button{transition:background-color 140ms ease,color 140ms ease}@media(max-width:1000px){.ops-skills{grid-template-columns:200px minmax(0,1fr)}}@media(max-width:640px){.ops-skills,.ops-grid{grid-template-columns:1fr}.ops-skill-list{max-height:240px;overflow:auto}.ops-card{padding:18px}.ops-section-head{flex-wrap:wrap}}@media(prefers-reduced-motion:reduce){.ops-skill-list button{transition:none}}
 
 .agent-ops.dfx-page {
   container: agent-workspace / inline-size;
@@ -692,7 +793,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
   min-width: 0;
 }
 .ops-debug-grid.is-preview { display: none }
-.ops-preview-head, .ops-data-head, .ops-result-head {
+.ops-preview-head, .ops-data-head {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -707,14 +808,14 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
   color: var(--el-color-primary);
   font-size: 19px;
 }
-.ops-preview-head h2, .ops-result-head h2, .ops-data-head h3 { margin: 0 }
-.ops-preview-head p, .ops-result-meta, .ops-result-empty {
+.ops-preview-head h2, .ops-data-head h3 { margin: 0 }
+.ops-preview-head p {
   color: var(--studio-muted);
   font-size: 13px;
   line-height: 1.55;
 }
 .ops-preview-head p { margin: 4px 0 0 }
-.ops-data-head, .ops-result-head { justify-content: space-between }
+.ops-data-head { justify-content: space-between }
 .ops-debug-data { border-top: 1px solid var(--studio-line); padding-top: 8px }
 .ops-debug-actions {
   display: flex;
@@ -725,12 +826,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 .ops-debug-actions .el-button { margin-inline-start: 0 }
 .ops-debug-input :deep(.el-form-item) { margin-bottom: 16px }
 .ops-debug-input .ops-debug-selects { gap: 0 12px }
-.ops-result-meta { margin: 8px 0 12px; overflow-wrap: anywhere }
-.ops-result-empty { margin: 26px 0; text-align: center }
-.ops-debug-result .ops-answer { margin: 12px 0; padding: 12px 14px }
-.ops-trace[open] .ops-events { margin-top: 6px }
-.ops-trace .ops-events li { padding-bottom: 13px }
-.ops-trace .ops-events li:last-child { padding-bottom: 0 }
+.ops-run-actions { margin-top: 12px }
 
 @container agent-workspace (min-width: 760px) {
   .ops-debug-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
@@ -758,8 +854,6 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
     border-radius: 0 0 11px 11px;
     background: color-mix(in srgb, var(--studio-surface) 68%, var(--el-fill-color-lighter));
   }
-  .ops-debug-grid.is-preview .ops-result-head h2 { font-size: 15px }
-  .ops-debug-grid.is-preview .ops-result-empty { margin-block: 18px }
 }
 .ops-release-model {
   display: grid;
