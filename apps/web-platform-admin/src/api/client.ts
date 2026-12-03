@@ -8,7 +8,7 @@ import { ADMIN_SESSION_EXPIRED_EVENT, ADMIN_SESSION_REFRESHED_EVENT, AdminSessio
 import type { AdminRequestSession } from '../../../../packages/admin-ui/session-expiry'
 import type { ApiResponse } from '@/types'
 
-type RequestConfig = AxiosRequestConfig & { suppressErrorMessage?: boolean }
+export type RequestConfig = AxiosRequestConfig & { suppressErrorMessage?: boolean }
 type SessionRequest = InternalAxiosRequestConfig & Pick<RequestConfig, 'suppressErrorMessage'> & { _adminSession?: AdminRequestSession | null; _sessionRetried?: boolean }
 const session = createAdminSessionGuard({
   prefix: 'df_platform_admin',

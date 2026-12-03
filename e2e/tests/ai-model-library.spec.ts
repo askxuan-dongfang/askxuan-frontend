@@ -196,3 +196,94 @@ test('new knowledge base selects index and document models from the same library
   const body=calls.find(c=>c.method==='POST'&&c.path.endsWith('/knowledge-bases'))!.body
   expect(body).toMatchObject({embeddingModel:'embed',summaryModel:'chat:ark-code-latest'})
 })
+
+test('knowledge workbench takes a document from import and review to its exact cited chunk', async ({ page }) => {
+  await setup(page)
+  const bases = [
+    { id: 'library-a', name: '访客资料', description: '', enabled: true, revision: 1 },
+    { id: 'library-b', name: '待整理资料', description: '', enabled: false, revision: 1 },
+  ]
+  const document = {
+    id: 'document-a', title: '访客路线', file_name: '', parse_status: 'pending',
+    policy: { id: 'document-a', baseId: 'library-a', source: '访客手册 v2', enabled: false, revision: 1 },
+  }
+  const chunk = { id: 'chunk-a', content: '请到西门服务台登记访客。', chunk_index: 14, source_locators: [{ type: 'pdf', page: 9 }] }
+  let imported = false
+  let openedChunkPath = ''
+  await page.route(/\/api\/v1\/ai\/admin\/knowledge-bases(?:[/?]|$)/, async route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    let data: unknown = { list: [], total: 0 }
+    if (path.endsWith('/knowledge-bases')) data = { list: bases, engine: 'WeKnora', version: 'v0.9.1' }
+    if (path.endsWith('/library-a/documents')) {
+      if (request.method() === 'POST') {
+        expect(request.postDataJSON()).toEqual({ title: document.title, content: chunk.content, source: document.policy.source })
+        imported = true
+      }
+      data = { list: imported ? [document] : [], total: Number(imported) }
+    }
+    if (path.endsWith('/document-a') && request.method() === 'PUT') {
+      expect(request.postDataJSON()).toMatchObject({ enabled: true, revision: 1, baseId: 'library-a' })
+      document.policy = { ...document.policy, enabled: true, revision: 2 }
+    }
+    if (path.endsWith('/document-a/chunks')) data = { list: [chunk], total: 1 }
+    if (path.endsWith('/library-a/search')) {
+      expect(request.postDataJSON()).toMatchObject({ query: '从哪个门登记？', retrieval: { candidateCount: 5, resultCount: 5 } })
+      data = { rerankStatus: 'applied', hits: document.policy.enabled ? [{
+        id: 'weknora:chunk-a', documentId: document.id, chunkId: chunk.id, chunkNumber: 15,
+        title: document.title, source: document.policy.source, text: '西门服务台登记访客',
+      }] : [] }
+    }
+    if (path.endsWith('/chunks/chunk-a')) {
+      openedChunkPath = path
+      data = chunk
+    }
+    await route.fulfill({ json: { code: 0, data } })
+  })
+
+  await page.goto('/ai/knowledge')
+  await expect(page.getByText('WeKnora v0.9.1')).toBeVisible()
+  await page.getByRole('button', { name: '添加文本', exact: true }).click()
+  const form = page.getByRole('dialog', { name: '添加文本资料' })
+  await form.getByLabel('标题', { exact: true }).fill(document.title)
+  await form.getByLabel('原文 / Markdown', { exact: true }).fill(chunk.content)
+  await form.getByLabel('出处（书名、作者、版本或原始来源）', { exact: true }).fill(document.policy.source)
+  await form.getByRole('button', { name: '提交处理' }).click()
+  const row = page.getByRole('button', { name: /访客路线/ })
+  await expect(row).toContainText('等待处理')
+
+  await row.click()
+  const preview = page.getByRole('dialog', { name: document.title })
+  await expect(preview.getByRole('button', { name: '审核启用' })).toBeDisabled()
+  document.parse_status = 'completed'
+  await expect(preview.getByText(chunk.content, { exact: true })).toBeVisible()
+  await preview.getByRole('button', { name: '审核启用' }).click()
+  await page.getByRole('button', { name: '确认启用' }).click()
+  await expect(preview.getByRole('button', { name: '停用', exact: true })).toBeEnabled()
+  await preview.getByRole('button', { name: '关闭此对话框' }).click()
+
+  await page.getByRole('tab', { name: '检索验证' }).click()
+  await page.getByRole('textbox', { name: '检索问题' }).fill('从哪个门登记？')
+  await page.getByText('检索设置', { exact: true }).click()
+  const results = page.getByRole('spinbutton', { name: '引用数' })
+  await results.fill('10')
+  await results.press('Tab')
+  await expect(results).toHaveValue('10')
+  const candidates = page.getByRole('spinbutton', { name: '候选数' })
+  await candidates.fill('5')
+  await candidates.press('Tab')
+  await expect(results).toHaveValue('5')
+  await page.getByRole('button', { name: '检索', exact: true }).click()
+  await expect(page.getByText('西门服务台登记访客', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '查看原文分块' }).click()
+  await expect(preview.getByText(chunk.content, { exact: true })).toBeVisible()
+  await expect(preview.getByText('页码 9')).toBeVisible()
+  expect(openedChunkPath).toBe('/api/v1/ai/admin/knowledge-bases/library-a/documents/document-a/chunks/chunk-a')
+  await preview.getByRole('button', { name: '关闭此对话框' }).click()
+
+  await page.getByRole('textbox', { name: '搜索知识库' }).fill('待整理')
+  await expect(page.getByRole('button', { name: '访客资料', exact: true })).toBeHidden()
+  await page.getByRole('button', { name: /待整理资料/ }).click()
+  await expect(page.getByRole('button', { name: '检索', exact: true })).toBeDisabled()
+  await expect(page.getByText('西门服务台登记访客', { exact: true })).toBeHidden()
+})
