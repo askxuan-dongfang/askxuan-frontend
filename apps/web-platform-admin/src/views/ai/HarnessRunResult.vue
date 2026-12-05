@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { DebugRun } from '@/api/agentOperations'
 
 const props = defineProps<{ run?: DebugRun; error: string; status: string; engine: string }>()
 const resultTab = ref('answer')
-watch(() => props.run?.id, () => { resultTab.value = 'answer' })
+const recommendations = computed(() => props.run?.recommendations ?? [])
+watch([() => props.run?.id, () => recommendations.value.length > 0], ([, hasRecommendations]) => {
+  resultTab.value = hasRecommendations ? 'recommendations' : 'answer'
+}, { immediate: true })
 
 const tools: Record<string, string> = {
   search_knowledge: '知识检索', recall_memory: '读取记忆',
-  search_web: '联网搜索', read_webpage: '读取网页', read_report: '读取报告',
+  search_web: '联网搜索', read_webpage: '读取网页', read_report: '读取报告', lookup_platform_catalog: '查询平台目录',
 }
 const rerankStates: Record<string, string> = {
   applied: '已重排', unavailable_fallback: '重排服务不可用，已回退', failed_fallback: '重排失败，已回退',
@@ -41,6 +44,19 @@ const offset = (start: string, end: string) => {
         <p v-if="run.clarification" class="run-clarification">{{ run.clarification }}</p>
         <pre v-else-if="run.result" class="run-answer">{{ run.result }}</pre>
         <p v-else class="run-empty">{{ $t(run.status === 'running' ? '执行中，可查看实时轨迹。' : '暂无回答') }}</p>
+      </el-tab-pane>
+      <el-tab-pane v-if="run.kind === 'harness'" :label="`${$t('推荐结果')} · ${recommendations.length}`" name="recommendations">
+        <ol v-if="recommendations.length" class="run-citations" :aria-label='$t("推荐结果")'>
+          <li v-for="item in recommendations" :key="`${item.kind}:${item.id}`">
+            <strong>{{ item.title }}</strong>
+            <p v-if="item.detail">{{ item.detail }}</p>
+            <dl v-if="item.date || item.slotCode" class="run-recommendation-slot">
+              <template v-if="item.date"><dt>{{ $t('预约日期') }}</dt><dd><time :datetime="item.date">{{ item.date }}</time></dd></template>
+              <template v-if="item.slotCode"><dt>{{ $t('场次') }}</dt><dd>{{ item.slotCode }}</dd></template>
+            </dl>
+          </li>
+        </ol>
+        <p v-else class="run-empty">{{ $t('本次没有返回推荐结果') }}</p>
       </el-tab-pane>
       <el-tab-pane :label="`${$t('执行轨迹')} · ${run.events.length}`" name="trace">
         <ol v-if="run.events.length" class="run-events">
@@ -112,6 +128,9 @@ const offset = (start: string, end: string) => {
 .search-failure { color: var(--el-color-danger) }
 .run-citations li { margin-top: 10px; padding: 9px 11px; border: 1px solid var(--el-border-color-light); border-radius: 8px; font-size: 13px; overflow-wrap: anywhere }
 .run-citations p { margin: 4px 0 0; color: var(--el-text-color-secondary) }
+.run-recommendation-slot { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 8px 0 0; }
+.run-recommendation-slot dt { color: var(--el-text-color-secondary); }
+.run-recommendation-slot dd { margin: 0; overflow-wrap: anywhere; }
 .run-budget, .run-metrics { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; padding: 10px 0 0; border-top: 1px solid var(--el-border-color-light); font-size: 12px }
 .run-budget dt, .run-metrics dt { color: var(--el-text-color-secondary) }
 .run-budget dd, .run-metrics dd { margin: 3px 0 0; font-weight: 650; font-variant-numeric: tabular-nums }

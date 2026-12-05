@@ -9,10 +9,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { agentDraftDirtyKey, agentSectionPath } from './centerNavigation'
 
 import { VideoPlay, Refresh, Check, Plus, Delete, Search } from '@element-plus/icons-vue'
-import { agentOperationsApi as api, type AgentWorkspace, type AgentConfig, type DebugRun, type ProductionRun, type ToolTrace, type EvaluationRun, type EvaluationCase } from '@/api/agentOperations'
+import { agentOperationsApi as api, type AgentWorkspace, type AgentConfig, type DebugRun, type ProductionRun, type ToolTrace, type EvaluationRun, type EvaluationCase, type PlatformCapabilityInfo } from '@/api/agentOperations'
 
 import { addCapability, changeCapability, capabilityKind } from './agentCapabilities'
 import HarnessRunResult from './HarnessRunResult.vue'
+import PlatformCapabilities from './PlatformCapabilities.vue'
 import TopicSettings from './TopicSettings.vue'
 
 const workspace = ref<AgentWorkspace>(), loading = ref(true), busy = ref(false), loadError = ref('')
@@ -67,6 +68,7 @@ const selectedInfo = computed(() => workspace.value?.catalog.find(s => s.code ==
 const enabledSkills = computed(() => form.value?.skills.filter(s => s.enabled) || [])
 const missingSkills = computed(() => workspace.value?.catalog.filter(s => !form.value?.skills.some(p => p.code === s.code)) || [])
 const capabilityPicker = ref(false), capabilitySearch = ref(''), capabilityFilter = ref('all')
+const capabilityView = ref('skills'), selectedPlatform = ref('')
 const kindLabel = (info?: AgentWorkspace['catalog'][number]) => ({ mcp: 'MCP 工具', builtin: '内置工具', skill: '业务技能' }[capabilityKind(info)])
 const availableCapabilities = computed(() => missingSkills.value.filter(s =>
   (capabilityFilter.value === 'all' || capabilityKind(s) === capabilityFilter.value) &&
@@ -120,7 +122,13 @@ async function save() {
   if (!workspace.value || !form.value) return
   if (Object.keys(caseErrors).length) { ElMessage.warning(uiText("请先修正评测资料格式")); return }
   busy.value = true
-  try { await api.save(workspace.value.revision, JSON.parse(JSON.stringify(form.value))); await load(); ElMessage.success(uiText('草稿已保存')) }
+  try {
+    const config: AgentConfig = JSON.parse(JSON.stringify(form.value))
+    if (!workspace.value.platformCatalog) delete config.platformCapabilities
+    await api.save(workspace.value.revision, config)
+    await load()
+    ElMessage.success(uiText('草稿已保存'))
+  }
   catch { /* keep editable draft on conflict or validation failure */ } finally { busy.value = false }
 }
 async function publish() {
@@ -222,6 +230,8 @@ const canUseInputForm = computed(() => {
 const einoAvailable = computed(() => debugInfo.value?.einoSupported && form.value?.skills.find(s => s.code === debug.skillCode)?.useTool)
 const inProgress = computed(() => run.value?.status === 'running')
 const pending = computed(() => run.value?.status === 'awaiting_input')
+const platformDebugSkill = computed(() => enabledSkills.value.find(skill => skill.code === 'general')?.code ?? enabledSkills.value[0]?.code)
+const canTryPlatform = computed(() => !!platformDebugSkill.value && !draftNeedsSave.value && !busy.value && !inProgress.value && !pending.value && !debugBusy.value)
 const trialReady = computed(() => run.value?.status === 'completed' && !run.value.clarification
   && run.value.revision === workspace.value?.revision && !draftNeedsSave.value)
 let timer: ReturnType<typeof setTimeout> | undefined, pollGeneration = 0, disposed = false
@@ -248,15 +258,25 @@ function useInputForm() {
   Object.assign(inputValues, debugJSONInputs.value)
   debugJSON.value = undefined
 }
-function openDebugCase(item?: EvaluationCase) {
-  if (!item || inProgress.value || pending.value || debugBusy.value || caseErrors[item.id]) return
-  debug.skillCode = item.skillCode
-  debug.kind = workspace.value?.runtimeMode === 'harness' ? 'harness' : 'classic'
-  debug.question = item.question
-  debugJSON.value = JSON.stringify(item.inputs, null, 2)
+function openDebugTrial(skillCode: string, kind: 'harness' | 'classic', question: string, caseData?: Record<string, unknown>) {
+  stopPoll()
+  debug.skillCode = skillCode
+  debug.kind = kind
+  debug.question = question
+  Object.keys(inputValues).forEach(key => delete inputValues[key])
+  debugJSON.value = caseData === undefined ? undefined : JSON.stringify(caseData, null, 2)
   run.value = undefined
   pollError.value = ''
   tab.value = 'debug'
+}
+function openDebugCase(item?: EvaluationCase) {
+  if (!item || inProgress.value || pending.value || debugBusy.value || caseErrors[item.id]) return
+  openDebugTrial(item.skillCode, workspace.value?.runtimeMode === 'harness' ? 'harness' : 'classic', item.question, item.inputs)
+}
+function openPlatformExample(info: PlatformCapabilityInfo) {
+  const skillCode = platformDebugSkill.value
+  if (!canTryPlatform.value || !skillCode || !form.value?.platformCapabilities?.some(policy => policy.code === info.code && policy.enabled)) return
+  openDebugTrial(skillCode, 'harness', info.example)
 }
 async function addTrialCase() {
   const trial = lastTrial.value
@@ -478,7 +498,9 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
             </el-form>
           </section>
 
-          <section v-if="tab === 'skills'" class="ops-skills">
+          <el-tabs v-if="tab === 'skills'" v-model="capabilityView" :aria-label='$t("技能与工具")'>
+            <el-tab-pane name="skills" :label='$t("技能与 MCP")'>
+          <section class="ops-skills">
             <aside class="ops-card ops-skill-list"><h2>{{ $t("已添加的能力") }}</h2><p class="ops-hint">{{ $t(form.skills.length) }}{{ $t(" 项已添加 · ") }}{{ $t(enabledSkills.length) }}{{ $t(" 项启用") }}</p><el-button class="ops-add-capability" :icon="Plus" :disabled="busy || !missingSkills.length" @click="capabilityPicker = true">{{ $t("添加能力") }}{{ $t((missingSkills.length ? ($t("（") + String(missingSkills.length) + $t("）")) : '')) }}</el-button><button v-for="skill in form.skills" :key="skill.code" type="button" :class="{ selected: selectedSkill === skill.code }" :aria-pressed="selectedSkill === skill.code" @click="selectedSkill = skill.code"><span>{{ $t(skillName(skill.code)) }}</span><span class="ops-pill" :class="{ muted: !skill.enabled }">{{ $t((skill.enabled ? $t('已启用') : $t('已停用'))) }}</span></button><p class="ops-hint">{{ $t("从能力库逐项添加。停用保留配置，移除后仍可重新添加。") }}</p></aside>
             <div v-if="selectedPolicy && selectedInfo" class="ops-card">
               <div class="ops-section-head"><div><h2>{{ $t(selectedInfo.name) }}</h2><p>{{ $t(selectedInfo.description) }}</p></div><el-switch :model-value="selectedPolicy.enabled" @change="changeSkill(selectedPolicy!.code, $event ? 'enable' : 'disable')" :disabled="busy || selectedPolicy.code === 'general' || (!selectedPolicy.enabled && selectedInfo.sourceStatus === 'disabled')" :aria-label="$t(($t('启用') + String(selectedInfo.name) + $t('')))" /></div>
@@ -503,6 +525,14 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
             <el-empty v-if="!availableCapabilities.length" :description="$t((missingSkills.length ? $t('没有匹配的能力') : $t('能力库中的项目均已添加')))" />
             <article v-for="info in availableCapabilities" :key="info.code" class="ops-library-item"><div><strong>{{ $t(info.name) }}</strong><el-tag size="small">{{ $t(kindLabel(info)) }}</el-tag><p>{{ $t(info.description) }}</p><small>{{ $t((info.toolServer ? ($t("") + String(info.toolServer) + $t(" / ")) : '')) }}{{ $t((info.toolName || info.code)) }} · {{ $t(info.version) }}</small></div><el-button :disabled="busy || info.sourceStatus === 'disabled'" :aria-label="$t(($t('添加') + String(info.name) + $t('')))" @click="addSkill(info)">{{ $t((info.sourceStatus === 'disabled' ? $t('源已停用') : $t('添加'))) }}</el-button></article>
           </el-drawer>
+            </el-tab-pane>
+            <el-tab-pane name="platform" :label='$t("平台业务能力")' lazy>
+              <PlatformCapabilities v-model:selected="selectedPlatform" :catalog="workspace.platformCatalog"
+                :policies="form.platformCapabilities" :published="workspace.active?.platformCapabilities"
+                :published-version="workspace.activeVersion" :busy="busy" :can-try="canTryPlatform"
+                @change="form.platformCapabilities = $event" @example="openPlatformExample" />
+            </el-tab-pane>
+          </el-tabs>
         </div>
 
         <section class="ops-debug-grid" :class="{ 'is-preview': editing }" :aria-label='$t(editing ? "调试预览" : "调试输入")'>
@@ -689,6 +719,18 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
     </template>
     <el-dialog v-model="versionDialog" :title="$t(($t('版本 v') + String(versionNumber) + $t(' · 已发布配置')))" width="min(760px, 94vw)" append-to-body>
       <template v-if="versionConfig"><h3>{{ $t(versionConfig.name) }}</h3><p class="ops-hint">{{ $t(versionConfig.model) }}{{ $t(" · 最多 ") }}{{ $t(versionConfig.maxOutputTokens) }} Token</p><pre class="ops-answer">{{ $t(versionConfig.instruction) }}</pre><el-collapse><el-collapse-item v-for="skill in versionConfig.skills" :key="skill.code" :name="skill.code" :title="$t(($t('') + String(skillName(skill.code)) + $t(' · ') + String((skill.enabled ? $t('启用') : $t('停用'))) + $t(' · ') + String((skill.useTool ? $t('使用计算工具') : $t('不使用工具'))) + $t('')))"><pre class="ops-answer">{{ $t(skill.prompt) }}</pre></el-collapse-item></el-collapse></template>
+      <section v-if="versionConfig && workspace?.platformCatalog" :aria-label='$t("已发布的平台业务能力")'>
+        <h3>{{ $t('平台业务能力') }}</h3>
+        <p v-if="versionConfig.platformCapabilities == null" class="ops-hint">{{ $t('沿用旧设置') }}</p>
+        <p v-else-if="!versionConfig.platformCapabilities.length" class="ops-hint">{{ $t('未登记平台业务能力') }}</p>
+        <ul v-else class="ops-platform-snapshot">
+          <li v-for="policy in versionConfig.platformCapabilities" :key="policy.code">
+            <strong>{{ $t(workspace.platformCatalog.find(item => item.code === policy.code)?.name ?? policy.code) }}</strong>
+            <el-tag :type="policy.enabled ? 'success' : 'info'" size="small" effect="plain">{{ $t(policy.enabled ? '已启用' : '已停用') }}</el-tag>
+            <p v-if="policy.guidance">{{ policy.guidance }}</p>
+          </li>
+        </ul>
+      </section>
       <template v-if="versionConfig?.topics?.length">
         <h3>{{ $t("专题配置") }}</h3>
         <el-collapse>
@@ -710,6 +752,10 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 </template>
 
 <style scoped>
+.ops-platform-snapshot { list-style: none; margin: 0; padding: 0; }
+.ops-platform-snapshot li { padding: 8px 0; border-bottom: 1px solid var(--el-border-color-light); }
+.ops-platform-snapshot strong { margin-inline-end: 8px; }
+.ops-platform-snapshot p { margin: 6px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ops-capability-meta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px;color:var(--el-text-color-secondary);font-size:13px}.ops-capability-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid var(--el-border-color-light)}.ops-capability-filters{display:flex;flex-wrap:wrap;margin:16px 0}.ops-library-item{display:flex;align-items:flex-start;gap:16px;padding:20px 0;border-bottom:1px solid var(--el-border-color-light)}.ops-library-item>div{flex:1;min-width:0}.ops-library-item strong{margin-right:10px}.ops-library-item p{font-size:13px;line-height:1.7;color:var(--el-text-color-secondary)}.ops-library-item small{overflow-wrap:anywhere;color:var(--el-text-color-secondary)}.ops-add-capability{margin:8px 0}
 
 .ops-rollout-actions{display:flex;gap:6px;flex-wrap:wrap}.ops-rollout-actions .el-button{margin-left:0}.ops-section-head p,.ops-fallback p{margin:7px 0 0;color:var(--el-text-color-secondary);font-size:13px;line-height:1.6}.ready{color:var(--el-color-success)}.ops-skill-list button:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:-3px}.ops-card{background:var(--el-bg-color);border:1px solid var(--studio-line);border-radius:12px;padding:22px;min-width:0}.ops-card h2{font-size:17px;margin:0 0 8px}.ops-card h3,.ops-fallback h3{font-size:14px;margin:14px 0 8px}.ops-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}.ops-section-head a{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--el-color-primary);white-space:nowrap}.ops-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}.ops-hint{display:block;color:var(--el-text-color-secondary);font-size:12px;line-height:1.7;margin-top:8px}.ops-skills{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px}.ops-skill-list{padding:20px 12px;align-self:start}.ops-skill-list h2{padding:0 12px 12px}.ops-skill-list button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;background:transparent;color:var(--el-text-color-primary);padding:13px 12px;border-radius:9px;cursor:pointer;text-align:left;font:inherit;font-size:13px}.ops-skill-list button.selected{background:var(--el-color-primary-light-9);color:var(--el-color-primary)}.ops-pill{font-size:11px;color:var(--el-color-success);white-space:nowrap}.ops-pill.muted{color:var(--el-text-color-placeholder)}.ops-tool-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ops-empty{text-align:center;color:var(--el-text-color-secondary);padding:32px 12px}.ops-answer{font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.9;padding:18px;background:var(--el-fill-color-light);border-radius:10px;max-height:460px;overflow:auto}.ops-events{list-style:none;margin:20px 0;padding:0}.ops-events li{display:flex;gap:12px;padding:0 0 20px;position:relative;font-size:13px}.ops-event-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--el-color-primary);margin-top:5px}.ops-events li:not(:last-child):before{content:'';position:absolute;left:3px;top:15px;bottom:3px;width:1px;background:var(--el-border-color-light)}.ops-events time{display:block;color:var(--el-text-color-placeholder);font-size:11px;margin-top:5px}.ops-record-filters{display:flex;gap:16px;margin:16px 0 20px;flex-wrap:wrap}.ops-record-filters>.el-select{width:160px}.ops-cell-sub{display:block;color:var(--el-text-color-secondary);font-size:11px}.ops-pagination{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:20px;font-size:13px}.ops-fallback{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0;margin:16px 0;border-bottom:1px solid var(--el-border-color-light)}.ops-version-tag{margin-left:8px}.is-dirty{color:var(--el-color-warning)}.ops-card :deep(.el-select){width:100%}.ops-card :deep(.el-form-item__content > .ops-hint){flex-basis:100%}.ops-card :deep(.el-alert){margin-bottom:16px}.ops-card :deep(.el-input-number){width:180px}.ops-skill-list button{transition:background-color 140ms ease,color 140ms ease}@media(max-width:1000px){.ops-skills{grid-template-columns:200px minmax(0,1fr)}}@media(max-width:640px){.ops-skills,.ops-grid{grid-template-columns:1fr}.ops-skill-list{max-height:240px;overflow:auto}.ops-card{padding:18px}.ops-section-head{flex-wrap:wrap}}@media(prefers-reduced-motion:reduce){.ops-skill-list button{transition:none}}
