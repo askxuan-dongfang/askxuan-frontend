@@ -12,8 +12,17 @@ export interface TopicPolicy {
   chapters: string[]
 }
 export interface ReportTopic { code: string; title: string; chapters: string[]; requiredToolCodes: string[] }
+export interface PlatformCapabilityPolicy { code: string; enabled: boolean; guidance?: string }
+export interface PlatformCapabilityInfo {
+  code: string; name: string; description: string; toolName: string; destination: string; example: string
+}
+export interface PlatformRecommendation {
+  kind: string; id: string; title: string; detail: string
+  templeId?: string; serviceCode?: string; date?: string; slotCode?: string
+  diy?: { wristSizeMm: number; materialIds: number[]; cordId: number; estimateCents: number; budgetCents?: number }
+}
 export interface AgentConfig {
-  webSearchEnabled?: boolean; retrieval?:RetrievalPolicy; knowledgeBaseIds?:string[]; knowledgeEnabled?:boolean; memoryEnabled?:boolean; name: string; instruction: string; model: string; maxOutputTokens: number; skills: SkillPolicy[]; topics?: TopicPolicy[]; evaluation: EvaluationCase[] }
+  webSearchEnabled?: boolean; retrieval?:RetrievalPolicy; knowledgeBaseIds?:string[]; knowledgeEnabled?:boolean; memoryEnabled?:boolean; name: string; instruction: string; model: string; maxOutputTokens: number; skills: SkillPolicy[]; topics?: TopicPolicy[]; platformCapabilities?: PlatformCapabilityPolicy[] | null; evaluation: EvaluationCase[] }
 export interface InputField { key: string; label?: string; type: string; required?: boolean; min?: number; max?: number; helpText?: string; defaultValue?: string; validation?: string; visibleWhen?: { key: string; value: string }; requiredWhen?: { key: string; value: string }; options?: { value: string; label?: string }[] }
 export interface SkillInfo { defaultPrompt?: string; sourceStatus?: string; sourceRef?: string; toolServer?: string; code: string; name: string; version: string; description: string; inputSchema: { fields?: InputField[] }; toolName: string; toolAvailable: boolean; einoSupported: boolean }
 export interface AgentVersion { id: number; actor: string; note: string; createdAt: string }
@@ -21,6 +30,7 @@ export interface AgentWorkspace {
   runtimeMode?: 'harness' | 'classic';
   revision: number; draftSaved: boolean; activeVersion: number; draft: AgentConfig; catalog: SkillInfo[]; active: AgentConfig | null
   topicCatalog?: ReportTopic[]
+  platformCatalog?: PlatformCapabilityInfo[]
   versions: AgentVersion[]; audit: { id: number; action: string; versionId: number; actor: string; note: string; createdAt: string }[]
   tested: boolean; liveEnabled: boolean; persistentRecovery: boolean; rollout: { versionId: number; stableVersion: number; percentage: number; revision: number }
 }
@@ -38,6 +48,7 @@ export interface DebugRun {
   }
   clarificationSkillCode?: string
   clarificationFields?: InputField[]
+  recommendations?: PlatformRecommendation[]
 }
 export interface ProductionRun { id: number; runNo: string; skillCode: string; skillVersion: string; model: string; status: string; stage: string; startedAt: string; latencyMs: number; promptTokens: number; completionTokens: number; costMicros: number }
 export interface ToolTrace { name: string; status: string; latencyMs: number; createdAt: string }
