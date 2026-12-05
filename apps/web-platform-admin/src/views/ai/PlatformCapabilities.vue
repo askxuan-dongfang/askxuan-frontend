@@ -76,6 +76,7 @@ async function removePolicy() {
       <el-form v-if="draftPolicy" label-position="top" :disabled="busy" class="platform-guidance" @submit.prevent>
         <el-form-item :label='$t("用途说明")'>
           <el-input :model-value="draftPolicy.guidance ?? ''" type="textarea" :rows="3" :maxlength="platformGuidanceLimit"
+            :count-graphemes="(value: string) => Array.from(value).length"
             :aria-label='$t("用途说明")' :placeholder='$t("说明在什么场景使用这项能力")' show-word-limit
             @update:model-value="setPolicy({ action: 'guidance', value: $event })" />
         </el-form-item>
