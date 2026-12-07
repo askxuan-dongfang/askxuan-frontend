@@ -1,23 +1,30 @@
 <script setup lang="ts">
 import { computed, provide, ref } from 'vue'
-import { Collection, Connection, Cpu, Grid } from '@element-plus/icons-vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../../packages/localization/language'
 import { agentDraftDirtyKey, agentWorkflow } from './centerNavigation'
 
 const route = useRoute()
-const activeStage = computed(() => agentWorkflow.find(stage => stage.steps.some(step => step.section === route.meta.agentSection)))
-const sections = [
-  { path: '/ai', title: '工作台', icon: Grid },
-  { path: '/ai/agent', title: '问事智能体', icon: Connection },
-  { path: '/ai/knowledge', title: '知识引擎', icon: Collection },
-  { path: '/ai/connections', title: '模型与连接', icon: Cpu },
+const router = useRouter()
+const navigation = [
+  { title: '工作台', steps: [{ path: '/ai', title: '工作台' }] },
+  ...agentWorkflow,
+  { title: '资源', steps: [
+    { path: '/ai/knowledge', title: '知识引擎' },
+    { path: '/ai/connections/models', title: '模型与连接' },
+  ] },
 ]
-const activeSection = computed(() => activeStage.value ? '/ai/agent' :
-  sections.find(({ path }) => path !== '/ai' && (route.path === path || route.path.startsWith(`${path}/`)))?.path ?? '/ai')
+const activePath = computed(() => route.path.startsWith('/ai/connections/') ? '/ai/connections/models' : route.path)
 const draftDirty = ref(false)
 provide(agentDraftDirtyKey, draftDirty)
+
+function navigateFromPicker(event: Event) {
+  const picker = event.target as HTMLSelectElement
+  const path = picker.value
+  picker.value = activePath.value
+  return router.push(path)
+}
 
 onBeforeRouteLeave(async () => {
   if (!draftDirty.value) return true
@@ -34,23 +41,22 @@ onBeforeRouteLeave(async () => {
 
 <template>
   <section class="agent-center" :aria-label='$t("问事智能体")'>
-    <div class="center-chrome">
-      <nav class="center-navigation" :aria-label='$t("AI 开发中心")'>
-        <RouterLink v-for="section in sections" :key="section.path" :to="section.path"
-          :class="{ 'is-current': activeSection === section.path }" :aria-current="activeSection === section.path ? 'location' : undefined">
-          <el-icon aria-hidden="true"><component :is="section.icon" /></el-icon>{{ $t(section.title) }}
-        </RouterLink>
-      </nav>
-      <nav v-if="activeStage" class="center-stages" :aria-label='$t("开发流程")'>
-        <RouterLink v-for="stage in agentWorkflow" :key="stage.title" :to="stage.steps[0].path"
-          :class="{ 'is-current': activeStage === stage }" :aria-current="activeStage === stage ? 'step' : undefined">
-          {{ $t(stage.title) }}
-        </RouterLink>
-      </nav>
-      <nav v-if="activeStage && activeStage.steps.length > 1" class="center-steps" :aria-label='$t(activeStage.title)'>
-        <RouterLink v-for="step in activeStage.steps" :key="step.path" :to="step.path">{{ $t(step.title) }}</RouterLink>
-      </nav>
-    </div>
+    <nav class="center-navigation" :aria-label='$t("AI 开发中心")'>
+      <div class="center-links">
+        <div v-for="group in navigation" :key="group.title" class="center-group" role="group" :aria-label="$t(group.title)">
+          <RouterLink v-for="item in group.steps" :key="item.path" :to="item.path"
+            :aria-current="activePath === item.path ? 'page' : undefined">
+            {{ $t(item.title) }}
+          </RouterLink>
+        </div>
+      </div>
+      <select class="center-picker" :aria-label='$t("AI 开发中心")' :value="activePath"
+        @change="navigateFromPicker">
+        <optgroup v-for="group in navigation" :key="group.title" :label="$t(group.title)">
+          <option v-for="item in group.steps" :key="item.path" :value="item.path">{{ $t(item.title) }}</option>
+        </optgroup>
+      </select>
+    </nav>
     <RouterView v-slot="{ Component }">
       <KeepAlive include="AgentOperationsView">
         <component :is="Component" />
@@ -61,68 +67,67 @@ onBeforeRouteLeave(async () => {
 
 <style scoped>
 .agent-center {
-  --studio-line: var(--el-border-color-light);
-  --studio-tint: var(--el-color-primary-light-9);
+  container: agent-center / inline-size;
   min-width: 0;
 }
-.center-chrome {
+.center-navigation {
   width: min(100%, var(--admin-content-max));
   margin-inline: auto;
   padding: var(--admin-page-padding);
   padding-block-end: 0;
 }
-.center-navigation, .center-stages, .center-steps {
+.center-links {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 0 8px;
+  column-gap: 8px;
+  border-bottom: 1px solid var(--admin-border);
 }
-.center-navigation { border-bottom: 1px solid var(--studio-line); gap: 0 18px }
-.center-stages { margin-block-start: 12px }
-.center-steps { margin-block-start: 4px }
-.center-chrome a {
+.center-group {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.center-group + .center-group {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--admin-border);
+}
+.center-group:last-child { margin-inline-start: auto }
+.center-links a {
   display: inline-flex;
-  justify-content: center;
   align-items: center;
   min-height: 44px;
-  gap: 7px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  color: var(--el-text-color-regular);
-  font-size: 14px;
+  padding-inline: 9px;
+  color: var(--admin-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
-.center-navigation a {
-  position: relative;
-  border-radius: 0;
-  font-weight: 600;
+.center-links a:hover,
+.center-links a[aria-current="page"] { color: var(--admin-primary) }
+.center-links a[aria-current="page"] {
+  box-shadow: inset 0 -2px var(--admin-primary);
+  font-weight: 650;
 }
-.center-navigation a.is-current::after {
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: var(--el-color-primary);
-  content: '';
+.center-picker {
+  display: none;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius);
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  font: inherit;
 }
-.center-stages a, .center-steps a { min-height: 36px; font-size: 13px }
-.center-chrome a:hover, .center-chrome a.is-current, .center-steps .router-link-exact-active {
-  color: var(--el-color-primary);
-}
-.center-stages a.is-current { background: var(--studio-tint); font-weight: 600 }
-.center-steps .router-link-exact-active {
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 5px;
-}
-.center-chrome a:focus-visible {
-  outline: 2px solid var(--el-color-primary);
+.center-links a:focus-visible,
+.center-picker:focus-visible {
+  outline: 2px solid var(--admin-primary);
   outline-offset: 2px;
 }
-@media (max-width: 640px) {
-  .center-navigation { justify-content: space-between; gap: 0 }
-  .center-chrome a { min-height: 44px; padding-inline: 7px; font-size: 13px }
-  .center-navigation .el-icon { display: none }
-  .center-stages, .center-steps { gap: 0 4px }
+@container agent-center (max-width: 1030px) {
+  .center-links { display: none }
+  .center-picker { display: block }
 }
 </style>

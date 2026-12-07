@@ -185,6 +185,7 @@ async function capabilityFixture(page: Page, source: 'empty' | 'inherited' | 'le
 async function openAppointmentCapability(page: Page) {
   await page.goto('/ai/tools')
   await page.getByRole('tab', { name: '平台业务能力', exact: true }).click()
+  await expect(page.getByRole('region', { name: '调试预览', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: appointmentCapability.name, exact: true }).click()
   await expect(page.getByRole('heading', { name: appointmentCapability.name, exact: true })).toBeVisible()
 }

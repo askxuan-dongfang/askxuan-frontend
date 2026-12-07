@@ -69,6 +69,7 @@ const enabledSkills = computed(() => form.value?.skills.filter(s => s.enabled) |
 const missingSkills = computed(() => workspace.value?.catalog.filter(s => !form.value?.skills.some(p => p.code === s.code)) || [])
 const capabilityPicker = ref(false), capabilitySearch = ref(''), capabilityFilter = ref('all')
 const capabilityView = ref('skills'), selectedPlatform = ref('')
+const showPreview = computed(() => editing.value && (tab.value !== 'skills' || capabilityView.value !== 'platform'))
 const kindLabel = (info?: AgentWorkspace['catalog'][number]) => ({ mcp: 'MCP 工具', builtin: '内置工具', skill: '业务技能' }[capabilityKind(info)])
 const availableCapabilities = computed(() => missingSkills.value.filter(s =>
   (capabilityFilter.value === 'all' || capabilityKind(s) === capabilityFilter.value) &&
@@ -381,7 +382,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
       <h1>{{ $t(String(route.meta.title)) }}</h1>
       <section v-if="workspace && form" class="ops-context" :aria-label='$t("智能体状态")'>
         <dl>
-          <div v-if="workspace.runtimeMode">
+          <div v-if="workspace.runtimeMode && ['debug', 'versions', 'runs'].includes(tab)">
             <dt>{{ $t("执行引擎") }}</dt>
             <dd>{{ $t(workspace.runtimeMode === 'harness' ? 'Eino Harness' : '原问事流程') }}</dd>
           </div>
@@ -412,7 +413,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
       <TopicSettings v-if="tab === 'topics'" :config="form" :topics="workspace.topicCatalog ?? []"
         :catalog="workspace.catalog" :knowledge-bases="knowledgeBases" :busy="busy" />
 
-      <div v-if="editing || tab === 'debug'" class="ops-workspace" :class="{ 'has-preview': editing }">
+      <div v-if="editing || tab === 'debug'" class="ops-workspace" :class="{ 'has-preview': showPreview }">
         <div v-if="editing" class="ops-editor">
           <section v-if="tab === 'config'" class="ops-card ops-config">
             <el-form label-position="top" :disabled="busy" @submit.prevent="save">
@@ -535,7 +536,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
           </el-tabs>
         </div>
 
-        <section class="ops-debug-grid" :class="{ 'is-preview': editing }" :aria-label='$t(editing ? "调试预览" : "调试输入")'>
+        <section v-if="!editing || showPreview" class="ops-debug-grid" :class="{ 'is-preview': editing }" :aria-label='$t(editing ? "调试预览" : "调试输入")'>
           <div class="ops-card ops-debug-input">
             <div class="ops-preview-head">
               <el-icon aria-hidden="true"><VideoPlay /></el-icon>

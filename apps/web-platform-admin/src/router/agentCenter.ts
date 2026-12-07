@@ -2,7 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 import { agentCenterSections } from '@/views/ai/centerNavigation'
 const meta = { parent: 'AI 开发中心', roles: ['platform_super'] }
 export const agentCenterRoutes: RouteRecordRaw[] = [
-  { path: '', name: 'AgentCenter-Home', component: () => import('@/views/ai/AgentCenterHome.vue'), meta: { ...meta, title: '问事智能体工作台' } },
+  { path: '', name: 'AgentCenter-Home', component: () => import('@/views/ai/AgentCenterHome.vue'), meta: { ...meta, title: '问事助手' } },
   ...agentCenterSections.map(item => ({
     path: item.path.slice('/ai/'.length), name: `AgentCenter-${item.path.split('/').pop()}`,
     component: () => import('@/views/ai/AgentOperationsView.vue'),
