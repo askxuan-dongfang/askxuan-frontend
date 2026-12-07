@@ -16,14 +16,15 @@
 
     <!-- 先任务、后数据 -->
     <div v-if="visibleTodos.length" class="dfx-card dashboard__todo">
-      <div class="chart-card__title">{{ $t("运营待办") }}</div>
+      <h2 class="chart-card__title">{{ $t("运营待办") }}</h2>
       <div class="dashboard__todo-grid">
         <router-link v-for="todo in visibleTodos" :key="todo.path" :to="todo.path" class="todo-item">
           <el-icon :size="22" :color="todo.color"><component :is="todo.icon" /></el-icon>
           <div class="todo-item__info">
             <div class="todo-item__label">{{ $t(todo.label) }}</div>
-            <div class="todo-item__count">{{ $t(todo.count) }}</div>
+            <div class="todo-item__count" :class="{ 'is-link-label': todo.count === '查看' }">{{ $t(todo.count) }}</div>
           </div>
+          <el-icon class="todo-item__chevron" aria-hidden="true"><ArrowRight /></el-icon>
         </router-link>
       </div>
     </div>
@@ -45,8 +46,6 @@
         <div v-if="overview" ref="pieRef" class="chart-card__body"></div>
         <div v-else class="chart-card__state">{{ $t("收入数据未加载") }}</div>
         <div v-if="overview" class="chart-card__mobile-summary">
-          <span>{{ $t("平台总收入") }}</span>
-          <strong>{{ $t((stats.totalIncome === '—' ? '—' : ($t("¥") + String(stats.totalIncome) + $t("")))) }}</strong>
           <router-link to="/finance/overview">{{ $t("查看完整财务报表") }}</router-link>
         </div>
       </div>
@@ -54,10 +53,8 @@
         <div class="chart-card__title">{{ $t("审核队列状态") }}</div>
         <div v-if="audit" ref="barRef" class="chart-card__body"></div>
         <div v-else class="chart-card__state">{{ $t("审核数据未加载") }}</div>
-        <div v-if="audit" class="chart-card__mobile-summary">
-          <span>{{ $t("当前待审核") }}</span>
-          <strong>{{ $t(stats.pendingCount) }}</strong>
-          <router-link v-if="canAccessRoute(router.resolve('/audit/comment'),auth.roles,auth.access)" to="/audit/comment">{{ $t("进入审核中心") }}</router-link>
+        <div v-if="audit && canAccessRoute(router.resolve('/audit/comment'),auth.roles,auth.access)" class="chart-card__mobile-summary">
+          <router-link to="/audit/comment">{{ $t("进入审核中心") }}</router-link>
         </div>
       </div>
     </div>
@@ -313,6 +310,7 @@ function refreshChartAppearance() {
   color: var(--color-text-primary);
   margin-top: 4px;
 }
+.todo-item__chevron { display: none; }
 
 @media (max-width: 1199px) {
   .dashboard__cards {
@@ -324,40 +322,51 @@ function refreshChartAppearance() {
 }
 
 @media (max-width: 767px) {
-  .dashboard__cards,
-  .dashboard__charts,
+  .dashboard__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .dfx-page .dashboard__charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
   .dashboard__todo-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
-  .dashboard__todo,
-  .chart-card {
-    padding: 14px;
+  .dashboard__todo .chart-card__title { margin-bottom: 4px; }
+  .todo-item {
+    min-height: 48px;
+    padding: 8px 2px;
+    gap: 10px;
+    background: transparent;
+    border-radius: 0;
   }
+  .todo-item + .todo-item { border-top: 1px solid var(--admin-border); }
+  .todo-item:hover { transform: none; border-color: var(--admin-border); }
+  .todo-item__info { display: flex; align-items: center; flex: 1; justify-content: space-between; min-width: 0; gap: 8px; }
+  .todo-item__label { color: var(--admin-text); font-size: var(--type-size-body); }
+  .todo-item__count { margin: 0; font-size: var(--type-size-body); }
+  .todo-item__count.is-link-label { display: none; }
+  .todo-item__chevron { display: inline-flex; color: var(--admin-text-secondary); flex: none; }
   .chart-card__body {
     display: none;
   }
   .chart-card__state {
-    height: 180px;
+    min-height: 44px;
+    height: auto;
+    text-align: center;
+    padding: 4px;
   }
+  .chart-card:has(.chart-card__mobile-summary) .chart-card__title { display: none; }
   .chart-card__mobile-summary {
-    min-height: 132px;
-    padding: 18px 4px 4px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    color: var(--admin-text-tertiary);
-    background: var(--admin-surface-muted);
-    border-radius: 8px;
-  }
-  .chart-card__mobile-summary strong {
-    margin: 4px 0 12px;
-    color: var(--admin-text);
-    font-size: var(--type-size-hero);
-    font-variant-numeric: tabular-nums;
+    display: block;
   }
   .chart-card__mobile-summary a {
-    color: var(--admin-primary);
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--admin-text);
     font-size: var(--type-size-label);
     font-weight: var(--type-weight-semibold);
   }

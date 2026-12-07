@@ -7,7 +7,7 @@
       </template>
     </PageHeader>
 
-    <div class="dfx-card filter-bar">
+    <div class="dfx-card filter-bar platform-filter-grid">
       <el-input v-model="query.keyword" :placeholder='$t("账号或姓名")' clearable style="width: 220px" @keyup.enter="onSearch" />
       <el-select v-model="query.status" :placeholder='$t("账号状态")' clearable style="width: 140px">
         <el-option :label='$t("已启用")' value="enabled" />

@@ -6,17 +6,17 @@
       </template>
     </PageHeader>
 
-    <div class="dfx-card filter-bar">
+    <div class="dfx-card filter-bar platform-filter-grid">
       <el-select v-model="query.regionCode" :placeholder='$t("地区标签")' clearable style="width:140px"><el-option v-for="r in regions" :key="r.code" :label="$t(r.name)" :value="r.code"/></el-select>
       <el-select v-model="query.beliefCode" :placeholder='$t("主信仰")' clearable style="width: 140px">
         <el-option v-for="item in beliefOptions" :key="item.code" :label="$t(item.name)" :value="item.code" />
       </el-select>
-      <el-input v-model="query.region" :placeholder='$t("城市或省份")' clearable style="width: 140px" />
+      <el-input v-model="query.region" :placeholder='$t("城市或省份")' clearable style="width: 140px" @keyup.enter="onSearch" />
       <el-select :disabled="directoryLoading || !!directoryError" v-model="query.traditionCode" :placeholder='$t("标准宗派 / 信俗")' :aria-label='$t("标准宗派 / 信俗")' clearable style="width: 180px">
         <el-option v-for="tag in traditions" :key="tag.code" :label="$t(tag.name)" :value="tag.code" />
         <el-option v-if="query.traditionCode && !traditions.some(tag=>tag.code===query.traditionCode)" :value="query.traditionCode" :label="query.traditionCode" />
       </el-select>
-      <el-input v-model="query.sect" :placeholder='$t("历史宗派文字（可选）")' clearable style="width: 180px" />
+      <el-input v-model="query.sect" :placeholder='$t("历史宗派文字（可选）")' class="platform-filter-wide" clearable style="width: 180px" @keyup.enter="onSearch" />
       <el-button type="primary" :icon="Search" @click="onSearch">{{ $t("查询") }}</el-button>
       <el-button :icon="RefreshLeft" @click="onReset">{{ $t("重置") }}</el-button>
     </div>
@@ -24,7 +24,7 @@
     <p class="directory-source-note">{{ $t("筛选使用完整标准目录，不随当前分页或搜索结果减少；宗派文字仅作为补充资料。") }}</p>
 
     <div class="dfx-card table-wrap">
-      <DataTable :data="list" :loading="loading" :total="total" v-model:page="query.page" v-model:size="query.size" @change="loadData">
+      <DataTable class="desktop-table" :data="list" :loading="loading" :total="total" v-model:page="query.page" v-model:size="query.size" @change="loadData">
         <el-table-column :label='$t("寺院")' min-width="220">
           <template #default="{ row }">
             <div class="temple-cell">
@@ -55,17 +55,40 @@
         </el-table-column>
         <el-table-column :label='$t("认证与运营状态")' min-width="220">
           <template #default="{ row }">
-            <TempleStateControl :temple="row" :editable="useAuthStore().roles.includes('platform_super') || useAuthStore().access?.permissions.includes('platform.temples.write')" @updated="loadData" />
+            <TempleStateControl :temple="row" :editable="canEditState" @updated="loadData" />
           </template>
         </el-table-column>
-        <el-table-column :label='$t("地区标签")' min-width="165"><template #default="{row}"><span>{{$t((row.regionName || $t('未设置')))}}</span><ProviderRegionSelect v-if="useAuthStore().roles.includes('platform_super')" kind="temple" :id="row.id" :name="row.name" :code="row.regionCode" :inherited="row.regionInherited" :temple-bound="row.manageBy==='temple'" @updated="loadData"/></template></el-table-column>
+        <el-table-column :label='$t("地区标签")' min-width="165"><template #default="{row}"><span>{{$t((row.regionName || $t('未设置')))}}</span><ProviderRegionSelect v-if="isSuper" kind="temple" :id="row.id" :name="row.name" :code="row.regionCode" :inherited="row.regionInherited" :temple-bound="row.manageBy==='temple'" @updated="loadData"/></template></el-table-column>
         <el-table-column :label='$t("操作")' width="250" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="$router.push(`/temple/detail/${row.id}`)">{{ $t("详情") }}</el-button>
-            <el-button v-if="row.status === '待审核' && useAuthStore().roles.includes('platform_super')" link type="success" @click="goToReview(row)">{{ $t("去审核") }}</el-button>
+            <el-button v-if="row.status === '待审核' && isSuper" link type="success" @click="goToReview(row)">{{ $t("去审核") }}</el-button>
           </template>
         </el-table-column>
       </DataTable>
+      <MobileTaskList v-model:page="query.page" :items="list" :loading="loading" :total="total" :size="query.size" @change="loadData">
+        <template #item="{ item: row }">
+          <article class="mobile-task-card">
+            <div class="mobile-task-card__head">
+              <strong>{{ $t(row.name) }}</strong>
+              <span class="mobile-task-card__meta">{{ row.id }}</span>
+            </div>
+            <div class="mobile-task-card__meta">
+              {{ [row.region, row.type, beliefName(row.beliefCode)].filter(Boolean).map($t).join(' · ') }}
+            </div>
+            <TempleStateControl :temple="row" :editable="canEditState" @updated="loadData" />
+            <div class="mobile-task-card__foot">
+              <span>{{ $t('上架服务') }} {{ row.serviceCount }}</span>
+              <ProviderRegionSelect v-if="isSuper" kind="temple" :id="row.id" :name="row.name" :code="row.regionCode"
+                :inherited="row.regionInherited" :temple-bound="row.manageBy === 'temple'" @updated="loadData" />
+              <div class="aui-actions">
+                <el-button v-if="row.status === '待审核' && isSuper" @click="goToReview(row)">{{ $t('去审核') }}</el-button>
+                <el-button type="primary" plain @click="$router.push(`/temple/detail/${row.id}`)">{{ $t('详情') }}</el-button>
+              </div>
+            </div>
+          </article>
+        </template>
+      </MobileTaskList>
     </div>
   </div>
 </template>
@@ -83,7 +106,7 @@ import ProviderRegionSelect from '@/components/ProviderRegionSelect.vue'
 import {getRegions,getPublicRegions,type RegionTag} from '@/api/regions'
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
-import StatusTag from '@/components/StatusTag.vue'
+import MobileTaskList from '@/components/MobileTaskList.vue'
 import { getTempleList } from '@/api/temple'
 import TempleStateControl from '@/components/TempleStateControl.vue'
 import { beliefOptions as standardBeliefs, normalizeBelief } from '../../../../../packages/admin-ui/affiliation'
@@ -97,10 +120,13 @@ async function loadDirectory(){directoryLoading.value=true;directoryError.value=
 
 const loading = ref(false)
 const router = useRouter()
+const auth = useAuthStore()
+const isSuper = computed(() => auth.roles.includes('platform_super'))
+const canEditState = computed(() => isSuper.value || auth.access?.permissions.includes('platform.temples.write'))
 const list = ref<Temple[]>([])
 const total = ref(0)
 const regions=ref<RegionTag[]>([])
-onMounted(async()=>{regions.value=(await (useAuthStore().roles.includes('platform_super')?getRegions():getPublicRegions())).list||[]})
+onMounted(async()=>{regions.value=(await (isSuper.value?getRegions():getPublicRegions())).list||[]})
 const query = reactive({ regionCode:'', beliefCode: '', traditionCode: '', region: '', sect: '', type: '', page: 1, size: 20 })
 
 const traditions=computed(()=>directoryTags.value.filter(tag=>tag.group==='tradition'&&(!query.beliefCode||normalizeBelief(tag.beliefCode||'')===query.beliefCode||tag.code===query.traditionCode)))
