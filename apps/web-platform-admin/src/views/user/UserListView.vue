@@ -6,9 +6,9 @@
       </template>
     </PageHeader>
 
-    <div class="dfx-card filter-bar">
+    <div class="dfx-card filter-bar platform-filter-grid">
       <el-input v-model="query.keyword" :placeholder='$t("手机号 / 昵称")' clearable style="width: 220px" @keyup.enter="onSearch" />
-      <el-select v-model="query.status" :placeholder='$t("状态")' clearable style="width: 140px" @change="onSearch">
+      <el-select v-model="query.status" :placeholder='$t("状态")' class="platform-filter-wide" clearable style="width: 140px" @change="onSearch">
         <el-option :label='$t("正常")' value="normal" />
         <el-option :label='$t("封禁")' value="banned" />
       </el-select>
@@ -19,7 +19,7 @@
     <div v-if="loadError" class="ax-page-feedback is-error" role="alert"><div class="ax-page-feedback__copy"><strong>{{ $t('用户与消费统计加载失败') }}</strong><p>{{ $t('统计不可用时不会显示为零，请重新加载。') }}</p></div><el-button @click="loadData">{{ $t('重新加载') }}</el-button></div>
 
     <div class="dfx-card table-wrap">
-      <DataTable :data="list" :loading="loading" :total="total" v-model:page="query.page" v-model:size="query.size" @change="loadData" show-index>
+      <DataTable class="desktop-table" :data="list" :loading="loading" :total="total" v-model:page="query.page" v-model:size="query.size" @change="loadData" show-index>
         <el-table-column :label='$t("用户")' min-width="200">
           <template #default="{ row }">
             <div class="user-cell">
@@ -53,6 +53,26 @@
           </template>
         </el-table-column>
       </DataTable>
+      <MobileTaskList v-model:page="query.page" :items="list" :loading="loading" :total="total" :size="query.size" @change="loadData">
+        <template #item="{ item: row }">
+          <article class="mobile-task-card">
+            <div class="mobile-task-card__head">
+              <strong>{{ row.nickname || row.userId }}</strong>
+              <StatusTag :status="row.status" />
+            </div>
+            <div class="mobile-task-card__meta">{{ [maskMobile(row.mobile), row.region].filter(Boolean).join(' · ') }}</div>
+            <div class="mobile-task-card__meta">{{ $t('已付订单') }} {{ row.totalOrders }} · {{ $t('净消费') }} {{ formatMoney(row.totalSpent) }}</div>
+            <div class="mobile-task-card__foot">
+              <span>ID {{ row.userId }}</span>
+              <div class="aui-actions">
+                <el-button v-if="canWrite && row.status === 'normal'" plain type="danger" @click="onStatus(row, 'banned')">{{ $t('封禁') }}</el-button>
+                <el-button v-else-if="canWrite" plain type="success" @click="onStatus(row, 'normal')">{{ $t('解封') }}</el-button>
+                <el-button type="primary" plain @click="$router.push(`/user/detail/${row.userId}`)">{{ $t('详情') }}</el-button>
+              </div>
+            </div>
+          </article>
+        </template>
+      </MobileTaskList>
     </div>
   </div>
 </template>
@@ -68,6 +88,7 @@ import { Search, Refresh, RefreshLeft } from '@element-plus/icons-vue'
 
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
+import MobileTaskList from '@/components/MobileTaskList.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { getUserList, updateUserStatus } from '@/api/user'
 import { formatDate, formatMoney, maskMobile } from '@/utils/format'

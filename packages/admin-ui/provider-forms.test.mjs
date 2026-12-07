@@ -15,7 +15,7 @@ const script=(path,expose)=>read(path).match(/<script setup lang="ts">([\s\S]*?)
 for(const kind of ['master','temple'])test(`${kind} fixed directory survives an empty result and preserves a conflicting selected filter`,async()=>{
  const path=`../../apps/web-platform-admin/src/views/${kind}/${kind==='master'?'Master':'Temple'}ListView.vue`
  const state=compile(script(path,'query,directoryTags,list,traditions,loadData'),{
-  ...shared,'vue-router':{useRouter:()=>({})},'../../../../../packages/admin-ui/affiliation':affiliation,
+  ...shared,'vue-router':{useRouter:()=>({})},'@/stores/auth':{useAuthStore:()=>({roles:['platform_super']})},'../../../../../packages/admin-ui/affiliation':affiliation,
   ['@/api/'+kind]:{[kind==='master'?'getMasterList':'getTempleList']:async()=>({list:[],total:0})}
  })
  const tags=Array.from({length:25},(_,i)=>({code:`tag_${i}`,group:'tradition',beliefCode:i===24?'daoism':'han_buddhism',name:`目录${i}`,status:'enabled'}))

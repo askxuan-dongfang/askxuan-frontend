@@ -6,26 +6,26 @@
       </template>
     </PageHeader>
 
-    <div class="dfx-card filter-bar">
+    <div class="dfx-card filter-bar platform-filter-grid">
       <el-select v-model="query.regionCode" :placeholder='$t("地区标签")' clearable style="width:140px"><el-option v-for="r in regions" :key="r.code" :label="$t(r.name)" :value="r.code"/></el-select>
       <el-select v-model="query.beliefCode" :placeholder='$t("主信仰")' clearable style="width: 140px">
         <el-option v-for="item in beliefs" :key="item.code" :label="$t(item.name)" :value="item.code" />
       </el-select>
-      <el-input v-model="query.templeId" :placeholder='$t("寺院编码")' clearable style="width: 140px" />
+      <el-input v-model="query.templeId" :placeholder='$t("寺院编码")' clearable style="width: 140px" @keyup.enter="onSearch" />
       <el-select :disabled="directoryLoading || !!directoryError" v-model="query.traditionCode" :placeholder='$t("标准宗派 / 信俗")' :aria-label='$t("标准宗派 / 信俗")' clearable style="width: 180px">
         <el-option v-for="tag in traditions" :key="tag.code" :label="$t(tag.name)" :value="tag.code" />
         <el-option v-if="query.traditionCode && !traditions.some(tag=>tag.code===query.traditionCode)" :value="query.traditionCode" :label="query.traditionCode" />
       </el-select>
-      <el-input v-model="query.sect" :placeholder='$t("历史宗派文字（可选）")' clearable style="width: 180px" />
-      <el-button v-if="useAuthStore().roles.includes('platform_super')" type="primary" @click="router.push('/master/create')">{{ $t("+ 新增独立执业大师") }}</el-button>
-            <el-button type="primary" :icon="Search" @click="onSearch">{{ $t("查询") }}</el-button>
+      <el-input v-model="query.sect" :placeholder='$t("历史宗派文字（可选）")' class="platform-filter-wide" clearable style="width: 180px" @keyup.enter="onSearch" />
+      <el-button v-if="isSuper" type="primary" class="platform-filter-wide" @click="router.push('/master/create')">{{ $t("+ 新增独立执业大师") }}</el-button>
+      <el-button type="primary" :icon="Search" @click="onSearch">{{ $t("查询") }}</el-button>
       <el-button :icon="RefreshLeft" @click="onReset">{{ $t("重置") }}</el-button>
     </div>
     <p v-if="directoryError" role="alert" class="directory-source-note">{{ $t(directoryError) }} <el-button link @click="loadDirectory">{{ $t('重新加载') }}</el-button></p>
     <p class="directory-source-note">{{ $t("筛选使用完整标准目录，不随当前分页或搜索结果减少；宗派文字仅作为补充资料。") }}</p>
 
     <div class="dfx-card table-wrap">
-      <DataTable :data="list" :loading="loading" :total="total" v-model:page="query.page" v-model:size="query.size" @change="loadData">
+      <DataTable class="desktop-table" :data="list" :loading="loading" :total="total" v-model:page="query.page" v-model:size="query.size" @change="loadData">
         <el-table-column :label='$t("法师")' min-width="200">
           <template #default="{ row }">
             <div class="master-cell">
@@ -80,12 +80,12 @@
 		<el-table-column :label='$t("平台状态")' width="100">
 		  <template #default="{ row }"><StatusTag :status="row.platformStatus" /></template>
 		</el-table-column>
-        <el-table-column :label='$t("地区标签")' min-width="165"><template #default="{row}"><span>{{$t((row.regionName || $t('未设置')))}}</span><ProviderRegionSelect v-if="useAuthStore().roles.includes('platform_super')" kind="master" :id="row.id" :name="row.dharmaName" :code="row.regionCode" :inherited="row.regionInherited" :temple-bound="row.manageBy==='temple'" @updated="loadData"/></template></el-table-column>
+        <el-table-column :label='$t("地区标签")' min-width="165"><template #default="{row}"><span>{{$t((row.regionName || $t('未设置')))}}</span><ProviderRegionSelect v-if="isSuper" kind="master" :id="row.id" :name="row.dharmaName" :code="row.regionCode" :inherited="row.regionInherited" :temple-bound="row.manageBy==='temple'" @updated="loadData"/></template></el-table-column>
         <el-table-column :label='$t("操作")' width="280" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="router.push(`/master/detail/${row.id}`)">{{ $t("详情/编辑") }}</el-button>
-            <el-button v-if="useAuthStore().roles.includes('platform_super') || useAuthStore().access?.permissions.includes('platform.masters.write')" link type="primary" @click="openConsult(row)">{{ $t("咨询配置") }}</el-button>
-            <el-dropdown v-if="useAuthStore().roles.includes('platform_super') || useAuthStore().access?.permissions.includes('platform.masters.write')" @command="(cmd: string) => onStatus(row, cmd)">
+            <el-button v-if="canEdit" link type="primary" @click="openConsult(row)">{{ $t("咨询配置") }}</el-button>
+            <el-dropdown v-if="canEdit" @command="(cmd: string) => onStatus(row, cmd)">
               <el-button link type="warning">{{ $t("状态") }}<el-icon><ArrowDown /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
@@ -97,6 +97,38 @@
           </template>
         </el-table-column>
       </DataTable>
+      <MobileTaskList v-model:page="query.page" :items="list" :loading="loading" :total="total" :size="query.size" @change="loadData">
+        <template #item="{ item: row }">
+          <article class="mobile-task-card">
+            <div class="mobile-task-card__head">
+              <strong>{{ $t(row.dharmaName || row.layName || row.id) }}</strong>
+              <StatusTag :status="row.authStatus" />
+            </div>
+            <div class="mobile-task-card__meta">{{ [row.id, row.templeName || $t('独立执业'), row.position].filter(Boolean).join(' · ') }}</div>
+            <div class="aui-actions">
+              <StatusTag v-if="row.shelfStatus" :status="row.shelfStatus" />
+              <StatusTag v-if="row.platformStatus" :status="row.platformStatus" />
+              <ProviderRegionSelect v-if="isSuper" kind="master" :id="row.id" :name="row.dharmaName" :code="row.regionCode"
+                :inherited="row.regionInherited" :temple-bound="row.manageBy === 'temple'" @updated="loadData" />
+            </div>
+            <div class="mobile-task-card__foot">
+              <div class="aui-actions">
+                <el-button type="primary" plain @click="router.push(`/master/detail/${row.id}`)">{{ $t('详情/编辑') }}</el-button>
+                <el-button v-if="canEdit" @click="openConsult(row)">{{ $t('咨询配置') }}</el-button>
+                <el-dropdown v-if="canEdit" trigger="click" @command="(cmd: string) => onStatus(row, cmd)">
+                  <el-button>{{ $t('状态') }}<el-icon aria-hidden="true"><ArrowDown /></el-icon></el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="normal">{{ $t('设为正常') }}</el-dropdown-item>
+                      <el-dropdown-item command="banned">{{ $t('封禁法师') }}</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
+            </div>
+          </article>
+        </template>
+      </MobileTaskList>
     </div>
 
     <el-dialog v-model="consultVisible" :title='$t("即时咨询配置")' width="460px" append-to-body>
@@ -129,6 +161,7 @@ import ProviderRegionSelect from '@/components/ProviderRegionSelect.vue'
 import {getRegions,getPublicRegions,type RegionTag} from '@/api/regions'
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
+import MobileTaskList from '@/components/MobileTaskList.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { getMasterList, updateMasterStatus, updateMasterConsultation, getServiceTypes } from '@/api/master'
 import { beliefOptions as standardBeliefs, normalizeBelief } from '../../../../../packages/admin-ui/affiliation'
@@ -141,10 +174,13 @@ const directoryLoading=ref(false),directoryError=ref('')
 async function loadDirectory(){directoryLoading.value=true;directoryError.value='';try{directoryTags.value=(await getPublicDirectoryTags()).list||[]}catch(error){directoryError.value='标准宗派目录加载失败，请重试'}finally{directoryLoading.value=false}}
 const serviceNameMap = ref<Record<string, string>>({})
 const loading = ref(false)
+const auth = useAuthStore()
+const isSuper = computed(() => auth.roles.includes('platform_super'))
+const canEdit = computed(() => isSuper.value || auth.access?.permissions.includes('platform.masters.write'))
 const list = ref<Master[]>([])
 const total = ref(0)
 const regions=ref<RegionTag[]>([])
-onMounted(async()=>{regions.value=(await (useAuthStore().roles.includes('platform_super')?getRegions():getPublicRegions())).list||[]})
+onMounted(async()=>{regions.value=(await (isSuper.value?getRegions():getPublicRegions())).list||[]})
 const query = reactive({ regionCode:'', beliefCode: '', traditionCode: '', templeId: '', sect: '', type: '', page: 1, size: 20 })
 const consultVisible = ref(false)
 const consultSaving = ref(false)

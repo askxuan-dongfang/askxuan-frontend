@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { seedPlatformAdmin, fulfillPlatformAdminAccess } from '../fixtures/platform-admin-access'
 
 for (const width of [390, 1440]) {
  test(`temple administrator uses one workspace without staff management at ${width}px`, async ({page}) => {
@@ -108,8 +109,70 @@ for (const width of [390, 1440]) {
    })
    expect(Math.abs(geometry.left-(width<768?12:24)),path).toBeLessThan(1)
    expect(geometry.overflow,path).toBeLessThanOrEqual(1)
-   for (const height of geometry.controls) expect(Math.abs(height-(width<768?40:36)),path).toBeLessThan(1)
+   const controlHeight = width < 768 ? (path.startsWith('/admin/') ? 44 : 40) : 36
+   for (const height of geometry.controls) expect(Math.abs(height-controlHeight),path).toBeLessThan(1)
    if (width<768) for (const position of geometry.fixedCells) expect(position,path).toBe('static')
   }
  })
 }
+
+test('phone navigation keeps appearance and language inside the drawer and returns focus on close', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const identity = await seedPlatformAdmin(page)
+  await page.route('**/api/v1/**', async route => {
+    if (!await fulfillPlatformAdminAccess(route, identity)) await route.fulfill({ json: { code: 0, data: { list: [], total: 0 } } })
+  })
+  await page.goto('http://127.0.0.1:5388/admin/dashboard')
+  await expect(page.getByRole('heading', { name: '平台总览' })).toBeVisible()
+  const toggle = page.getByRole('button', { name: '打开主导航' })
+  const header = page.locator('.ax-admin-header')
+  expect((await header.boundingBox())!.height).toBeLessThanOrEqual(60)
+  await expect(header.getByRole('combobox')).toHaveCount(0)
+  await toggle.click()
+  const navigation = page.getByRole('dialog', { name: '平台管理台主导航' })
+  await expect(navigation.getByRole('combobox', { name: '外观' })).toBeVisible()
+  await navigation.getByRole('combobox', { name: '语言' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(navigation.getByRole('button', { name: '关闭主导航' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(toggle).toBeFocused()
+  await toggle.click()
+  await navigation.getByRole('menuitem', { name: '平台总览', exact: true }).click()
+  await expect(navigation).toBeHidden()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('phone directory search and paging retain the record action without a wide table', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  const identity = await seedPlatformAdmin(page)
+  await page.route('**/api/v1/**', async route => {
+    if (await fulfillPlatformAdminAccess(route, identity)) return
+    const url = new URL(route.request().url())
+    const secondPage = url.searchParams.get('page') === '2'
+    const queried = url.searchParams.get('region') === '杭州'
+    const data = url.pathname.endsWith('/admin/platform/temples') ? {
+      list: [{
+        id: secondPage ? 'T9002' : 'T9001', name: secondPage ? '明心院' : '青云寺', region: '杭州',
+        type: '寺院', authStatus: 'certified', shelfStatus: 'on_shelf', platformStatus: 'normal',
+        stateVersion: 1, serviceCount: 2,
+      }], total: queried ? 1 : 21,
+    } : { list: [], total: 0 }
+    await route.fulfill({ json: { code: 0, data } })
+  })
+  await page.goto('http://127.0.0.1:5388/admin/temple/list')
+  const cards = page.locator('.mobile-task-list')
+  await expect(cards.getByText('青云寺', { exact: true })).toBeVisible()
+  await expect(page.locator('.desktop-table')).toBeHidden()
+  await expect(cards.getByRole('button', { name: '详情', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await cards.getByRole('button', { name: '下一页' }).click()
+  await expect(cards.getByText('明心院', { exact: true })).toBeVisible()
+  const region = page.getByPlaceholder('城市或省份', { exact: true })
+  await region.fill('杭州')
+  await region.press('Enter')
+  await expect(cards.getByText('青云寺', { exact: true })).toBeVisible()
+  await expect(cards.getByRole('button', { name: '下一页' })).toHaveCount(0)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.locator('.desktop-table')).toBeVisible()
+  await expect(cards).toBeHidden()
+})
