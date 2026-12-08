@@ -377,7 +377,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 </script>
 
 <template>
-  <div class="dfx-page agent-ops" v-loading="loading">
+  <div class="dfx-page agent-ops" :class="{ 'is-config': tab === 'config' }" v-loading="loading">
     <header class="ops-page-head">
       <h1>{{ $t(String(route.meta.title)) }}</h1>
       <section v-if="workspace && form" class="ops-context" :aria-label='$t("智能体状态")'>
@@ -387,7 +387,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
             <dd>{{ $t(workspace.runtimeMode === 'harness' ? 'Eino Harness' : '原问事流程') }}</dd>
           </div>
           <div><dt>{{ $t("草稿") }}</dt><dd :class="{ 'is-dirty': draftNeedsSave }">
-            r{{ workspace.revision }}<span v-if="draftNeedsSave"> · {{ $t("未保存") }}</span>
+            {{ draftNeedsSave && !workspace.revision ? $t("未保存") : `r${workspace.revision}` }}<span v-if="draftNeedsSave && workspace.revision"> · {{ $t("未保存") }}</span>
           </dd></div>
           <div><dt>{{ $t("评测") }}</dt><dd :class="{ ready: workspace.tested && !draftNeedsSave }">
             {{ $t(workspace.tested && !draftNeedsSave ? '已通过' : '待评测') }}
@@ -417,9 +417,6 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
         <div v-if="editing" class="ops-editor">
           <section v-if="tab === 'config'" class="ops-card ops-config">
             <el-form label-position="top" :disabled="busy" @submit.prevent="save">
-              <el-form-item class="ops-prompt" :label='$t("职责与回答要求")'>
-                <el-input v-model="form.instruction" type="textarea" :rows="10" maxlength="2500" show-word-limit :aria-label='$t("职责与回答要求")' />
-              </el-form-item>
               <div class="ops-grid">
                 <el-form-item :label='$t("名称")'>
                   <el-input v-model="form.name" maxlength="40" :aria-label='$t("智能体名称")' />
@@ -437,6 +434,9 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
                   </el-select>
                 </el-form-item>
               </div>
+              <el-form-item class="ops-prompt" :label='$t("职责与回答要求")'>
+                <el-input v-model="form.instruction" type="textarea" :autosize="{ minRows: 3, maxRows: 10 }" maxlength="2500" show-word-limit :aria-label='$t("职责与回答要求")' />
+              </el-form-item>
               <details class="ops-advanced">
                 <summary>{{ $t("生成参数") }}</summary>
                 <el-form-item :label='$t("回答输出上限")'>
@@ -814,10 +814,9 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 }
 .ops-workspace, .ops-editor { min-width: 0 }
 .ops-config .ops-prompt :deep(.el-textarea__inner) {
-  padding: 14px 15px 26px;
+  padding: 10px 12px 26px;
   font: inherit;
-  line-height: 1.85;
-  background: color-mix(in srgb, var(--studio-surface) 78%, var(--el-fill-color-light));
+  line-height: 1.65;
 }
 .ops-config .ops-prompt :deep(.el-form-item__label) {
   color: var(--el-text-color-primary);
@@ -949,6 +948,16 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
   background: var(--el-color-warning-light-9);
   font-size: 13px;
 }
+@container agent-center (max-width: 1030px) {
+  .is-config .ops-page-head h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 @media (max-width: 640px) {
   .ops-context { width: 100%; justify-content: space-between }
   .ops-context dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100% }
@@ -956,5 +965,26 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
   .ops-debug-input .ops-debug-selects { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .ops-context dd { overflow-wrap: anywhere }
   .ops-card :deep(.el-radio-group) { row-gap: 4px }
+  .is-config .ops-page-head {
+    margin-block: 8px 20px;
+    padding-block-end: 10px;
+    border-bottom: 1px solid var(--studio-line);
+  }
+  .is-config .ops-context dl {
+    display: flex;
+    flex: 1 1 135px;
+    width: auto;
+    gap: 4px 10px;
+  }
+  .is-config .ops-heading-actions .el-button { min-height: 44px; }
+  .is-config .ops-heading-actions .el-button.is-text:has(> .el-icon) { min-width: 44px; padding-inline: 0; }
+  .ops-config {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .ops-config :deep(:is(.el-input__inner, .el-select__selected-item, .el-select__input, .el-textarea__inner)) { font-size: 16px; }
+  .ops-model-field :deep(.el-form-item__label) { align-items: center; margin-block: -8px 0; }
+  .ops-model-field .ops-field-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
 </style>

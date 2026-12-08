@@ -7,6 +7,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { Refresh, ChatLineSquare, Search } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
+import MobileTaskList from '@/components/MobileTaskList.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { listReviews, replyReview } from '@/api/review'
 import { useAuthStore } from '@/stores/auth'
@@ -89,19 +90,19 @@ onMounted(load)
     </PageHeader>
 
     <div class="df-card list-card">
-      <div class="filter-bar">
-        <el-select v-model="query.status" :placeholder='$t("状态筛选")' clearable style="width: 140px" @change="onSearch">
+      <div class="filter-bar ax-quick-filter">
+        <el-select v-model="query.status" :placeholder='$t("状态筛选")' :aria-label='$t("状态筛选")' clearable style="width: 140px" @change="onSearch">
           <el-option :label='$t("正常")' value="normal" />
           <el-option :label='$t("已隐藏")' value="hidden" />
         </el-select>
-        <el-select v-model="query.rating" :placeholder='$t("评分筛选")' clearable style="width: 140px" @change="onSearch">
+        <el-select v-model="query.rating" :placeholder='$t("评分筛选")' :aria-label='$t("评分筛选")' clearable style="width: 140px" @change="onSearch">
           <el-option :label="$t('5 星')" :value="5" />
           <el-option :label="$t('4 星')" :value="4" />
           <el-option :label="$t('3 星')" :value="3" />
           <el-option :label="$t('2 星')" :value="2" />
           <el-option :label="$t('1 星')" :value="1" />
         </el-select>
-        <el-button :icon="Search" type="primary" plain @click="onSearch">{{ $t("查询") }}</el-button>
+        <el-button class="ax-desktop-only" :icon="Search" type="primary" plain @click="onSearch">{{ $t("查询") }}</el-button>
       </div>
 
       <div v-if="loadError" class="ax-page-feedback is-error" role="alert">
@@ -109,7 +110,7 @@ onMounted(load)
         <el-button :loading="loading" @click="load">{{ $t("重试") }}</el-button>
       </div>
 
-      <DataTable v-else
+      <DataTable v-else class="desktop-table"
         :data="list"
         :loading="loading"
         :total="total"
@@ -151,6 +152,27 @@ onMounted(load)
           </template>
         </el-table-column>
       </DataTable>
+      <MobileTaskList v-if="!loadError" v-model:page="query.page" :items="list" :loading="loading" :total="total" :size="query.size" @change="load">
+        <template #item="{ item: row }">
+          <article class="mobile-task-card">
+            <div class="mobile-task-card__head">
+              <strong>{{ $t(row.serviceName || '预约服务') }}</strong><StatusTag :status="row.status" kind="review" />
+            </div>
+            <div class="mobile-task-card__meta">{{ row.masterName || $t('全院执行') }} · {{ formatDate(row.createTime) }}</div>
+            <el-rate :model-value="row.rating" disabled size="small" />
+            <p class="review-text">{{ row.content }}</p>
+            <div v-if="parseImages(row.images).length" class="review-imgs">
+              <el-image v-for="(img, index) in parseImages(row.images).slice(0, 4)" :key="index" :src="img" fit="cover" class="mini-img"
+                :preview-src-list="parseImages(row.images)" preview-teleported />
+            </div>
+            <p v-if="row.masterReply" class="mobile-task-card__meta review-text">{{ $t('服务方回复：') }}{{ row.masterReply }}</p>
+            <div class="mobile-task-card__foot">
+              <router-link v-if="auth.can('temple.bookings.read')" class="review-order" :to="'/bookings/' + row.targetId">{{ $t('查看订单与回执') }}</router-link>
+              <el-button v-if="!row.masterReply && auth.can('temple.reviews.write')" type="primary" link @click="openReply(row)">{{ $t('回复') }}</el-button>
+            </div>
+          </article>
+        </template>
+      </MobileTaskList>
     </div>
 
     <el-dialog v-model="replyVisible" :title='$t("回复评价")' width="520px" append-to-body>
@@ -195,6 +217,8 @@ onMounted(load)
   border-radius: 6px;
   border: 0;
 }
+.review-text { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.review-order { display: inline-flex; align-items: center; min-height: 44px; color: var(--admin-primary); }
 .reply-dialog-content {
   background: var(--admin-surface-muted);
   padding: 10px 12px;

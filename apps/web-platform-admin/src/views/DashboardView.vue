@@ -1,12 +1,12 @@
 <template>
-  <div class="dfx-page">
+  <div class="dfx-page dashboard">
     <PageHeader :title='$t("平台总览")'>
-      <template #actions>
+      <template v-if="!compact" #actions>
         <el-button :loading="loading" @click="loadDashboard">{{ $t("刷新数据") }}</el-button>
       </template>
     </PageHeader>
 
-    <div v-if="loadIssueCount" class="ax-page-feedback" :class="{ 'is-error': loadIssueCount === 5 }" role="status">
+    <div v-if="!compact && loadIssueCount" class="ax-page-feedback" :class="{ 'is-error': loadIssueCount === 5 }" role="status">
       <div class="ax-page-feedback__copy">
         <div class="ax-page-feedback__title">{{ $t((loadIssueCount === 5 ? $t('平台数据暂时无法加载') : $t('部分指标加载失败'))) }}</div>
         <div class="ax-page-feedback__description">{{ $t("失败模块：") }}{{ failedModules.map(name => $t(name)).join('、') }}{{ $t("。失败数据不会以 0 冒充真实结果，请稍后重试。") }}</div>
@@ -14,55 +14,49 @@
       <el-button :loading="loading" @click="loadDashboard">{{ $t("重新加载") }}</el-button>
     </div>
 
-    <!-- 先任务、后数据 -->
-    <div v-if="visibleTodos.length" class="dfx-card dashboard__todo">
-      <h2 class="chart-card__title">{{ $t("运营待办") }}</h2>
+    <MobileWorkLinks v-if="compact" title="运营待办" :items="visibleTodos" />
+    <MobileWorkLinks v-if="compact" class="dashboard__shortcuts" title="常用入口" :items="visibleShortcuts" compact />
+
+    <section v-if="!compact && visibleTodos.length" class="dfx-card dashboard__todo" aria-labelledby="dashboard-todo-title">
+      <h2 id="dashboard-todo-title" class="chart-card__title">{{ $t("运营待办") }}</h2>
       <div class="dashboard__todo-grid">
         <router-link v-for="todo in visibleTodos" :key="todo.path" :to="todo.path" class="todo-item">
-          <el-icon :size="22" :color="todo.color"><component :is="todo.icon" /></el-icon>
+          <el-icon :size="22" :color="todo.color" aria-hidden="true"><component :is="todo.icon" /></el-icon>
           <div class="todo-item__info">
             <div class="todo-item__label">{{ $t(todo.label) }}</div>
-            <div class="todo-item__count" :class="{ 'is-link-label': todo.count === '查看' }">{{ $t(todo.count) }}</div>
+            <div class="todo-item__count">{{ $t(todo.count) }}</div>
           </div>
-          <el-icon class="todo-item__chevron" aria-hidden="true"><ArrowRight /></el-icon>
         </router-link>
       </div>
-    </div>
+    </section>
 
-    <!-- 统计卡片 -->
-    <div class="dashboard__cards">
-      <StatCard :label='$t("平台总收入（元）")' :value="stats.totalIncome" icon="Money" icon-color="#C8A96E" prefix="¥" />
-      <StatCard :label='$t("平台抽成（元）")' :value="stats.commissionIncome" icon="Coin" icon-color="#D4A843" prefix="¥" />
-      <StatCard :label='$t("入驻寺院")' :value="stats.templeCount" icon="OfficeBuilding" icon-color="#C45A3C" :suffix='$t(" 家")' />
-      <StatCard :label='$t("师傅资料")' :value="stats.masterCount" icon="Avatar" icon-color="#B5453A" :suffix='$t(" 位")' />
-      <StatCard :label='$t("注册用户")' :value="stats.userCount" icon="User" icon-color="#5B8C5A" :suffix='$t(" 人")' />
-      <StatCard :label='$t("待审核数")' :value="stats.pendingCount" icon="Bell" icon-color="#D4735A" :suffix='$t(" 项")' />
-    </div>
-
-    <!-- 图表区 -->
-    <div class="dashboard__charts">
-      <div class="dfx-card chart-card">
-        <div class="chart-card__title">{{ $t("收入构成分布") }}</div>
-        <div v-if="overview" ref="pieRef" class="chart-card__body"></div>
-        <div v-else class="chart-card__state">{{ $t("收入数据未加载") }}</div>
-        <div v-if="overview" class="chart-card__mobile-summary">
-          <router-link to="/finance/overview">{{ $t("查看完整财务报表") }}</router-link>
+    <template v-if="!compact">
+      <div class="dashboard__cards">
+        <StatCard :label='$t("平台总收入（元）")' :value="stats.totalIncome" icon="Money" icon-color="#C8A96E" prefix="¥" />
+        <StatCard :label='`${$t("结算单")} · ${$t("平台抽成（元）")}`' :value="stats.commissionIncome" icon="Coin" icon-color="#D4A843" prefix="¥" />
+        <StatCard :label='$t("寺院资料")' :value="stats.templeCount" icon="OfficeBuilding" icon-color="#C45A3C" :suffix='$t(" 家")' />
+        <StatCard :label='$t("法师资料")' :value="stats.masterCount" icon="Avatar" icon-color="#B5453A" :suffix='$t(" 位")' />
+        <StatCard :label='$t("注册用户")' :value="stats.userCount" icon="User" icon-color="#5B8C5A" :suffix='$t(" 人")' />
+        <StatCard :label='$t("待审核数")' :value="stats.pendingCount" icon="Bell" icon-color="#D4735A" :suffix='$t(" 项")' />
+      </div>
+      <div class="dashboard__charts">
+        <div class="dfx-card chart-card">
+          <div class="chart-card__title">{{ $t("结算明细") }}</div>
+          <div v-if="overview" ref="pieRef" class="chart-card__body"></div>
+          <div v-else class="chart-card__state">{{ $t("收入数据未加载") }}</div>
+        </div>
+        <div class="dfx-card chart-card">
+          <div class="chart-card__title">{{ $t("审核队列状态") }}</div>
+          <div v-if="audit" ref="barRef" class="chart-card__body"></div>
+          <div v-else class="chart-card__state">{{ $t("审核数据未加载") }}</div>
         </div>
       </div>
-      <div class="dfx-card chart-card">
-        <div class="chart-card__title">{{ $t("审核队列状态") }}</div>
-        <div v-if="audit" ref="barRef" class="chart-card__body"></div>
-        <div v-else class="chart-card__state">{{ $t("审核数据未加载") }}</div>
-        <div v-if="audit && canAccessRoute(router.resolve('/audit/comment'),auth.roles,auth.access)" class="chart-card__mobile-summary">
-          <router-link to="/audit/comment">{{ $t("进入审核中心") }}</router-link>
-        </div>
-      </div>
-    </div>
-
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import MobileWorkLinks from '../../../../packages/admin-ui/components/MobileWorkLinks.vue'
 import { withAdminChartTheme, watchAdminCharts } from "../../../../packages/admin-ui/chart-theme"
 
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
@@ -79,8 +73,9 @@ import { getMasterList } from '@/api/master'
 import { getUserList } from '@/api/user'
 import type { FinanceOverview, AuditStatistics } from '@/types'
 
-const router=useRouter(),auth=useAuthStore()
-const visibleTodos=computed(()=>todos.value.filter(todo=>canAccessRoute(router.resolve(todo.path),auth.roles,auth.access)))
+const router = useRouter(), auth = useAuthStore()
+const compactQuery = window.matchMedia('(max-width: 767px)')
+const compact = ref(compactQuery.matches)
 
 const pieRef = ref<HTMLElement>()
 const barRef = ref<HTMLElement>()
@@ -105,10 +100,18 @@ const audit = ref<AuditStatistics | null>(null)
 const todos = ref<Array<{ path: string; label: string; count: number | string; icon: string; color: string }>>([
   { path: '/temple/review', label: '寺院入驻审核', count: '查看', icon: 'OfficeBuilding', color: '#C45A3C' },
   { path: '/master/review', label: '法师资质审核', count: '查看', icon: 'Avatar', color: '#B5453A' },
-  { path: '/audit/comment', label: '广场评论审核', count: '—', icon: 'ChatDotRound', color: '#D4A843' },
+  { path: '/audit/comment', label: '广场评论审核', count: '查看', icon: 'ChatDotRound', color: '#D4A843' },
   { path: '/audit/report', label: '举报待处理', count: '查看', icon: 'Warning', color: '#C45A3C' },
   { path: '/finance/reconcile', label: '提现待审核', count: '—', icon: 'Wallet', color: '#C8A96E' }
 ])
+const shortcuts = [
+  { path: '/ai', label: 'AI 开发中心', icon: 'Connection' },
+  { path: '/temple/list', label: '寺院管理', icon: 'OfficeBuilding' },
+  { path: '/master/list', label: '法师管理', icon: 'Avatar' },
+  { path: '/user/list', label: '用户管理', icon: 'User' }
+]
+const visibleTodos = computed(() => todos.value.filter(({ path }) => canAccessRoute(router.resolve(path), auth.roles, auth.access)))
+const visibleShortcuts = computed(() => shortcuts.filter(({ path }) => canAccessRoute(router.resolve(path), auth.roles, auth.access)))
 
 function renderPie() {
   if (!pieRef.value) return
@@ -173,7 +176,6 @@ async function loadDashboard() {
   overview.value = null
   audit.value = null
   Object.keys(stats).forEach((key) => { stats[key] = '—' })
-  todos.value[2].count = '—'
   todos.value[4].count = '—'
   const [finRes, auditRes, templeRes, masterRes, userRes] = await Promise.allSettled([
     getFinanceOverview(),
@@ -192,7 +194,6 @@ async function loadDashboard() {
   if (auditRes.status === 'fulfilled') {
     audit.value = auditRes.value
     stats.pendingCount = auditRes.value.pendingCount
-    todos.value[2].count = auditRes.value.pendingCount
   }
   if (templeRes.status === 'fulfilled') stats.templeCount = templeRes.value.total
   if (masterRes.status === 'fulfilled') stats.masterCount = masterRes.value.total
@@ -214,12 +215,25 @@ async function loadDashboard() {
   loading.value = false
 }
 
-onMounted(async () => {
+function updateLayout() {
+  compact.value = compactQuery.matches
+  if (compact.value) {
+    pieChart?.dispose()
+    barChart?.dispose()
+    pieChart = barChart = null
+  } else if (!loading.value) {
+    void loadDashboard()
+  }
+}
+
+onMounted(() => {
   stopChartWatch = watchAdminCharts(refreshChartAppearance, onResize)
-  await loadDashboard()
+  compactQuery.addEventListener('change', updateLayout)
+  updateLayout()
 })
 
 onBeforeUnmount(() => {
+  compactQuery.removeEventListener('change', updateLayout)
   stopChartWatch?.()
   pieChart?.dispose()
   barChart?.dispose()
@@ -274,9 +288,6 @@ function refreshChartAppearance() {
   background: var(--admin-surface-muted);
   border-radius: 8px;
 }
-.chart-card__mobile-summary {
-  display: none;
-}
 .dashboard__todo-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -310,7 +321,6 @@ function refreshChartAppearance() {
   color: var(--color-text-primary);
   margin-top: 4px;
 }
-.todo-item__chevron { display: none; }
 
 @media (max-width: 1199px) {
   .dashboard__cards {
@@ -318,57 +328,6 @@ function refreshChartAppearance() {
   }
   .dashboard__todo-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 767px) {
-  .dashboard__cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .dfx-page .dashboard__charts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .dashboard__todo-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-  .dashboard__todo .chart-card__title { margin-bottom: 4px; }
-  .todo-item {
-    min-height: 48px;
-    padding: 8px 2px;
-    gap: 10px;
-    background: transparent;
-    border-radius: 0;
-  }
-  .todo-item + .todo-item { border-top: 1px solid var(--admin-border); }
-  .todo-item:hover { transform: none; border-color: var(--admin-border); }
-  .todo-item__info { display: flex; align-items: center; flex: 1; justify-content: space-between; min-width: 0; gap: 8px; }
-  .todo-item__label { color: var(--admin-text); font-size: var(--type-size-body); }
-  .todo-item__count { margin: 0; font-size: var(--type-size-body); }
-  .todo-item__count.is-link-label { display: none; }
-  .todo-item__chevron { display: inline-flex; color: var(--admin-text-secondary); flex: none; }
-  .chart-card__body {
-    display: none;
-  }
-  .chart-card__state {
-    min-height: 44px;
-    height: auto;
-    text-align: center;
-    padding: 4px;
-  }
-  .chart-card:has(.chart-card__mobile-summary) .chart-card__title { display: none; }
-  .chart-card__mobile-summary {
-    display: block;
-  }
-  .chart-card__mobile-summary a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--admin-text);
-    font-size: var(--type-size-label);
-    font-weight: var(--type-weight-semibold);
   }
 }
 </style>

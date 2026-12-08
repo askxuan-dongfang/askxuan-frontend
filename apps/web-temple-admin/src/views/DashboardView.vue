@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Calendar, Bell, Wallet, UserFilled, Loading, ArrowRight } from '@element-plus/icons-vue'
+import { Calendar, Bell, Wallet, UserFilled, Refresh, ArrowRight, ChatDotRound, List, OfficeBuilding, Warning } from '@element-plus/icons-vue'
+import MobileWorkLinks from '../../../../packages/admin-ui/components/MobileWorkLinks.vue'
+import { usePhoneViewport } from '../../../../packages/admin-ui/phone-viewport'
 import JourneySummary from '@/components/JourneySummary.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatCard from '@/components/StatCard.vue'
@@ -16,6 +18,7 @@ import type { Booking, BlessingTask, TempleReportResp } from '@/types'
 
 const router = useRouter()
 const auth = useAuthStore()
+const phone = usePhoneViewport()
 
 const loading = ref(false)
 const loadIssueCount = ref(0)
@@ -27,6 +30,20 @@ const report = ref<TempleReportResp | null>(null)
 const pendingCount = ref<number | string>('—')
 const pendingBlessingCount = ref<number | string>('—')
 const masterCount = ref<number | string>('—')
+const dayTasks = computed(() => [
+  { path: '/bookings?status=pending', label: '待确认预约', icon: Bell, value: pendingCount.value, permission: 'temple.bookings.read' },
+  { path: '/fulfillment', label: '履约工作台', icon: List, permission: 'temple.bookings.read' },
+  { path: '/blessing-tasks?status=dispatched', label: '待分配加持', icon: Calendar, value: pendingBlessingCount.value, permission: 'temple.blessings.read' },
+  { path: '/exceptions', label: '异常跟进', icon: Warning, permission: 'temple.exceptions.read' },
+  { path: '/reviews', label: '评价回复', icon: ChatDotRound, permission: 'temple.reviews.read' }
+].filter(item => auth.can(item.permission)))
+const shortcuts = computed(() => [
+  { path: '/bookings', label: '预约管理', icon: Calendar, permission: 'temple.bookings.read' },
+  { path: '/services', label: '服务管理', icon: OfficeBuilding, permission: 'temple.services.read' },
+  { path: '/masters', label: '法师管理', icon: UserFilled, permission: 'temple.people.read' },
+  { path: '/schedules', label: '排班日历', icon: Calendar, permission: 'temple.schedules.read' },
+  { path: '/report', label: '经营统计', icon: Wallet, permission: 'temple.finance.read' }
+].filter(item => auth.can(item.permission)))
 
 async function loadAll() {
   loading.value = true
@@ -40,23 +57,24 @@ async function loadAll() {
   pendingBlessingCount.value = '—'
   masterCount.value = '—'
   const templeId = auth.templeId
+  const compact = phone.value
   const permitted = (permission: string, action: () => Promise<unknown>) => auth.can(permission) ? action() : Promise.resolve()
   const results = await Promise.allSettled([
-    permitted('temple.bookings.read', () => listBookings({ templeId, page: 1, size: 6 }).then((r) => (recentBookings.value = r.list || []))),
-    permitted('temple.bookings.read', () => listBookings({ templeId, status: 'pending', page: 1, size: 6 }).then(
+    compact ? undefined : permitted('temple.bookings.read', () => listBookings({ templeId, page: 1, size: 6 }).then((r) => (recentBookings.value = r.list || []))),
+    permitted('temple.bookings.read', () => listBookings({ templeId, status: 'pending', page: 1, size: compact ? 1 : 6 }).then(
       (r) => {
         pendingBookings.value = r.list || []
-        pendingCount.value = r.total || 0
+        pendingCount.value = r.total ?? '—'
       }
     )),
-    permitted('temple.people.read', () => listMasters({ templeId, page: 1, size: 1 }).then((r) => (masterCount.value = r.total || 0))),
-    permitted('temple.blessings.read', () => listBlessingTasks({ status: 'dispatched', page: 1, size: 5 }).then(
+    compact ? undefined : permitted('temple.people.read', () => listMasters({ templeId, page: 1, size: 1 }).then((r) => (masterCount.value = r.total || 0))),
+    permitted('temple.blessings.read', () => listBlessingTasks({ status: 'dispatched', page: 1, size: compact ? 1 : 5 }).then(
       (r) => {
         pendingBlessings.value = r.list || []
-        pendingBlessingCount.value = r.total || 0
+        pendingBlessingCount.value = r.total ?? '—'
       }
     )),
-    permitted('temple.finance.read', () => getTempleReport({ templeId }).then((r) => {
+    compact ? undefined : permitted('temple.finance.read', () => getTempleReport({ templeId }).then((r) => {
       if (
         !r?.revenueStats ||
         !Number.isFinite(r.revenueStats.bookingCount) ||
@@ -77,6 +95,7 @@ async function loadAll() {
 }
 
 onMounted(loadAll)
+watch(phone, loadAll)
 
 function goBooking(id: string) {
   router.push(`/bookings/${id}`)
@@ -85,10 +104,10 @@ function goBooking(id: string) {
 
 <template>
   <div class="df-page">
-    <PageHeader :title='$t("工作台")' :subtitle='$t("欢迎回来，愿法务兴隆、寺运昌隆")'>
-      <el-button :icon="Loading" :loading="loading" @click="loadAll">{{ $t("刷新") }}</el-button>
+    <PageHeader :title='$t("工作台")'>
+      <el-button :icon="Refresh" :loading="loading" @click="loadAll">{{ $t("刷新") }}</el-button>
     </PageHeader>
-    <JourneySummary v-if="auth.can('temple.bookings.read')"/>
+    <JourneySummary v-if="!phone && auth.can('temple.bookings.read')"/>
 
     <div v-if="loadIssueCount" class="ax-page-feedback" :class="{ 'is-error': loadIssueCount === 5 }" role="status">
       <div class="ax-page-feedback__copy">
@@ -98,7 +117,10 @@ function goBooking(id: string) {
       <el-button :loading="loading" @click="loadAll">{{ $t("重新加载") }}</el-button>
     </div>
 
-    <div class="ax-task-grid">
+    <MobileWorkLinks v-if="phone" title="待办事项" :items="dayTasks" />
+    <MobileWorkLinks v-if="phone" title="常用入口" :items="shortcuts" compact />
+
+    <div v-if="!phone" class="ax-task-grid">
       <router-link class="ax-task-card" v-if="auth.can('temple.bookings.read')" to="/bookings?status=pending">
         <span class="ax-task-card__icon"><el-icon><Bell /></el-icon></span>
         <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("待确认预约") }}</span><span class="ax-task-card__meta">{{ $t("进入已筛选任务列表") }}</span></span>
@@ -122,7 +144,7 @@ function goBooking(id: string) {
     </div>
 
     <!-- 统计卡片 -->
-    <div class="stat-grid">
+    <div v-if="!phone" class="stat-grid">
       <StatCard v-if="auth.can('temple.bookings.read')" :title='$t("待确认预约")' :value="pendingCount" :icon="Bell" tone="warning" :suffix='$t("单")' />
       <StatCard v-if="auth.can('temple.finance.read')"
         :title='$t("累计预约")'
@@ -140,7 +162,7 @@ function goBooking(id: string) {
       <StatCard v-if="auth.can('temple.people.read')" :title='$t("在册法师")' :value="masterCount" :icon="UserFilled" tone="success" :suffix='$t("位")' />
     </div>
 
-    <div class="dash-grid" v-if="auth.can('temple.bookings.read')">
+    <div class="dash-grid" v-if="!phone && auth.can('temple.bookings.read')">
       <!-- 最近预约 -->
       <div class="df-card dash-card">
         <div class="card-head">
@@ -161,16 +183,6 @@ function goBooking(id: string) {
             </template>
           </el-table-column>
         </el-table>
-        <div class="mobile-task-list" :aria-busy="loading">
-          <div v-if="failedModules.includes('最近预约')" class="mobile-task-empty" role="alert">{{ $t("最近预约加载失败，请重新加载") }}</div>
-          <div v-else-if="loading" class="mobile-task-empty" role="status">{{ $t("正在加载最近预约…") }}</div>
-          <article v-for="booking in recentBookings" v-else-if="recentBookings.length" :key="booking.id" class="mobile-task-card" @click="goBooking(booking.id)">
-            <div class="mobile-task-card__head"><strong>{{ $t((booking.serviceName || booking.id)) }}</strong><StatusTag :status="booking.status" kind="booking" /></div>
-            <div class="mobile-task-card__meta">{{ booking.masterName || $t('暂未分配法师') }} · {{ $t(booking.bookingDate) }} {{ $t(booking.timeSlot) }}</div>
-            <div class="mobile-task-card__foot"><span>{{ $t("预约号 ") }}{{ $t(booking.id) }}</span><b>{{ $t("查看详情") }}</b></div>
-          </article>
-          <div v-else class="mobile-task-empty">{{ $t("暂无最近预约") }}</div>
-        </div>
       </div>
 
       <!-- 待办 -->
@@ -281,9 +293,4 @@ function goBooking(id: string) {
   }
 }
 
-@media (max-width: 767px) {
-  .dash-card {
-    padding: 14px;
-  }
-}
 </style>

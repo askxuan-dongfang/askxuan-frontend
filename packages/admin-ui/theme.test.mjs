@@ -10,18 +10,24 @@ function setup({ saved, systemDark = false, unavailable = false } = {}) {
   const windowEvents = new Map()
   const mediaEvents = new Map()
   const media = { matches: systemDark, addEventListener: (name, fn) => mediaEvents.set(name, fn) }
+  let viewportChange, chromeColor = ''
+  const viewport = { addEventListener(_name, fn) { viewportChange = fn } }
   const root = { dataset: {}, style: {}, classList: { toggle(name, enabled) { this[name] = enabled } } }
-  const window = { matchMedia: () => media, addEventListener: (name, fn) => windowEvents.set(name, fn), dispatchEvent() {} }
+  const window = { matchMedia: query => query.includes('prefers-color-scheme') ? media : viewport, addEventListener: (name, fn) => windowEvents.set(name, fn), dispatchEvent() {} }
   const favicon = { href: 'https://example.test/temple/logos/favicon-temple.svg' }
   const meta = { content: '', setAttribute(_key, value) { this.content = value } }
-  const context = vm.createContext({ window, document: { documentElement: root, querySelector(selector) { return selector.includes('link') ? favicon : meta } }, localStorage: {
+  const context = vm.createContext({ window, getComputedStyle: () => ({ getPropertyValue: () => chromeColor }), document: { documentElement: root, querySelector(selector) { return selector.includes('link') ? favicon : meta } }, localStorage: {
     getItem(key) { if (unavailable) throw new Error('Storage blocked'); return values.get(key) ?? null },
     setItem(key, value) { if (unavailable) throw new Error('Storage blocked'); values.set(key, value) }
   }, CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail } } })
   const stripped = stripTypeScriptTypes(source, { mode: 'strip' }).replace(/\bexport /g, '')
   vm.runInContext(stripped + '\nthis.api = { initAdminTheme, getThemePreference, setThemePreference, subscribeThemePreference, resolveTheme, isThemePreference };', context)
   context.api.initAdminTheme()
-  return { api: context.api, root, values, favicon, meta, system(dark) { media.matches = dark; mediaEvents.get('change')?.() }, storage(key, value) { if (value === null) values.delete(key); else values.set(key, value); windowEvents.get('storage')?.({ key }) } }
+  return { api: context.api, root, values, favicon, meta,
+    system(dark) { media.matches = dark; mediaEvents.get('change')?.() },
+    viewport(color) { chromeColor = color; viewportChange?.() },
+    storage(key, value) { if (value === null) values.delete(key); else values.set(key, value); windowEvents.get('storage')?.({ key }) }
+  }
 }
 
 test('default follows system and explicit choices persist without following subsequent OS changes', () => {
@@ -163,4 +169,7 @@ test('browser identity follows selected appearance and keeps its deployment base
   env.api.setThemePreference('light')
   assert.equal(env.favicon.href, 'https://example.test/temple/logos/favicon-temple-light.svg')
   assert.equal(env.meta.content, '#F6F3EC')
+  env.viewport('#f7f8f6')
+  assert.equal(env.meta.content, '#f7f8f6')
+  assert.equal(env.favicon.href, 'https://example.test/temple/logos/favicon-temple-light.svg')
 })

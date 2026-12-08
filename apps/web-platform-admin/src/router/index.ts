@@ -250,7 +250,13 @@ for (const route of routes[1].children || []) {
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior: () => ({ top: 0 })
+  scrollBehavior(to, from, position) {
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      if (position) return position
+      if (to.path === from.path) return false
+    }
+    return { top: 0 }
+  }
 })
 
 // Live bootstrap never trusts locally cached permissions. Backend version checks also protect each API.

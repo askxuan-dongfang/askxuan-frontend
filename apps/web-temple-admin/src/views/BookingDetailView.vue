@@ -124,7 +124,7 @@ onMounted(load)
 <template>
   <div class="df-page" v-loading="loading">
     <PageHeader :title='$t("预约详情")' :subtitle="$t(booking?.id)">
-      <el-button :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
+      <el-button class="ax-desktop-only" :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
       <el-button v-if="!loadError && canConfirm" type="primary" :icon="Check" :loading="acting" @click="doConfirm">{{ $t("确认预约") }}</el-button>
       <el-button v-if="!loadError && booking?.status==='confirmed'" type="primary" :loading="acting" @click="doStart">{{ $t("开始执行") }}</el-button>
       <el-button v-if="!loadError && canCancel" type="danger" plain :icon="Close" :loading="acting" @click="doCancel">{{ $t("取消预约") }}</el-button>

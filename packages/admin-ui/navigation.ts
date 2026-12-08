@@ -14,7 +14,7 @@ export function useAdminNavigation(routePath: () => string) {
 
   function focusableItems() {
     return Array.from(sidebarRef.value?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
     ) || []).filter(item => !item.closest('[inert]') && item.getClientRects().length > 0)
   }
 

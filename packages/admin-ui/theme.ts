@@ -29,7 +29,8 @@ function applyTheme() {
   root.style.colorScheme = theme
   const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
   if (favicon) favicon.href = favicon.href.replace(/favicon-(platform|temple)(?:-light|-dark)?\.svg$/, `favicon-$1-${theme}.svg`)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1C1210' : '#F6F3EC')
+  const chromeColor = getComputedStyle(root).getPropertyValue('--admin-bg').trim()
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', chromeColor || (theme === 'dark' ? '#1C1210' : '#F6F3EC'))
   subscribers.forEach(listener => listener(preference))
   window.dispatchEvent(new CustomEvent(ADMIN_THEME_EVENT, { detail: { preference, theme } }))
 }
@@ -40,6 +41,7 @@ export function initAdminTheme() {
   preference = readThemePreference()
   systemQuery = window.matchMedia('(prefers-color-scheme: dark)')
   systemQuery.addEventListener('change', () => { if (preference === 'system') applyTheme() })
+  window.matchMedia('(max-width: 767px)').addEventListener('change', applyTheme)
   window.addEventListener('storage', event => {
     if (event.key !== THEME_STORAGE_KEY && event.key !== null) return
     preference = readThemePreference()

@@ -1,27 +1,26 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("寺院列表")' :subtitle='$t("全平台寺院信息与状态管理")'>
+    <PageHeader :title='$t("寺院列表")'>
       <template #actions>
         <el-button :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>
       </template>
     </PageHeader>
 
-    <div class="dfx-card filter-bar platform-filter-grid">
+    <ListFilterBar :filtered="!!(query.regionCode || query.beliefCode || query.traditionCode || query.sect)" @search="onSearch" @reset="onReset">
+      <template #search>
+        <el-input v-model="query.region" :placeholder='$t("城市或省份")' :aria-label='$t("城市或省份")' clearable style="width: 160px" />
+      </template>
       <el-select v-model="query.regionCode" :placeholder='$t("地区标签")' clearable style="width:140px"><el-option v-for="r in regions" :key="r.code" :label="$t(r.name)" :value="r.code"/></el-select>
       <el-select v-model="query.beliefCode" :placeholder='$t("主信仰")' clearable style="width: 140px">
         <el-option v-for="item in beliefOptions" :key="item.code" :label="$t(item.name)" :value="item.code" />
       </el-select>
-      <el-input v-model="query.region" :placeholder='$t("城市或省份")' clearable style="width: 140px" @keyup.enter="onSearch" />
       <el-select :disabled="directoryLoading || !!directoryError" v-model="query.traditionCode" :placeholder='$t("标准宗派 / 信俗")' :aria-label='$t("标准宗派 / 信俗")' clearable style="width: 180px">
         <el-option v-for="tag in traditions" :key="tag.code" :label="$t(tag.name)" :value="tag.code" />
         <el-option v-if="query.traditionCode && !traditions.some(tag=>tag.code===query.traditionCode)" :value="query.traditionCode" :label="query.traditionCode" />
       </el-select>
-      <el-input v-model="query.sect" :placeholder='$t("历史宗派文字（可选）")' class="platform-filter-wide" clearable style="width: 180px" @keyup.enter="onSearch" />
-      <el-button type="primary" :icon="Search" @click="onSearch">{{ $t("查询") }}</el-button>
-      <el-button :icon="RefreshLeft" @click="onReset">{{ $t("重置") }}</el-button>
-    </div>
+      <el-input v-model="query.sect" :placeholder='$t("历史宗派文字（可选）")' class="platform-filter-wide" clearable style="width: 180px" />
+    </ListFilterBar>
     <p v-if="directoryError" role="alert" class="directory-source-note">{{ $t(directoryError) }} <el-button link @click="loadDirectory">{{ $t('重新加载') }}</el-button></p>
-    <p class="directory-source-note">{{ $t("筛选使用完整标准目录，不随当前分页或搜索结果减少；宗派文字仅作为补充资料。") }}</p>
 
     <div class="dfx-card table-wrap">
       <DataTable class="desktop-table" :data="list" :loading="loading" :total="total" v-model:page="query.page" v-model:size="query.size" @change="loadData">
@@ -83,7 +82,7 @@
                 :inherited="row.regionInherited" :temple-bound="row.manageBy === 'temple'" @updated="loadData" />
               <div class="aui-actions">
                 <el-button v-if="row.status === '待审核' && isSuper" @click="goToReview(row)">{{ $t('去审核') }}</el-button>
-                <el-button type="primary" plain @click="$router.push(`/temple/detail/${row.id}`)">{{ $t('详情') }}</el-button>
+                <el-button type="primary" link @click="$router.push(`/temple/detail/${row.id}`)">{{ $t('详情') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon></el-button>
               </div>
             </div>
           </article>
@@ -100,11 +99,12 @@ import { t as uiText } from '../../../../../packages/localization/language'
 import {useAuthStore} from '@/stores/auth'
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { Search, Refresh, RefreshLeft, ArrowDown } from '@element-plus/icons-vue'
+import { Refresh, ArrowDown } from '@element-plus/icons-vue'
 
 import ProviderRegionSelect from '@/components/ProviderRegionSelect.vue'
 import {getRegions,getPublicRegions,type RegionTag} from '@/api/regions'
 import PageHeader from '@/components/PageHeader.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
 import DataTable from '@/components/DataTable.vue'
 import MobileTaskList from '@/components/MobileTaskList.vue'
 import { getTempleList } from '@/api/temple'

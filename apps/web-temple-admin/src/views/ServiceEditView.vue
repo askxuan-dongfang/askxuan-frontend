@@ -121,13 +121,13 @@ onMounted(async () => {
 <template>
   <div class="df-page" v-loading="loading">
     <PageHeader :title="$t((isEdit ? $t('编辑服务') : $t('新增服务')))">
-      <el-button :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
+      <el-button class="ax-desktop-only" :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
       <CatalogTranslationButton v-if="serviceId && auth.can('temple.services.write') && !loading && !saving" :key="serviceId" :api="catalogTranslations" kind="temple-service" :record-id="serviceId" />
-      <el-button type="primary" :icon="Check" :loading="saving" @click="handleSubmit">{{ $t("保存") }}</el-button>
+      <el-button class="ax-desktop-only" type="primary" :icon="Check" :loading="saving" @click="handleSubmit">{{ $t("保存") }}</el-button>
     </PageHeader>
 
     <div class="df-card edit-card">
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="92px" class="edit-form">
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="92px" class="edit-form" @submit.prevent="handleSubmit">
         <el-form-item :label='$t("服务类型")' prop="serviceCode">
           <div class="service-type-picker">
             <button
@@ -139,6 +139,7 @@ onMounted(async () => {
                 selected: form.serviceCode === item.code,
                 unavailable: !isEdit && enabledServiceCodes.has(item.code)
               }"
+              :aria-pressed="form.serviceCode === item.code"
               :disabled="isEdit || enabledServiceCodes.has(item.code)"
               @click="selectServiceType(item)"
             >
@@ -153,17 +154,29 @@ onMounted(async () => {
         <el-form-item :label='$t("开放时段")'>
 		  <div class="slot-editor">
 			<div v-for="(slot, index) in form.slots" :key="slot.code" class="slot-row">
-			  <el-input v-model="slot.label" :placeholder='$t("名称")' />
-			  <el-time-select v-model="slot.startTime" start="05:00" step="00:30" end="22:00" :placeholder='$t("开始")' />
-			  <el-time-select v-model="slot.endTime" start="05:30" step="00:30" end="23:00" :placeholder='$t("结束")' />
-			  <el-input-number v-model="slot.capacity" :min="1" :max="999" controls-position="right" />
+			  <el-input v-model="slot.label" class="slot-name" :placeholder='$t("时段名称")' :aria-label='$t("时段名称")' />
+			  <div class="slot-field">
+			    <span class="ax-mobile-only">{{ $t("开始") }}</span>
+			    <el-time-select v-model="slot.startTime" start="05:00" step="00:30" end="22:00" :placeholder='$t("开始")' :aria-label='$t("开始")' />
+			  </div>
+			  <div class="slot-field">
+			    <span class="ax-mobile-only">{{ $t("结束") }}</span>
+			    <el-time-select v-model="slot.endTime" start="05:30" step="00:30" end="23:00" :placeholder='$t("结束")' :aria-label='$t("结束")' />
+			  </div>
+			  <div class="slot-field">
+			    <span class="ax-mobile-only">{{ $t("名额") }}</span>
+			    <el-input-number v-model="slot.capacity" :min="1" :max="999" controls-position="right" :aria-label='$t("名额")' />
+			  </div>
 			  <el-select v-model="slot.participationMode" :placeholder='$t("参与方式")' :aria-label='$t("参与方式")'>
 			    <el-option :label='$t("未设置")' value="" />
 			    <el-option :label='$t("到场")' value="onsite" />
 			    <el-option :label='$t("代办")' value="proxy" />
 			  </el-select>
-			  <el-switch v-model="slot.status" active-value="enabled" inactive-value="disabled" />
-			  <el-button :icon="Delete" circle :aria-label='$t("删除时段")' @click="removeSlot(index)" />
+			  <div class="slot-toggle">
+			    <el-switch v-model="slot.status" active-value="enabled" inactive-value="disabled" :aria-label='$t("启用时段")' />
+			    <span class="ax-mobile-only">{{ $t("启用") }}</span>
+			  </div>
+			  <el-button :icon="Delete" circle class="slot-delete" :aria-label='$t("删除时段")' @click="removeSlot(index)" />
 			</div>
 			<el-button :icon="Plus" @click="addSlot">{{ $t("添加时段") }}</el-button>
 		  </div>
@@ -175,6 +188,9 @@ onMounted(async () => {
             <el-option v-for="item in intentOptions" :key="item.code" :label="$t(item.name)" :value="item.code" />
           </el-select>
         </el-form-item>
+        <div class="ax-mobile-only ax-mobile-save">
+          <el-button type="primary" native-type="submit" :loading="saving">{{ $t('保存') }}</el-button>
+        </div>
       </el-form>
     </div>
   </div>
@@ -189,14 +205,22 @@ onMounted(async () => {
 }
 .slot-editor { width: 100%; display: grid; gap: 10px; }
 .slot-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 96px 108px 44px 36px; gap: 8px; align-items: center; }
-.slot-row .el-input-number { width: 100%; }
+.slot-field { min-width: 0; }
+.slot-field :is(.el-select, .el-input-number) { width: 100%; }
 .service-type-picker { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .service-type-tag { min-height: 64px; padding: 10px 12px; border: 0; border-radius: 6px; background: var(--admin-surface-muted); color: var(--el-text-color-primary); text-align: left; cursor: pointer; }
 .service-type-tag span, .service-type-tag small { display: block; }
 .service-type-tag span { font-size: var(--type-size-body); font-weight: var(--type-weight-semibold); }
 .service-type-tag small { margin-top: 4px; color: var(--el-text-color-secondary); }
-.service-type-tag.selected { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
+.service-type-tag.selected { background: var(--el-color-primary-light-9); color: var(--el-color-primary); box-shadow: inset 0 0 0 1px currentColor; }
 .service-type-tag.unavailable { opacity: 0.45; cursor: not-allowed; }
-@media (max-width: 760px) { .slot-row { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 760px) { .service-type-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+  .service-type-picker, .slot-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .slot-row { align-items: end; border-bottom: 1px solid var(--admin-border); padding-bottom: 8px; }
+  .slot-name { grid-column: 1 / -1; }
+  .slot-field > span { color: var(--admin-text-secondary); font-size: var(--type-size-caption); line-height: 1.5; }
+  .slot-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .slot-toggle .el-switch { min-width: 44px; min-height: 44px; }
+  .slot-delete { justify-self: end; min-width: 44px; min-height: 44px; }
+}
 </style>

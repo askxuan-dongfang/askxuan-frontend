@@ -60,7 +60,7 @@ onMounted(load)
 <template>
   <div class="df-page" v-loading="loading">
     <PageHeader :title='$t("加持任务详情")' :subtitle='$t("核对订单来源、执行法师与履约凭证")'>
-      <el-button :icon="ArrowLeft" @click="router.push('/blessing-tasks')">{{ $t("返回列表") }}</el-button>
+      <el-button class="ax-desktop-only" :icon="ArrowLeft" @click="router.push('/blessing-tasks')">{{ $t("返回列表") }}</el-button>
     </PageHeader>
 
     <template v-if="task">

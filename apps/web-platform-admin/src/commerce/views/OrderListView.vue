@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 商城订单列表
-import { ref, reactive, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { ref, reactive, onMounted, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { usePhoneViewport } from '../../../../../packages/admin-ui/phone-viewport'
 import PageHeader from "@/components/PageHeader.vue";
 import { orderApi, type OrderListParams } from "@/commerce/api/order";
 import {
@@ -11,17 +12,13 @@ import {
 } from "@/commerce/utils/format";
 import type { ShopOrder } from "@/commerce/types";
 
+const phone = usePhoneViewport()
 const router = useRouter();
+const route = useRoute();
 const loading = ref(false);
 const loadError = ref("");
 const list = ref<ShopOrder[]>([]);
 const total = ref(0);
-
-const query = reactive<OrderListParams>({
-  status: "",
-  page: 1,
-  size: 20,
-});
 
 const statusOptions = [
   { value: "pending_payment", label: "待付款" },
@@ -31,6 +28,30 @@ const statusOptions = [
   { value: "cancelled", label: "已取消" },
   { value: "in_return", label: "退货中" },
 ];
+
+function readFilters() {
+  const status = statusOptions.find(option => option.value === route.query.status)?.value || "";
+  const page = typeof route.query.page === "string" ? Number(route.query.page) : 1;
+  const size = typeof route.query.size === "string" ? Number(route.query.size) : 20;
+  return { status, page: Number.isSafeInteger(page) && page > 0 ? page : 1, size: [10, 20, 50, 100].includes(size) ? size : 20 };
+}
+const query = reactive<OrderListParams>(readFilters());
+watch(() => route.query, () => {
+  const next = readFilters();
+  if (next.status === query.status && next.page === query.page && next.size === query.size) return;
+  Object.assign(query, next);
+  void loadList();
+});
+
+function applyFilters() {
+  void router.replace({ query: {
+    ...route.query,
+    status: query.status || undefined,
+    page: query.page && query.page > 1 ? String(query.page) : undefined,
+    size: query.size !== 20 ? String(query.size) : undefined,
+  } });
+  void loadList();
+}
 
 async function loadList() {
   loading.value = true;
@@ -49,24 +70,22 @@ async function loadList() {
 
 function handleSearch() {
   query.page = 1;
-  loadList();
+  applyFilters();
 }
 
 function handleReset() {
   query.status = "";
-  query.page = 1;
-  loadList();
+  handleSearch();
 }
 
 function handlePageChange(p: number) {
   query.page = p;
-  loadList();
+  applyFilters();
 }
 
 function handleSizeChange(s: number) {
   query.size = s;
-  query.page = 1;
-  loadList();
+  handleSearch();
 }
 
 onMounted(() => {
@@ -76,13 +95,13 @@ onMounted(() => {
 
 <template>
   <div class="page-wrap">
-    <PageHeader :title='$t("商城订单")' :subtitle='$t("管理商城商品订单，支持发货操作")' />
+    <PageHeader :title='$t("商城订单")' />
 
-    <div class="df-card filter-bar">
+    <div class="df-card filter-bar ax-status-form">
       <el-form inline @submit.prevent="handleSearch">
-        <el-form-item :label='$t("订单状态")'>
+        <el-form-item :label='phone ? undefined : $t("订单状态")'>
           <el-select
-            v-model="query.status"
+            v-model="query.status" :aria-label='$t("订单状态")' @change="phone && handleSearch()"
             :placeholder='$t("全部状态")'
             clearable
             style="width: 160px"
@@ -95,7 +114,7 @@ onMounted(() => {
             />
           </el-select>
         </el-form-item>
-        <el-form-item>
+        <el-form-item class="ax-desktop-only">
           <el-button type="primary" @click="handleSearch">{{ $t("查询") }}</el-button>
           <el-button @click="handleReset">{{ $t("重置") }}</el-button>
         </el-form-item>
@@ -181,7 +200,7 @@ onMounted(() => {
             >{{ $t("用户 ") }}{{ $t(item.userId) }} · {{ $t(item.createTime) }}</span
           >
           <span class="mobile-task-card__foot"
-            ><span>{{ $t((item.note || $t("无备注"))) }}</span
+            ><span>{{ item.note }}</span
             ><b>{{ $t(formatMoney(item.payAmount)) }}</b></span
           >
         </button>

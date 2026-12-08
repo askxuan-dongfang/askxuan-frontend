@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { withAdminChartTheme, watchAdminCharts } from '../../../../../packages/admin-ui/chart-theme'
+import MobileWorkLinks from '../../../../../packages/admin-ui/components/MobileWorkLinks.vue'
+import { usePhoneViewport } from '../../../../../packages/admin-ui/phone-viewport'
 // 商城工作台 - 今日订单 / 销售额 / 待发货 / 商品总数
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
@@ -11,14 +13,30 @@ import type { OrderReport } from '@/commerce/api/order'
 import { productApi } from '@/commerce/api/product'
 import { formatMoney, orderStatusLabel, orderStatusType } from '@/commerce/utils/format'
 import type { ShopOrder } from '@/commerce/types'
+import { useAuthStore } from '@/stores/auth'
+import { canAccessRoute } from '@/router/access'
 
 const router = useRouter()
+const auth = useAuthStore()
+const phone = usePhoneViewport()
 const loading = ref(false)
 const loadIssueCount = ref(0)
 const failedModules = ref<string[]>([])
 const reportLoaded = ref(false)
 const ordersLoaded = ref(false)
 const pendingShip = ref<number | string>('—')
+const visible = ({ path }: { path: string }) => canAccessRoute(router.resolve(path), auth.roles, auth.access)
+const shippingTasks = computed(() => [
+  { path: '/commerce/orders?status=paid', label: '待发货订单', icon: 'Box', value: pendingShip.value },
+  { path: '/commerce/diy-orders', label: 'DIY 审核与制作', icon: 'Brush' },
+  { path: '/commerce/returns', label: '售后处理', icon: 'RefreshLeft' }
+].filter(visible))
+const shortcuts = computed(() => [
+  { path: '/commerce/products', label: '商品管理', icon: 'Goods' },
+  { path: '/commerce/materials', label: '材料库存', icon: 'Box' },
+  { path: '/commerce/points-mall', label: '积分商城', icon: 'Present' },
+  { path: '/commerce/reports', label: '商城经营报表', icon: 'TrendCharts' }
+].filter(visible))
 
 const stats = ref<Array<{
   label: string
@@ -164,19 +182,21 @@ async function loadDashboard() {
     failedModules.value.push('经营报表')
   }
 
-  try {
-    const list = await orderApi.list({ page: 1, size: 5 })
-    recentOrders.value = list.list || []
-    ordersLoaded.value = true
-  } catch {
-    failedModules.value.push('最新订单')
-  }
+  if (!phone.value) {
+    try {
+      const list = await orderApi.list({ page: 1, size: 5 })
+      recentOrders.value = list.list || []
+      ordersLoaded.value = true
+    } catch {
+      failedModules.value.push('最新订单')
+    }
 
-  try {
-    const products = await productApi.list({ page: 1, size: 1 })
-    stats.value[3].value = products.total
-  } catch {
-    failedModules.value.push('商品总数')
+    try {
+      const products = await productApi.list({ page: 1, size: 1 })
+      stats.value[3].value = products.total
+    } catch {
+      failedModules.value.push('商品总数')
+    }
   }
   loadIssueCount.value = failedModules.value.length
   loading.value = false
@@ -185,6 +205,15 @@ async function loadDashboard() {
 onMounted(async () => {
   stopChartWatch = watchAdminCharts(refreshChartAppearance, handleResize)
   await loadDashboard()
+})
+
+watch(phone, compact => {
+  if (compact) {
+    trendChart?.dispose()
+    trendChart = null
+  } else {
+    void loadDashboard()
+  }
 })
 
 onBeforeUnmount(() => {
@@ -203,7 +232,7 @@ function refreshChartAppearance() {
 
 <template>
   <div class="dashboard">
-    <PageHeader :title='$t("今日工作台")' :subtitle='$t("先处理履约、DIY 与售后任务，再查看经营趋势")'>
+    <PageHeader :title="$t(phone ? '商城工作台' : '今日工作台')">
       <template #extra>
         <el-button :loading="loading" @click="loadDashboard">{{ $t("刷新数据") }}</el-button>
       </template>
@@ -217,13 +246,17 @@ function refreshChartAppearance() {
       <el-button :loading="loading" @click="loadDashboard">{{ $t("重新加载") }}</el-button>
     </div>
 
+    <MobileWorkLinks v-if="phone" title="待办事项" :items="shippingTasks" />
+    <MobileWorkLinks v-if="phone" title="常用入口" :items="shortcuts" compact />
+
+    <template v-if="!phone">
     <div class="ax-task-grid"><router-link class="ax-task-card" to="/commerce/points-mall"><span class="ax-task-card__icon"><el-icon><Present /></el-icon></span><span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("积分商城") }}</span><span class="ax-task-card__meta">{{ $t("独立商品、兑换与发货") }}</span></span><strong class="ax-task-card__value">{{ $t("查看") }}</strong></router-link>
       <router-link class="ax-task-card" to="/commerce/diy-orders">
         <span class="ax-task-card__icon"><el-icon><Brush /></el-icon></span>
         <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("DIY 审核与制作") }}</span><span class="ax-task-card__meta">{{ $t("查看当前制作节点") }}</span></span>
         <strong class="ax-task-card__value">{{ $t("查看") }}</strong>
       </router-link>
-      <router-link class="ax-task-card" to="/commerce/orders">
+      <router-link class="ax-task-card" to="/commerce/orders?status=paid">
         <span class="ax-task-card__icon"><el-icon><Box /></el-icon></span>
         <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("待发货订单") }}</span><span class="ax-task-card__meta">{{ $t("进入订单履约列表") }}</span></span>
         <strong class="ax-task-card__value">{{ $t(pendingShip) }}</strong>
@@ -260,13 +293,8 @@ function refreshChartAppearance() {
         <h3>{{ $t("近 7 日销售趋势") }}</h3>
         <el-tag size="small" type="info" effect="plain">{{ $t("本周") }}</el-tag>
       </div>
-      <div v-if="reportLoaded" ref="trendChartRef" class="chart-box desktop-chart"></div>
+      <div v-if="reportLoaded" ref="trendChartRef" class="chart-box"></div>
       <div v-else class="chart-state">{{ $t("趋势数据未加载") }}</div>
-      <div v-if="reportLoaded" class="chart-mobile-summary">
-        <div><span>{{ $t("今日销售额") }}</span><b>{{ $t(stats[1].value) }}</b></div>
-        <div><span>{{ $t("今日订单") }}</span><b>{{ $t(stats[0].value) }}{{ $t(" 单") }}</b></div>
-        <el-button link type="primary" @click="router.push('/commerce/reports')">{{ $t("查看完整经营报表") }}</el-button>
-      </div>
     </div>
 
     <!-- 近期订单 -->
@@ -299,6 +327,7 @@ function refreshChartAppearance() {
         </el-table-column>
       </el-table>
     </div>
+    </template>
   </div>
 </template>
 
@@ -338,9 +367,6 @@ function refreshChartAppearance() {
   color: var(--text-light);
   background: var(--admin-surface-muted);
 }
-.chart-mobile-summary {
-  display: none;
-}
 
 @media (max-width: 1200px) {
   .stat-grid {
@@ -348,19 +374,4 @@ function refreshChartAppearance() {
   }
 }
 
-@media (max-width: 767px) {
-  .chart-header {
-    padding: 14px;
-  }
-  .desktop-chart { display: none; }
-  .chart-mobile-summary {
-    display: grid;
-    gap: 10px;
-    padding: 14px;
-    background: var(--admin-surface-muted);
-  }
-  .chart-mobile-summary div { display: flex; justify-content: space-between; gap: 16px; }
-  .chart-mobile-summary span { color: var(--color-text-secondary); }
-  .chart-mobile-summary b { font-variant-numeric: tabular-nums; }
-}
 </style>

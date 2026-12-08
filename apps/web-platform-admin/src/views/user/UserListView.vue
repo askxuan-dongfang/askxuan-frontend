@@ -1,20 +1,20 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("用户列表")' :subtitle='$t("全平台注册用户管理")'>
+    <PageHeader :title='$t("用户列表")'>
       <template #actions>
         <el-button :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>
       </template>
     </PageHeader>
 
-    <div class="dfx-card filter-bar platform-filter-grid">
-      <el-input v-model="query.keyword" :placeholder='$t("手机号 / 昵称")' clearable style="width: 220px" @keyup.enter="onSearch" />
+    <ListFilterBar :filtered="!!query.status" @search="onSearch" @reset="onReset">
+      <template #search>
+        <el-input v-model="query.keyword" :placeholder='$t("手机号 / 昵称")' :aria-label='$t("手机号 / 昵称")' clearable style="width: 220px" />
+      </template>
       <el-select v-model="query.status" :placeholder='$t("状态")' class="platform-filter-wide" clearable style="width: 140px" @change="onSearch">
         <el-option :label='$t("正常")' value="normal" />
         <el-option :label='$t("封禁")' value="banned" />
       </el-select>
-      <el-button type="primary" :icon="Search" @click="onSearch">{{ $t("查询") }}</el-button>
-      <el-button :icon="RefreshLeft" @click="onReset">{{ $t("重置") }}</el-button>
-    </div>
+    </ListFilterBar>
     <p class="stats-note">{{ $t('订单数为真实渠道已付款订单，消费为实付减成功退款；不含模拟付款、体验订单和测试余额。') }}</p>
     <div v-if="loadError" class="ax-page-feedback is-error" role="alert"><div class="ax-page-feedback__copy"><strong>{{ $t('用户与消费统计加载失败') }}</strong><p>{{ $t('统计不可用时不会显示为零，请重新加载。') }}</p></div><el-button @click="loadData">{{ $t('重新加载') }}</el-button></div>
 
@@ -84,9 +84,10 @@ import { ElMessage, ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../../packages/localization/language'
 
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Search, Refresh, RefreshLeft } from '@element-plus/icons-vue'
+import { Refresh } from '@element-plus/icons-vue'
 
 import PageHeader from '@/components/PageHeader.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
 import DataTable from '@/components/DataTable.vue'
 import MobileTaskList from '@/components/MobileTaskList.vue'
 import StatusTag from '@/components/StatusTag.vue'

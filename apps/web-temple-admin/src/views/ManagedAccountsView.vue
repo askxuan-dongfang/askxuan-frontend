@@ -3,6 +3,7 @@ import { ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../packages/localization/language'
 
 import PageHeader from '@/components/PageHeader.vue'
+import MobileTaskList from '@/components/MobileTaskList.vue'
 import {ref,onMounted} from 'vue'
 
 import client from '@/api/client'
@@ -14,7 +15,25 @@ async function revoke(id:number){try{await ElMessageBox.confirm(uiText('停用�
 async function restore(id:number){try{await ElMessageBox.confirm(uiText('恢复后，已激活账号可重新登录；未激活账号仍须本人验证邮箱并设置密码。'),uiText('恢复账号'));busy.value=true;await client.post('/auth/onboarding/managed/restore',{id});await load()}catch(e){if(e!=='cancel'&&e!=='close')error.value=e instanceof Error?e.message:'操作失败'}finally{busy.value=false}}
 onMounted(load)
 </script>
-<template><div class="df-page"><PageHeader :title='$t("大师账号分配")' :subtitle='$t("为本寺已认证的纳管大师分配账号，由本人在大师端验证邮箱并设置密码。")' /><p v-if="error" role="alert">{{$t(error)}} <el-button link @click="load">{{$t("重新加载")}}</el-button></p><p v-if="notice" role="status">{{$t(notice)}}</p><div class="aui-panel-stack"><div class="df-card"><form class="managed-account-form" @submit.prevent="create"><label>{{ $t("选择本寺大师") }}<el-select v-model="master" :placeholder='$t("选择已完成认证的大师")' filterable><el-option v-for="m in masters" :key="m.code" :value="m.code" :label="$t(m.name)"/></el-select></label><label>{{ $t("本人邮箱") }}<el-input v-model="email" type="email" required maxlength="254"/></label><label>{{ $t("登录用户名") }}<el-input v-model="username" required pattern="[a-z][a-z0-9_]{3,31}" maxlength="32" :placeholder='$t("4–32 位小写字母、数字或下划线")'/></label><el-button native-type="submit" type="primary" :disabled="busy||!master">{{ $t("分配账号") }}</el-button></form></div><div class="df-card"><h2 class="aui-section-title">{{ $t("已分配账号") }}</h2><el-table :data="list"><el-table-column prop="masterCode" :label='$t("大师编号")'/><el-table-column prop="username" :label='$t("用户名")'/><el-table-column prop="email" :label='$t("激活邮箱")'/><el-table-column :label='$t("激活状态")'><template #default="{row}">{{$t((row.status==='pending' ? $t('待本人激活') : (row.status==='activated' ? $t('已激活') : $t('已停用'))))}}</template></el-table-column><el-table-column :label='$t("账号状态")'><template #default="{row}"><span>{{ $t(row.accountStatus==='enabled'?'已启用':'已停用') }}</span><p v-if="row.platformDisabled">{{ $t('平台已停用，请联系平台核对。') }}</p></template></el-table-column><el-table-column :label='$t("操作")'><template #default="{row}"><el-button v-if="row.status==='revoked'" :disabled="busy || row.platformDisabled" @click="restore(row.id)">{{ $t("恢复账号") }}</el-button><el-button v-else :disabled="busy" @click="revoke(row.id)">{{ $t("停用账号") }}</el-button></template></el-table-column></el-table></div></div></div></template>
+<template><div class="df-page"><PageHeader :title='$t("大师账号分配")' :subtitle='$t("为本寺已认证的纳管大师分配账号，由本人在大师端验证邮箱并设置密码。")' /><p v-if="error" role="alert">{{$t(error)}} <el-button link @click="load">{{$t("重新加载")}}</el-button></p><p v-if="notice" role="status">{{$t(notice)}}</p><div class="aui-panel-stack"><div class="df-card"><form class="managed-account-form" @submit.prevent="create"><label>{{ $t("选择本寺大师") }}<el-select v-model="master" :placeholder='$t("选择已完成认证的大师")' filterable><el-option v-for="m in masters" :key="m.code" :value="m.code" :label="$t(m.name)"/></el-select></label><label>{{ $t("本人邮箱") }}<el-input v-model="email" type="email" required maxlength="254"/></label><label>{{ $t("登录用户名") }}<el-input v-model="username" required pattern="[a-z][a-z0-9_]{3,31}" maxlength="32" :placeholder='$t("4–32 位小写字母、数字或下划线")'/></label><el-button native-type="submit" type="primary" :disabled="busy||!master">{{ $t("分配账号") }}</el-button></form></div><div class="df-card"><h2 class="aui-section-title">{{ $t("已分配账号") }}</h2><el-table class="desktop-table" :data="list"><el-table-column prop="masterCode" :label='$t("大师编号")'/><el-table-column prop="username" :label='$t("用户名")'/><el-table-column prop="email" :label='$t("激活邮箱")'/><el-table-column :label='$t("激活状态")'><template #default="{row}">{{$t((row.status==='pending' ? $t('待本人激活') : (row.status==='activated' ? $t('已激活') : $t('已停用'))))}}</template></el-table-column><el-table-column :label='$t("账号状态")'><template #default="{row}"><span>{{ $t(row.accountStatus==='enabled'?'已启用':'已停用') }}</span><p v-if="row.platformDisabled">{{ $t('平台已停用，请联系平台核对。') }}</p></template></el-table-column><el-table-column :label='$t("操作")'><template #default="{row}"><el-button v-if="row.status==='revoked'" :disabled="busy || row.platformDisabled" @click="restore(row.id)">{{ $t("恢复账号") }}</el-button><el-button v-else :disabled="busy" @click="revoke(row.id)">{{ $t("停用账号") }}</el-button></template></el-table-column></el-table>
+      <MobileTaskList :items="list">
+        <template #item="{ item: row }">
+          <article class="mobile-task-card">
+            <div class="mobile-task-card__head">
+              <strong>{{ row.username }}</strong>
+              <span class="mobile-task-card__meta">{{ $t(row.status === 'pending' ? '待本人激活' : row.status === 'activated' ? '已激活' : '已停用') }}</span>
+            </div>
+            <div class="mobile-task-card__meta">{{ row.masterCode }} · {{ row.email }}</div>
+            <div class="mobile-task-card__foot">
+              <span>{{ $t(row.platformDisabled ? '平台已停用，请联系平台核对。' : row.accountStatus === 'enabled' ? '已启用' : '已停用') }}</span>
+              <el-button v-if="row.status === 'revoked'" type="primary" link :disabled="busy || row.platformDisabled" @click="restore(row.id)">{{ $t('恢复账号') }}</el-button>
+              <el-button v-else type="warning" link :disabled="busy" @click="revoke(row.id)">{{ $t('停用账号') }}</el-button>
+            </div>
+          </article>
+        </template>
+      </MobileTaskList>
+      </div></div></div>
+</template>
 <style scoped>
 .managed-account-form { display: grid; gap: 20px; max-width: 640px; }
 .managed-account-form > label { display: grid; gap: 8px; color: var(--admin-text-secondary); font-size: var(--type-size-body); }

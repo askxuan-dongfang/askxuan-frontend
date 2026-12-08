@@ -7,7 +7,8 @@ import { t as uiText } from '../../../../../packages/localization/language'
 // 商品列表
 import { ref, reactive, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
-;
+import ListFilterBar from "@/components/ListFilterBar.vue";
+import MobileTaskList from "@/components/MobileTaskList.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import StatusTag from "@/components/StatusTag.vue";
 import { productApi, type ProductListParams } from "@/commerce/api/product";
@@ -144,7 +145,6 @@ onMounted(() => {
   <div class="page-wrap">
     <PageHeader
       :title='$t("商品列表")'
-      :subtitle='$t("商品内容、陈列预览、上下架与库存，一处管理")'
     >
       <template #extra>
         <el-button
@@ -155,7 +155,7 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <div class="catalog-overview">
+    <div class="catalog-overview ax-desktop-only">
       <div v-for="item in pageStats" :key="item.label">
         <small>{{ $t(item.label) }}</small
         ><strong>{{ $t(item.value) }}</strong>
@@ -168,54 +168,24 @@ onMounted(() => {
       :closable="false"
       show-icon
     />
-    <div class="df-card filter-bar">
-      <el-form inline @submit.prevent="handleSearch">
-        <el-form-item :label='$t("关键词")'>
-          <el-input
-            v-model="query.keyword"
-            :placeholder='$t("商品名称 / 编号")'
-            clearable
-            style="width: 200px"
-            @keyup.enter="handleSearch"
-          />
-        </el-form-item>
-        <el-form-item :label='$t("分类")'>
-          <el-select
-            v-model="query.categoryId"
-            :placeholder='$t("全部分类")'
-            clearable
-            style="width: 180px"
-          >
-            <el-option
-              v-for="c in categories"
-              :key="c.id"
-              :label="$t(c.name)"
-              :value="c.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label='$t("状态")'>
-          <el-select
-            v-model="query.status"
-            :placeholder='$t("全部状态")'
-            clearable
-            style="width: 140px"
-          >
-            <el-option :label='$t("草稿")' value="draft" />
-            <el-option :label='$t("已上架")' value="on_shelf" />
-            <el-option :label='$t("已下架")' value="off_shelf" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">{{ $t("查询") }}</el-button>
-          <el-button @click="handleReset">{{ $t("重置") }}</el-button>
-        </el-form-item>
-      </el-form>
-    </div>
+    <ListFilterBar :filtered="Boolean(query.categoryId || query.status)" @search="handleSearch" @reset="handleReset">
+      <template #search>
+        <el-input v-model="query.keyword" :aria-label='$t("商品名称 / 编号")' :placeholder='$t("商品名称 / 编号")'
+          clearable style="width: 200px" />
+      </template>
+      <el-select v-model="query.categoryId" :aria-label='$t("分类")' :placeholder='$t("全部分类")' clearable style="width: 180px">
+        <el-option v-for="category in categories" :key="category.id" :label="$t(category.name)" :value="category.id" />
+      </el-select>
+      <el-select v-model="query.status" :aria-label='$t("状态")' :placeholder='$t("全部状态")' clearable style="width: 140px">
+        <el-option :label='$t("草稿")' value="draft" />
+        <el-option :label='$t("已上架")' value="on_shelf" />
+        <el-option :label='$t("已下架")' value="off_shelf" />
+      </el-select>
+    </ListFilterBar>
 
     <div class="df-card">
       <div class="catalog-view-switch">
-        <div>
+        <div class="ax-desktop-only">
           <h2>{{ $t("商品陈列") }}</h2>
           <span>{{ $t("共 ") }}{{ $t(total) }}{{ $t(" 件 · 分类与标签同步显示在顾客端") }}</span>
         </div>
@@ -276,6 +246,7 @@ onMounted(() => {
       </div>
       <el-table
         v-else
+        class="desktop-table"
         v-loading="loading"
         :data="list"
         style="width: 100%"
@@ -352,7 +323,37 @@ onMounted(() => {
         </el-table-column>
       </el-table>
 
-      <div class="pager">
+      <MobileTaskList v-if="viewMode === 'table' && !loadError" v-model:page="query.page" :items="list" :loading="loading"
+        :total="total" :size="query.size" :aria-label='$t("商品列表")' empty-text="当前筛选下暂无商品" @change="handlePageChange">
+        <template #item="{ item }">
+          <article class="mobile-task-card">
+            <div class="mobile-task-card__head">
+              <strong>{{ item.name }}</strong>
+              <StatusTag :status="item.status" domain="product" />
+            </div>
+            <div class="mobile-task-card__meta">{{ item.productNo }}<template v-if="item.categoryName"> · {{ item.categoryName }}</template></div>
+            <div class="mobile-task-card__foot">
+              <span>{{ $t("库存") }} {{ item.stock }}</span><b>{{ formatMoney(item.price) }}</b>
+            </div>
+            <div v-if="canWrite" class="aui-actions">
+              <el-button link type="primary" @click="router.push('/commerce/products/edit/' + item.id)">{{ $t("编辑") }}</el-button>
+              <el-dropdown trigger="click">
+                <el-button link :aria-label='$t("更多")'>{{ $t("更多") }}</el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item :disabled="busyIds.includes(item.id)" @click="handleStatusChange(item, item.status === 'on_shelf' ? 'off_shelf' : 'on_shelf')">
+                      {{ $t(item.status === 'on_shelf' ? '下架' : '上架') }}
+                    </el-dropdown-item>
+                    <el-dropdown-item divided @click="handleDelete(item)">{{ $t("删除") }}</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+          </article>
+        </template>
+      </MobileTaskList>
+
+      <div class="pager" :class="{ 'ax-desktop-only': viewMode === 'table' }">
         <el-pagination
           v-model:current-page="query.page"
           v-model:page-size="query.size"
@@ -500,12 +501,9 @@ onMounted(() => {
   }
 }
 
-.filter-bar {
-  padding: 16px 24px;
-  margin-bottom: 16px;
-}
-.filter-bar :deep(.el-form-item) {
-  margin-bottom: 0;
+@media (max-width: 767px) {
+  .catalog-view-switch { padding: 0 0 12px; border: 0; }
+  .catalog-view-switch :deep(.el-radio-button__inner) { min-height: 44px; display: grid; place-items: center; }
 }
 .pager {
   padding: 16px 24px;
