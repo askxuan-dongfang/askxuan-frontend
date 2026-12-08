@@ -1,3 +1,4 @@
+import Security
 import XCTest
 @testable import DongFangApp
 
@@ -66,6 +67,19 @@ final class IMTokenStorageTests: XCTestCase {
         defaults.set("legacy-fixture", forKey: "auth.imToken")
         XCTAssertEqual(storage.restore(for: "7"), "legacy-fixture")
         XCTAssertNil(defaults.object(forKey: "auth.imToken"))
+
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: suite,
+            kSecAttrAccount as String: "openim.7",
+            kSecReturnAttributes as String: true
+        ]
+        var item: CFTypeRef?
+        XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, &item), errSecSuccess)
+        let attributes = try XCTUnwrap(item as? [String: Any])
+        XCTAssertEqual(attributes[kSecAttrAccessible as String] as? String,
+                       kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+
         XCTAssertEqual(KeychainHelper.readString(service: suite, key: "openim.7"), "legacy-fixture")
         storage.replace("refreshed-fixture", for: "7")
         XCTAssertEqual(IMTokenStorage(service: suite, defaults: defaults).restore(for: "7"), "refreshed-fixture")
