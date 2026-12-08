@@ -641,7 +641,7 @@ struct AiDivinationView: View {
             VStack(alignment: .leading, spacing: 8) {
 				if let attachments = message.attachments, !attachments.isEmpty {
 					ForEach(attachments) { attachment in
-						AsyncImage(url: URL(string: attachment.url)) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
+						AsyncImage(url: URL(string: attachment.url, relativeTo: AppConfig.baseURL)?.absoluteURL) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
 							.frame(width: 180, height: 140).clipped().clipShape(RoundedRectangle(cornerRadius: 6))
 					}
 				}

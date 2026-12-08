@@ -618,7 +618,12 @@ struct DiyDirectDragTests {
         DiyDragEnvelope(points: [CGPoint(x: 50, y: 50), CGPoint(x: 250, y: 50), CGPoint(x: 250, y: 250), CGPoint(x: 50, y: 250)])
     }
     @Test func hullIncludesInnerOpeningAndAccessoryExtents() {
-        let loop = (0..<64).map { i in CGPoint(x: 150 + 100*cos(Double(i) * .pi / 32), y: 150 + 60*sin(Double(i) * .pi / 32)) }
+        let loop: [CGPoint] = (0..<64).map { index in
+            let angle = Double(index) * .pi / 32
+            let x = 150 + 100 * cos(angle)
+            let y = 150 + 60 * sin(angle)
+            return CGPoint(x: x, y: y)
+        }
         let actual = DiyDragEnvelope(points: loop + [CGPoint(x: 130,y: 270),CGPoint(x: 170,y: 270)])
         #expect(actual.distance(to: CGPoint(x: 150,y: 150)) == 0)
         #expect(actual.distance(to: CGPoint(x: 150,y: 265)) == 0)

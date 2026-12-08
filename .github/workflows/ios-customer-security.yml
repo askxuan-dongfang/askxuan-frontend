@@ -1,0 +1,41 @@
+name: iOS customer security tests
+
+on:
+  pull_request:
+    branches: [master]
+    paths: ['apps/ios-customer/**', '.github/workflows/ios-customer-security.yml']
+  push:
+    branches: [master]
+    paths: ['apps/ios-customer/**', '.github/workflows/ios-customer-security.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  keychain:
+    name: Build the customer app and test Keychain migration
+    runs-on: macos-26
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/ios-customer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pod install
+      - name: Run the credential storage tests on iOS Simulator
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -er '
+            first(.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-")) |
+              .value[] | select(.isAvailable and (.name | startswith("iPhone"))) | .udid)')
+          xcrun simctl bootstatus "$device" -b
+          result="$RUNNER_TEMP/customer-keychain.xcresult"
+          xcodebuild test -workspace DongFangApp.xcworkspace -scheme DongFangApp \
+            -configuration Debug -destination "platform=iOS Simulator,id=$device" \
+            -parallel-testing-enabled NO -only-testing:DongFangAppTests/IMTokenStorageTests \
+            -resultBundlePath "$result" \
+            ASKXUAN_API_BASE_URL=http://127.0.0.1:9/api/v1 \
+            OPENIM_API_URL=http://127.0.0.1:9 OPENIM_WS_URL=ws://127.0.0.1:9
+          xcrun xcresulttool get test-results summary --path "$result" |
+            jq -e '.passedTests > 0 and .failedTests == 0 and .skippedTests == 0'
