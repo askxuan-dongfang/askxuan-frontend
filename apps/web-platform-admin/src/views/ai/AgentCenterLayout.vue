@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowDown } from '@element-plus/icons-vue'
 import { computed, provide, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from '@/i18n'
@@ -50,12 +51,14 @@ onBeforeRouteLeave(async () => {
           </RouterLink>
         </div>
       </div>
-      <select class="center-picker" :aria-label='$t("AI 开发中心")' :value="activePath"
-        @change="navigateFromPicker">
-        <optgroup v-for="group in navigation" :key="group.title" :label="$t(group.title)">
-          <option v-for="item in group.steps" :key="item.path" :value="item.path">{{ $t(item.title) }}</option>
-        </optgroup>
-      </select>
+      <div class="center-picker-wrap">
+        <select class="center-picker" :aria-label='$t("AI 开发中心")' :value="activePath" @change="navigateFromPicker">
+          <optgroup v-for="group in navigation" :key="group.title" :label="$t(group.title)">
+            <option v-for="item in group.steps" :key="item.path" :value="item.path">{{ $t(item.title) }}</option>
+          </optgroup>
+        </select>
+        <ArrowDown class="center-picker-arrow" aria-hidden="true" />
+      </div>
     </nav>
     <RouterView v-slot="{ Component }">
       <KeepAlive include="AgentOperationsView">
@@ -110,16 +113,30 @@ onBeforeRouteLeave(async () => {
   box-shadow: inset 0 -2px var(--admin-primary);
   font-weight: 650;
 }
-.center-picker {
+.center-picker-wrap {
   display: none;
+  position: relative;
+}
+.center-picker {
+  appearance: none;
   width: 100%;
-  min-height: 44px;
-  padding-inline: 12px;
+  height: 44px;
+  padding-inline: 12px 36px;
   border: 1px solid var(--admin-border);
   border-radius: var(--radius);
   background: var(--admin-surface);
   color: var(--admin-text);
   font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+.center-picker-arrow {
+  position: absolute;
+  inset: 15px 12px auto auto;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  color: var(--admin-text-secondary);
 }
 .center-links a:focus-visible,
 .center-picker:focus-visible {
@@ -128,6 +145,18 @@ onBeforeRouteLeave(async () => {
 }
 @container agent-center (max-width: 1030px) {
   .center-links { display: none }
-  .center-picker { display: block }
+  .center-picker-wrap { display: block }
+}
+@media (max-width: 767px) {
+  .center-navigation { padding-block-start: 12px; }
+  .center-picker-wrap { border-bottom: 1px solid var(--admin-border); }
+  .center-picker {
+    padding-inline-start: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 18px;
+  }
+  .center-picker-arrow { inset-inline-end: 2px; }
 }
 </style>

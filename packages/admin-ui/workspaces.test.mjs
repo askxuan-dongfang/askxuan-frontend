@@ -52,13 +52,13 @@ test('navigation consults unchanged route roles: shop cannot acquire platform, A
 })
 
 test('shell preserves commerce page titles independently of workspace menu labels',()=>{
- const {reactive,computed}=require('vue')
+ const {reactive,computed,ref,watch}=require('vue')
  const routeState=reactive({path:'/dashboard',meta:{title:'平台总览'}})
  const source=read('../../apps/web-platform-admin/src/layouts/DefaultLayout.vue').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
  const shell=compile(source+'\nexport {pageParent};',{
-  vue:{computed},
+  vue:{computed,ref,watch},
   'vue-router':{useRoute:()=>routeState,useRouter:()=>router},
-  '../../../../packages/admin-ui/navigation':{useAdminNavigation:()=>({})},
+  '../../../../packages/admin-ui/navigation':{useAdminNavigation:()=>({mobile:ref(false),drawerOpen:ref(false)})},
   '../../../../packages/admin-ui/workspaces':{adminWorkspaces,activeWorkspacePath,workspaceForPath,workspaceItemForPath},
   '@/router/access':{canAccessRoute,defaultRoute},
   '@/stores/auth':{useAuthStore:()=>({roles:['platform_super'],userInfo:{}})}

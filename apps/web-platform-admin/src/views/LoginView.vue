@@ -116,24 +116,26 @@ function complete(){const next=typeof route.query.redirect==='string'?route.quer
   color: var(--admin-text-secondary);
   letter-spacing: 2px;
 }
-.login__submit {
-  width: 100%;
-  height: 44px;
-  font-size: var(--type-size-reading);
-  letter-spacing: 6px;
-  background: linear-gradient(135deg, var(--color-brand), var(--color-brand-dark));
-  border: none;
-}
-.login__hint {
-  margin: 0;
-  text-align: center;
-  font-size: var(--type-size-caption);
-  color: var(--color-text-tertiary);
-}
 .login__preferences {
   position: relative;
   z-index: 1;
   width: min(400px, 100%);
 }
-@media(max-width:420px){.login__panel{padding:32px 24px 28px}}
+@media (max-width: 767px) {
+  .login { justify-content: center; }
+  .login__bg { display: none; }
+  .login__panel { margin: 0; padding: 0; background: transparent; backdrop-filter: none; box-shadow: none; }
+  .login__brand {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    align-items: center;
+    gap: 2px 12px;
+    margin-bottom: 24px;
+    text-align: start;
+  }
+  .login__seal { grid-row: span 2; width: 40px; height: 40px; margin: 0; }
+  .login__title { font: 650 26px/1.25 var(--font-sans); letter-spacing: 0; }
+  .login__subtitle { margin: 0; letter-spacing: 0; }
+  .login :deep(.identity-primary) { color: var(--color-text-on-brand); }
+}
 </style>

@@ -107,14 +107,26 @@ for (const width of [390, 1440]) {
     const fixedCells=[...document.querySelectorAll('.el-table-fixed-column--left,.el-table-fixed-column--right')].map(e=>getComputedStyle(e).position)
     return {left:heading.left-main.left,controls,fixedCells,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth}
    })
-   expect(Math.abs(geometry.left-(width<768?12:24)),path).toBeLessThan(1)
+   const platform = path.startsWith('/admin/')
+   const pageInset = width < 768 ? (platform ? 16 : 12) : 24
+   expect(Math.abs(geometry.left-pageInset),path).toBeLessThan(1)
    expect(geometry.overflow,path).toBeLessThanOrEqual(1)
-   const controlHeight = width < 768 ? (path.startsWith('/admin/') ? 44 : 40) : 36
+   const controlHeight = width < 768 ? (platform ? 44 : 40) : 36
    for (const height of geometry.controls) expect(Math.abs(height-controlHeight),path).toBeLessThan(1)
    if (width<768) for (const position of geometry.fixedCells) expect(position,path).toBe('static')
   }
  })
 }
+
+test('phone login uses the mobile palette in dark mode', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addInitScript(() => localStorage.setItem('askxuan-theme', 'dark'))
+  await page.goto('http://127.0.0.1:5388/admin/login')
+  await expect(page.locator('.login__bg')).toBeHidden()
+  await expect(page.getByRole('button', { name: '登录', exact: true })).toHaveCSS('color', 'rgb(20, 36, 29)')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#161c19')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
 
 test('phone navigation keeps appearance and language inside the drawer and returns focus on close', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -130,7 +142,10 @@ test('phone navigation keeps appearance and language inside the drawer and retur
   await expect(header.getByRole('combobox')).toHaveCount(0)
   await toggle.click()
   const navigation = page.getByRole('dialog', { name: '平台管理台主导航' })
-  await expect(navigation.getByRole('combobox', { name: '外观' })).toBeVisible()
+  const appearance = navigation.getByRole('combobox', { name: '外观' })
+  await expect(appearance).toBeVisible()
+  await appearance.selectOption('dark')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#161c19')
   await navigation.getByRole('combobox', { name: '语言' }).focus()
   await page.keyboard.press('Tab')
   await expect(navigation.getByRole('button', { name: '关闭主导航' })).toBeFocused()
@@ -140,6 +155,15 @@ test('phone navigation keeps appearance and language inside the drawer and retur
   await navigation.getByRole('menuitem', { name: '平台总览', exact: true }).click()
   await expect(navigation).toBeHidden()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  const search = navigation.getByRole('textbox', { name: '关键词' })
+  await search.fill('法師列表')
+  await expect(navigation.getByRole('menuitem')).toHaveCount(1)
+  await navigation.getByRole('menuitem', { name: '法师列表', exact: true }).click()
+  await expect(page).toHaveURL(/\/master\/list$/)
+  await expect(navigation).toBeHidden()
+  await toggle.click()
+  await expect(search).toHaveValue('')
 })
 
 test('phone directory search and paging retain the record action without a wide table', async ({ page }) => {
@@ -164,6 +188,8 @@ test('phone directory search and paging retain the record action without a wide 
   await expect(cards.getByText('青云寺', { exact: true })).toBeVisible()
   await expect(page.locator('.desktop-table')).toBeHidden()
   await expect(cards.getByRole('button', { name: '详情', exact: true })).toBeVisible()
+  await expect(page.locator('.list-filters__fields')).toBeHidden()
+  await expect(cards.getByText('青云寺', { exact: true })).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   await cards.getByRole('button', { name: '下一页' }).click()
   await expect(cards.getByText('明心院', { exact: true })).toBeVisible()
@@ -172,7 +198,17 @@ test('phone directory search and paging retain the record action without a wide 
   await region.press('Enter')
   await expect(cards.getByText('青云寺', { exact: true })).toBeVisible()
   await expect(cards.getByRole('button', { name: '下一页' })).toHaveCount(0)
+  await page.getByRole('button', { name: '展开筛选' }).click()
+  await page.getByPlaceholder('历史宗派文字（可选）').fill('禅宗')
+  const filtered = page.waitForRequest(request => {
+    const url = new URL(request.url())
+    return url.pathname.endsWith('/admin/platform/temples') && url.searchParams.get('sect') === '禅宗'
+  })
+  await page.getByRole('button', { name: '查询', exact: true }).click()
+  await filtered
+  await expect(page.locator('.list-filters__fields')).toBeHidden()
   await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.getByPlaceholder('历史宗派文字（可选）')).toBeVisible()
   await expect(page.locator('.desktop-table')).toBeVisible()
   await expect(cards).toBeHidden()
 })

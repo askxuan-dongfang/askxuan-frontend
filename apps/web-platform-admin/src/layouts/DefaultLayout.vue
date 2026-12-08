@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ElMessageBox } from '@/i18n'
-import { t as uiText } from '../../../../packages/localization/language'
+import { t as uiText, translate } from '../../../../packages/localization/language'
 
 import { adminWorkspaces, activeWorkspacePath, workspaceForPath, workspaceItemForPath } from '../../../../packages/admin-ui/workspaces'
 import BrandLogo from '../../../../packages/admin-ui/components/BrandLogo.vue'
 import AppearanceSelector from '../../../../packages/admin-ui/components/AppearanceSelector.vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAdminNavigation } from '../../../../packages/admin-ui/navigation'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -18,6 +18,14 @@ const auth = useAuthStore()
 const { collapsed, mobile, drawerOpen, sidebarRef, toggleRef, toggleNavigation, closeNavigation } = useAdminNavigation(() => route.fullPath)
 
 const menuGroups = computed(() => adminWorkspaces.map(group => ({ ...group, children: group.children.filter(item => canAccessRoute(router.resolve(item.path), auth.roles, auth.access)) })).filter(group => group.children.length))
+const menuSearch = ref('')
+const searchTerm = computed(() => mobile.value ? menuSearch.value.trim().toLowerCase() : '')
+const matchingPages = computed(() => menuGroups.value.flatMap(group => group.children.filter(item =>
+  !item.pending && [group.title, item.title].some(title =>
+    title.toLowerCase().includes(searchTerm.value) || translate(title, 'zh-Hant').toLowerCase().includes(searchTerm.value)
+  )
+)))
+watch(drawerOpen, open => { if (!open) menuSearch.value = '' })
 const homePath = computed(() => defaultRoute(auth.roles, auth.access))
 const activeMenu = computed(() => activeWorkspacePath(route.path))
 const pageWorkspace = computed(() => workspaceForPath(route.path))
@@ -65,12 +73,18 @@ async function onCommand(cmd: string) {
       <div class="ax-admin-logo">
         <BrandLogo class="ax-admin-logo__image" identity="platform" :label='$t("问玄东方统一运营管理台")' />
         <div class="ax-admin-logo__copy">
-          <div class="ax-admin-logo__title">{{ $t("问玄东方") }}</div>
-          <div class="ax-admin-logo__subtitle">{{ $t("统一运营管理台") }}</div>
+          <div class="ax-admin-logo__title">{{ $t(mobile ? '平台管理台' : '问玄东方') }}</div>
+          <div v-if="!mobile" class="ax-admin-logo__subtitle">{{ $t("统一运营管理台") }}</div>
         </div>
         <button v-if="mobile" class="ax-admin-sidebar__close" type="button" :aria-label='$t("关闭主导航")' @click="closeNavigation">
           <el-icon :size="20" aria-hidden="true"><Close /></el-icon>
         </button>
+      </div>
+
+      <div v-if="mobile" class="platform-nav-search">
+        <el-input v-model="menuSearch" clearable :placeholder='$t("关键词")' :aria-label='$t("关键词")'>
+          <template #prefix><el-icon aria-hidden="true"><Search /></el-icon></template>
+        </el-input>
       </div>
 
       <el-menu
@@ -78,28 +92,37 @@ async function onCommand(cmd: string) {
         :collapse="collapsed && !mobile"
         :collapse-transition="false"
         background-color="transparent"
-        text-color="#C5B097"
-        active-text-color="#F5E0D6"
+        :text-color="mobile ? 'var(--admin-text-secondary)' : '#C5B097'"
+        :active-text-color="mobile ? 'var(--admin-text)' : '#F5E0D6'"
         router
         unique-opened
         class="ax-admin-menu"
         @select="(path: string) => path === route.fullPath && closeNavigation()"
       >
-        <template v-for="group in menuGroups" :key="group.title">
-          <el-menu-item v-if="group.direct" :index="group.children[0].path" :aria-current="activeMenu === group.children[0].path ? 'page' : undefined">
-            <el-icon><component :is="group.icon" /></el-icon>
-            <template #title>{{ $t(group.title) }}</template>
-          </el-menu-item>
-          <el-sub-menu v-else :index="group.title">
-            <template #title>
+        <template v-if="searchTerm">
+          <el-menu-item v-for="item in matchingPages" :key="item.path" :index="item.path"
+            :aria-current="activeMenu === item.path ? 'page' : undefined">{{ $t(item.title) }}</el-menu-item>
+          <li v-if="!matchingPages.length" role="presentation" class="platform-nav-empty">
+            <span role="status">{{ $t("当前筛选无结果") }}</span>
+          </li>
+        </template>
+        <template v-else>
+          <template v-for="group in menuGroups" :key="group.title">
+            <el-menu-item v-if="group.direct" :index="group.children[0].path" :aria-current="activeMenu === group.children[0].path ? 'page' : undefined">
               <el-icon><component :is="group.icon" /></el-icon>
-              <span>{{ $t(group.title) }}</span>
-            </template>
-            <el-menu-item v-for="item in group.children" :key="item.path" :index="item.pending ? `pending:${group.title}` : item.path"
-              :disabled="item.pending" :aria-current="activeMenu === item.path ? 'page' : undefined">
-              {{ $t(item.title) }}
+              <template #title>{{ $t(group.title) }}</template>
             </el-menu-item>
-          </el-sub-menu>
+            <el-sub-menu v-else :index="group.title">
+              <template #title>
+                <el-icon><component :is="group.icon" /></el-icon>
+                <span>{{ $t(group.title) }}</span>
+              </template>
+              <el-menu-item v-for="item in group.children" :key="item.path" :index="item.pending ? `pending:${group.title}` : item.path"
+                :disabled="item.pending" :aria-current="activeMenu === item.path ? 'page' : undefined">
+                {{ $t(item.title) }}
+              </el-menu-item>
+            </el-sub-menu>
+          </template>
         </template>
       </el-menu>
 
@@ -119,9 +142,9 @@ async function onCommand(cmd: string) {
             :aria-expanded="mobile ? drawerOpen : !collapsed"
             @click="toggleNavigation"
           >
-            <el-icon :size="20">
-              <Menu v-if="mobile" />
-              <Expand v-else-if="collapsed" />
+            <span v-if="mobile" class="platform-menu-icon" aria-hidden="true"></span>
+            <el-icon v-else :size="20" aria-hidden="true">
+              <Expand v-if="collapsed" />
               <Fold v-else />
             </el-icon>
           </button>
@@ -191,6 +214,8 @@ async function onCommand(cmd: string) {
     padding: 0 12px;
     gap: 8px;
     align-items: center;
+    background: var(--admin-surface);
+    backdrop-filter: none;
   }
   .ax-admin-header__left, .ax-admin-header__right { width: auto; gap: 8px; }
   .ax-admin-header__right :deep(.ax-preferences) { display: none; }
@@ -202,20 +227,32 @@ async function onCommand(cmd: string) {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .ax-admin-nav-toggle { width: 44px; height: 44px; flex-basis: 44px; }
+  .ax-admin-nav-toggle { width: 44px; height: 44px; flex-basis: 44px; color: var(--admin-text); }
+  .platform-menu-icon { width: 18px; height: 2px; background: currentColor; box-shadow: 0 -5px currentColor, 0 5px currentColor; }
   .ax-admin-user { min-width: 44px; min-height: 44px; justify-content: center; }
+  .ax-admin-user :deep(.el-avatar) { background: var(--admin-surface-muted); color: var(--admin-text); }
   .ax-admin-user > .el-icon, .layout__user-name { display: none; }
   .platform-header-back { display: flex; align-items: center; gap: 6px; min-height: 44px; text-decoration: none; }
   .platform-header-back span { overflow: hidden; text-overflow: ellipsis; }
   .platform-header-back .el-icon { flex: none; }
-  .ax-admin-sidebar { width: min(320px, calc(100vw - 32px)) !important; max-width: none; }
+  .ax-admin-overlay { background: rgb(16 24 20 / 52%); backdrop-filter: none; }
+  .ax-admin-sidebar {
+    --admin-sidebar-text: var(--admin-text-secondary);
+    --admin-sidebar-title: var(--admin-text);
+    --admin-sidebar-active: var(--el-color-primary-light-9);
+    width: min(340px, calc(100vw - 28px)) !important;
+    max-width: none;
+    background: var(--admin-surface);
+    border-right: 1px solid var(--admin-border);
+  }
   .ax-admin-logo {
     height: auto;
-    min-height: 64px;
+    min-height: 60px;
     padding: max(8px, env(safe-area-inset-top)) 12px 8px 16px;
+    border-bottom-color: var(--admin-border);
   }
-  .ax-admin-logo__image :deep(.ax-brand-logo__light) { display: none; }
-  .ax-admin-logo__image :deep(.ax-brand-logo__dark) { display: block; }
+  .ax-admin-logo__image { width: 28px; height: 28px; flex-basis: 28px; }
+  .ax-admin-logo__title { font: 650 17px/1.3 var(--font-sans); }
   .ax-admin-sidebar__close {
     width: 44px;
     height: 44px;
@@ -224,11 +261,16 @@ async function onCommand(cmd: string) {
     padding: 0;
     display: grid;
     place-items: center;
+    color: var(--admin-text-secondary);
   }
-  .ax-admin-menu { overscroll-behavior-y: contain; padding: 8px 12px; }
+  .platform-nav-search { margin: 12px 16px 4px; }
+  .platform-nav-search :deep(.el-input__inner) { font-size: 16px; }
+  .platform-nav-empty { padding: 16px; color: var(--admin-text-secondary); font-size: 14px; }
+  .ax-admin-menu { overscroll-behavior-y: contain; padding: 4px 12px; }
   .ax-admin-menu :deep(:is(.el-menu-item, .el-sub-menu__title)) {
-    min-height: 44px;
-    font-size: var(--type-size-body);
+    min-height: 46px;
+    border-radius: 6px;
+    font-size: 15px;
   }
   .platform-drawer-preferences {
     flex: none;

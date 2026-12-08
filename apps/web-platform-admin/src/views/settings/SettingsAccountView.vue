@@ -1,22 +1,22 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("账号管理")' :subtitle='$t("统一管理平台、寺院、法师与商城运营账号")'>
+    <PageHeader :title='$t("账号管理")'>
       <template #actions>
         <el-button type="primary" :icon="Plus" @click="openCreate">{{ $t("新建账号") }}</el-button>
         <el-button :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>
       </template>
     </PageHeader>
 
-    <div class="dfx-card filter-bar platform-filter-grid">
-      <el-input v-model="query.keyword" :placeholder='$t("账号或姓名")' clearable style="width: 220px" @keyup.enter="onSearch" />
+    <ListFilterBar :filtered="!!(query.status || query.roleId)" @search="onSearch" @reset="onReset">
+      <template #search>
+        <el-input v-model="query.keyword" :placeholder='$t("账号或姓名")' :aria-label='$t("账号或姓名")' clearable style="width: 220px" />
+      </template>
       <el-select v-model="query.status" :placeholder='$t("账号状态")' clearable style="width: 140px">
         <el-option :label='$t("已启用")' value="enabled" />
         <el-option :label='$t("已停用")' value="disabled" />
       </el-select>
       <el-select v-model="query.roleId" :placeholder="$t('角色')" clearable style="width:160px"><el-option v-for="role in roles" :key="role.id" :label="$t(role.name)" :value="role.id" /></el-select>
-      <el-button type="primary" :icon="Search" @click="onSearch">{{ $t("查询") }}</el-button>
-      <el-button :icon="RefreshLeft" @click="onReset">{{ $t("重置") }}</el-button>
-    </div>
+    </ListFilterBar>
     <p v-if="query.templeId || query.masterId" class="scope-note">{{ $t('当前仅查看此业务主体关联账号') }}：{{ query.templeId || query.masterId }} <el-button link @click="clearSubjectFilter">{{ $t('查看全部账号') }}</el-button></p>
 
     <div v-if="loadError || dependencyError" class="ax-page-feedback" :class="{ 'is-error': loadError }" role="alert">
@@ -66,9 +66,9 @@
             <div class="mobile-task-card__foot">
               <span>{{ $t("账号 #") }}{{ $t(row.id) }}</span>
               <span class="mobile-actions">
-                <el-button @click="$router.push('/settings/accounts/' + row.id)">{{ $t('详情') }}</el-button>
-                <el-button type="primary" @click="openEdit(row)">{{ $t("编辑") }}</el-button>
-                <el-button :type="row.platformDisabled ? 'success' : 'warning'" plain @click="toggleStatus(row)">{{ $t((row.platformDisabled ? $t('解除平台停用') : $t('平台停用'))) }}</el-button>
+                <el-button link @click="$router.push('/settings/accounts/' + row.id)">{{ $t('详情') }}</el-button>
+                <el-button type="primary" link @click="openEdit(row)">{{ $t("编辑") }}</el-button>
+                <el-button :type="row.platformDisabled ? 'success' : 'warning'" link @click="toggleStatus(row)">{{ $t((row.platformDisabled ? $t('解除平台停用') : $t('平台停用'))) }}</el-button>
               </span>
             </div>
           </article>
@@ -127,8 +127,9 @@ import { t as uiText } from '../../../../../packages/localization/language'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { Plus, Refresh, RefreshLeft, Search } from '@element-plus/icons-vue'
+import { Plus, Refresh } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
 import DataTable from '@/components/DataTable.vue'
 import MobileTaskList from '@/components/MobileTaskList.vue'
 import StatusTag from '@/components/StatusTag.vue'
