@@ -1,5 +1,23 @@
-export interface WorkspaceItem { path: string; title: string; pending?: boolean }
+export interface WorkspaceItem { path: string; title: string; pending?: boolean; menuSection?: string }
 export interface AdminWorkspace { title: string; icon: string; children: WorkspaceItem[]; direct?: boolean }
+
+export const agentCenterSections = [
+  { path: '/ai/topics', title: '专题配置', section: 'topics' },
+  { path: '/ai/agent', title: '职责与模型', section: 'config', menuSection: '助手配置' },
+  { path: '/ai/tools', title: '技能与工具', section: 'skills', menuSection: '助手配置' },
+  { path: '/ai/context', title: '知识与上下文', section: 'context', menuSection: '助手配置' },
+  { path: '/ai/debug', title: '单次调试', section: 'debug', menuSection: '调试与发布' },
+  { path: '/ai/evaluations', title: '质量评测', section: 'evaluation', menuSection: '调试与发布' },
+  { path: '/ai/releases', title: '版本与发布', section: 'versions', menuSection: '调试与发布' },
+  { path: '/ai/runs', title: '运行监控', section: 'runs', menuSection: '调试与发布' },
+] satisfies (WorkspaceItem & { section: string })[]
+
+const aiWorkspaceItems: WorkspaceItem[] = [
+  { path: '/ai', title: '问事助手' },
+  ...agentCenterSections,
+  { path: '/ai/knowledge', title: '知识引擎', menuSection: '资源' },
+  { path: '/ai/connections/models', title: '模型与连接', menuSection: '资源' },
+]
 
 // Paths and permissions belong to the existing router. A pending item creates no route.
 export const adminWorkspaces: AdminWorkspace[] = [
@@ -41,9 +59,7 @@ export const adminWorkspaces: AdminWorkspace[] = [
     { path: '/marketing/coupon', title: '优惠券管理' },
     { path: '/ai/report-pricing', title: '报告定价' }
   ] },
-  { title: 'AI 开发中心', icon: 'Connection', direct: true, children: [
-    { path: '/ai', title: 'AI 开发中心' }
-  ] },
+  { title: 'AI 开发中心', icon: 'Connection', children: aiWorkspaceItems },
   { title: '基础标准', icon: 'Collection', children: [
     { path: '/settings/taxonomy', title: '信仰与心愿标准' },
     { path: '/settings/directory-tags', title: '宗派信俗与资料选项' }, { path: '/settings/regions', title: '地区标签' },
@@ -56,8 +72,12 @@ export const adminWorkspaces: AdminWorkspace[] = [
 ]
 
 export function activeWorkspacePath(path: string): string {
-  if (path === '/ai/report-pricing' || path === '/ai/report-pricing/') return '/ai/report-pricing'
-  if (path.startsWith('/ai/')) return '/ai'
+  if (path.startsWith('/ai/')) {
+    const normalized = path.replace(/\/$/, '')
+    if (normalized === '/ai/report-pricing') return normalized
+    if (normalized === '/ai/connections' || normalized.startsWith('/ai/connections/')) return '/ai/connections/models'
+    return aiWorkspaceItems.some(item => item.path === normalized) ? normalized : '/ai'
+  }
   if (path.startsWith('/temple/detail/')) return '/temple/list'
   if (path.startsWith('/master/detail/') || path === '/master/create') return '/master/list'
   if (path.startsWith('/user/detail/')) return '/user/list'
