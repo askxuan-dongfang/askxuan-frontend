@@ -8,7 +8,7 @@ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
 function compile(source,bindings={}){const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const exports={};new Function('exports','require',js)(exports,n=>bindings[n]??{});return exports}
 const access=compile(read('../../apps/web-platform-admin/src/router/access.ts'))
 const {commerceRoutes}=compile(read('../../apps/web-platform-admin/src/commerce/routes.ts'))
-const {agentCenterSections}=compile(read('../../apps/web-platform-admin/src/views/ai/centerNavigation.ts'))
+const {agentCenterSections}=compile(read('./workspaces.ts'))
 const {agentCenterRoutes}=compile(read('../../apps/web-platform-admin/src/router/agentCenter.ts'),{'@/views/ai/centerNavigation':{agentCenterSections}})
 const source=read('../../apps/web-platform-admin/src/router/index.ts')
 const definitions=source.slice(source.indexOf('const routes:'),source.indexOf('const router ='))

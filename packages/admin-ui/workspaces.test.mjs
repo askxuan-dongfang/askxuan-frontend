@@ -9,9 +9,8 @@ function compile(source,bindings={}){
  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText
  const exports={};new Function('exports','require',js)(exports,name=>bindings[name]??{});return exports
 }
-const {adminWorkspaces,activeWorkspacePath,workspaceForPath,workspaceItemForPath}=compile(read('./workspaces.ts'))
+const {adminWorkspaces,activeWorkspacePath,workspaceForPath,workspaceItemForPath,agentCenterSections}=compile(read('./workspaces.ts'))
 const {canAccessRoute,defaultRoute}=compile(read('../../apps/web-platform-admin/src/router/access.ts'))
-const {agentCenterSections}=compile(read('../../apps/web-platform-admin/src/views/ai/centerNavigation.ts'))
 const {agentCenterRoutes}=compile(read('../../apps/web-platform-admin/src/router/agentCenter.ts'),{'@/views/ai/centerNavigation':{agentCenterSections}})
 const {commerceRoutes}=compile(read('../../apps/web-platform-admin/src/commerce/routes.ts'))
 const routerSource=read('../../apps/web-platform-admin/src/router/index.ts')
@@ -22,7 +21,10 @@ const router=createRouter({history:createMemoryHistory(),routes})
 const visible=roles=>adminWorkspaces.flatMap(group=>group.children.filter(item=>!item.pending&&canAccessRoute(router.resolve(item.path),roles)).map(item=>item.path))
 test('task workspaces preserve existing targets and separate operations, finance and AI',()=>{
  assert.deepEqual(adminWorkspaces.map(g=>g.title),['工作台','机构与人员','服务与履约','商城与 DIY','审核与治理','财务中心','运营中心','AI 开发中心','基础标准','系统与权限'])
- assert.deepEqual(adminWorkspaces.find(g=>g.title==='AI 开发中心').children.map(i=>i.path),['/ai'])
+ const ai=adminWorkspaces.find(g=>g.title==='AI 开发中心')
+ assert.ok(!ai.direct)
+ assert.deepEqual(ai.children.filter(i=>!i.menuSection).map(i=>i.path),['/ai','/ai/topics'])
+ assert.deepEqual([...new Set(ai.children.map(i=>i.menuSection).filter(Boolean))],['助手配置','调试与发布','资源'])
  const targets=adminWorkspaces.flatMap(group=>group.children.filter(item=>!item.pending).map(item=>item.path))
  assert.equal(new Set(targets).size,targets.length)
  for(const path of targets)assert.equal(router.resolve(path).matched.at(-1)?.path,path,`Missing route ${path}`)
@@ -42,7 +44,7 @@ test('task workspaces preserve existing targets and separate operations, finance
  assert.equal(workspaceForPath('/ai/context').title,'AI 开发中心')
 })
 test('hidden details and AI pages retain their workspace breadcrumbs',()=>{
- for(const [path,list]of [['/settings/accounts/12','/settings/account'],['/master/create','/master/list'],['/master/detail/m1','/master/list'],['/temple/detail/t1','/temple/list'],['/user/detail/u1','/user/list'],['/commerce/materials/edit/m1','/commerce/materials'],['/commerce/diy-orders/d1','/commerce/diy-orders'],['/ai/connections/legacy','/ai'],['/ai/report-pricing/','/ai/report-pricing']]){
+ for(const [path,list]of [['/settings/accounts/12','/settings/account'],['/master/create','/master/list'],['/master/detail/m1','/master/list'],['/temple/detail/t1','/temple/list'],['/user/detail/u1','/user/list'],['/commerce/materials/edit/m1','/commerce/materials'],['/commerce/diy-orders/d1','/commerce/diy-orders'],['/ai/agent/','/ai/agent'],['/ai/connections/legacy','/ai/connections/models'],['/ai/report-pricing/','/ai/report-pricing']]){
   assert.equal(activeWorkspacePath(path),list);assert.ok(workspaceForPath(path))
  }
 })

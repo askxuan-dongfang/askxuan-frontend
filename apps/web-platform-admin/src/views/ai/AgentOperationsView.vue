@@ -948,16 +948,6 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
   background: var(--el-color-warning-light-9);
   font-size: 13px;
 }
-@container agent-center (max-width: 1030px) {
-  .is-config .ops-page-head h1 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
 @media (max-width: 640px) {
   .ops-context { width: 100%; justify-content: space-between }
   .ops-context dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100% }

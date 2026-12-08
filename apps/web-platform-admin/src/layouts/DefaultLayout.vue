@@ -28,7 +28,7 @@ const avatarText = computed(() => (auth.userInfo?.nickname || '管').slice(0, 1)
 const pageParent = computed(() => pageWorkspace.value?.title || '平台管理台')
 const listLink = computed(() => {
   const item = pageList.value
-  if (!item || item.path === route.path || item.title === pageParent.value) return
+  if (!item || item.path === route.path || item.title === pageParent.value || pageParent.value === 'AI 开发中心') return
   const previous = router.options.history.state.back
   if (mobile.value && typeof previous === 'string' && previous.startsWith(item.path + '?')) return { ...item, path: previous }
   return item
