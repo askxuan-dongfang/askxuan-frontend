@@ -87,7 +87,7 @@ struct GrowthRulesView: View {
                         ForEach(rule.config.levels) { level in
                             VStack(alignment: .leading, spacing: 5) {
                                 Text("L\(level.code) " + L10n.lookup(level.name) + " · \(level.threshold)").font(.headline)
-                                Text(L10n.text("指定商品") + " " + GrowthAPI.rate(level.goodsRateBps) + " · " + L10n.text("指定服务") + " " + GrowthAPI.rate(level.serviceRateBps))
+                                Text(verbatim: "\(L10n.text("指定商品")) \(GrowthAPI.rate(level.goodsRateBps)) · \(L10n.text("指定服务")) \(GrowthAPI.rate(level.serviceRateBps))")
                                 Text(L10n.text("升级礼券") + " ¥" + GrowthAPI.money(level.couponMinimumCents) + " − ¥" + GrowthAPI.money(level.couponValueCents))
                                 Text(L10n.lookup(level.benefit)).font(.caption)
                             }.padding(.vertical, 6)
