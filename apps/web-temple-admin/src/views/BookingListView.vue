@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Refresh, Search, View } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
+import MobileTaskList from '@/components/MobileTaskList.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { listBookings } from '@/api/booking'
 import { useAuthStore } from '@/stores/auth'
@@ -92,11 +93,11 @@ onMounted(load)
     </PageHeader>
 
     <div class="df-card list-card">
-      <div class="filter-bar">
-        <el-select v-model="query.status" :placeholder='$t("状态筛选")' clearable style="width: 160px" @change="onSearch">
+      <div class="filter-bar ax-quick-filter">
+        <el-select v-model="query.status" :placeholder='$t("状态筛选")' :aria-label='$t("状态筛选")' clearable style="width: 160px" @change="onSearch">
           <el-option v-for="s in statusOptions" :key="s.value" :label="$t(s.label)" :value="s.value" />
         </el-select>
-        <el-button :icon="Search" type="primary" plain @click="onSearch">{{ $t("查询") }}</el-button>
+        <el-button class="ax-desktop-only" :icon="Search" type="primary" plain @click="onSearch">{{ $t("查询") }}</el-button>
       </div>
 
       <div v-if="loadError" class="ax-page-feedback is-error" role="status">
@@ -143,22 +144,19 @@ onMounted(load)
         </el-table-column>
       </DataTable></div>
 
-      <div v-if="!loadError" class="mobile-task-list" :aria-label='$t("预约任务列表")'>
-        <button v-for="item in list" :key="item.id" class="mobile-task-card" type="button" @click="goDetail(item.id)">
-          <span class="mobile-task-card__head">
-            <strong>{{ $t((item.serviceName || $t('预约服务'))) }}</strong>
-            <StatusTag :status="item.status" kind="booking" />
-          </span>
-          <span class="mobile-task-card__meta">{{ item.masterName || $t('待分配法师') }} · {{ $t(item.bookingDate) }} {{ $t(item.timeSlot) }}</span>
-          <span class="mobile-task-card__foot"><span>{{ $t(item.id) }}</span><b>{{ $t(formatMoney(item.totalFee)) }}</b></span>
-        </button>
-        <div v-if="!loading && !list.length && !loadError" class="mobile-task-empty">{{ $t("当前筛选下暂无预约") }}</div>
-        <div v-if="total > query.size" class="mobile-task-pager">
-          <el-button :disabled="query.page <= 1" @click="onPageChange({ page: query.page - 1, size: query.size })">{{ $t("上一页") }}</el-button>
-          <span>{{ $t("第 ") }}{{ $t(query.page) }}{{ $t(" 页") }}</span>
-          <el-button :disabled="query.page * query.size >= total" @click="onPageChange({ page: query.page + 1, size: query.size })">{{ $t("下一页") }}</el-button>
-        </div>
-      </div>
+      <MobileTaskList v-if="!loadError" v-model:page="query.page" :items="list" :loading="loading" :total="total" :size="query.size"
+        :aria-label='$t("预约任务列表")' empty-text="当前筛选下暂无预约" @change="updateQuery">
+        <template #item="{ item }">
+          <RouterLink :to="'/bookings/' + item.id" class="mobile-task-card">
+            <span class="mobile-task-card__head">
+              <strong>{{ $t(item.serviceName || '预约服务') }}</strong>
+              <StatusTag :status="item.status" kind="booking" />
+            </span>
+            <span class="mobile-task-card__meta">{{ $t(item.bookingDate) }} {{ $t(item.timeSlot) }} · {{ item.masterName || $t('待分配法师') }}</span>
+            <span class="mobile-task-card__foot"><span>{{ item.id }}</span><b>{{ formatMoney(item.totalFee) }}</b></span>
+          </RouterLink>
+        </template>
+      </MobileTaskList>
     </div>
   </div>
 </template>
@@ -179,10 +177,5 @@ onMounted(load)
 .price {
   color: var(--admin-primary);
   font-weight: var(--type-weight-semibold);
-}
-@media (max-width: 767px) {
-  .list-card { padding: 12px; }
-  .filter-bar { align-items: stretch; flex-direction: column; }
-  .filter-bar :deep(.el-select), .filter-bar :deep(.el-button) { width: 100% !important; }
 }
 </style>

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Refresh, Search, View } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
+import MobileTaskList from '@/components/MobileTaskList.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { listBlessingTasks } from '@/api/blessing'
 import { formatDate } from '@/utils/format'
@@ -60,16 +61,16 @@ onMounted(load)
 
 <template>
   <div class="df-page">
-    <PageHeader :title='$t("加持任务")' :subtitle='$t("接收商城委托并分配本寺院法师")'>
+    <PageHeader :title='$t("加持任务")'>
       <el-button :icon="Refresh" @click="load">{{ $t("刷新") }}</el-button>
     </PageHeader>
 
     <div class="df-card list-card">
-      <div class="filter-bar">
-        <el-select v-model="query.status" :placeholder='$t("状态筛选")' clearable style="width: 160px" @change="search">
+      <div class="filter-bar ax-quick-filter">
+        <el-select v-model="query.status" :placeholder='$t("状态筛选")' :aria-label='$t("状态筛选")' clearable style="width: 160px" @change="search">
           <el-option v-for="item in statusOptions" :key="item.value" :label="$t(item.label)" :value="item.value" />
         </el-select>
-        <el-button :icon="Search" type="primary" plain @click="search">{{ $t("查询") }}</el-button>
+        <el-button class="ax-desktop-only" :icon="Search" type="primary" plain @click="search">{{ $t("查询") }}</el-button>
       </div>
 
       <div v-if="loadError" class="ax-page-feedback is-error" role="status">
@@ -80,7 +81,7 @@ onMounted(load)
         <el-button :loading="loading" @click="load">{{ $t("重试") }}</el-button>
       </div>
 
-      <div class="desktop-table"><DataTable
+      <div v-if="!loadError" class="desktop-table"><DataTable
         :data="list"
         :loading="loading"
         :total="total"
@@ -107,22 +108,19 @@ onMounted(load)
         </el-table-column>
       </DataTable></div>
 
-      <div class="mobile-task-list" :aria-label='$t("加持任务列表")'>
-        <button v-for="item in list" :key="item.id" class="mobile-task-card" type="button" @click="router.push(`/blessing-tasks/${item.id}`)">
-          <span class="mobile-task-card__head">
-            <strong>{{ $t(item.taskNo) }}</strong>
-            <StatusTag :status="item.status" kind="blessing" />
-          </span>
-          <span class="mobile-task-card__meta">{{ $t("DIY 订单：") }}{{ $t(item.diyOrderNo) }}</span>
-          <span class="mobile-task-card__foot"><span>{{ $t((item.masterCode || $t('待分配法师'))) }}</span><b>{{ $t(formatDate(item.createTime)) }}</b></span>
-        </button>
-        <div v-if="!loading && !list.length && !loadError" class="mobile-task-empty">{{ $t("当前筛选下暂无加持任务") }}</div>
-        <div v-if="total > query.size" class="mobile-task-pager">
-          <el-button :disabled="query.page <= 1" @click="pageChange({ page: query.page - 1, size: query.size })">{{ $t("上一页") }}</el-button>
-          <span>{{ $t("第 ") }}{{ $t(query.page) }}{{ $t(" 页") }}</span>
-          <el-button :disabled="query.page * query.size >= total" @click="pageChange({ page: query.page + 1, size: query.size })">{{ $t("下一页") }}</el-button>
-        </div>
-      </div>
+      <MobileTaskList v-if="!loadError" v-model:page="query.page" :items="list" :loading="loading" :total="total" :size="query.size"
+        :aria-label='$t("加持任务列表")' empty-text="当前筛选下暂无加持任务" @change="load">
+        <template #item="{ item }">
+          <RouterLink :to="'/blessing-tasks/' + item.id" class="mobile-task-card">
+            <span class="mobile-task-card__head">
+              <strong>{{ item.taskNo }}</strong>
+              <StatusTag :status="item.status" kind="blessing" />
+            </span>
+            <span class="mobile-task-card__meta">{{ $t("DIY 订单：") }}{{ item.diyOrderNo }}</span>
+            <span class="mobile-task-card__foot"><span>{{ item.masterCode || $t('待分配法师') }}</span><span>{{ formatDate(item.createTime) }}</span></span>
+          </RouterLink>
+        </template>
+      </MobileTaskList>
     </div>
   </div>
 </template>
@@ -130,9 +128,4 @@ onMounted(load)
 <style scoped>
 .list-card { padding: 18px 20px; }
 .filter-bar { display: flex; gap: 10px; margin-bottom: 16px; }
-@media (max-width: 767px) {
-  .list-card { padding: 12px; }
-  .filter-bar { align-items: stretch; flex-direction: column; }
-  .filter-bar :deep(.el-select), .filter-bar :deep(.el-button) { width: 100% !important; }
-}
 </style>

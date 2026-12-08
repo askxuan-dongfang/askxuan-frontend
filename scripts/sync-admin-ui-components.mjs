@@ -17,6 +17,7 @@ const targets = {
   'StatusTag.vue': ['web-platform-admin', 'web-temple-admin'],
   'StatCard.vue': ['web-platform-admin', 'web-temple-admin'],
   'DataTable.vue': ['web-platform-admin', 'web-temple-admin'],
+  'MobileTaskList.vue': ['web-platform-admin', 'web-temple-admin'],
   'ImageUploader.vue': ['web-platform-admin', 'web-temple-admin']
 }
 

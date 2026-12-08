@@ -2,6 +2,7 @@
 import { ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../packages/localization/language'
 
+import AdminMenu from '../../../../packages/admin-ui/components/AdminMenu.vue'
 import BrandLogo from '../../../../packages/admin-ui/components/BrandLogo.vue'
 import AppearanceSelector from '../../../../packages/admin-ui/components/AppearanceSelector.vue'
 import { computed } from 'vue'
@@ -12,14 +13,14 @@ import { useAuthStore } from '@/stores/auth'
 
 import {
   ArrowDown,
+  ArrowLeft,
   Calendar,
   ChatDotRound,
+  Close,
   OfficeBuilding,
   User,
   Expand,
   Fold,
-  MagicStick,
-  Menu,
   Odometer,
   Setting,
   TrendCharts
@@ -31,11 +32,23 @@ const auth = useAuthStore()
 const { collapsed, mobile, drawerOpen, sidebarRef, toggleRef, toggleNavigation, closeNavigation } = useAdminNavigation(() => route.fullPath)
 
 const icons = { Odometer, OfficeBuilding, User, Calendar, ChatDotRound, TrendCharts, Setting }
-const menus = computed(() => templeMenu.map(group => ({ ...group, children: group.children.filter(item => !item.permission || auth.can(item.permission)) })).filter(group => group.children.length))
+const menus = computed(() => templeMenu.map(group => ({
+  id: group.id,
+  title: group.label,
+  icon: icons[group.icon as keyof typeof icons],
+  direct: group.id === 'today',
+  children: group.children.filter(item => !item.permission || auth.can(item.permission))
+    .map(item => ({ path: item.path, title: item.label }))
+})).filter(group => group.children.length))
 const activeMenu = computed(() => activeTempleMenu(route.path))
 const pageTitle = computed(() => (route.meta.title as string) || '寺院管理台')
-
-
+const listLink = computed(() => {
+  if (route.path === activeMenu.value) return
+  const item = menus.value.flatMap(group => group.children).find(item => item.path === activeMenu.value)
+  const previous = router.options.history.state.back
+  if (item && typeof previous === 'string' && previous.startsWith(item.path + '?')) return { ...item, path: previous }
+  return item
+})
 
 async function handleLogout() {
   try {
@@ -65,38 +78,19 @@ async function handleLogout() {
       <div class="ax-admin-logo">
         <BrandLogo class="ax-admin-logo__image" identity="temple" :label='$t("问玄东方寺院管理台")' />
         <div class="ax-admin-logo__copy">
-          <div class="ax-admin-logo__title">{{ $t("问玄东方") }}</div>
-          <div class="ax-admin-logo__subtitle">{{ $t("寺院管理台") }}</div>
+          <div class="ax-admin-logo__title">{{ $t(mobile ? '寺院管理台' : '问玄东方') }}</div>
+          <div v-if="!mobile" class="ax-admin-logo__subtitle">{{ $t("寺院管理台") }}</div>
         </div>
+        <button v-if="mobile" class="ax-admin-sidebar__close" type="button" :aria-label='$t("关闭主导航")' @click="closeNavigation">
+          <el-icon :size="20" aria-hidden="true"><Close /></el-icon>
+        </button>
       </div>
 
-      <button v-if="mobile" class="ax-admin-sidebar__close" type="button" :aria-label='$t("关闭主导航")' @click="closeNavigation">
-        <span aria-hidden="true">×</span><span>{{ $t("关闭导航") }}</span>
-      </button>
+      <AdminMenu :groups="menus" :active="activeMenu" :mobile="mobile" :open="drawerOpen" :collapsed="collapsed"
+        @select="path => path === route.fullPath && closeNavigation()" />
 
-      <el-menu
-        :default-active="activeMenu"
-        :collapse="collapsed && !mobile"
-        :collapse-transition="false"
-        router
-        class="ax-admin-menu"
-        background-color="transparent"
-        text-color="#C5B097"
-        active-text-color="#F5E0D6"
-        unique-opened
-      >
-        <template v-for="group in menus" :key="group.id">
-          <el-menu-item v-if="group.id === 'today'" index="/dashboard">
-            <el-icon><Odometer /></el-icon><template #title>{{ $t(group.label) }}</template>
-          </el-menu-item>
-          <el-sub-menu v-else :index="group.id">
-            <template #title><el-icon><component :is="icons[group.icon as keyof typeof icons]" /></el-icon><span>{{ $t(group.label) }}</span></template>
-            <el-menu-item v-for="item in group.children" :key="item.path" :index="item.path">{{ $t(item.label) }}</el-menu-item>
-          </el-sub-menu>
-        </template>
-      </el-menu>
-
-      <div class="ax-admin-sidebar__footer">
+      <AppearanceSelector v-if="mobile" class="ax-admin-drawer-preferences" />
+      <div v-else class="ax-admin-sidebar__footer">
         <div class="ax-admin-user">
           <el-avatar :size="36" :src="auth.userInfo?.avatar">
             {{ auth.userInfo?.nickname?.charAt(0) || $t('寺') }}
@@ -121,23 +115,28 @@ async function handleLogout() {
             :aria-expanded="mobile ? drawerOpen : !collapsed"
             @click="toggleNavigation"
           >
-            <el-icon :size="20">
-              <Menu v-if="mobile" />
-              <Expand v-else-if="collapsed" />
+            <span v-if="mobile" class="ax-admin-menu-icon" aria-hidden="true"></span>
+            <el-icon v-else :size="20" aria-hidden="true">
+              <Expand v-if="collapsed" />
               <Fold v-else />
             </el-icon>
           </button>
           <div>
-            <div class="ax-admin-header__eyebrow">{{ $t("寺院管理台") }}</div>
-            <div class="ax-admin-header__title">{{ $t(pageTitle) }}</div>
+            <div class="ax-admin-header__eyebrow">
+              <router-link v-if="mobile && listLink" :to="listLink.path" class="ax-admin-header-back">
+                <el-icon aria-hidden="true"><ArrowLeft /></el-icon><span>{{ $t(listLink.title) }}</span>
+              </router-link>
+              <span v-else>{{ mobile && auth.templeName ? auth.templeName : $t("寺院管理台") }}</span>
+            </div>
+            <div v-if="!mobile" class="ax-admin-header__title">{{ $t(pageTitle) }}</div>
           </div>
         </div>
 
         <div class="ax-admin-header__right">
-          <AppearanceSelector />
+          <AppearanceSelector v-if="!mobile" />
           <el-tag class="ax-admin-header__meta" type="warning" effect="plain" round>{{ auth.templeName }}</el-tag>
           <el-dropdown trigger="click">
-            <button class="ax-admin-user header-user" type="button">
+            <button class="ax-admin-user header-user" type="button" :aria-label="auth.userInfo?.nickname || $t('管理员')">
               <el-avatar :size="32" :src="auth.userInfo?.avatar">
                 {{ auth.userInfo?.nickname?.charAt(0) || $t('寺') }}
               </el-avatar>
@@ -156,7 +155,7 @@ async function handleLogout() {
 
       <main class="ax-admin-main">
         <router-view v-slot="{ Component }">
-          <transition name="page" mode="out-in">
+          <transition name="page" :mode="mobile ? undefined : 'out-in'" :css="!mobile">
             <component :is="Component" />
           </transition>
         </router-view>

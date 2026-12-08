@@ -5,7 +5,7 @@
 @import '../../../../packages/admin-ui/styles/motion.css';
 
 @import '../../../../packages/admin-ui/styles/overlays.css';
-@import './mobile.css';
+@import '../../../../packages/admin-ui/styles/mobile.css';
 
 @tailwind base;
 @tailwind components;

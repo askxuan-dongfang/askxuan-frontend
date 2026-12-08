@@ -8,6 +8,7 @@ import { useRouter } from 'vue-router'
 import { Plus, Refresh, Search, Edit, ArrowDown } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
+import MobileTaskList from '@/components/MobileTaskList.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { listMasters, updateMasterStatus } from '@/api/master'
 import { useAuthStore } from '@/stores/auth'
@@ -79,12 +80,12 @@ onMounted(load)
     </PageHeader>
 
     <div class="df-card list-card">
-      <div class="filter-bar">
-        <el-select v-model="query.status" :placeholder='$t("状态筛选")' clearable style="width: 160px" @change="onSearch">
+      <div class="filter-bar ax-quick-filter">
+        <el-select v-model="query.status" :placeholder='$t("状态筛选")' :aria-label='$t("状态筛选")' clearable style="width: 160px" @change="onSearch">
           <el-option :label='$t("上架")' value="on_shelf" />
           <el-option :label='$t("下架")' value="off_shelf" />
         </el-select>
-        <el-button :icon="Search" type="primary" plain @click="onSearch">{{ $t("查询") }}</el-button>
+        <el-button class="ax-desktop-only" :icon="Search" type="primary" plain @click="onSearch">{{ $t("查询") }}</el-button>
       </div>
 
       <div v-if="loadError" class="ax-page-feedback is-error" role="alert">
@@ -92,7 +93,7 @@ onMounted(load)
         <el-button :loading="loading" @click="load">{{ $t("重试") }}</el-button>
       </div>
 
-      <DataTable v-else
+      <DataTable v-else class="desktop-table"
         :data="list"
         :loading="loading"
         :total="total"
@@ -152,6 +153,32 @@ onMounted(load)
           </template>
         </el-table-column>
       </DataTable>
+      <MobileTaskList v-if="!loadError" v-model:page="query.page" :items="list" :loading="loading" :total="total" :size="query.size" @change="load">
+        <template #item="{ item: row }">
+          <article class="mobile-task-card">
+            <div class="mobile-task-card__head">
+              <strong>{{ $t(row.dharmaName || row.id) }}</strong><StatusTag :status="row.authStatus" kind="master" />
+            </div>
+            <div v-if="row.position || row.sect" class="mobile-task-card__meta">{{ [row.position, row.sect].filter(Boolean).map($t).join(' · ') }}</div>
+            <div v-if="row.specialties?.length" class="mobile-task-card__meta">{{ row.specialties.map($t).join('、') }}</div>
+            <div v-if="auth.can('temple.people.write')" class="mobile-task-card__foot">
+              <span>{{ row.id }}</span>
+              <div class="aui-actions">
+                <el-button type="primary" link @click="goEdit(row.id)">{{ $t('编辑') }}</el-button>
+                <el-dropdown trigger="click" @command="(cmd: string) => toggleStatus(row.id, cmd)">
+                  <el-button link>{{ $t('上下架') }}<el-icon aria-hidden="true"><ArrowDown /></el-icon></el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="on_shelf">{{ $t('上架') }}</el-dropdown-item>
+                      <el-dropdown-item command="off_shelf">{{ $t('下架') }}</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
+            </div>
+          </article>
+        </template>
+      </MobileTaskList>
     </div>
   </div>
 </template>

@@ -2,11 +2,13 @@
 // 退货列表
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { usePhoneViewport } from '../../../../../packages/admin-ui/phone-viewport'
 import PageHeader from '@/components/PageHeader.vue'
 import { orderApi, type ReturnListParams } from '@/commerce/api/order'
 import { formatMoney, formatDateTime, returnStatusLabel, returnStatusType } from '@/commerce/utils/format'
 import type { ReturnOrder } from '@/commerce/types'
 
+const phone = usePhoneViewport()
 const router = useRouter()
 const loading = ref(false)
 const loadError = ref('')
@@ -74,10 +76,10 @@ onMounted(() => {
   <div class="page-wrap">
     <PageHeader :title='$t("退货列表")' :subtitle='$t("管理商品退货 / 换货申请")' />
 
-    <div class="df-card filter-bar">
+    <div class="df-card filter-bar ax-status-form">
       <el-form inline @submit.prevent="handleSearch">
-        <el-form-item :label='$t("退货状态")'>
-          <el-select v-model="query.status" :placeholder='$t("全部状态")' clearable style="width: 160px">
+        <el-form-item :label='phone ? undefined : $t("退货状态")'>
+          <el-select v-model="query.status" :aria-label='$t("退货状态")' @change="phone && handleSearch()" :placeholder='$t("全部状态")' clearable style="width: 160px">
             <el-option
               v-for="s in statusOptions"
               :key="s.value"
@@ -86,7 +88,7 @@ onMounted(() => {
             />
           </el-select>
         </el-form-item>
-        <el-form-item>
+        <el-form-item class="ax-desktop-only">
           <el-button type="primary" @click="handleSearch">{{ $t("查询") }}</el-button>
           <el-button @click="handleReset">{{ $t("重置") }}</el-button>
         </el-form-item>

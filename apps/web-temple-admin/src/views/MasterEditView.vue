@@ -133,13 +133,13 @@ onMounted(async () => {
 <template>
   <div class="df-page" v-loading="loading">
     <PageHeader :title="$t(pageTitle)" :subtitle="$t(pageSubtitle)">
-      <el-button :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
+      <el-button class="ax-desktop-only" :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
       <CatalogTranslationButton v-if="masterId && auth.can('temple.people.write') && !loading && !saving" :key="masterId" :api="catalogTranslations" kind="master" :record-id="masterId" />
-      <el-button type="primary" :icon="Check" :loading="saving" @click="handleSubmit">{{ $t("保存") }}</el-button>
+      <el-button class="ax-desktop-only" type="primary" :icon="Check" :loading="saving" @click="handleSubmit">{{ $t("保存") }}</el-button>
     </PageHeader>
 
     <div class="df-card edit-card">
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="92px" class="edit-form">
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="92px" class="edit-form" @submit.prevent="handleSubmit">
         <el-row :gutter="20">
           <el-col :xs="24" :sm="12">
             <el-form-item :label='$t("法号")' prop="dharmaName">
@@ -197,6 +197,9 @@ onMounted(async () => {
             </el-form-item>
           </el-col>
         </el-row>
+        <div class="ax-mobile-only ax-mobile-save">
+          <el-button type="primary" native-type="submit" :loading="saving">{{ $t('保存') }}</el-button>
+        </div>
       </el-form>
     </div>
   </div>

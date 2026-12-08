@@ -107,11 +107,10 @@ for (const width of [390, 1440]) {
     const fixedCells=[...document.querySelectorAll('.el-table-fixed-column--left,.el-table-fixed-column--right')].map(e=>getComputedStyle(e).position)
     return {left:heading.left-main.left,controls,fixedCells,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth}
    })
-   const platform = path.startsWith('/admin/')
-   const pageInset = width < 768 ? (platform ? 16 : 12) : 24
+   const pageInset = width < 768 ? 16 : 24
    expect(Math.abs(geometry.left-pageInset),path).toBeLessThan(1)
    expect(geometry.overflow,path).toBeLessThanOrEqual(1)
-   const controlHeight = width < 768 ? (platform ? 44 : 40) : 36
+   const controlHeight = width < 768 ? 44 : 36
    for (const height of geometry.controls) expect(Math.abs(height-controlHeight),path).toBeLessThan(1)
    if (width<768) for (const position of geometry.fixedCells) expect(position,path).toBe('static')
   }
@@ -211,4 +210,124 @@ test('phone directory search and paging retain the record action without a wide 
   await expect(page.getByPlaceholder('历史宗派文字（可选）')).toBeVisible()
   await expect(page.locator('.desktop-table')).toBeVisible()
   await expect(cards).toBeHidden()
+})
+
+test('temple phone workbench opens pending bookings and keeps the filter on return', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    const token = 'e30.' + btoa(JSON.stringify({ userId: 9901, roles: ['temple_admin'], clientId: 'temple-admin', exp: 4000000000 })) + '.fixture'
+    localStorage.setItem('df_temple_admin_token', token)
+  })
+  const booking = { id: 'PHONE-01', serviceName: '寺院参访', status: 'pending', bookingDate: '2026-12-08', timeSlot: '09:00-10:00', totalFee: 0 }
+  const bookingQueries: string[] = []
+  let reportReads = 0
+  await page.route('**/api/v1/**', async route => {
+    const url = new URL(route.request().url())
+    let data: unknown = { list: [], total: 0 }
+    if (url.pathname.endsWith('/auth/access')) data = { templeCode: 'TEST', templeName: '明心寺' }
+    if (url.pathname.endsWith('/bookings/report')) reportReads++
+    if (url.pathname.endsWith('/bookings')) {
+      bookingQueries.push(url.searchParams.get('status') || '')
+      data = { list: [booking], total: 1 }
+    }
+    if (url.pathname.endsWith('/bookings/' + booking.id)) data = booking
+    await route.fulfill({ json: { code: 0, data } })
+  })
+  await page.goto('http://127.0.0.1:5388/temple/dashboard')
+  const pending = page.getByRole('link', { name: /待确认预约/ })
+  await expect(pending).toHaveText(/待确认预约\s*1/)
+  await expect(page.locator('.ax-admin-header')).toContainText('明心寺')
+  await pending.click()
+  await expect(page).toHaveURL(/\/bookings\?status=pending$/)
+  await page.getByRole('link', { name: /寺院参访/ }).click()
+  await expect(page.getByRole('heading', { name: '预约详情' })).toBeVisible()
+  const back = page.locator('.ax-admin-header-back')
+  await expect(back).toHaveAttribute('href', '/temple/bookings?status=pending')
+  await back.click()
+  await expect(page.getByRole('link', { name: /寺院参访/ })).toBeVisible()
+  expect(bookingQueries).toEqual(['pending', 'pending', 'pending'])
+  expect(reportReads).toBe(0)
+
+  const menu = page.getByRole('button', { name: '打开主导航' })
+  await menu.click()
+  const drawer = page.getByRole('dialog', { name: '寺院管理台主导航' })
+  await expect(drawer.getByRole('combobox', { name: '外观' })).toBeVisible()
+  expect(parseFloat(await drawer.evaluate(el => getComputedStyle(el).transitionDuration))).toBeLessThan(0.001)
+  await drawer.getByRole('textbox', { name: '关键词' }).fill('服務配置')
+  await expect(drawer.getByRole('menuitem')).toHaveCount(1)
+  await drawer.getByRole('menuitem', { name: '服务配置' }).click()
+  await expect(page.getByRole('heading', { name: '服务管理' })).toBeVisible()
+  await expect(drawer).toBeHidden()
+  await expect(menu).toBeFocused()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test('temple mobile service form saves once through its visible action', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 })
+  await page.addInitScript(() => {
+    const token = 'e30.' + btoa(JSON.stringify({ userId: 9901, roles: ['temple_admin'], clientId: 'temple-admin', exp: 4000000000 })) + '.fixture'
+    localStorage.setItem('df_temple_admin_token', token)
+  })
+  const saves: unknown[] = []
+  await page.route('**/api/v1/**', async route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    let data: unknown = { list: [], total: 0 }
+    if (path.endsWith('/auth/access')) data = { templeCode: 'TEST', templeName: '明心寺' }
+    if (path.endsWith('/service-types')) data = { list: [{ code: 'visit', name: '寺院参访', category: '参访', priceRange: '免费' }] }
+    if (path.endsWith('/temples/services') && request.method() === 'POST') {
+      saves.push(request.postDataJSON())
+      data = { id: 9 }
+    }
+    await route.fulfill({ json: { code: 0, data } })
+  })
+  await page.goto('http://127.0.0.1:5388/temple/services/edit')
+  await page.getByRole('button', { name: /寺院参访/ }).click()
+  const save = page.getByRole('button', { name: '保存', exact: true })
+  await expect(save).toHaveCount(1)
+  await expect(save).toBeInViewport()
+  expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await save.click()
+  await expect(page).toHaveURL(/\/temple\/services$/)
+  expect(saves).toEqual([expect.objectContaining({ serviceCode: 'visit', price: 0, slots: [] })])
+})
+
+test('shop phone workbench links to paid orders and hides other role menus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const identity = await seedPlatformAdmin(page, 'shop_admin')
+  const orderFilters: string[] = []
+  await page.route('**/api/v1/**', async route => {
+    if (await fulfillPlatformAdminAccess(route, identity)) return
+    const url = new URL(route.request().url())
+    let data: unknown = { list: [], total: 0 }
+    if (url.pathname.endsWith('/orders/report')) {
+      data = { todayOrders: 2, todaySales: 100, pendingShip: 2, trend: [], topProducts: [] }
+    }
+    if (url.pathname.endsWith('/admin/orders')) {
+      const status = url.searchParams.get('status') || ''
+      orderFilters.push(status)
+      data = { list: [{ id: 5, orderNo: 'SHOP-05', status, payAmount: 100, createTime: '2026-12-08', userId: 2 }], total: 1 }
+    }
+    await route.fulfill({ json: { code: 0, data } })
+  })
+  await page.goto('http://127.0.0.1:5388/admin/commerce/dashboard')
+  const shipping = page.getByRole('link', { name: /待发货订单/ })
+  await expect(shipping).toHaveText(/待发货订单\s*2/)
+  expect(orderFilters).toEqual([])
+  await shipping.click()
+  await expect(page).toHaveURL(/\/commerce\/orders\?status=paid$/)
+  await expect(page.getByRole('button', { name: /SHOP-05/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: '查询', exact: true })).toBeHidden()
+  await page.locator('.ax-status-form .el-select__wrapper').click()
+  await expect(page.getByRole('combobox', { name: '订单状态' })).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('option', { name: '已发货', exact: true }).click()
+  await expect(page).toHaveURL(/\/commerce\/orders\?status=shipped$/)
+  await expect(page.getByRole('button', { name: /SHOP-05.*已发货/ })).toBeVisible()
+  expect(orderFilters).toEqual(['paid', 'shipped'])
+
+  await page.getByRole('button', { name: '打开主导航' }).click()
+  const drawer = page.getByRole('dialog')
+  await drawer.getByRole('textbox', { name: '关键词' }).fill('AI 开发中心')
+  await expect(drawer.getByRole('menuitem')).toHaveCount(0)
 })

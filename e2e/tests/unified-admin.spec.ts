@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs'
 const migration = JSON.parse(readFileSync('../scripts/commerce-routes.json','utf8'))
 const platformPaths: string[] = JSON.parse(readFileSync('../scripts/platform-routes.json','utf8'))
 const origin = 'http://127.0.0.1:5388'
-function pageHeading(view: string, title: string, path: string) {
+function pageHeading(view: string, title: string, path: string, width = 1280) {
  if(view==='ProductEditView.vue')return path.includes('/edit/')?'编辑这份好物':'上新一份好物'
  if(view==='MaterialEditView.vue')return path.includes('/edit/')?'编辑材料':'新建材料'
- return ({'DashboardView.vue':'今日工作台','MaterialListView.vue':'DIY 材料列表','ServiceEditView.vue':'维护历史附加服务'} as Record<string,string>)[view]||title
+ if(view==='DashboardView.vue')return width < 768 ? '商城工作台' : '今日工作台'
+ return ({'MaterialListView.vue':'DIY 材料列表','ServiceEditView.vue':'维护历史附加服务'} as Record<string,string>)[view]||title
 }
 
 function token(role: string) { return 'e30.'+Buffer.from(JSON.stringify({userId:9901,roles:[role],clientId:role==='shop_admin'?'shop-admin':'platform-admin',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.fixture' }
@@ -35,7 +36,7 @@ for(const width of [390,1440]) {
   await session(page,'shop_admin');await fixture(page);await page.setViewportSize({width,height:900})
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
   const path=m.path==='/commerce/services/edit/:id?'?'/commerce/services/edit/1':m.path.replace('/:id?','').replace('/:id','/1')
-  await page.goto(origin+'/admin'+path);await expect(page.locator('.ax-admin-main').getByRole('heading',{level:1,name:pageHeading(m.view,m.title,path),exact:true})).toBeVisible()
+  await page.goto(origin+'/admin'+path);await expect(page.locator('.ax-admin-main').getByRole('heading',{level:1,name:pageHeading(m.view,m.title,path,width),exact:true})).toBeVisible()
   await expect(page.locator('.ax-admin-main')).not.toBeEmpty();await page.waitForTimeout(150)
   expect(errors).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy()
  })

@@ -1,5 +1,5 @@
 <template>
-  <div class="dfx-page dashboard" :class="{ 'is-compact': compact }">
+  <div class="dfx-page dashboard">
     <PageHeader :title='$t("平台总览")'>
       <template v-if="!compact" #actions>
         <el-button :loading="loading" @click="loadDashboard">{{ $t("刷新数据") }}</el-button>
@@ -14,26 +14,18 @@
       <el-button :loading="loading" @click="loadDashboard">{{ $t("重新加载") }}</el-button>
     </div>
 
-    <section v-if="visibleTodos.length" class="dashboard__todo" :class="{ 'dfx-card': !compact }" aria-labelledby="dashboard-todo-title">
+    <MobileWorkLinks v-if="compact" title="运营待办" :items="visibleTodos" />
+    <MobileWorkLinks v-if="compact" class="dashboard__shortcuts" title="常用入口" :items="visibleShortcuts" compact />
+
+    <section v-if="!compact && visibleTodos.length" class="dfx-card dashboard__todo" aria-labelledby="dashboard-todo-title">
       <h2 id="dashboard-todo-title" class="chart-card__title">{{ $t("运营待办") }}</h2>
       <div class="dashboard__todo-grid">
         <router-link v-for="todo in visibleTodos" :key="todo.path" :to="todo.path" class="todo-item">
-          <el-icon :size="compact ? 18 : 22" :color="compact ? undefined : todo.color" aria-hidden="true"><component :is="todo.icon" /></el-icon>
+          <el-icon :size="22" :color="todo.color" aria-hidden="true"><component :is="todo.icon" /></el-icon>
           <div class="todo-item__info">
             <div class="todo-item__label">{{ $t(todo.label) }}</div>
-            <div v-if="!compact" class="todo-item__count">{{ $t(todo.count) }}</div>
+            <div class="todo-item__count">{{ $t(todo.count) }}</div>
           </div>
-          <el-icon class="todo-item__chevron" aria-hidden="true"><ArrowRight /></el-icon>
-        </router-link>
-      </div>
-    </section>
-
-    <section v-if="compact && visibleShortcuts.length" class="dashboard__shortcuts" aria-labelledby="dashboard-shortcuts-title">
-      <h2 id="dashboard-shortcuts-title">{{ $t("常用入口") }}</h2>
-      <div class="dashboard__shortcut-grid">
-        <router-link v-for="item in visibleShortcuts" :key="item.path" :to="item.path" class="shortcut-item">
-          <el-icon :size="18" aria-hidden="true"><component :is="item.icon" /></el-icon>
-          {{ $t(item.label) }}
         </router-link>
       </div>
     </section>
@@ -64,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import MobileWorkLinks from '../../../../packages/admin-ui/components/MobileWorkLinks.vue'
 import { withAdminChartTheme, watchAdminCharts } from "../../../../packages/admin-ui/chart-theme"
 
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
@@ -328,7 +321,6 @@ function refreshChartAppearance() {
   color: var(--color-text-primary);
   margin-top: 4px;
 }
-.todo-item__chevron { display: none; }
 
 @media (max-width: 1199px) {
   .dashboard__cards {
@@ -337,56 +329,5 @@ function refreshChartAppearance() {
   .dashboard__todo-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-}
-
-@media (max-width: 767px) {
-  .dashboard.is-compact :deep(.aui-page-header) { border: 0; padding-bottom: 0; margin-bottom: 22px; }
-  .dashboard.is-compact :deep(.aui-page-header__title) { font-family: var(--font-sans); font-size: 26px; }
-  .dashboard.is-compact :deep(.aui-page-header__title > svg) { display: none; }
-  .dashboard__todo { padding: 0; margin-bottom: 26px; }
-  .dashboard__todo h2, .dashboard__shortcuts h2 {
-    border: 0;
-    margin: 0 0 8px;
-    padding: 0;
-    font: 650 15px/1.4 var(--font-sans);
-    color: var(--admin-text);
-  }
-  .dashboard__todo-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    margin: 0;
-    border-block: 1px solid var(--admin-border);
-  }
-  .todo-item {
-    min-height: 50px;
-    padding: 8px 3px;
-    gap: 12px;
-    color: var(--admin-text-secondary);
-    background: transparent;
-    border-radius: 0;
-  }
-  .todo-item + .todo-item { border-top: 1px solid var(--admin-border); }
-  .todo-item:hover { transform: none; border-color: var(--admin-border); }
-  .todo-item__info { flex: 1; min-width: 0; }
-  .todo-item__label { color: var(--admin-text); font-size: 15px; }
-  .todo-item__chevron { display: inline-flex; color: var(--admin-text-secondary); flex: none; }
-  .dashboard__shortcut-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 16px;
-  }
-  .shortcut-item {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-height: 50px;
-    padding: 8px 3px;
-    border-block-start: 1px solid var(--admin-border);
-    color: var(--admin-text);
-    font-size: 14px;
-    text-decoration: none;
-  }
-  .shortcut-item .el-icon { flex: none; color: var(--admin-text-secondary); }
-  .shortcut-item:hover { color: var(--admin-primary); }
 }
 </style>

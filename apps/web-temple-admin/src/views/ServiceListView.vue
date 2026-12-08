@@ -10,6 +10,7 @@ import { useRouter } from 'vue-router'
 import { Plus, Refresh, Edit, ArrowDown } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
+import MobileTaskList from '@/components/MobileTaskList.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { listServices, updateServiceStatus } from '@/api/service'
 import { formatMoney, formatDate } from '@/utils/format'
@@ -68,7 +69,7 @@ onMounted(load)
 
     <div class="df-card list-card">
       <div class="filter-bar">
-        <el-select v-model="statusFilter" :placeholder='$t("状态筛选")' clearable style="width: 160px">
+        <el-select v-model="statusFilter" :placeholder='$t("状态筛选")' :aria-label='$t("状态筛选")' clearable style="width: 160px">
           <el-option :label='$t("上架")' value="on_shelf" />
           <el-option :label='$t("下架")' value="off_shelf" />
         </el-select>
@@ -79,7 +80,7 @@ onMounted(load)
         <el-button :loading="loading" @click="load">{{ $t("重试") }}</el-button>
       </div>
 
-      <DataTable v-else :data="filteredList" :loading="loading" :total="0" row-key="id">
+      <DataTable v-else class="desktop-table" :data="filteredList" :loading="loading" :total="0" row-key="id">
         <el-table-column prop="serviceCode" :label='$t("服务编码")' width="120" />
         <el-table-column prop="serviceName" :label='$t("服务名称")' min-width="150" />
         <el-table-column :label='$t("价格")' width="120">
@@ -122,6 +123,25 @@ onMounted(load)
           </template>
         </el-table-column>
       </DataTable>
+      <MobileTaskList v-if="!loadError" :items="filteredList" :loading="loading">
+        <template #item="{ item: row }">
+          <article class="mobile-task-card">
+            <div class="mobile-task-card__head">
+              <strong>{{ $t(row.serviceName || row.serviceCode) }}</strong><StatusTag :status="row.status" kind="service" />
+            </div>
+            <div class="mobile-task-card__meta" v-if="row.timeSlots?.length">{{ row.timeSlots.join('、') }}</div>
+            <div class="mobile-task-card__foot">
+              <b>{{ formatMoney(row.price) }}</b>
+              <div v-if="auth.can('temple.services.write')" class="aui-actions">
+                <el-button type="primary" link @click="goEdit(row.id)">{{ $t('编辑') }}</el-button>
+                <el-button link @click="toggleStatus(row, row.status === 'on_shelf' ? 'off_shelf' : 'on_shelf')">
+                  {{ $t(row.status === 'on_shelf' ? '下架' : '上架') }}
+                </el-button>
+              </div>
+            </div>
+          </article>
+        </template>
+      </MobileTaskList>
     </div>
   </div>
 </template>

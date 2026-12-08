@@ -22,7 +22,7 @@ function complete(){if(auth.roles.includes('temple_applicant')){router.replace('
       <div class="login-brand">
         <BrandLogo class="login-mark" identity="temple" :label='$t("问玄东方寺院管理台")' />
         <div>
-          <div class="login-title">{{ $t("问玄东方") }}</div>
+          <h1 class="login-title">{{ $t("问玄东方") }}</h1>
           <div class="login-sub">{{ $t("寺院管理台") }}</div>
         </div>
       </div>
@@ -89,6 +89,7 @@ function complete(){if(auth.roles.includes('temple_applicant')){router.replace('
   flex-shrink: 0;
 }
 .login-title {
+  margin: 0;
   font-family: var(--font-serif);
   font-size: var(--type-size-page);
   font-weight: var(--type-weight-semibold);
@@ -137,5 +138,14 @@ function complete(){if(auth.roles.includes('temple_applicant')){router.replace('
   position: relative;
   z-index: 1;
   width: min(400px, 100%);
+}
+@media (max-width: 767px) {
+  .login-page { justify-content: center; gap: 20px; }
+  .login-bg, .login-desc, .login-footer { display: none; }
+  .login-card { margin: 0; padding: 0; background: transparent; box-shadow: none; animation: none; }
+  .login-brand { margin-bottom: 24px; }
+  .login-mark { width: 40px; height: 40px; }
+  .login-title { font: 650 26px/1.25 var(--font-sans); letter-spacing: 0; }
+  .login-card :deep(.identity-primary) { color: var(--color-text-on-brand); }
 }
 </style>
