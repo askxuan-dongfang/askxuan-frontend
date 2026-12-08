@@ -32,6 +32,9 @@ test('task workspaces preserve existing targets and separate operations, finance
  }
  assert.equal(adminWorkspaces.flatMap(g=>g.children).filter(i=>i.pending).length,0)
  assert.equal(workspaceForPath('/marketing/home-display').title,'运营中心')
+ assert.equal(workspaceForPath('/marketing/notifications').title,'运营中心')
+ assert.equal(visible(['platform_super']).includes('/marketing/notifications'),true)
+ assert.equal(visible(['shop_admin']).includes('/marketing/notifications'),false)
  assert.equal(workspaceForPath('/settings/taxonomy').title,'基础标准')
  assert.equal(workspaceForPath('/finance/reconcile').title,'财务中心')
  assert.equal(workspaceForPath('/services/overview').title,'服务与履约')
@@ -83,5 +86,5 @@ test('each leaf page retains its own title after the shell title is removed',()=
   assert.equal(title,true,route.path+' must have a page title')
   pages++
  }
- assert.equal(pages,73)
+ assert.equal(pages,74)
 })

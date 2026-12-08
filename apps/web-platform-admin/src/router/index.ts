@@ -150,6 +150,12 @@ const routes: RouteRecordRaw[] = [
       {path:'marketing/rewards',name:'Rewards',component:()=>import('@/views/marketing/RewardsView.vue'),meta:{title:'积分活动与奖品',parent:'营销管理',roles:['platform_super']}},
       // 营销管理
       {
+        path: 'marketing/notifications',
+        name: 'PlatformNotifications',
+        component: () => import('@/views/marketing/NotificationsView.vue'),
+        meta: { title: '消息与公告', parent: '运营中心', roles: ['platform_super'], superOnly: true }
+      },
+      {
         path: 'marketing/banner',
         name: 'MarketingBanner',
         component: () => import('@/views/marketing/MarketingBannerView.vue'),

@@ -34,6 +34,7 @@ export const adminWorkspaces: AdminWorkspace[] = [
   ] },
   { title: '运营中心', icon: 'Promotion', children: [
     { path: '/marketing/home-display', title: '首页分类展示' },
+    { path: '/marketing/notifications', title: '消息与公告' },
     { path: '/marketing/banner', title: '首页活动与广告' }, { path: '/marketing/activity', title: '活动管理' },
     { path: '/commerce/reports', title: '商城经营报表' },
     { path: '/marketing/growth', title: '成长体系' }, { path: '/marketing/rewards', title: '积分活动与奖品' },
