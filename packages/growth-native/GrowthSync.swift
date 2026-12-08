@@ -88,7 +88,7 @@ struct GrowthRulesView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text("L\(level.code) " + L10n.lookup(level.name) + " · \(level.threshold)").font(.headline)
                                 Text(verbatim: "\(L10n.text("指定商品")) \(GrowthAPI.rate(level.goodsRateBps)) · \(L10n.text("指定服务")) \(GrowthAPI.rate(level.serviceRateBps))")
-                                Text(L10n.text("升级礼券") + " ¥" + GrowthAPI.money(level.couponMinimumCents) + " − ¥" + GrowthAPI.money(level.couponValueCents))
+                                Text(verbatim: "\(L10n.text("升级礼券")) ¥\(GrowthAPI.money(level.couponMinimumCents)) − ¥\(GrowthAPI.money(level.couponValueCents))")
                                 Text(L10n.lookup(level.benefit)).font(.caption)
                             }.padding(.vertical, 6)
                         }
@@ -97,7 +97,10 @@ struct GrowthRulesView: View {
                         Text(L10n.text("月优惠上限") + " ¥" + GrowthAPI.money(rule.config.monthlyDiscountLimitCents))
                         Text(L10n.text("单单商品优惠上限") + " ¥" + GrowthAPI.money(rule.config.goodsDiscountCapCents))
                         Text(L10n.text("单单服务优惠上限") + " ¥" + GrowthAPI.money(rule.config.serviceDiscountCapCents))
-                        Text(L10n.text("消费观察期") + " \(rule.config.observationDays) " + L10n.text("天") + " · " + L10n.text("礼券有效期") + " \(rule.config.couponDays) " + L10n.text("天"))
+                        let days = L10n.text("天")
+                        let observation = "\(L10n.text("消费观察期")) \(rule.config.observationDays) \(days)"
+                        let validity = "\(L10n.text("礼券有效期")) \(rule.config.couponDays) \(days)"
+                        Text(verbatim: "\(observation) · \(validity)")
                         Text(L10n.text("成长值不可支付、兑换或转赠；随喜、运费、充值、押金、积分和模拟支付不计成长。折扣限已参与的商品和固定价服务，受服务方同意、预算及最低贡献约束。"))
                     }
                 }
