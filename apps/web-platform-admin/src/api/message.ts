@@ -35,6 +35,17 @@ export function pushMessage(params: {
   return client.post<{ pushLogId: number; status: string }>('/admin/messages/push', params)
 }
 
+export interface InAppSendRecord {
+  id: number
+  userId: string
+  title: string
+  createTime: string
+}
+
+export function getInAppSendRecords(params: { page: number; size: number }) {
+  return client.get<PageResult<InAppSendRecord>>('/admin/messages/push-logs', { params: { ...params, pushType: 'in_app' } })
+}
+
 /** 系统公告列表 */
 export function getAnnouncements(params: { type?: string; targetAudience?: string; page?: number; size?: number }) {
   return client.get<PageResult<SystemAnnouncement>>('/admin/announcements/list', { params })
