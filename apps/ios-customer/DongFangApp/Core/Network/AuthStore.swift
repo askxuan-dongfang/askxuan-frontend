@@ -14,22 +14,26 @@ private struct AuthLogoutResponse: Decodable { let success: Bool }
 
 /// Keychain 简易封装
 enum KeychainHelper {
-    static func save(_ data: Data, service: String, key: String) {
+    @discardableResult
+    static func save(_ data: Data, service: String, key: String, deviceOnly: Bool = false) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: key
         ]
-        SecItemDelete(query as CFDictionary)
-        var attributes = query
-        attributes[kSecValueData as String] = data
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(attributes as CFDictionary, nil)
+        let values: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: deviceOnly ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleAfterFirstUnlock
+        ]
+        let status = SecItemUpdate(query as CFDictionary, values as CFDictionary)
+        if status != errSecItemNotFound { return status == errSecSuccess }
+        let item = query.merging(values) { _, value in value }
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
-    static func save(string: String, service: String, key: String) {
-        guard let data = string.data(using: .utf8) else { return }
-        save(data, service: service, key: key)
+    @discardableResult
+    static func save(string: String, service: String, key: String, deviceOnly: Bool = false) -> Bool {
+        save(Data(string.utf8), service: service, key: key, deviceOnly: deviceOnly)
     }
 
     static func read(service: String, key: String) -> Data? {
@@ -60,6 +64,33 @@ enum KeychainHelper {
     }
 }
 
+struct IMTokenStorage {
+    let service: String
+    let defaults: UserDefaults
+    static let legacyKey = "auth.imToken"
+
+    func restore(for userID: String) -> String? {
+        let key = "openim." + userID
+        if let current = KeychainHelper.readString(service: service, key: key) {
+            defaults.removeObject(forKey: Self.legacyKey)
+            return current
+        }
+        guard let old = defaults.string(forKey: Self.legacyKey) else { return nil }
+        if KeychainHelper.save(string: old, service: service, key: key, deviceOnly: true) {
+            defaults.removeObject(forKey: Self.legacyKey)
+        }
+        return old
+    }
+
+    func replace(_ token: String?, for userID: String) {
+        defaults.removeObject(forKey: Self.legacyKey)
+        let key = "openim." + userID
+        if let token, !token.isEmpty,
+           KeychainHelper.save(string: token, service: service, key: key, deviceOnly: true) { return }
+        KeychainHelper.delete(service: service, key: key)
+    }
+}
+
 /// 鉴权状态管理（@MainActor ObservableObject）
 @MainActor
 final class AuthStore: ObservableObject {
@@ -70,13 +101,14 @@ final class AuthStore: ObservableObject {
     @Published private(set) var requiresLogin = false
 
 
-    /// UserDefaults 键（持久化非敏感的用户信息：userId/nickname/avatar/mobile/imToken）
+    private let chatTokens = IMTokenStorage(service: AppConfig.keychainService, defaults: .standard)
+
+    /// 用户资料的偏好设置键。
     private enum UDKey {
         static let userId   = "auth.userId"
         static let nickname = "auth.nickname"
         static let avatar   = "auth.avatar"
         static let mobile   = "auth.mobile"
-        static let imToken  = "auth.imToken"
     }
 
     /// 是否已登录
@@ -89,7 +121,7 @@ final class AuthStore: ObservableObject {
     @Published private(set) var avatar: String = ""
     /// 手机号
     @Published private(set) var mobile: String = ""
-    /// OpenIM IM Token（用于 SDK 登录，持久化到 UserDefaults 以便 app 重启后恢复）
+    /// OpenIM IM Token（用于 SDK 登录，持久化到本机 Keychain 以便 app 重启后恢复）
     @Published private(set) var imToken: String? = nil
 
     /// JWT AccessToken（内存缓存，便于高频读取）
@@ -109,6 +141,7 @@ final class AuthStore: ObservableObject {
         let persistedUserId = ud.string(forKey: UDKey.userId)
         // 旧版本残留：Keychain 有 token 但 UserDefaults 未持久化 userId
         // → 清除凭据，要求重新登录，避免用错误的占位 userId 发请求
+        if persistedUserId == nil { ud.removeObject(forKey: IMTokenStorage.legacyKey) }
         if self.accessToken != nil && persistedUserId == nil {
             KeychainHelper.delete(service: AppConfig.keychainService, key: AppConfig.tokenKey)
             KeychainHelper.delete(service: AppConfig.keychainService, key: AppConfig.refreshTokenKey)
@@ -119,12 +152,13 @@ final class AuthStore: ObservableObject {
         }
         self.isLoggedIn = self.accessToken?.isEmpty == false
         // 恢复用户信息（token 存在时一并恢复，避免重启后 userId 退化为默认占位符 U001）
+        let recoveredIM = persistedUserId.flatMap { chatTokens.restore(for: $0) }
         if self.isLoggedIn {
             self.userId   = persistedUserId ?? AppConfig.defaultUserId
             self.nickname = ud.string(forKey: UDKey.nickname) ?? ""
             self.avatar   = ud.string(forKey: UDKey.avatar)   ?? ""
             self.mobile   = ud.string(forKey: UDKey.mobile)   ?? ""
-            self.imToken  = ud.string(forKey: UDKey.imToken)
+            self.imToken  = recoveredIM
         }
     }
 
@@ -136,7 +170,10 @@ final class AuthStore: ObservableObject {
     /// 登录成功后保存 Token
     func didLogin(accessToken: String, refreshToken: String?, userId: String,
                   nickname: String?, avatar: String?, mobile: String?, imToken: String? = nil) {
-        if isLoggedIn { navigationID = UUID() }
+        if isLoggedIn {
+            navigationID = UUID()
+            if self.userId != userId { chatTokens.replace(nil, for: self.userId) }
+        }
         sessionID = UUID()
         requiresLogin = false
         KeychainHelper.save(string: accessToken,
@@ -166,7 +203,7 @@ final class AuthStore: ObservableObject {
         ud.set(nickname, forKey: UDKey.nickname)
         ud.set(avatar,   forKey: UDKey.avatar)
         ud.set(mobile,   forKey: UDKey.mobile)
-        ud.set(imToken,  forKey: UDKey.imToken)
+        chatTokens.replace(imToken, for: userId)
     }
 
     var requestSession: AuthRequestSession {
@@ -199,7 +236,7 @@ final class AuthStore: ObservableObject {
 
     func updateIMToken(_ token: String) {
         imToken = token
-        UserDefaults.standard.set(token, forKey: UDKey.imToken)
+        chatTokens.replace(token, for: userId)
     }
 
     func updateCachedProfile(nickname: String, avatar: String, mobile: String) {
@@ -236,6 +273,7 @@ final class AuthStore: ObservableObject {
         self.accessToken = nil
         self.refreshToken = nil
         self.isLoggedIn = false
+        chatTokens.replace(nil, for: userId)
         self.userId = AppConfig.defaultUserId
         ShopCartStore.shared.reloadForAccount()
         self.nickname = ""
@@ -248,7 +286,6 @@ final class AuthStore: ObservableObject {
         ud.removeObject(forKey: UDKey.nickname)
         ud.removeObject(forKey: UDKey.avatar)
         ud.removeObject(forKey: UDKey.mobile)
-        ud.removeObject(forKey: UDKey.imToken)
     }
 
     private func accessTokenChanged() {

@@ -55,3 +55,22 @@ import SwiftUI
         attachment.name = "ai-native-decision"; attachment.lifetime = .keepAlways; add(attachment)
     }
 }
+
+final class IMTokenStorageTests: XCTestCase {
+    func testMigrationRestartAndLogout() throws {
+        let suite = "test.openim." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let storage = IMTokenStorage(service: suite, defaults: defaults)
+        defer { storage.replace(nil, for: "7") }
+        defaults.set("legacy-fixture", forKey: "auth.imToken")
+        XCTAssertEqual(storage.restore(for: "7"), "legacy-fixture")
+        XCTAssertNil(defaults.object(forKey: "auth.imToken"))
+        XCTAssertEqual(KeychainHelper.readString(service: suite, key: "openim.7"), "legacy-fixture")
+        storage.replace("refreshed-fixture", for: "7")
+        XCTAssertEqual(IMTokenStorage(service: suite, defaults: defaults).restore(for: "7"), "refreshed-fixture")
+        XCTAssertNil(storage.restore(for: "8"))
+        storage.replace(nil, for: "7")
+        XCTAssertNil(storage.restore(for: "7"))
+    }
+}
