@@ -8,7 +8,7 @@ const design = {
   publication: { id: 9, designRevision: 4, materialFee: 595 },
   publicationEligibility: { canPublish: true, reason: 'ready', message: '订单已付款，款式、用料和价格已确认。', orderId: 7 },
 };
-async function setup(page: Page, options: { many?: boolean; eligible?: boolean; longName?: boolean } = {}) {
+async function setup(page: Page, options: { many?: boolean; eligible?: boolean; longName?: boolean; portrait?: boolean; coverImage?: string } = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {
     localStorage.setItem('askxuan-language', 'zh-Hans');
@@ -17,6 +17,11 @@ async function setup(page: Page, options: { many?: boolean; eligible?: boolean; 
     localStorage.setItem('h5-auth', JSON.stringify({ state: { token: 'fixture', role: 'customer', userId: 42 }, version: 0 }));
   });
   let current = { ...design, ...(options.longName ? { name: '很长的作品名称也应保持卡片整齐清晰', authorName: '很长的真实作者昵称不会遮住使用次数' } : {}) };
+  if (options.portrait) current.designData = JSON.stringify({ version: 2, wristSizeMm: 165, beads: Array.from({length:8}, (_,position) => ({
+    position, materialId:position % 2 ? 1 : 4, materialName:position % 2 ? '檀木' : '白玉', diameterMm:10, shape:'round',
+    colorHex:position % 2 ? '#713c32' : '#d3dfcd', materialType:position % 2 ? 'wood' : 'jade', textureKey:position % 2 ? 'wood_grain' : 'jade_cloud',
+  })) });
+  if (options.coverImage) Object.assign(current, {coverImage:options.coverImage});
   const reads: URL[] = [], writes: { path: string; body: any }[] = [];
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
@@ -76,24 +81,44 @@ test('plaza filters and author search reach works beyond the loaded page', async
   const { reads } = await setup(page, { many: true }); await page.goto('/c/diy?tab=plaza');
   await expect(page.locator('.diy-gallery-card')).toHaveCount(20);
   await expect(page.getByRole('heading', { name: '远山手串', exact: true })).toHaveCount(0);
+  const elementToggle = page.getByRole('button', { name: /^五行/ });
+  const meaningToggle = page.getByRole('button', { name: /^寓意/ });
   const elements = page.getByRole('group', { name: '五行', exact: true });
+  const meanings = page.getByRole('group', { name: '寓意', exact: true });
+  await expect(elementToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(meaningToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(elements).toBeHidden();
+  await expect(meanings).toBeHidden();
+  await elementToggle.click();
   await elements.getByRole('button', { name: '木', exact: true }).click();
+  await expect(elementToggle).toBeFocused();
+  await expect(elementToggle).toContainText('木');
+  await expect(elements).toBeHidden();
   await expect(page.locator('.diy-gallery-card')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: '远山手串', exact: true })).toBeVisible();
+  await elementToggle.click();
   await elements.getByRole('button', { name: '全部', exact: true }).click();
   await expect(page.locator('.diy-gallery-card')).toHaveCount(20);
   await page.getByRole('button', { name: /浏览更多作品/ }).click();
   await expect(page.locator('.diy-gallery-card')).toHaveCount(21);
-  await page.getByRole('group', { name: '五行', exact: true }).getByRole('button', { name: '木', exact: true }).click();
+  await elementToggle.click();
+  await elements.getByRole('button', { name: '木', exact: true }).click();
   await expect(page.locator('.diy-gallery-card')).toHaveCount(1);
-  await page.getByRole('group', { name: '寓意', exact: true }).getByRole('button', { name: '健康平安', exact: true }).click();
+  await meaningToggle.click();
+  await meanings.getByRole('button', { name: '健康平安', exact: true }).click();
   await expect.poll(() => reads.at(-1)?.searchParams.get('meaning')).toBe('peace');
   expect(reads.at(-1)?.searchParams.get('fiveElement')).toBe('wood');
   expect(reads.at(-1)?.searchParams.get('page')).toBe('1');
   await page.getByRole('searchbox', { name: '搜索作品名称、作者' }).fill('山间创作者');
   await expect.poll(() => reads.at(-1)?.searchParams.get('keyword')).toBe('山间创作者');
   await expect(page.locator('.diy-gallery-card')).toContainText('远山手串');
-  await page.getByRole('group', { name: '寓意', exact: true }).getByRole('button', { name: '事业顺遂', exact: true }).click();
+  await page.reload();
+  await expect(meaningToggle).toHaveAttribute('aria-expanded','false');
+  await expect(meaningToggle).toContainText('健康平安');
+  await expect(elementToggle).toContainText('木');
+  await expect(page.getByRole('searchbox', {name:'搜索作品名称、作者'})).toHaveValue('山间创作者');
+  await meaningToggle.focus();await page.keyboard.press('Enter');
+  await meanings.getByRole('button', { name: '事业顺遂', exact: true }).click();
   await expect(page.getByText('暂无匹配作品', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '清除筛选', exact: true }).click();
   await expect(page.locator('.diy-gallery-card')).toHaveCount(20);
@@ -134,4 +159,33 @@ test('bracelet orders open directly on the order controls', async ({ page }) => 
   await expect(page.getByRole('heading', { name: '订单中心', exact: true })).toBeVisible();
   await expect(page.getByText('心意成串，静候相逢', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '全部', exact: true })).toBeVisible();
+});
+
+test('saved bracelet preview fits its actual beads and honors a supplied cover', async ({page}) => {
+  await setup(page,{portrait:true,coverImage:'/sample/older-cover.webp'});
+  let coverAvailable=true;
+  await page.route('**/sample/older-cover.webp', route => coverAvailable
+    ? route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><circle cx="60" cy="60" r="30" fill="green"/></svg>'})
+    : route.fulfill({status:404}));
+  await page.goto('/c/diy?tab=mine');
+  const gallery=page.locator('.diy-gallery-card');
+  await expect(gallery.locator('img.diy-design-cover')).toBeVisible();
+  coverAvailable=false;await page.reload();
+  const portrait=gallery.locator('svg.diy-bracelet-portrait');
+  await expect(portrait).toBeVisible();
+  const pieces=portrait.locator('[data-slot-position]');
+  await expect(pieces).toHaveCount(8);
+  await expect.poll(()=>portrait.locator('symbol > image[href^="data:image/png"]').count()).toBeGreaterThan(0);
+  await expect(gallery.locator('canvas')).toHaveCount(0);
+  const ring=await pieces.evaluateAll(nodes=>nodes.map(node=>{
+    const m=(node as SVGGraphicsElement).transform.baseVal.getItem(0).matrix;
+    return {index:Number(node.getAttribute('data-slot-position')),x:m.e,y:m.f,width:Number(node.querySelector('use')!.getAttribute('width'))};
+  }).sort((a,b)=>a.index-b.index));
+  ring.forEach((bead,i)=>{
+    const next=ring[(i+1)%ring.length];expect(bead.index).toBe(i);
+    expect(Math.hypot(bead.x-next.x,bead.y-next.y)/((bead.width+next.width)/2)).toBeLessThan(1.03);
+  });
+  await expect(page.locator('.diy-studio-model .diy-studio-bead').first()).toHaveCSS('animation-name','none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await expect(page.locator('.diy-studio-model .diy-studio-bead').first()).toHaveCSS('animation-name','diy-sample-turn');
 });
