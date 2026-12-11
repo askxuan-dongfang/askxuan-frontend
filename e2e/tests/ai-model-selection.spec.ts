@@ -110,7 +110,11 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`all
  await page.setViewportSize({width,height});const state=await setup(page,{guest:true});await page.goto('/c/ai');
  const nav=page.getByRole('navigation',{name:'AI 问事导航'});
  const tiles=page.locator('.ai-topic-grid>a');
- await expect(tiles).toHaveCount(13);
+ await expect(tiles).toHaveCount(12);
+ const pro=page.locator('.ai-discover > :first-child');
+ await expect(pro).toHaveAttribute('href','https://ziwei.51eliauk.top:8443/');
+ await expect(pro).toContainText('紫微斗数 Pro');
+ await expect(page.locator('a[href="https://ziwei.51eliauk.top:8443/"]')).toHaveCount(1);
  await expect(page.locator('.ai-direct-question,.ai-question-entry')).toHaveCount(0);
  await expect(nav.getByRole('link',{name:'问 AI',exact:true})).toHaveCount(1);
  const geometry=await nav.evaluate(node=>{

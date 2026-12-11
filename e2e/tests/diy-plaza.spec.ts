@@ -57,8 +57,12 @@ for (const width of [320, 390, 1280]) test(`plaza keeps the primary action and a
   const action = page.getByRole('link', { name: '开始设计', exact: true });
   await expect(action).toBeVisible();
   const buttonBox = await action.boundingBox(); expect(buttonBox!.height).toBeGreaterThanOrEqual(56);
-  const caption = page.getByText('3D 换珠 · 可选加持 · 分享返利', { exact: true });
-  await expect(caption).toBeVisible(); expect((await caption.boundingBox())!.y).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height);
+  const caption = action.locator('.diy-entry-options');
+  await expect(caption.locator('li')).toHaveText(['3D 换珠','可选加持','分享返利']);
+  const title = (await action.locator('strong').boundingBox())!;
+  const options = (await caption.boundingBox())!;
+  if (width < 900) expect(options.y).toBeGreaterThanOrEqual(title.y + title.height);
+  else expect(options.x).toBeGreaterThanOrEqual(title.x + title.width);
   const card = page.locator('.diy-gallery-card');
   await expect(card).toContainText('很长的作品名称也应保持卡片整齐清晰');
   await expect(card).toContainText('很长的真实作者昵称不会遮住使用次数');
