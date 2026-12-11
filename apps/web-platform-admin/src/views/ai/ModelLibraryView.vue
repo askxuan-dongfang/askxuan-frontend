@@ -237,14 +237,14 @@ onMounted(() => run(load))
             </el-select>
             <small>{{ $t(use.hint) }}</small>
           </el-form-item>
-          <el-form-item v-if="library?.customerModelIds" :label='$t("信众可选模型")'>
+          <el-form-item v-if="library?.customerModelIds" :label='$t("信众问事模型")'>
             <el-select v-model="customerModelIds" multiple filterable clearable
-              :aria-label='$t("信众可选模型")' :placeholder='$t("沿用原有开放规则")'>
+              :aria-label='$t("信众问事模型")' :placeholder='$t("Auto · 跟随默认模型")'>
               <el-option-group v-for="group in options('chat')" :key="group.provider" :label="$t(group.provider)">
                 <el-option v-for="model in group.models" :key="model.id" :value="model.id" :label="$t(model.name)" />
               </el-option-group>
             </el-select>
-            <small>{{ $t("选中后仅开放这些模型。留空时，OpenCode Go 需设为聊天或图片理解的默认模型才会显示。") }}</small>
+            <small>{{ $t("选一款固定使用，选多款由 Auto 按文字或图片选择。") }}</small>
           </el-form-item>
         </el-form>
         <el-button type="primary" :disabled="!library?.writable || selection === savedSelection" @click="saveUses">{{ $t(library?.customerModelIds ? "保存用途配置" : "保存默认选择") }}</el-button>

@@ -785,7 +785,6 @@ struct AiSessionCreateRequest: Encodable {
     let question: String?
     let inputs: [String: String]
 	let attachments: [AiImageAttachment]
-    var model: String? = nil
 }
 
 struct AiMessageSendRequest: Encodable {
@@ -794,7 +793,6 @@ struct AiMessageSendRequest: Encodable {
     let content: String
     let inputs: [String: String]
 	let attachments: [AiImageAttachment]
-    var model: String? = nil
 }
 
 struct AiImageAttachment: Codable, Identifiable {

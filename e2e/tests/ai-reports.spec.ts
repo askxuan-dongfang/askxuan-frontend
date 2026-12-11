@@ -93,14 +93,24 @@ for(const width of [320,536]) test(`guided conditional fields and single entry $
   else if(path.endsWith('/ai/reports/991'))data={id:991,skillCode:'liuyao',title:'本地验收报告',status:'failed',chapters:[]};
   await route.fulfill({json:{code:0,data}});
  });
- await page.goto('http://127.0.0.1:5382/c/ai');await expect(page.locator('.ai-topic-grid a')).toHaveCount(7);await expect(page.getByRole('combobox',{name:/^选择 AI 模型：/})).toHaveCount(1);await expect(page.getByText(/^已选：/)).toHaveCount(0);await expect(page.getByRole('button',{name:'六爻梅花',exact:true})).toHaveCount(0);
- await page.screenshot({path:`/private/tmp/ai-guided-home-${width}.png`,fullPage:true});await page.locator('.ai-topic-grid a[href$="liuyao"]').click();
+ await page.goto('http://127.0.0.1:5382/c/ai');
+ const topicEntry = page.locator('.ai-topic-grid a[href$="liuyao"]');
+ await expect(topicEntry).toBeVisible();
+ await expect(page.getByRole('combobox', { name: /^选择 AI 模型：/ })).toHaveCount(0);
+ await expect(page.getByText(/^已选：/)).toHaveCount(0);
+ await expect(page.getByRole('button', { name: '六爻梅花', exact: true })).toHaveCount(0);
+ await page.screenshot({path:`/private/tmp/ai-guided-home-${width}.png`,fullPage:true});await topicEntry.click();
  await expect(page.getByRole('radio',{name:/自动起卦/})).toBeChecked();await expect(page.getByLabel('起卦数字',{exact:true})).toHaveCount(0);await expect(page.getByLabel('起卦时间',{exact:true})).toHaveCount(0);
  await page.getByRole('radio',{name:/数字起卦/}).check();await page.getByLabel('起卦数字',{exact:true}).fill('1 2 3 4');await page.getByRole('radio',{name:/财务与资源/}).check();await page.getByRole('button',{name:'下一步，说说问题'}).click();await expect(page.getByLabel('起卦数字',{exact:true})).toBeVisible();expect(created).toBeUndefined();
  await page.getByLabel('起卦数字',{exact:true}).fill('12，34 56');await page.screenshot({path:`/private/tmp/ai-guided-numbers-${width}.png`,fullPage:true});
  await page.getByRole('radio',{name:/时间起卦/}).check();await expect(page.getByLabel('起卦数字',{exact:true})).toHaveCount(0);await page.getByRole('button',{name:'下一步，说说问题'}).click();await expect(page.getByLabel('起卦时间',{exact:true})).toBeVisible();await page.getByRole('button',{name:'使用当前北京时间'}).click();
  const time=await page.getByLabel('起卦时间',{exact:true}).inputValue();expect(Math.abs(Date.parse(time+'+08:00')-Date.now())).toBeLessThan(65000);
- await page.getByRole('radio',{name:/自动起卦/}).check();await page.getByRole('button',{name:'下一步，说说问题'}).click();await page.getByLabel('最想了解的问题').fill('本地验收：如何安排下一阶段的资源？');await page.getByRole('button',{name:'生成免费摘要'}).click();await expect.poll(()=>created?.inputs).toEqual({method:'auto',yongShenTarget:'妻财'});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ await page.getByRole('radio', { name: /自动起卦/ }).check();
+ await page.getByRole('button', { name: '下一步，说说问题' }).click();
+ await page.getByRole('textbox', { name: '本次关注（选填）' }).fill('本地验收：如何安排下一阶段的资源？');
+ await page.getByRole('button', { name: /生成专题报告/ }).click();
+ await expect.poll(() => created?.inputs).toEqual({ method: 'auto', yongShenTarget: '妻财' });
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
 test('all seven actual schemas and lunar field',async({page})=>{
  test.setTimeout(120000);

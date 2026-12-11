@@ -140,7 +140,7 @@ test('shows the selected model and its connection result without changing model 
   ])
 })
 
-test('customer options and role defaults are saved together and can be cleared', async ({ page }) => {
+test('admin can assign one customer model, enable Auto with a pool, and clear the pool', async ({ page }) => {
   const calls = await setup(page, [])
   await page.goto('/ai/connections/models')
   await page.getByRole('tab', { name: '默认用途', exact: true }).click()
@@ -151,22 +151,30 @@ test('customer options and role defaults are saved together and can be cleared',
   const vision = await openSelect(page, '图片理解默认模型')
   await expect(vision.getByRole('option', { name: 'OpenCode Go 文本模型 · kimi', exact: true })).toHaveCount(0)
   await vision.getByRole('option', { name: '图片模型 · vision', exact: true }).click()
-  const listbox = await openSelect(page, '信众可选模型')
-  const imageOption = listbox.getByRole('option', { name: '图片模型 · vision', exact: true })
-  await expect(listbox.getByRole('option')).toHaveCount(3)
-  await imageOption.click()
-  await page.keyboard.press('Escape')
   const save = page.getByRole('button', { name: '保存用途配置', exact: true })
-  await save.click()
-  await expect(save).toBeDisabled()
   const requests = () => calls.filter(call => call.path.endsWith('/model-library/uses')).map(call => call.body)
-  expect(requests()).toMatchObject([{ revision: 3, uses: { chat: 'go', vision: 'vision', catalogTranslation: 'go' }, customerModelIds: ['vision'] }])
-  await openSelect(page, '信众可选模型')
-  await imageOption.click()
-  await page.keyboard.press('Escape')
+
+  const listbox = await openSelect(page, '信众问事模型')
+  await expect(listbox.getByRole('option')).toHaveCount(3)
+  await listbox.getByRole('option', { name: '图片模型 · vision', exact: true }).click()
+  await page.getByRole('tab', { name: '默认用途', exact: true }).click()
   await save.click()
   await expect(save).toBeDisabled()
-  expect(requests()[1]).toMatchObject({ revision: 4, uses: { vision: 'vision' }, customerModelIds: [] })
+  expect(requests()[0]).toMatchObject({ revision: 3, uses: { chat: 'go', vision: 'vision', catalogTranslation: 'go' }, customerModelIds: ['vision'] })
+
+  const autoPool = await openSelect(page, '信众问事模型')
+  await autoPool.getByRole('option', { name: 'OpenCode Go 文本模型 · kimi', exact: true }).click()
+  await page.getByRole('tab', { name: '默认用途', exact: true }).click()
+  await save.click()
+  await expect(save).toBeDisabled()
+  expect(requests()[1]).toMatchObject({ revision: 4, customerModelIds: ['vision', 'go'] })
+
+  const customerModel = page.locator('.el-select__wrapper:has(input[aria-label="信众问事模型"])')
+  await customerModel.hover()
+  await customerModel.locator('.el-select__clear').click()
+  await save.click()
+  await expect(save).toBeDisabled()
+  expect(requests()[2]).toMatchObject({ revision: 5, uses: { vision: 'vision' }, customerModelIds: [] })
 })
 
 test('adding another model reuses the saved connection without a browser key',async({page})=>{
