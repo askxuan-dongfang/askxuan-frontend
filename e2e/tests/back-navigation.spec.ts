@@ -207,9 +207,14 @@ for(const language of ['zh-Hans','zh-Hant'])for(const width of [320,390,509])tes
   await expect(action).toHaveAttribute('href','/c/diy/editor');
   const geometry=await hero.evaluate(element=>{
     const box=element.getBoundingClientRect(),copy=element.querySelector('.diy-hero-copy')!.getBoundingClientRect(),sample=element.querySelector('.diy-studio-model')!.getBoundingClientRect();
-    return {height:box.height,width:sample.width,font:parseFloat(getComputedStyle(element.querySelector('.btn-primary')!).fontSize),caption:parseFloat(getComputedStyle(element.querySelector('.diy-hero-options')!).fontSize),fits:copy.left>=box.left&&copy.right<=sample.left+1&&sample.right<=box.right+1&&sample.bottom<=box.bottom+1&&copy.bottom<=box.bottom+1};
+    const options=element.querySelector('.diy-hero-options')!;
+    const phraseLines=[...options.children].map(phrase=>{const range=document.createRange();range.selectNodeContents(phrase.lastChild!);return range.getClientRects().length;});
+    return {height:box.height,width:sample.width,font:parseFloat(getComputedStyle(element.querySelector('.btn-primary')!).fontSize),caption:parseFloat(getComputedStyle(options).fontSize),
+      aligned:Math.abs((copy.top+copy.bottom)-(sample.top+sample.bottom))<=2,phraseLines,
+      fits:copy.left>=box.left&&copy.right<=sample.left+1&&sample.right<=box.right+1&&sample.bottom<=box.bottom+1&&copy.bottom<=box.bottom+1};
   });
   expect(geometry.height).toBeLessThanOrEqual(200);expect(geometry.width).toBeGreaterThanOrEqual(90);
+  expect(geometry.aligned).toBeTruthy();expect(geometry.phraseLines).toEqual([1,1,1]);
   expect(geometry.font).toBeGreaterThanOrEqual(20);expect(geometry.caption).toBeGreaterThanOrEqual(15);expect(geometry.fits).toBeTruthy();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
  }
