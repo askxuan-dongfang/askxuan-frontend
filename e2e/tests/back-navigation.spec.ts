@@ -208,11 +208,17 @@ for(const language of ['zh-Hans','zh-Hant'])for(const width of [320,390,509])tes
   const geometry=await hero.evaluate(element=>{
     const box=element.getBoundingClientRect(),copy=element.querySelector('.diy-hero-copy')!.getBoundingClientRect(),sample=element.querySelector('.diy-studio-model')!.getBoundingClientRect();
     const options=element.querySelector('.diy-hero-options')!;
+    const drawing=element.querySelector('.diy-studio-model > svg')!.getBoundingClientRect();
+    const beadsFit=[...element.querySelectorAll('.diy-studio-bead use')].every(bead=>{
+      const bounds=bead.getBoundingClientRect();
+      return bounds.left>=sample.left-1 && bounds.right<=sample.right+1 && bounds.top>=sample.top-1 && bounds.bottom<=sample.bottom+1;
+    });
     const phraseLines=[...options.children].map(phrase=>{const range=document.createRange();range.selectNodeContents(phrase.lastChild!);return range.getClientRects().length;});
-    return {height:box.height,width:sample.width,font:parseFloat(getComputedStyle(element.querySelector('.btn-primary')!).fontSize),caption:parseFloat(getComputedStyle(options).fontSize),
+    return {drawingFits:drawing.top>=sample.top-1&&drawing.bottom<=sample.bottom+1,beadsFit,height:box.height,width:sample.width,font:parseFloat(getComputedStyle(element.querySelector('.btn-primary')!).fontSize),caption:parseFloat(getComputedStyle(options).fontSize),
       aligned:Math.abs((copy.top+copy.bottom)-(sample.top+sample.bottom))<=2,phraseLines,
       fits:copy.left>=box.left&&copy.right<=sample.left+1&&sample.right<=box.right+1&&sample.bottom<=box.bottom+1&&copy.bottom<=box.bottom+1};
   });
+  expect(geometry.drawingFits).toBe(true);expect(geometry.beadsFit).toBe(true);
   expect(geometry.height).toBeLessThanOrEqual(200);expect(geometry.width).toBeGreaterThanOrEqual(90);
   expect(geometry.aligned).toBeTruthy();expect(geometry.phraseLines).toEqual([1,1,1]);
   expect(geometry.font).toBeGreaterThanOrEqual(20);expect(geometry.caption).toBeGreaterThanOrEqual(15);expect(geometry.fits).toBeTruthy();
