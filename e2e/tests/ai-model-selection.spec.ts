@@ -136,13 +136,22 @@ test('signed-in discovery has one chat entrance and keeps unsent text in chat',a
  await nav.getByRole('link',{name:'问 AI',exact:true}).click();await expect(question).toHaveValue('保留这一份草稿');
  expect(state.sent).toHaveLength(0);
 });
-test('reopening a mounted picker reads a newly enabled model without a page reload',async({page})=>{
- const state=await setup(page);state.models=[{id:'mock',name:'本地模拟',description:'测试',supportsVision:false}];
- await page.goto('/c/ai?view=chat');const picker=trigger(page);await expect(picker).toContainText('本地模拟');
- await page.getByRole('textbox',{name:'输入问题'}).fill('尚未提交的草稿');state.models=[models[0]];
- await picker.click();await expect(sheet(page).getByRole('option',{name:/DeepSeek Flash/})).toHaveAttribute('aria-selected','true');
- await expect(sheet(page).getByRole('option',{name:/本地模拟/})).toHaveCount(0);await expect(picker).toContainText('DeepSeek Flash');
- await expect(page.getByRole('textbox',{name:'输入问题'})).toHaveValue('尚未提交的草稿');expect(state.sent).toHaveLength(0);
+test('questions follow the newly assigned server model without a page reload', async ({ page }) => {
+  const state = await setup(page);
+  state.models = [{ id: 'mock', name: '本地模拟', description: '测试', supportsVision: false }];
+  await page.goto('/c/ai?view=chat');
+  await expect.poll(() => state.calls.some(path => path.endsWith('/ai/models'))).toBeTruthy();
+  const question = page.getByRole('textbox', { name: '输入问题' });
+  await question.fill('尚未提交的草稿');
+
+  state.models = [models[0]];
+  await expect(modelPicker(page)).toHaveCount(0);
+  await expect(question).toHaveValue('尚未提交的草稿');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(page.getByText('隔离模型回答')).toBeVisible();
+  expect(state.sent[0]).toMatchObject({ question: '尚未提交的草稿' });
+  expect(state.sent[0]).not.toHaveProperty('model');
+  expect(state.messages.at(-1)?.model).toBe('deepseek-flash');
 });
 test('topic example is a read-only report and does not start a model request',async({page})=>{
  const state=await setup(page);await page.goto('/c/ai');
