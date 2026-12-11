@@ -830,3 +830,28 @@ test("experience receipt dialog is explicit and cancellation does not complete o
   await expect(page.getByText("已完成", { exact: true })).toBeVisible();
   expect(writes).toBe(1);
 });
+
+test("seeded shop illustrations load in the catalog and detail body", async ({ page }) => {
+  await fixtures(page);
+  const wood = { ...product, id: 1, name: "小叶紫檀108颗佛珠", mainImage: "/assets/product-xiaoyezitan.jpg" };
+  const bodhi = { ...product, id: 2, name: "星月菩提手串", mainImage: "/assets/product-xingyueputi.jpg" };
+  const detail = "/assets/product-xiaoyezitan-2.jpg";
+  await page.route(/\/api\/v1\/products(?:\?|$)/, route => route.fulfill({
+    json: { code: 0, data: { list: [wood, bodhi], total: 2, page: 1, size: 20 } },
+  }));
+  await page.route(/\/api\/v1\/products\/1(?:\?|$)/, route => route.fulfill({
+    json: { code: 0, data: { ...wood, images: [{id: 2, productId: 1, imageUrl: detail, sort: 1, type: "detail"}] } },
+  }));
+  await page.goto(h5 + "/c/shop");
+  const list = page.locator(".store-product img");
+  await expect(list).toHaveCount(2);
+  for (const picture of await list.all()) {
+    await expect(picture).toHaveAttribute("alt", /款式示意/);
+    await expect.poll(() => picture.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBe(1000);
+  }
+  await page.locator('.store-product[href="/c/shop/1"]').click();
+  const extra = page.locator(`.store-detail-card img[src="${detail}"]`);
+  await extra.scrollIntoViewIfNeeded();
+  await expect(extra).toHaveAttribute("alt", /款式示意/);
+  await expect.poll(() => extra.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBe(1000);
+});

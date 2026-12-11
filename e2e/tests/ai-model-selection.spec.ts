@@ -106,24 +106,47 @@ test('discovery remains default and chat draft survives navigation',async({page}
  await expect(page.getByRole('textbox',{name:'输入问题'})).toHaveValue('回到发现也保留');
 });
 
-for(const width of [320,390])test(`discovery question handoff preserves draft without sending ${width}`,async({page})=>{
- await page.setViewportSize({width,height:844});const state=await setup(page);await page.goto('/c/ai');
- await page.locator('.ai-direct-question > summary').click();
- const field=page.getByRole('textbox',{name:'说说你关心的事'});
- await expect(field).toBeVisible();await field.fill('先保留这个问题，不要直接发送');
- await page.locator('.ai-question-entry button[type=submit]').click();
- await expect(page.getByRole('textbox',{name:'输入问题'})).toHaveValue('先保留这个问题，不要直接发送');
+for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`all discovery topics share a single viewport at ${width}`,async({page})=>{
+ await page.setViewportSize({width,height});const state=await setup(page,{guest:true});await page.goto('/c/ai');
+ const nav=page.getByRole('navigation',{name:'AI 问事导航'});
+ const tiles=page.locator('.ai-topic-grid>a');
+ await expect(tiles).toHaveCount(13);
+ await expect(page.locator('.ai-direct-question,.ai-question-entry')).toHaveCount(0);
+ await expect(nav.getByRole('link',{name:'问 AI',exact:true})).toHaveCount(1);
+ const geometry=await nav.evaluate(node=>{
+  const tabs=[...node.querySelectorAll('a')].map(el=>{
+   const box=el.getBoundingClientRect(),label=document.createRange();label.selectNodeContents(el);const text=label.getBoundingClientRect();
+   return {width:box.width,delta:Math.abs(text.left+text.width/2-box.left-box.width/2)};
+  });
+  const last=document.querySelector('.ai-topic-grid>a:last-child')!.getBoundingClientRect().bottom;
+  const dock=document.querySelector('.h5-bottom-nav')!.getBoundingClientRect();
+  return {tabs,last,limit:dock.top>innerHeight/2?dock.top:innerHeight,fits:document.documentElement.scrollWidth<=innerWidth};
+ });
+ for(const tab of geometry.tabs){expect(tab.width).toBeCloseTo(geometry.tabs[0].width,0);expect(tab.delta).toBeLessThan(1.1);}
+ expect(geometry.last).toBeLessThanOrEqual(geometry.limit+1);expect(geometry.fits).toBeTruthy();expect(state.sent).toHaveLength(0);
+});
+test('signed-in discovery has one chat entrance and keeps unsent text in chat',async({page})=>{
+ const state=await setup(page);await page.goto('/c/ai');
+ await expect(page.locator('.ai-direct-question,.ai-question-entry')).toHaveCount(0);
+ const nav=page.getByRole('navigation',{name:'AI 问事导航'});
+ await nav.getByRole('link',{name:'问 AI',exact:true}).click();
+ const question=page.getByRole('textbox',{name:'输入问题',exact:true});await question.fill('保留这一份草稿');
+ await nav.getByRole('link',{name:'探索',exact:true}).click();
+ await expect(question).toBeHidden();
+ await nav.getByRole('link',{name:'问 AI',exact:true}).click();await expect(question).toHaveValue('保留这一份草稿');
  expect(state.sent).toHaveLength(0);
- await page.getByRole('link',{name:'探索',exact:true}).click();
- await page.locator('.ai-direct-question > summary').click();
- await expect(page.getByRole('textbox',{name:'说说你关心的事'})).toHaveValue('先保留这个问题，不要直接发送');
- await expect(page.getByRole('button',{name:'工作去留',exact:true})).toHaveCount(0);
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
+test('reopening a mounted picker reads a newly enabled model without a page reload',async({page})=>{
+ const state=await setup(page);state.models=[{id:'mock',name:'本地模拟',description:'测试',supportsVision:false}];
+ await page.goto('/c/ai?view=chat');const picker=trigger(page);await expect(picker).toContainText('本地模拟');
+ await page.getByRole('textbox',{name:'输入问题'}).fill('尚未提交的草稿');state.models=[models[0]];
+ await picker.click();await expect(sheet(page).getByRole('option',{name:/DeepSeek Flash/})).toHaveAttribute('aria-selected','true');
+ await expect(sheet(page).getByRole('option',{name:/本地模拟/})).toHaveCount(0);await expect(picker).toContainText('DeepSeek Flash');
+ await expect(page.getByRole('textbox',{name:'输入问题'})).toHaveValue('尚未提交的草稿');expect(state.sent).toHaveLength(0);
 });
 test('topic example is a read-only report and does not start a model request',async({page})=>{
  const state=await setup(page);await page.goto('/c/ai');
- await page.getByText('先看一份示例报告',{exact:true}).click();
- await page.getByRole('link',{name:'八字排盘',exact:true}).click();
+ await page.getByRole('link',{name:'示例报告',exact:true}).click();
  await expect(page.getByRole('heading',{name:'八字排盘',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'四柱命盘',exact:true})).toBeVisible();
  expect(state.sent).toHaveLength(0);
