@@ -41,15 +41,13 @@ const shortcuts = computed(() => [
 const stats = ref<Array<{
   label: string
   value: string | number
-  change: string
-  up: boolean
   icon: string
   color: 'primary' | 'warning' | 'success' | 'accent' | 'info'
 }>>([
-  { label: '今日订单', value: '—', change: '等待加载', up: true, icon: 'List', color: 'primary' as const },
-  { label: '今日销售额', value: '—', change: '等待加载', up: true, icon: 'Money', color: 'success' as const },
-  { label: '待发货', value: '—', change: '等待加载', up: false, icon: 'Box', color: 'warning' as const },
-  { label: '商品总数', value: '—', change: '等待加载', up: true, icon: 'Goods', color: 'accent' as const }
+  { label: '今日订单', value: '—', icon: 'List', color: 'primary' },
+  { label: '今日销售额', value: '—', icon: 'Money', color: 'success' },
+  { label: '待发货', value: '—', icon: 'Box', color: 'warning' },
+  { label: '商品总数', value: '—', icon: 'Goods', color: 'accent' }
 ])
 
 const recentOrders = ref<ShopOrder[]>([])
@@ -150,7 +148,7 @@ async function loadDashboard() {
   reportLoaded.value = false
   ordersLoaded.value = false
   pendingShip.value = '—'
-  stats.value.forEach((item) => { item.value = '—'; item.change = '等待加载' })
+  stats.value.forEach(item => { item.value = '—' })
   recentOrders.value = []
   try {
     const report = await orderApi.report()
@@ -165,9 +163,7 @@ async function loadDashboard() {
     }
     reportLoaded.value = true
     stats.value[0].value = report.todayOrders
-    stats.value[0].change = '今日'
     stats.value[1].value = formatMoney(report.todaySales)
-    stats.value[1].change = '今日'
     stats.value[2].value = report.pendingShip
     pendingShip.value = report.pendingShip
     // 趋势图按真实数据重绘
@@ -281,8 +277,6 @@ function refreshChartAppearance() {
         :key="item.label"
         :label="$t(item.label)"
         :value="item.value"
-        :change="item.change"
-        :up="item.up"
         :color="item.color"
         :icon="item.icon"
       />
