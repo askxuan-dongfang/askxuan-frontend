@@ -47,6 +47,84 @@ async function seedCrowdedDraft(page: Page) {
   return draft;
 }
 
+for (const [width, height] of [[480, 913], [1440, 900]]) {
+  test(`nine-bead preview switches the painted tabletop and resets to a circle at ${width}`, async ({page}) => {
+    const fixture = await setup(page);
+    const star = { ...materials[0], name: '星月菩提', colorHex: '#e4dbc3', unitPrice: 18 };
+    await page.route('**/api/v1/diy/materials*', route => route.fulfill({json:{code:0,data:{list:[star],total:1}}}));
+    await page.setViewportSize({width, height});
+    await page.goto('/c/diy/editor');
+    const preview = page.getByRole('region', {name:'3D 手串工作台'});
+    const canvas = preview.locator('canvas');
+    const area = preview.locator('.diy-3d-canvas-area');
+    await expect(preview).toHaveAttribute('data-ready','true');
+    const add = page.getByRole('button',{name:'添加星月菩提',exact:true});
+    for (let n=0; n<9; n++) await add.click();
+    const count = page.locator('.studio-stage-top small');
+    const price = page.locator('.studio-total strong');
+    await expect(count).toHaveText('9 / 60 颗');
+    await expect(price).toContainText('162.00');
+
+    async function clearCorner() {
+      const rect = (await area.boundingBox())!;
+      return page.screenshot({clip:{x:Math.ceil(rect.x)+6,y:Math.ceil(rect.y)+6,width:4,height:4}});
+    }
+    const paper = page.getByRole('button',{name:'切换为浅色台面'});
+    const velvet = page.getByRole('button',{name:'切换为深色台面'});
+    if (await paper.isVisible()) await paper.click();
+    await expect(area).toHaveCSS('background-color','rgb(238, 233, 221)');
+    const lightPixels = await clearCorner();
+    await velvet.click();
+    await expect(area).toHaveCSS('background-color','rgb(38, 59, 50)');
+    expect((await clearCorner()).equals(lightPixels)).toBe(false);
+    await paper.click();
+    expect((await clearCorner()).equals(lightPixels)).toBe(true);
+
+    const projectedRatio = () => page.evaluate(async () => {
+      const library='/node_modules/.vite/deps/@react-three_fiber.js';
+      const { _roots }=await import(library);
+      const surface=document.querySelector('.studio-viewport canvas') as HTMLCanvasElement;
+      const {scene,camera}=_roots.get(surface).store.getState();
+      scene.updateMatrixWorld(true);
+      const rope=scene.getObjectsByProperty('isMesh',true).find((node:any)=>node.userData.braceletCord);
+      const box=surface.getBoundingClientRect(), xs:number[]=[], ys:number[]=[];
+      for (let i=0; i<360; i++) {
+        const point=rope.localToWorld(rope.geometry.parameters.path.getPoint(i/360)).project(camera);
+        xs.push(point.x*box.width/2); ys.push(point.y*box.height/2);
+      }
+      return (Math.max(...xs)-Math.min(...xs))/(Math.max(...ys)-Math.min(...ys));
+    });
+    await expect.poll(async()=>Math.abs(await projectedRatio()-1)).toBeLessThan(.02);
+    const faceOn=await preview.getAttribute('data-orientation');
+    const bounds=(await canvas.boundingBox())!;
+    await page.mouse.move(bounds.x+bounds.width*.50,bounds.y+bounds.height*.50);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x+bounds.width*.70,bounds.y+bounds.height*.66,{steps:6});
+    await page.mouse.up();
+    await expect.poll(()=>preview.getAttribute('data-orientation')).not.toBe(faceOn);
+    await page.getByRole('button',{name:'重置 3D 视角'}).click();
+    await expect(preview).toHaveAttribute('data-orientation',faceOn!);
+    await expect.poll(async()=>Math.abs(await projectedRatio()-1)).toBeLessThan(.02);
+
+    if (width===480) {
+      await page.getByRole('button',{name:'扩大预览'}).click();
+      await velvet.click();
+      await expect(area).toHaveCSS('background-color','rgb(38, 59, 50)');
+      await canvas.evaluate((node:HTMLCanvasElement)=>node.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+      await expect(preview.locator('[data-flat-bead]')).toHaveCount(9);
+      const flatDark=await clearCorner();
+      await paper.click();
+      await expect(area).toHaveCSS('background-color','rgb(238, 233, 221)');
+      expect((await clearCorner()).equals(flatDark)).toBe(false);
+      await page.getByRole('button',{name:'收起预览'}).click();
+    }
+    await expect(count).toHaveText('9 / 60 颗');
+    await expect(price).toContainText('162.00');
+    expect(fixture.writes).toEqual([]);
+    expect(fixture.errors).toEqual([]);
+  });
+}
+
 async function toolbarGeometry(page: Page) {
   return page.locator('.studio-viewport').evaluate(viewport => {
     const bounds = viewport.getBoundingClientRect();
