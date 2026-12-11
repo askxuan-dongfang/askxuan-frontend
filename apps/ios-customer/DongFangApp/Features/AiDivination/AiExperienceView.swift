@@ -63,7 +63,7 @@ struct AiExperienceView: View {
             TextField(L10n.text("避用字（最多十六个汉字）"), text: $naming.avoid).textFieldStyle(.roundedBorder).focused($editing)
             Text(L10n.text("首期收录 16 个字、12 组组合；先比较字义和读音，再结合自己的实际使用场景。"))
                 .font(.caption).foregroundStyle(.secondary)
-        }.padding(16).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 18))
+        }.padding(16).appCardSurface()
             .onChange(of: naming.purpose) { if naming.purpose == "pen" { naming.surname = "" } }
     }
     private var decisionForm: some View {
@@ -94,7 +94,7 @@ struct AiExperienceView: View {
             Stepper("重要性：\(decision.factors[index].weight)", value: $decision.factors[index].weight, in: 0...5)
             Stepper("A 满足度：\(decision.factors[index].a)", value: $decision.factors[index].a, in: 0...5)
             Stepper("B 满足度：\(decision.factors[index].b)", value: $decision.factors[index].b, in: 0...5)
-        }.font(.subheadline).padding(16).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 16))
+        }.font(.subheadline).padding(16).appCardSurface()
     }
     private func run() async {
         guard !busy else { return }; busy = true; error = ""
@@ -155,7 +155,7 @@ struct AiExperienceResultView: View {
                         Button(L10n.lookup(compare.contains(candidate.id) ? L10n.text("移出比较") : L10n.text("加入比较"))) {
                             if compare.contains(candidate.id) { compare.remove(candidate.id) } else { compare.insert(candidate.id) }
                         }.font(.caption).disabled(!compare.contains(candidate.id) && compare.count >= 2)
-                    }.padding(16).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 18))
+                    }.padding(16).appCardSurface()
                 }
                 if compare.count == 2 {
                     VStack(alignment: .leading, spacing: 12) {
@@ -165,7 +165,7 @@ struct AiExperienceResultView: View {
                             Text(L10n.lookup(candidate.idea)).font(.subheadline)
                         }
                         Text(L10n.text("连同姓氏多念几遍，留意谐音、辨识度和真实使用感受。")).font(.caption).foregroundStyle(.secondary)
-                    }.padding(16).background(Color.brandDefault.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                    }.padding(16).background(Color.brandDefault.opacity(0.08), in: RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
                 }
             }
             if let comparison = result.comparison, let decision = input.decision {
@@ -182,7 +182,7 @@ struct AiExperienceResultView: View {
                             Text(L10n.text("满足度 A \(factor.a) / B \(factor.b) · 加权贡献 A \(factor.contributionA, specifier: "%.1f") / B \(factor.contributionB, specifier: "%.1f")")).font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                }.padding(16).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 18))
+                }.padding(16).appCardSurface()
             }
             Text(L10n.lookup(result.basis)).font(.footnote).foregroundStyle(.secondary)
             ForEach(result.nextSteps, id: \.self) { Text(L10n.lookup("· " + $0)).font(.subheadline) }

@@ -32,7 +32,7 @@ struct HomeView: View {
                     entryCardsSection(width: viewportWidth)
                     if viewModel.isLoading && viewModel.intentionEntries.isEmpty { ProgressView(L10n.text("正在加载首页")) }
                     if let error = viewModel.errorMessage {
-                        HStack { Text(L10n.lookup(L10n.text("部分内容加载失败：") + error)).font(AppTypography.caption); Spacer(); Button(L10n.text("重试")) { Task { await viewModel.load() } } }.padding(16).appCardSurface(cornerRadius: 12).padding(.horizontal, pageInset)
+                        HStack { Text(L10n.lookup(L10n.text("部分内容加载失败：") + error)).font(AppTypography.caption); Spacer(); Button(L10n.text("重试")) { Task { await viewModel.load() } } }.padding(16).appCardSurface().padding(.horizontal, pageInset)
                     }
                     intentionSection(width: viewportWidth)
                     diySection
@@ -157,7 +157,7 @@ struct HomeView: View {
                             Text(L10n.lookup(banner.title)).font(AppTypography.title(25)).lineLimit(2)
                             Label(L10n.text("查看详情"), systemImage: "arrow.up.right").font(AppTypography.title(12, weight: .regular))
                         }.foregroundStyle(.white).padding(20).padding(.bottom, viewModel.banners.count > 1 ? 12 : 0)
-                    }.frame(width: geometry.size.width, height: 184).clipShape(RoundedRectangle(cornerRadius: 12))
+                    }.frame(width: geometry.size.width, height: 184).clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
                     }.frame(height: 184)
                 }.buttonStyle(CardPressButtonStyle())
                     .boardEntry(BoardAnalytics.board(for: banner.route), placement: .banner, enabled: index == currentBanner)
@@ -201,8 +201,8 @@ struct HomeView: View {
                 .stroke(Color.accentDefault.opacity(colorScheme == .dark ? 0.12 : 0.07), lineWidth: 1.5)
                 .frame(width: min(132, width), height: 116).allowsHitTesting(false).accessibilityHidden(true)
         }
-        .appCardSurface(cornerRadius: 12)
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .appCardSurface()
+        .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -243,8 +243,8 @@ struct HomeView: View {
         .padding(.horizontal, 8).padding(.vertical, 12)
         .frame(width: width)
         .frame(minHeight: contentCardMinHeight, maxHeight: .infinity)
-        .appCardSurface(cornerRadius: 12)
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .appCardSurface()
+        .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -302,8 +302,8 @@ struct HomeView: View {
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: contentCardMinHeight, alignment: .leading)
                 .background(LinearGradient(colors: [Color.brandDefault.opacity(0.10), Color.accentDefault.opacity(0.05)], startPoint: .leading, endPoint: .trailing))
-                .appCardSurface(cornerRadius: 12)
-                .contentShape(RoundedRectangle(cornerRadius: 12))
+                .appCardSurface()
+                .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
             }
             .buttonStyle(CardPressButtonStyle())
             .boardEntry(.diy)
@@ -336,7 +336,7 @@ struct HomeView: View {
                             .padding(8)
                             .frame(width: dynamicTypeSize.isAccessibilitySize ? 160 : 104)
                             .frame(minHeight: 104)
-                            .appCardSurface(cornerRadius: 12)
+                            .appCardSurface()
                         }
                         .buttonStyle(CardPressButtonStyle())
                         .accessibilityIdentifier("home-diy-plaza-more")
@@ -358,7 +358,7 @@ struct HomeView: View {
     private func designPreview(slots: [DiyBeadSlot]) -> some View {
         DiyMiniBracelet(slots: slots, fallbackCount: 0)
             .frame(width: 104, height: 104)
-            .appCardSurface(cornerRadius: 12)
+            .appCardSurface()
     }
 
     private var pointsSection: some View {
@@ -386,8 +386,8 @@ struct HomeView: View {
             .multilineTextAlignment(.center)
             .padding(.horizontal, 8).padding(.vertical, 7)
             .frame(maxWidth: .infinity, minHeight: contentCardMinHeight, maxHeight: .infinity)
-            .appCardSurface(cornerRadius: 12)
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .appCardSurface()
+            .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
         }
         .buttonStyle(CardPressButtonStyle())
         .boardEntry(.points)
@@ -448,7 +448,7 @@ struct HomeView: View {
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 102, alignment: .topLeading)
         }
-        .frame(width: width).appCardSurface(cornerRadius: 12)
+        .frame(width: width).appCardSurface()
     }
 
     private func hotMastersSection(width: CGFloat) -> some View {
@@ -498,7 +498,7 @@ struct HomeView: View {
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 102, alignment: .topLeading)
         }
-        .frame(width: width).appCardSurface(cornerRadius: 12)
+        .frame(width: width).appCardSurface()
     }
 
     private func recommendationHeading(_ title: String) -> some View {
@@ -936,7 +936,7 @@ struct NativeDiscoveryDestination: View {
                 else { VStack { DFTopNavBar(title); Spacer(); if loading { ProgressView() } else { Text(L10n.lookup(error ?? L10n.text("商品暂时无法加载"))); Button(L10n.text("重试")) { Task { await loadProduct() } } }; Spacer() } }
             case "services":
                 if let id = identifier, let type = ServiceType.from(serviceCode: id) { ServiceContainerView(serviceType: type) }
-                else { ScrollView { VStack { DFTopNavBar("预约服务"); ForEach(ServiceType.allCases, id: \.self) { type in NavigationLink { ServiceContainerView(serviceType: type) } label: { HStack { Text(L10n.lookup(type.rawValue)); Spacer(); Image(systemName: "chevron.right") }.padding(18).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 12)) } } }.padding(.horizontal, 16) } }
+                else { ScrollView { VStack { DFTopNavBar("预约服务"); ForEach(ServiceType.allCases, id: \.self) { type in NavigationLink { ServiceContainerView(serviceType: type) } label: { HStack { Text(L10n.lookup(type.rawValue)); Spacer(); Image(systemName: "chevron.right") }.padding(18).appCardSurface() } } }.padding(.horizontal, 16) } }
             case "rewards":
                 if let id = identifier.flatMap(Int64.init) {
                     let prize = URLComponents(string: route)?.queryItems?.first { $0.name == "prize" }
@@ -1044,7 +1044,7 @@ struct NativeGlobalSearchView: View {
                         Button { text = ""; model.submit(""); inputFocused = true } label: { Image(systemName: "xmark.circle.fill") }
                             .accessibilityLabel(L10n.text("清除搜索"))
                     }
-                }.padding(12).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 14))
+                }.padding(12).appCardSurface()
                 Button(L10n.text("搜索"), action: submit).frame(minHeight: 44)
                     .disabled(NativePublicSearch.tokens(text).isEmpty).accessibilityIdentifier("global-search-submit")
             }.padding(.horizontal, 16).padding(.vertical, 12)

@@ -87,11 +87,10 @@ function complete(){const next=typeof route.query.redirect==='string'?route.quer
   box-sizing: border-box;
   margin: auto 0;
   padding: 44px 40px 36px;
-  background: rgba(var(--admin-surface-rgb), 0.92);
-  backdrop-filter: blur(12px);
-  border: 0;
-  border-radius: var(--radius-xl);
-  box-shadow: 0 20px 60px rgba(var(--admin-shadow-rgb), 0.16);
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--admin-shadow-md);
 }
 .login__brand {
   text-align: center;
@@ -124,7 +123,7 @@ function complete(){const next=typeof route.query.redirect==='string'?route.quer
 @media (max-width: 767px) {
   .login { justify-content: center; }
   .login__bg { display: none; }
-  .login__panel { margin: 0; padding: 0; background: transparent; backdrop-filter: none; box-shadow: none; }
+  .login__panel { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
   .login__brand {
     display: grid;
     grid-template-columns: 40px 1fr;

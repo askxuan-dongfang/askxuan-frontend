@@ -251,6 +251,8 @@ onMounted(load)
   font-weight: var(--type-weight-semibold);
   color: var(--admin-text);
   margin-bottom: 14px;
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--admin-border);
 }
 .price {
   color: var(--admin-primary);
@@ -282,7 +284,7 @@ onMounted(load)
 .review-img {
   width: 80px;
   height: 80px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--admin-border-strong);
 }
 .reply-block {

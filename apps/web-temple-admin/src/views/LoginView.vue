@@ -75,7 +75,10 @@ function complete(){if(auth.roles.includes('temple_applicant')){router.replace('
   box-sizing: border-box;
   margin: auto 0;
   padding: 36px 32px 28px;
-  border-radius: 16px;
+  border: 1px solid var(--admin-border);
+  border-block-start: 2px solid var(--admin-accent);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--admin-shadow-md);
 }
 .login-brand {
   display: flex;
@@ -142,7 +145,15 @@ function complete(){if(auth.roles.includes('temple_applicant')){router.replace('
 @media (max-width: 767px) {
   .login-page { justify-content: center; gap: 20px; }
   .login-bg, .login-desc, .login-footer { display: none; }
-  .login-card { margin: 0; padding: 0; background: transparent; box-shadow: none; animation: none; }
+  .login-card {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+  }
   .login-brand { margin-bottom: 24px; }
   .login-mark { width: 40px; height: 40px; }
   .login-title { font: 650 26px/1.25 var(--font-sans); letter-spacing: 0; }

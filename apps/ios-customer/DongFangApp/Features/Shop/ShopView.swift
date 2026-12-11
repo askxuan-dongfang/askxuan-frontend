@@ -56,7 +56,7 @@ struct ShopView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(L10n.lookup(message)).font(AppTypography.supporting)
                                 Button(L10n.text("重新加载")) { Task { if viewModel.products.isEmpty { await viewModel.load() } else { await viewModel.loadMore() } } }
-                            }.foregroundStyle(Color.accentDefault).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.bgSecondary).clipShape(RoundedRectangle(cornerRadius: 16))
+                            }.foregroundStyle(Color.accentDefault).padding(16).frame(maxWidth: .infinity, alignment: .leading).appCardSurface()
                         }
                         if viewModel.isLoading {
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
@@ -105,7 +105,7 @@ struct ShopView: View {
     private func pathway(_ title: String, icon: String) -> some View {
         VStack(spacing: 8) {
             Image(systemName: icon).font(.system(size: 20)).foregroundStyle(Color.accentDefault)
-                .frame(width: 46, height: 46).background(Color.accentDefault.opacity(0.12)).clipShape(RoundedRectangle(cornerRadius: 15))
+                .frame(width: 46, height: 46).background(Color.accentDefault.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.md))
             Text(L10n.lookup(title)).font(AppTypography.caption).foregroundStyle(Color.textSecondary)
         }.frame(maxWidth: .infinity).padding(.vertical, 6)
     }
@@ -115,7 +115,14 @@ struct ShopView: View {
             TextField(L10n.text("搜索商品名称"), text: $viewModel.keyword).frame(minWidth: 0).submitLabel(.search).onSubmit { viewModel.search() }.accessibilityIdentifier("shop-search")
             if !viewModel.keyword.isEmpty { Button { viewModel.keyword = ""; viewModel.search() } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(L10n.text("清除搜索")) }
             Button(L10n.text("搜索")) { viewModel.search() }.tint(Color.accentDefault).fixedSize().frame(minWidth: 40, minHeight: 44)
-        }.font(AppTypography.body).padding(.horizontal, 12).background(Color.bgSecondary).clipShape(RoundedRectangle(cornerRadius: 15))
+        }.font(AppTypography.body).padding(.horizontal, 12)
+            .background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: AppRadius.md))
+            .overlay {
+                RoundedRectangle(cornerRadius: AppRadius.md)
+                    .strokeBorder(Color.borderStrong, lineWidth: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
     }
     private func productCard(_ product: ShopProduct) -> some View {
         NavigationLink { ShopProductDetailView(product: product) } label: {
@@ -133,7 +140,7 @@ struct ShopView: View {
                     Text(L10n.lookup(product.name)).font(AppTypography.body.weight(.medium)).lineLimit(2).frame(minHeight: 38, alignment: .top)
                     Text(L10n.lookup(product.priceText)).appNumericFont(21, weight: .semibold).foregroundStyle(Color.brandDefault).monospacedDigit()
                 }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
-            }.appCardSurface(cornerRadius: 18)
+            }.appCardSurface()
         }.buttonStyle(CardPressButtonStyle())
     }
     private func badge(_ text: String) -> some View { Text(L10n.lookup(text)).font(AppTypography.micro).padding(7).background(Color.bgPrimary.opacity(0.85)).clipShape(Capsule()).padding(8) }
@@ -488,8 +495,7 @@ struct ShopCartView: View {
                 .clipShape(RoundedRectangle(cornerRadius: AppRadius.sm))
             }
         }
-        .padding(AppSpacing.md).background(Color.bgSecondary)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg))
+        .padding(AppSpacing.md).appCardSurface()
     }
 
     private func imageAsset(_ item: ShopCartItem) -> String {
@@ -620,8 +626,7 @@ struct ShopCheckoutView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(AppSpacing.md).background(Color.bgSecondary)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg))
+        .padding(AppSpacing.md).appCardSurface()
     }
 }
 
@@ -723,7 +728,7 @@ struct ShopOrderListView: View {
                 Spacer(); Text("¥\(order.payAmount, specifier: "%.2f")").font(AppTypography.reading.weight(.semibold)).foregroundStyle(.brandDefault)
             }
         }
-        .padding(AppSpacing.md).background(Color.bgSecondary).clipShape(RoundedRectangle(cornerRadius: AppRadius.lg))
+        .padding(AppSpacing.md).appCardSurface()
     }
 }
 
@@ -791,7 +796,7 @@ private func experienceNotice() -> some View {
     VStack(alignment: .leading, spacing: 6) {
         Label(L10n.text("体验商品 · 模拟流程"), systemImage: "sparkles").font(AppTypography.body.weight(.semibold)).foregroundStyle(Color.accentDefault)
         Text(L10n.text("不实际扣款或发货，不发放消费积分。物流和售后记录仅供体验。")).font(AppTypography.caption).foregroundStyle(Color.textSecondary)
-    }.frame(maxWidth: .infinity, alignment: .leading).padding(14).background(Color.bgSecondary).clipShape(RoundedRectangle(cornerRadius: 12))
+    }.frame(maxWidth: .infinity, alignment: .leading).padding(14).appCardSurface()
 }
 
 #Preview {

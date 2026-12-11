@@ -84,14 +84,21 @@ struct ProfileView: View {
         ScrollView {
             VStack(spacing: 0) {
                 profileCard
-                NavigationLink { MediaStudioView() } label: {
-                    Label(L10n.text("内容与直播"), systemImage: "video.badge.waveform")
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(20)
-                        .background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: AppRadius.lg))
-                }.buttonStyle(CardPressButtonStyle()).padding(.horizontal, AppSpacing.lg).padding(.top, AppSpacing.lg)
-                NavigationLink { GrowthProviderView().id(AuthStore.shared.sessionID) } label: {
-                    Label(L10n.text("成长优惠参与"),systemImage:"leaf").frame(maxWidth:.infinity,alignment:.leading).padding(20).background(Color.bgSecondary,in:RoundedRectangle(cornerRadius:AppRadius.lg))
-                }.padding(.horizontal,AppSpacing.lg).padding(.top,AppSpacing.lg)
+                VStack(spacing: 0) {
+                    NavigationLink { MediaStudioView() } label: {
+                        Label(L10n.text("内容与直播"), systemImage: "video.badge.waveform")
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.lg).contentShape(Rectangle())
+                    }
+                    Divider().padding(.leading, AppSpacing.lg)
+                    NavigationLink { GrowthProviderView().id(AuthStore.shared.sessionID) } label: {
+                        Label(L10n.text("成长优惠参与"), systemImage: "leaf")
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.lg).contentShape(Rectangle())
+                    }
+                }
+                .buttonStyle(CardPressButtonStyle())
+                .appCardSurface()
+                .padding(.horizontal, AppSpacing.lg)
+                .padding(.top, AppSpacing.lg)
                 menuGroup
             }
             .padding(.bottom, 70)
@@ -157,8 +164,7 @@ struct ProfileView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
         .padding(.horizontal, AppSpacing.lg)
-        .background(Color.bgSecondary)
-        .cornerRadius(AppRadius.lg)
+        .appCardSurface(cornerRadius: AppRadius.lg)
         .padding(.horizontal, AppSpacing.lg)
         .padding(.top, AppSpacing.lg)
     }
@@ -172,8 +178,7 @@ struct ProfileView: View {
                 menuRow(item, isLast: index == menuItems.count - 1, index: index)
             }
         }
-        .background(Color.bgSecondary)
-        .cornerRadius(AppRadius.lg)
+        .appCardSurface()
         .padding(.horizontal, AppSpacing.lg)
         .padding(.top, AppSpacing.lg)
     }

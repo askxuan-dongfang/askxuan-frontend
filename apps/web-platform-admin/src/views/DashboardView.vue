@@ -22,10 +22,8 @@
       <div class="dashboard__todo-grid">
         <router-link v-for="todo in visibleTodos" :key="todo.path" :to="todo.path" class="todo-item">
           <el-icon :size="22" :color="todo.color" aria-hidden="true"><component :is="todo.icon" /></el-icon>
-          <div class="todo-item__info">
-            <div class="todo-item__label">{{ $t(todo.label) }}</div>
-            <div class="todo-item__count">{{ $t(todo.count) }}</div>
-          </div>
+          <span class="todo-item__label">{{ $t(todo.label) }}</span>
+          <span v-if="todo.value !== undefined" class="todo-item__count">{{ $t(todo.value) }}</span>
         </router-link>
       </div>
     </section>
@@ -97,12 +95,12 @@ const stats = reactive<Record<string, number | string>>({
 const overview = ref<FinanceOverview | null>(null)
 const audit = ref<AuditStatistics | null>(null)
 
-const todos = ref<Array<{ path: string; label: string; count: number | string; icon: string; color: string }>>([
-  { path: '/temple/review', label: '寺院入驻审核', count: '查看', icon: 'OfficeBuilding', color: '#C45A3C' },
-  { path: '/master/review', label: '法师资质审核', count: '查看', icon: 'Avatar', color: '#B5453A' },
-  { path: '/audit/comment', label: '广场评论审核', count: '查看', icon: 'ChatDotRound', color: '#D4A843' },
-  { path: '/audit/report', label: '举报待处理', count: '查看', icon: 'Warning', color: '#C45A3C' },
-  { path: '/finance/reconcile', label: '提现待审核', count: '—', icon: 'Wallet', color: '#C8A96E' }
+const todos = ref<Array<{ path: string; label: string; value?: number | string; icon: string; color: string }>>([
+  { path: '/temple/review', label: '寺院入驻审核', icon: 'OfficeBuilding', color: '#C45A3C' },
+  { path: '/master/review', label: '法师资质审核', icon: 'Avatar', color: '#B5453A' },
+  { path: '/audit/comment', label: '广场评论审核', icon: 'ChatDotRound', color: '#D4A843' },
+  { path: '/audit/report', label: '举报待处理', icon: 'Warning', color: '#C45A3C' },
+  { path: '/finance/reconcile', label: '提现待审核', value: '—', icon: 'Wallet', color: '#C8A96E' }
 ])
 const shortcuts = [
   { path: '/ai', label: 'AI 开发中心', icon: 'Connection' },
@@ -176,7 +174,7 @@ async function loadDashboard() {
   overview.value = null
   audit.value = null
   Object.keys(stats).forEach((key) => { stats[key] = '—' })
-  todos.value[4].count = '—'
+  todos.value[4].value = '—'
   const [finRes, auditRes, templeRes, masterRes, userRes] = await Promise.allSettled([
     getFinanceOverview(),
     getAuditStatistics({}),
@@ -189,7 +187,7 @@ async function loadDashboard() {
     overview.value = finRes.value
     stats.totalIncome = finRes.value.totalIncome
     stats.commissionIncome = finRes.value.commissionIncome
-    todos.value[4].count = finRes.value.pendingWithdraw
+    todos.value[4].value = finRes.value.pendingWithdraw
   }
   if (auditRes.status === 'fulfilled') {
     audit.value = auditRes.value
@@ -257,7 +255,6 @@ function refreshChartAppearance() {
 }
 .dashboard__todo {
   margin-bottom: 20px;
-  padding: 18px 20px;
 }
 .dashboard__charts {
   display: grid;
@@ -265,61 +262,69 @@ function refreshChartAppearance() {
   gap: 16px;
   margin-bottom: 20px;
 }
-.chart-card {
-  padding: 18px 20px;
-}
+.dashboard :is(.chart-card, .dashboard__todo) { padding: 0; }
 .chart-card__title {
   font-family: var(--font-serif);
   font-size: var(--type-size-card);
   font-weight: var(--type-weight-semibold);
   color: var(--color-text-primary);
-  margin-bottom: 12px;
-  padding-left: 10px;
-  border-left: 3px solid var(--color-accent);
+  margin: 0;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--admin-border);
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  background: color-mix(in srgb, var(--admin-surface-muted) 36%, var(--admin-surface));
 }
 .chart-card__body {
   height: 280px;
+  margin-inline: 16px;
 }
 .chart-card__state {
   height: 280px;
   display: grid;
   place-items: center;
   color: var(--admin-text-tertiary);
-  background: var(--admin-surface-muted);
-  border-radius: 8px;
 }
 .dashboard__todo-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 14px;
-  margin-top: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 12px 0;
 }
 .todo-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px;
-  background: var(--color-bg-tertiary);
-  border: 0;
-  border-radius: var(--radius-md);
+  min-width: 0;
+  min-height: 60px;
+  padding: 4px 16px;
   text-decoration: none;
-  transition: border-color var(--admin-transition), transform var(--admin-transition);
 }
-.todo-item:hover {
-  border-color: var(--color-accent);
-  transform: translateY(-2px);
+.todo-item + .todo-item { border-inline-start: 1px solid var(--admin-border); }
+.todo-item:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: -2px; }
+.todo-item:hover .todo-item__label, .todo-item:focus-visible .todo-item__label {
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }
 .todo-item__label {
-  font-size: var(--type-size-caption);
-  color: var(--color-text-tertiary);
+  flex: 1;
+  font-size: var(--type-size-control);
+  font-weight: var(--type-weight-medium);
+  color: var(--color-text-primary);
+}
+.todo-item::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-block-start: 1px solid var(--admin-text-tertiary);
+  border-inline-end: 1px solid var(--admin-text-tertiary);
+  transform: rotate(45deg);
 }
 .todo-item__count {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: var(--type-size-page);
+  font-size: var(--type-size-control);
   font-weight: var(--type-weight-semibold);
   color: var(--color-text-primary);
-  margin-top: 4px;
 }
 
 @media (max-width: 1199px) {
@@ -328,6 +333,8 @@ function refreshChartAppearance() {
   }
   .dashboard__todo-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 12px;
   }
+  .todo-item:nth-child(3n + 1) { border-inline-start: 0; }
 }
 </style>

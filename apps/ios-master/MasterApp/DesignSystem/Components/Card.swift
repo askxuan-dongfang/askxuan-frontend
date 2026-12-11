@@ -2,20 +2,19 @@
 //  Card.swift
 //  MasterApp
 //
-//  通用卡片组件：#2A1E1A 背景 + 金色微妙边框 + 12px 圆角 + padding。
+//  法师端通用卡片。
 //
 
 import SwiftUI
 
 /// 问玄东方通用卡片
-/// - 深色卡片背景 + 琉璃金微妙描边 + 12pt 圆角
 struct MasterCard<Content: View>: View {
     var padding: CGFloat = AppSpacing.md
-    var cornerRadius: CGFloat = AppRadius.lg
+    var cornerRadius: CGFloat = AppRadius.md
     private let content: Content
 
     init(padding: CGFloat = AppSpacing.md,
-         cornerRadius: CGFloat = AppRadius.lg,
+         cornerRadius: CGFloat = AppRadius.md,
          @ViewBuilder content: () -> Content) {
         self.padding = padding
         self.cornerRadius = cornerRadius

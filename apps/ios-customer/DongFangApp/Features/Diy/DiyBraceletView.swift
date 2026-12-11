@@ -140,11 +140,11 @@ struct DiyStudioIntro: View {
                         .accessibilityIdentifier("diy-start")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.white)
                         .padding(.horizontal, 16).frame(minHeight: 44)
-                        .background(Color.brandDefault, in: RoundedRectangle(cornerRadius: 12))
+                        .background(Color.brandDefault, in: RoundedRectangle(cornerRadius: AppRadius.md))
                 }.buttonStyle(DiyPressButtonStyle())
             }.frame(maxWidth: .infinity, alignment: .leading)
             DiyIdentityOrnament().frame(width: 112, height: 112)
-        }.padding(16).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 16))
+        }.padding(16).appCardSurface(cornerRadius: AppRadius.lg)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier)
     }
@@ -240,9 +240,15 @@ struct DiyPressButtonStyle: ButtonStyle {
 
 extension View {
     func diySurface(highlighted: Bool = false) -> some View {
-        background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 20))
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay { RoundedRectangle(cornerRadius: 20).stroke(highlighted ? Color.accentDefault.opacity(0.5) : Color.clear, lineWidth: 1) }
+        appCardSurface()
+            .overlay {
+                if highlighted {
+                    RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
+                        .strokeBorder(Color.accentDefault.opacity(0.65), lineWidth: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }
 

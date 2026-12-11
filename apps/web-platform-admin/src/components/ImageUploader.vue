@@ -190,7 +190,7 @@ function clearSingle() {
   aspect-ratio: 3 / 2;
   overflow: hidden;
   border: 1px solid var(--color-border-divider, var(--admin-border, var(--border, #e8e0d8)));
-  border-radius: 12px;
+  border-radius: var(--radius, 8px);
   background: var(--color-bg-tertiary, #faf6f0);
 }
 .aui-image-uploader__preview img {
@@ -218,7 +218,7 @@ function clearSingle() {
   justify-content: center;
   color: var(--color-text-secondary, var(--text-light, #6a5a4a));
   background: var(--color-bg-tertiary, #faf6f0);
-  border-radius: 12px;
+  border-radius: var(--radius, 8px);
 }
 .aui-image-uploader__manual {
   display: flex;

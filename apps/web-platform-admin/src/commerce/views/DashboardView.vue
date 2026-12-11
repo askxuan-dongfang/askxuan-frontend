@@ -41,15 +41,13 @@ const shortcuts = computed(() => [
 const stats = ref<Array<{
   label: string
   value: string | number
-  change: string
-  up: boolean
   icon: string
   color: 'primary' | 'warning' | 'success' | 'accent' | 'info'
 }>>([
-  { label: '今日订单', value: '—', change: '等待加载', up: true, icon: 'List', color: 'primary' as const },
-  { label: '今日销售额', value: '—', change: '等待加载', up: true, icon: 'Money', color: 'success' as const },
-  { label: '待发货', value: '—', change: '等待加载', up: false, icon: 'Box', color: 'warning' as const },
-  { label: '商品总数', value: '—', change: '等待加载', up: true, icon: 'Goods', color: 'accent' as const }
+  { label: '今日订单', value: '—', icon: 'List', color: 'primary' },
+  { label: '今日销售额', value: '—', icon: 'Money', color: 'success' },
+  { label: '待发货', value: '—', icon: 'Box', color: 'warning' },
+  { label: '商品总数', value: '—', icon: 'Goods', color: 'accent' }
 ])
 
 const recentOrders = ref<ShopOrder[]>([])
@@ -150,7 +148,7 @@ async function loadDashboard() {
   reportLoaded.value = false
   ordersLoaded.value = false
   pendingShip.value = '—'
-  stats.value.forEach((item) => { item.value = '—'; item.change = '等待加载' })
+  stats.value.forEach(item => { item.value = '—' })
   recentOrders.value = []
   try {
     const report = await orderApi.report()
@@ -165,9 +163,7 @@ async function loadDashboard() {
     }
     reportLoaded.value = true
     stats.value[0].value = report.todayOrders
-    stats.value[0].change = '今日'
     stats.value[1].value = formatMoney(report.todaySales)
-    stats.value[1].change = '今日'
     stats.value[2].value = report.pendingShip
     pendingShip.value = report.pendingShip
     // 趋势图按真实数据重绘
@@ -250,26 +246,27 @@ function refreshChartAppearance() {
     <MobileWorkLinks v-if="phone" title="常用入口" :items="shortcuts" compact />
 
     <template v-if="!phone">
-    <div class="ax-task-grid"><router-link class="ax-task-card" to="/commerce/points-mall"><span class="ax-task-card__icon"><el-icon><Present /></el-icon></span><span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("积分商城") }}</span><span class="ax-task-card__meta">{{ $t("独立商品、兑换与发货") }}</span></span><strong class="ax-task-card__value">{{ $t("查看") }}</strong></router-link>
-      <router-link class="ax-task-card" to="/commerce/diy-orders">
-        <span class="ax-task-card__icon"><el-icon><Brush /></el-icon></span>
-        <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("DIY 审核与制作") }}</span><span class="ax-task-card__meta">{{ $t("查看当前制作节点") }}</span></span>
-        <strong class="ax-task-card__value">{{ $t("查看") }}</strong>
-      </router-link>
+    <div class="ax-task-grid fulfillment-links">
       <router-link class="ax-task-card" to="/commerce/orders?status=paid">
         <span class="ax-task-card__icon"><el-icon><Box /></el-icon></span>
         <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("待发货订单") }}</span><span class="ax-task-card__meta">{{ $t("进入订单履约列表") }}</span></span>
         <strong class="ax-task-card__value">{{ $t(pendingShip) }}</strong>
       </router-link>
+      <router-link class="ax-task-card" to="/commerce/diy-orders">
+        <span class="ax-task-card__icon"><el-icon><Brush /></el-icon></span>
+        <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("DIY 审核与制作") }}</span><span class="ax-task-card__meta">{{ $t("查看当前制作节点") }}</span></span>
+      </router-link>
       <router-link class="ax-task-card" to="/commerce/returns">
         <span class="ax-task-card__icon"><el-icon><RefreshLeft /></el-icon></span>
         <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("售后处理") }}</span><span class="ax-task-card__meta">{{ $t("退货、退款与异常单") }}</span></span>
-        <strong class="ax-task-card__value">{{ $t("查看") }}</strong>
       </router-link>
       <router-link class="ax-task-card" to="/commerce/materials">
         <span class="ax-task-card__icon"><el-icon><Warning /></el-icon></span>
         <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("材料库存") }}</span><span class="ax-task-card__meta">{{ $t("检查上下架与库存状态") }}</span></span>
-        <strong class="ax-task-card__value">{{ $t("查看") }}</strong>
+      </router-link>
+      <router-link class="ax-task-card" to="/commerce/points-mall">
+        <span class="ax-task-card__icon"><el-icon><Present /></el-icon></span>
+        <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("积分商城") }}</span><span class="ax-task-card__meta">{{ $t("独立商品、兑换与发货") }}</span></span>
       </router-link>
     </div>
 
@@ -280,8 +277,6 @@ function refreshChartAppearance() {
         :key="item.label"
         :label="$t(item.label)"
         :value="item.value"
-        :change="item.change"
-        :up="item.up"
         :color="item.color"
         :icon="item.icon"
       />
@@ -298,7 +293,7 @@ function refreshChartAppearance() {
     </div>
 
     <!-- 近期订单 -->
-    <div class="df-card">
+    <div class="df-card chart-card">
       <div class="chart-header">
         <h3>{{ $t("最新订单") }}</h3>
         <el-button text type="primary" @click="router.push('/commerce/orders')">{{ $t(" 查看全部 ") }}<el-icon><ArrowRight /></el-icon>
@@ -332,19 +327,46 @@ function refreshChartAppearance() {
 </template>
 
 <style scoped>
+.fulfillment-links {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius);
+  background: var(--admin-surface);
+  box-shadow: var(--admin-shadow-sm);
+  overflow: hidden;
+}
+.fulfillment-links .ax-task-card {
+  padding: 14px 16px;
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.fulfillment-links .ax-task-card + .ax-task-card { border-inline-start: 1px solid var(--admin-border); }
+.fulfillment-links .ax-task-card:hover { background: var(--admin-surface-hover); transform: none; }
+.fulfillment-links .ax-task-card:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: -2px; }
+.fulfillment-links .ax-task-card__icon { width: 24px; height: 24px; flex-basis: 24px; background: transparent; }
+@media (max-width: 1359px) {
+  .fulfillment-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fulfillment-links .ax-task-card:nth-child(3n + 1) { border-inline-start: 0; }
+  .fulfillment-links .ax-task-card:nth-child(n + 4) { border-top: 1px solid var(--admin-border); }
+}
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 20px;
   margin-bottom: 24px;
 }
-.chart-card {
+.dashboard .chart-card {
   padding: 0;
   overflow: hidden;
   margin-bottom: 24px;
 }
 .chart-header {
-  padding: 16px 24px;
+  padding: 13px 18px;
+  background: color-mix(in srgb, var(--admin-surface-muted) 36%, var(--admin-surface));
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -365,7 +387,6 @@ function refreshChartAppearance() {
   display: grid;
   place-items: center;
   color: var(--text-light);
-  background: var(--admin-surface-muted);
 }
 
 @media (max-width: 1200px) {

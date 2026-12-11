@@ -87,7 +87,7 @@ struct DiyMyDesignsView: View {
                                                 .padding(.horizontal, 16).padding(.bottom, 8)
                                         }
                                     }
-                                }.background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 16))
+                                }.appCardSurface()
                                     .disabled(busyDesignId != nil)
                             }
                         }
@@ -184,7 +184,7 @@ struct DiyMyDesignsView: View {
         HStack(spacing: 14) {
             DiyMiniBracelet(slots: DiyDesignPreview.slots(from: design.designData), fallbackCount: 0)
                 .frame(width: 78, height: 84)
-                .background(Color.bgTertiary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
+                .background(Color.bgTertiary.opacity(0.6), in: RoundedRectangle(cornerRadius: AppRadius.md))
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 6) {

@@ -120,7 +120,7 @@ function goBooking(id: string) {
     <MobileWorkLinks v-if="phone" title="待办事项" :items="dayTasks" />
     <MobileWorkLinks v-if="phone" title="常用入口" :items="shortcuts" compact />
 
-    <div v-if="!phone" class="ax-task-grid">
+    <div v-if="!phone" class="ax-task-grid temple-task-register">
       <router-link class="ax-task-card" v-if="auth.can('temple.bookings.read')" to="/bookings?status=pending">
         <span class="ax-task-card__icon"><el-icon><Bell /></el-icon></span>
         <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("待确认预约") }}</span><span class="ax-task-card__meta">{{ $t("进入已筛选任务列表") }}</span></span>
@@ -195,13 +195,13 @@ function goBooking(id: string) {
           <div class="todo-sub">{{ $t("待确认预约") }}</div>
           <div v-if="failedModules.includes('待确认预约')" class="todo-empty">{{ $t("待确认预约加载失败") }}</div>
           <div v-else-if="pendingBookings.length === 0" class="todo-empty">{{ $t("暂无待确认预约") }}</div>
-          <div v-for="b in pendingBookings" :key="b.id" class="todo-item" @click="goBooking(b.id)">
+          <router-link v-for="b in pendingBookings" :key="b.id" class="todo-item" :to="'/bookings/' + b.id">
             <div class="todo-main">
               <div class="todo-no">{{ $t(b.serviceName) }}</div>
               <div class="todo-meta">{{ b.masterName }} · {{ $t(b.bookingDate) }} {{ $t(b.timeSlot) }}</div>
             </div>
             <el-icon class="todo-arrow"><ArrowRight /></el-icon>
-          </div>
+          </router-link>
         </div>
         <div class="todo-section" v-if="pendingBlessings.length">
           <div class="todo-sub">{{ $t("待分配加持任务") }}</div>
@@ -218,6 +218,37 @@ function goBooking(id: string) {
 </template>
 
 <style scoped>
+.temple-task-register {
+  gap: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius);
+  background: var(--admin-surface);
+  box-shadow: var(--admin-shadow-sm);
+  overflow: hidden;
+}
+.temple-task-register .ax-task-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.temple-task-register .ax-task-card + .ax-task-card {
+  border-inline-start: 1px solid var(--admin-border);
+}
+.temple-task-register .ax-task-card:is(:hover, :focus-visible) {
+  background: var(--admin-surface-muted);
+  transform: none;
+}
+.temple-task-register .ax-task-card:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: -3px;
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .temple-task-register { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .temple-task-register .ax-task-card:nth-child(odd) { border-inline-start: 0; }
+  .temple-task-register .ax-task-card:nth-child(n+3) { border-block-start: 1px solid var(--admin-border); }
+}
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -236,7 +267,9 @@ function goBooking(id: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
+  padding-block-end: 10px;
+  margin-bottom: 10px;
+  border-block-end: 1px solid var(--admin-border);
 }
 .card-title {
   font-family: var(--font-serif);
@@ -257,22 +290,21 @@ function goBooking(id: string) {
   font-size: var(--type-size-label);
   color: var(--admin-text-secondary);
   padding: 12px 0;
-  text-align: center;
-  background: var(--admin-surface-muted);
-  border-radius: 8px;
+  text-align: start;
 }
 .todo-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: 8px;
-  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 2px;
+  color: var(--admin-text);
+  text-decoration: none;
   transition: background-color var(--admin-transition);
 }
-.todo-item:hover {
-  background: var(--admin-surface-muted);
-}
+.todo-item + .todo-item { border-block-start: 1px solid var(--admin-border); }
+a.todo-item:is(:hover, :focus-visible) { background: var(--admin-surface-muted); }
+a.todo-item:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 2px; }
 .todo-no {
   font-size: var(--type-size-body);
   color: var(--admin-text);

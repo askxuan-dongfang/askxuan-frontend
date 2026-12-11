@@ -44,7 +44,7 @@ struct PrimaryButton: View {
             .padding(.vertical, 12)
             .frame(minHeight: 48)
             .background(Color.brandDefault)
-            .cornerRadius(AppRadius.lg)
+            .cornerRadius(AppRadius.md)
             .opacity(isEnabled ? 1.0 : 0.5)
         }
         .buttonStyle(CardPressButtonStyle(prominent: true))
@@ -78,8 +78,8 @@ struct SecondaryButton: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
             .frame(minHeight: 48)
-            .background(Color.bgTertiary)
-            .cornerRadius(AppRadius.lg)
+            .background(Color.bgTertiary, in: RoundedRectangle(cornerRadius: AppRadius.md))
+            .overlay { RoundedRectangle(cornerRadius: AppRadius.md).strokeBorder(Color.borderDefault).allowsHitTesting(false) }
             .opacity(isEnabled ? 1.0 : 0.5)
         }
         .buttonStyle(CardPressButtonStyle())

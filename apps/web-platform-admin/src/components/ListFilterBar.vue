@@ -22,8 +22,13 @@ const expanded = ref(false)
 </template>
 
 <style scoped>
+.list-filters { box-shadow: none; }
 .list-filters__toggle { display: none; }
 .list-filters__fields { display: contents; }
+
+@media (min-width: 768px) {
+  .list-filters { background: color-mix(in srgb, var(--admin-surface-muted) 28%, var(--admin-surface)); }
+}
 
 @media (max-width: 767px) {
   html .ax-admin-main .list-filters {

@@ -135,11 +135,11 @@ struct BookingsView: View {
                         .padding(.horizontal, 14).frame(minHeight: 44)
                         .background {
                             if isSelected {
-                                Capsule().fill(Color.brandDefault.opacity(0.10))
+                                RoundedRectangle(cornerRadius: 6).fill(Color.brandDefault.opacity(0.10))
                                     .matchedGeometryEffect(id: "booking-filter", in: filterSelection)
                             }
                         }
-                        .contentShape(Capsule())
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(CardPressButtonStyle())
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -172,7 +172,7 @@ struct BookingsView: View {
                         NavigationLink {
                             BookingDetailView(bookingId: booking.id)
                         } label: {
-                            bookingCard(booking)
+                            bookingRow(booking)
                         }
                         .buttonStyle(CardPressButtonStyle())
                         .onAppear {
@@ -193,7 +193,7 @@ struct BookingsView: View {
         }
     }
 
-    private func bookingCard(_ booking: Booking) -> some View {
+    private func bookingRow(_ booking: Booking) -> some View {
         let badge = booking.statusEnum.badgeInfo
         return HStack(alignment: .center, spacing: 12) {
             // 头像
@@ -241,12 +241,11 @@ struct BookingsView: View {
                     .cornerRadius(AppRadius.sm)
             }
         }
-        .padding(.horizontal, AppSpacing.lg)
+        .padding(.horizontal, AppSpacing.pageHorizontal)
         .padding(.vertical, 14)
         .background(Color.bgSecondary)
-        .cornerRadius(AppRadius.lg)
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.top, 10)
+        .overlay(alignment: .bottom) { Divider().padding(.leading, AppSpacing.pageHorizontal + 56) }
+        .contentShape(Rectangle())
     }
 }
 

@@ -207,7 +207,6 @@ watch(() => route.params.id, loadDetail, { immediate: true });
       >
         <section class="df-card store-editor-section">
           <div class="editor-section-title">
-            <span>01</span>
             <div>
               <h2>{{ $t("先认识这份好物") }}</h2>
               <p>{{ $t("名称、分类与首个标签会出现在商城商品卡片。") }}</p>
@@ -256,6 +255,7 @@ watch(() => route.params.id, loadDetail, { immediate: true });
           <el-form-item :label='$t("所属分类")' prop="categoryId"
             ><el-select
               v-model="form.categoryId"
+              :empty-values="[0, null, undefined, '']"
               :placeholder='$t("请选择分类")'
               filterable
               style="width: 100%"
@@ -288,7 +288,6 @@ watch(() => route.params.id, loadDetail, { immediate: true });
         </section>
         <section class="df-card store-editor-section">
           <div class="editor-section-title">
-            <span>02</span>
             <div>
               <h2>{{ $t("让细节看得见") }}</h2>
               <p>{{ $t("清晰的图片与介绍，让顾客更容易做决定。") }}</p>
@@ -315,7 +314,6 @@ watch(() => route.params.id, loadDetail, { immediate: true });
         </section>
         <section class="df-card store-editor-section">
           <div class="editor-section-title">
-            <span>03</span>
             <div>
               <h2>{{ $t("价格与履约") }}</h2>
               <p>{{ $t("库存为零时，商城展示售罄并停止购买。") }}</p>
@@ -441,14 +439,9 @@ watch(() => route.params.id, loadDetail, { immediate: true });
   padding: 24px;
 }
 .editor-section-title {
-  display: flex;
-  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--admin-border);
   margin-bottom: 22px;
-}
-.editor-section-title > span {
-  font: 600 22px var(--font-serif);
-  color: var(--primary);
-  opacity: 0.6;
 }
 .editor-section-title h2 {
   font: 600 19px var(--font-serif);
@@ -480,9 +473,10 @@ watch(() => route.params.id, loadDetail, { immediate: true });
   display: flex;
   gap: 10px;
   align-items: center;
-  border: 0;
-  border-radius: 14px;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: var(--radius);
   background: var(--admin-surface);
+  box-shadow: 0 -2px 8px rgba(var(--admin-shadow-rgb), .08);
   padding: 16px;
 }
 .store-editor-actions > span {
@@ -510,7 +504,7 @@ watch(() => route.params.id, loadDetail, { immediate: true });
 .store-preview-device {
   border: 1px solid var(--admin-border-strong);
   background: var(--admin-bg);
-  border-radius: 24px;
+  border-radius: var(--radius-lg);
   padding: 18px;
   color: var(--admin-text);
 }
@@ -529,7 +523,7 @@ watch(() => route.params.id, loadDetail, { immediate: true });
   justify-content: space-between;
   align-items: center;
   border: 1px solid var(--admin-border-strong);
-  border-radius: 24px;
+  border-radius: var(--radius);
   padding: 5px 5px 5px 13px;
   font-size: 11px;
   color: var(--admin-text-secondary);
@@ -538,7 +532,7 @@ watch(() => route.params.id, loadDetail, { immediate: true });
   background: var(--admin-primary);
   color: white;
   padding: 6px 13px;
-  border-radius: 18px;
+  border-radius: var(--radius-sm);
 }
 .store-preview-category {
   font-size: 11px;
@@ -547,10 +541,11 @@ watch(() => route.params.id, loadDetail, { immediate: true });
 }
 .store-preview-product {
   max-width: 200px;
-  border: 0;
-  border-radius: 17px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius);
   overflow: hidden;
   background: var(--admin-surface);
+  box-shadow: var(--admin-shadow-sm);
 }
 .store-preview-media {
   aspect-ratio: 1;

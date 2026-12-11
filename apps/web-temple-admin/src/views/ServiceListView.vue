@@ -67,7 +67,7 @@ onMounted(load)
       <el-button v-if="auth.can('temple.services.write')" type="primary" :icon="Plus" @click="goEdit()">{{ $t("新增服务") }}</el-button>
     </PageHeader>
 
-    <div class="df-card list-card">
+    <div class="df-card list-card temple-register">
       <div class="filter-bar">
         <el-select v-model="statusFilter" :placeholder='$t("状态筛选")' :aria-label='$t("状态筛选")' clearable style="width: 160px">
           <el-option :label='$t("上架")' value="on_shelf" />
