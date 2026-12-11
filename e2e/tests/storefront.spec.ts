@@ -392,14 +392,13 @@ for (const width of [390, 1440])
     await adminFixture(page);
     await page.setViewportSize({ width, height: 1000 });
     await page.goto(admin + "/commerce/products");
-    await expect(
-      page.getByText("天然香珠手串", { exact: true }).first(),
-    ).toBeVisible();
+    const catalog = page.locator(width === 390 ? ".mobile-task-list" : ".desktop-table");
+    await expect(catalog.getByText(product.name, { exact: true })).toBeVisible();
     await page.getByText("顾客视角", { exact: true }).click();
     await expect(page.getByRole("radio", { name: "顾客视角" })).toBeChecked();
-    await expect(page.locator(".catalog-preview-grid article")).toContainText(
-      product.name,
-    );
+    await expect(
+      page.locator(".catalog-preview-grid").getByRole("heading", { name: product.name, exact: true }),
+    ).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -410,9 +409,9 @@ for (const width of [390, 1440])
       fullPage: true,
     });
     await page.goto(admin + "/commerce/categories");
-    await expect(page.locator(".category-navigation-preview")).toContainText(
-      "随身好物",
-    );
+    await expect(
+      page.getByRole("navigation", { name: "商城分类预览" }).getByText("随身好物", { exact: true }),
+    ).toBeVisible();
   });
 
 for (const code of [40102, 40103])
