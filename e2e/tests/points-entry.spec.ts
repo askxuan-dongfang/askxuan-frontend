@@ -405,7 +405,7 @@ test('signed-in DIY landing opens the saved list and starts a design only on req
   expect(authorizations.length).toBeGreaterThan(0);
   expect(authorizations.every(value => value === 'Bearer local-only')).toBeTruthy();
   await expect(page.locator('.diy-editor')).toHaveCount(0);
-  await page.locator('.diy-plaza-intro').getByRole('link', { name: '开始设计', exact: true }).click();
+  await page.getByRole('link', { name: '开始设计', exact: true }).locator('.diy-studio-model').click();
   await expect(page).toHaveURL(/\/c\/diy\/editor$/);
   await expect(page.locator('.diy-editor')).toBeVisible();
 });

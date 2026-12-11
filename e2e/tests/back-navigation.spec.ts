@@ -200,23 +200,24 @@ for(const language of ['zh-Hans','zh-Hant'])for(const width of [320,390,509])tes
  await page.setViewportSize({width,height:954});await setup(page,{language,theme:language==='zh-Hant'?'dark':'light'});await page.goto('/c/diy?tab=plaza');
  for(const tab of ['plaza','mine']){
   if(tab==='mine')await page.getByRole('tab',{name:language==='zh-Hant'?'我的設計':'我的设计',exact:true}).click();
-  const hero=page.locator('.diy-plaza-compact'),model=hero.locator('.diy-studio-model');
+  const action=page.getByRole('link',{name:language==='zh-Hant'?'開始設計':'开始设计',exact:true});
+  const model=action.locator('.diy-studio-model');
   await expect(model).toBeVisible();
   await expect.poll(()=>model.locator('use').count()).toBeGreaterThan(6);
-  const action=hero.getByRole('link',{name:language==='zh-Hant'?'開始設計':'开始设计',exact:true});
   await expect(action).toHaveAttribute('href','/c/diy/editor');
-  const geometry=await hero.evaluate(element=>{
-    const box=element.getBoundingClientRect(),copy=element.querySelector('.diy-hero-copy')!.getBoundingClientRect(),sample=element.querySelector('.diy-studio-model')!.getBoundingClientRect();
-    const options=element.querySelector('.diy-hero-options')!;
+  const geometry=await action.evaluate(element=>{
+    const box=element.getBoundingClientRect(),copy=element.querySelector('.diy-entry-copy')!.getBoundingClientRect(),sample=element.querySelector('.diy-studio-model')!.getBoundingClientRect();
+    const arrow=element.querySelector(':scope > svg')!.getBoundingClientRect();
+    const options=element.querySelector('.diy-entry-options')!;
     const drawing=element.querySelector('.diy-studio-model > svg')!.getBoundingClientRect();
     const beadsFit=[...element.querySelectorAll('.diy-studio-bead use')].every(bead=>{
       const bounds=bead.getBoundingClientRect();
       return bounds.left>=sample.left-1 && bounds.right<=sample.right+1 && bounds.top>=sample.top-1 && bounds.bottom<=sample.bottom+1;
     });
     const phraseLines=[...options.children].map(phrase=>{const range=document.createRange();range.selectNodeContents(phrase.lastChild!);return range.getClientRects().length;});
-    return {drawingFits:drawing.top>=sample.top-1&&drawing.bottom<=sample.bottom+1,beadsFit,height:box.height,width:sample.width,font:parseFloat(getComputedStyle(element.querySelector('.btn-primary')!).fontSize),caption:parseFloat(getComputedStyle(options).fontSize),
+    return {drawingFits:drawing.top>=sample.top-1&&drawing.bottom<=sample.bottom+1,beadsFit,height:box.height,width:sample.width,font:parseFloat(getComputedStyle(element.querySelector('strong')!).fontSize),caption:parseFloat(getComputedStyle(options).fontSize),
       aligned:Math.abs((copy.top+copy.bottom)-(sample.top+sample.bottom))<=2,phraseLines,
-      fits:copy.left>=box.left&&copy.right<=sample.left+1&&sample.right<=box.right+1&&sample.bottom<=box.bottom+1&&copy.bottom<=box.bottom+1};
+      fits:Math.abs(sample.left-box.left)<=1&&sample.right<=copy.left&&copy.right<=arrow.left+1&&Math.abs(arrow.right-box.right)<=1&&sample.bottom<=box.bottom+1&&copy.bottom<=box.bottom+1};
   });
   expect(geometry.drawingFits).toBe(true);expect(geometry.beadsFit).toBe(true);
   expect(geometry.height).toBeLessThanOrEqual(200);expect(geometry.width).toBeGreaterThanOrEqual(90);

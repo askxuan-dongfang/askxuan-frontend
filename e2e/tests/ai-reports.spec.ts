@@ -12,7 +12,8 @@ for(const width of [375,430,768])test(`topic preview purchase and preserved chat
  else if(path.endsWith('/ai/reports'))data=[report];else if(path.endsWith('/payments/checkout/quote'))data={amountCents:report.priceCents,availableCents:2000,balanceEnabled:true,mockEnabled:true,experience:false};else if(path.endsWith('/payments/checkout')){expect(req.postDataJSON()).toEqual({orderType:'ai_report',orderNo:'AR-DEMO',expectedCents:990,channel:'balance'});charges++;paid=true;data={id:1,paymentNo:'PAY-FIXTURE',status:'success',channel:'balance'};}
  await route.fulfill({json:{code:0,message:'ok',data}});
  });
- await page.goto('http://127.0.0.1:5382/c/ai');await expect(page.getByRole('heading',{name:'专题解读',exact:true})).toBeVisible();await expect(page.locator('.ai-topic-grid a')).toHaveCount(codes.length+1);
+ await page.goto('http://127.0.0.1:5382/c/ai');await expect(page.getByRole('heading',{name:'专题解读',exact:true})).toBeVisible();await expect(page.locator('.ai-topic-grid a')).toHaveCount(codes.length);
+ await expect(page.locator('.ai-discover > :first-child')).toHaveAttribute('href','https://ziwei.51eliauk.top:8443/');
  await page.getByRole('navigation',{name:'AI 问事导航'}).getByRole('link',{name:'问 AI',exact:true}).click();await page.getByRole('textbox',{name:'输入问题',exact:true}).fill('保留我的聊天草稿');await page.getByRole('navigation',{name:'AI 问事导航'}).getByRole('link',{name:'探索',exact:true}).click();await page.screenshot({path:`/private/tmp/askxuan-ai-home-${width}.png`,fullPage:true});
  await page.locator('.ai-topic-grid a').first().click();await expect(page.getByRole('heading',{name:'八字命理',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'新建问事',exact:true})).toBeHidden();await page.screenshot({path:`/private/tmp/askxuan-ai-topic-top-${width}.png`,fullPage:true});await page.getByRole('link',{name:'返回问事',exact:true}).click();await page.getByRole('navigation',{name:'AI 问事导航'}).getByRole('link',{name:'问 AI',exact:true}).click();await expect(page.getByRole('textbox',{name:'输入问题',exact:true})).toHaveValue('保留我的聊天草稿');await page.getByRole('navigation',{name:'AI 问事导航'}).getByRole('link',{name:'探索',exact:true}).click();await page.locator('.ai-topic-grid a').first().click();await page.getByLabel('出生日期').fill('1995-06-15');await page.getByRole('button',{name:'下一步，说说问题'}).click();await page.getByLabel('本次关注（选填）').fill('如何理解我的职业方向？');await page.screenshot({path:`/private/tmp/askxuan-ai-topic-${width}.png`,fullPage:true});await page.getByRole('button',{name:'生成专题报告 →'}).click();
  await expect(page.getByRole('heading',{name:'先看核心线索'})).toBeVisible();expect(created.skillCode).toBe('bazi');expect(created.requestKey.length).toBeGreaterThan(8);await expect(page.getByText('这是一份用于界面验收的报告示例。')).toHaveCount(0);
@@ -94,7 +95,7 @@ for(const width of [320,536]) test(`guided conditional fields and single entry $
   await route.fulfill({json:{code:0,data}});
  });
  await page.goto('http://127.0.0.1:5382/c/ai');
- await expect(page.locator('.ai-topic-grid a')).toHaveCount(codes.length + 1);
+ await expect(page.locator('.ai-topic-grid a')).toHaveCount(codes.length);
  const topicEntry = page.locator('.ai-topic-grid a[href$="liuyao"]');
  await expect(topicEntry).toBeVisible();
  await expect(page.getByRole('combobox', { name: /^选择 AI 模型：/ })).toHaveCount(0);
