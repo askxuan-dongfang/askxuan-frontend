@@ -88,10 +88,10 @@ struct AiSkill: Decodable, Identifiable {
 
 struct AiSkillListResponse: Decodable { let list: [AiSkill] }
 
-struct AiModelOption: Decodable, Identifiable {
-    let id: String; let name: String; let description: String; let supportsVision: Bool
+private struct AiModelOption: Decodable {
+    let supportsVision: Bool
 }
-struct AiModelListResponse: Decodable { let list: [AiModelOption]; let defaultModel: String; let stale: Bool }
+private struct AiModelListResponse: Decodable { let list: [AiModelOption] }
 
 
 struct AiConversation: Decodable, Identifiable {
@@ -140,11 +140,7 @@ struct AiMessageSendResult: Decodable {
 
 @MainActor
 final class AiDivinationViewModel: ObservableObject {
-    @Published var models: [AiModelOption] = []
-    @Published var selectedModelID = ""
-    @Published var modelsLoading = false
-    @Published var modelsError: String?
-    @Published var modelsStale = false
+    @Published private(set) var supportsImageQuestions = true
     @Published var skills: [AiSkill] = []
     @Published var sessions: [AiConversation] = []
     @Published var messages: [AiChatMessage] = []
@@ -185,32 +181,16 @@ final class AiDivinationViewModel: ObservableObject {
 
     func bootstrap() async {
         guard authStore.isLoggedIn else { return }
-        await loadModels()
+        let userId = authStore.userId
         await loadSkills()
-        guard sessions.isEmpty else { return }
-        await loadSessions(selectMostRecent: false)
+        if sessions.isEmpty { await loadSessions(selectMostRecent: false) }
+        let catalog: AiModelListResponse? = try? await apiClient.request(.aiModels)
+        guard !Task.isCancelled, authStore.userId == userId else { return }
+        supportsImageQuestions = catalog?.list.contains(where: \.supportsVision) ?? true
     }
 
     var hasConversationImages: Bool { !selectedImages.isEmpty || messages.contains { !($0.attachments ?? []).isEmpty } }
-    var selectedModel: AiModelOption? { models.first { $0.id == selectedModelID } }
-    var modelReady: Bool { selectedModel.map { !hasConversationImages || $0.supportsVision } ?? false }
-    private var modelPreferenceKey: String { "askxuan.ai.model.\(authStore.userId)" }
-    func chooseModel(_ model: AiModelOption) {
-        selectedModelID = model.id
-        UserDefaults.standard.set(model.id, forKey: modelPreferenceKey)
-    }
-    func loadModels() async {
-        guard !modelsLoading else { return }
-        modelsLoading = true; modelsError = nil
-        defer { modelsLoading = false }
-        do {
-            let response: AiModelListResponse = try await apiClient.request(.aiModels)
-            guard !response.list.isEmpty else { modelsError = "当前没有可用模型"; return }
-            models = response.list; modelsStale = response.stale
-            let saved = UserDefaults.standard.string(forKey: modelPreferenceKey) ?? ""
-            selectedModelID = models.first { $0.id == saved }?.id ?? models.first { $0.id == response.defaultModel }?.id ?? models[0].id
-        } catch { modelsError = "模型暂未加载，请重试" }
-    }
+    var attachmentsReady: Bool { supportsImageQuestions || !hasConversationImages }
 
     func loadSkills() async {
         do {
@@ -272,7 +252,7 @@ final class AiDivinationViewModel: ObservableObject {
     func send(confirmedInputs: [String: String] = [:]) async {
         let epoch = selectionEpoch
         let content = input.trimmingCharacters(in: .whitespacesAndNewlines)
-		guard (!content.isEmpty || !selectedImages.isEmpty), !isSending, modelReady else { return }
+		guard (!content.isEmpty || !selectedImages.isEmpty), !isSending, attachmentsReady else { return }
         input = ""
         isSending = true
         errorMessage = nil
@@ -292,8 +272,7 @@ final class AiDivinationViewModel: ObservableObject {
                         userId: authStore.userId,
 						content: question,
 						inputs: confirmedInputs,
-						attachments: attachments,
-                        model: selectedModelID
+						attachments: attachments
                     ))
                 )
                 pendingMessageId = result.messageId
@@ -304,8 +283,7 @@ final class AiDivinationViewModel: ObservableObject {
                         skillCode: "general",
 						question: question,
 						inputs: confirmedInputs,
-						attachments: attachments,
-                        model: selectedModelID
+						attachments: attachments
                     ))
                 )
                 sessionId = result.id
@@ -437,7 +415,6 @@ struct AiDivinationView: View {
     @StateObject private var viewModel = AiDivinationViewModel()
     @ObservedObject private var auth = AuthStore.shared
     @State private var section = "探索"
-    @State private var showsModelPicker = false
     @State private var linkedReportID: Int64?
     @State private var clarification: AiClarification?
     @State private var clarificationSession: Int64?
@@ -479,9 +456,8 @@ struct AiDivinationView: View {
                     Button(L10n.text("保留会话"), role: .cancel) { deletionTarget = nil }
                 } message: { Text(L10n.text("会话将从历史问事移除。已购买的专题报告仍可在「我的报告」阅读。")) }
         }
-        .sheet(isPresented: $showsModelPicker) { modelSelectionSheet.appSheetSurface() }
         .navigationBarHidden(true)
-        .task { await viewModel.bootstrap() }
+        .task(id: auth.userId) { await viewModel.bootstrap() }
         .boardVisit(.ai)
         .sheet(item: $clarification) { value in
             AiClarificationView(clarification: value) { inputs in
@@ -525,65 +501,6 @@ struct AiDivinationView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 52)
-    }
-
-    private var modelPicker: some View {
-        Button {
-            focusedInput = nil
-            showsModelPicker = true
-        } label: {
-            HStack(spacing: 6) {
-                Text(L10n.lookup(viewModel.selectedModel?.name ?? L10n.text("选择模型"))).lineLimit(1)
-                Image(systemName: "chevron.down").font(.caption2)
-            }
-            .font(.subheadline).padding(.horizontal, 12).frame(minHeight: 44)
-            .background(Color.bgSecondary, in: Capsule())
-        }
-        .accessibilityLabel(L10n.text("选择 AI 模型"))
-        .disabled(viewModel.isSending)
-    }
-
-    private var modelSelectionSheet: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(L10n.text("用于接下来的提问，已有回答保持不变。"))
-                        .font(.subheadline).foregroundStyle(Color.textSecondary)
-                    if viewModel.modelsLoading { ProgressView(L10n.text("正在加载模型…")).frame(maxWidth: .infinity) }
-                    if let error = viewModel.modelsError {
-                        Text(L10n.lookup(error)).font(.subheadline).foregroundStyle(Color.stateError)
-                    }
-                    ForEach(viewModel.models) { model in
-                        Button {
-                            viewModel.chooseModel(model)
-                            showsModelPicker = false
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(L10n.lookup(model.name)).font(.headline)
-                                    Text(L10n.lookup(model.description)).font(.subheadline).foregroundStyle(Color.textSecondary)
-                                    if viewModel.hasConversationImages && !model.supportsVision {
-                                        Text(L10n.text("当前会话含图片，此模型暂不可选")).font(.caption)
-                                    }
-                                }
-                                Spacer(minLength: 0)
-                                if viewModel.selectedModelID == model.id { Image(systemName: "checkmark.circle.fill") }
-                            }
-                            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 16))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(viewModel.isSending || (viewModel.hasConversationImages && !model.supportsVision))
-                    }
-                    if viewModel.models.isEmpty && !viewModel.modelsLoading {
-                        Button(L10n.text("重新加载模型")) { Task { await viewModel.loadModels() } }
-                            .buttonStyle(SecondaryActionButtonStyle()).frame(maxWidth: .infinity)
-                    }
-                }.padding(20)
-            }
-            .navigationTitle(L10n.text("选择模型")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("完成")) { showsModelPicker = false } } }
-        }
     }
 
     private var conversation: some View {
@@ -734,6 +651,7 @@ struct AiDivinationView: View {
                     Image(systemName: "photo").frame(width: 36, height: 40)
                 }
                 .accessibilityLabel(L10n.text("添加图片"))
+                .disabled(viewModel.isSending || !viewModel.supportsImageQuestions)
                 TextField(L10n.text("输入你的问题"), text: $viewModel.input, axis: .vertical)
                     .lineLimit(1...4)
                     .font(AppTypography.body)
@@ -759,7 +677,11 @@ struct AiDivinationView: View {
                 .accessibilityLabel(L10n.text("发送"))
             }
 
-            HStack { modelPicker; Spacer(minLength: 0) }
+            if !viewModel.attachmentsReady {
+                Text(L10n.text("当前暂不支持图片问事"))
+                    .font(AppTypography.caption)
+                    .foregroundStyle(Color.textSecondary)
+            }
 
             Text(L10n.text("AI 内容仅供参考，不替代医疗、法律或财务专业意见"))
                 .font(AppTypography.micro)
@@ -866,7 +788,7 @@ struct AiDivinationView: View {
     }
 
     private var canSend: Bool {
-        (!viewModel.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !viewModel.selectedImages.isEmpty) && !viewModel.isSending && viewModel.modelReady
+        (!viewModel.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !viewModel.selectedImages.isEmpty) && !viewModel.isSending && viewModel.attachmentsReady
     }
 
     private func skillName(_ code: String) -> String {

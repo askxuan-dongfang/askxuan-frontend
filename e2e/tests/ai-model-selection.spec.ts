@@ -16,7 +16,7 @@ async function setup(page:Page,options:{fail?:boolean;image?:boolean;guest?:bool
   else if((path.endsWith('/ai/sessions')||path.endsWith('/messages'))&&request.method()==='POST'){
    const body=request.postDataJSON();state.sent.push(body);
    state.messages.push({id:state.messages.length+1,sessionId:7,role:'user',content:body.question||body.content,status:'completed'});
-   state.messages.push({id:state.messages.length+1,sessionId:7,role:'assistant',content:'隔离模型回答',model:body.model,status:'completed'});
+   state.messages.push({id:state.messages.length+1,sessionId:7,role:'assistant',content:'隔离模型回答',model:state.models[0].id,status:'completed'});
    data={id:7,sessionId:7,messageId:state.messages.length,status:'completed'};
   }
   else if(path.endsWith('/ai/sessions/7/messages'))data={list:state.messages,total:state.messages.length};
@@ -24,74 +24,74 @@ async function setup(page:Page,options:{fail?:boolean;image?:boolean;guest?:bool
   await route.fulfill({json:{code:0,data}});
  });return state;
 }
-const trigger=(page:Page)=>page.getByRole('combobox',{name:/^选择 AI 模型：/});
-const sheet=(page:Page)=>page.locator('.ai-model-dropdown');
-async function choose(page:Page,name:string){
- await trigger(page).click();
- await sheet(page).getByRole('option',{name:new RegExp(name)}).click();
- await expect(sheet(page)).toHaveCount(0);
+const modelPicker = (page: Page) => page.getByRole('combobox', { name: /^选择 AI 模型/ });
+
+for (const width of [375, 557, 768, 1440]) {
+  test(`customers can ask and follow up without choosing a model at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await setup(page);
+    await page.addInitScript(() => localStorage.setItem('askxuan:ai-model:42', 'deepseek-v4-pro'));
+    await page.goto('/c/ai?view=chat');
+    const question = page.getByRole('textbox', { name: '输入问题' });
+    const send = page.getByRole('button', { name: '发送', exact: true });
+    await expect(modelPicker(page)).toHaveCount(0);
+
+    await question.fill('第一条问题');
+    await send.click();
+    await expect(page.getByText('隔离模型回答')).toBeVisible();
+    expect(state.sent[0]).toMatchObject({ question: '第一条问题' });
+    expect(state.sent[0]).not.toHaveProperty('model');
+
+    await question.fill('后续问题');
+    await question.press('Enter');
+    await expect.poll(() => state.sent.length).toBe(2);
+    expect(state.sent[1]).toMatchObject({ content: '后续问题' });
+    expect(state.sent[1]).not.toHaveProperty('model');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  });
 }
-for(const width of [375,557,768,1440])test(`model selection persists and request uses chosen model ${width}`,async({page})=>{
- await page.setViewportSize({width,height:900});const state=await setup(page);await page.goto('/c/ai?view=chat');
- const picker=trigger(page);
- await expect(picker).toContainText('DeepSeek Flash');
- expect((await picker.boundingBox())!.height).toBeLessThanOrEqual(48);
- await expect(page.getByRole('dialog',{name:'选择模型'})).toHaveCount(0);
- await expect(page.getByText('对下一条消息生效',{exact:false})).toHaveCount(0);
- await page.screenshot({path:`artifacts/ai-models/home-${width}.png`});
- await picker.click();
- await expect(sheet(page).getByRole('option',{name:/DeepSeek Flash/})).toHaveAttribute('aria-selected','true');
- const bounds=await sheet(page).boundingBox();
- expect(bounds!.x).toBeGreaterThanOrEqual(0);expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(width);
- const anchor=(await picker.boundingBox())!;
- expect(Math.min(Math.abs(bounds!.y+bounds!.height-anchor.y),Math.abs(bounds!.y-anchor.y-anchor.height))).toBeLessThanOrEqual(9);
- expect(await page.evaluate(()=>document.body.style.overflow)).not.toBe('hidden');
- await page.screenshot({path:`artifacts/ai-models/sheet-${width}.png`});
- await sheet(page).getByRole('option',{name:/DeepSeek V4 Pro/}).click();
- await expect(sheet(page)).toHaveCount(0);await expect(picker).toBeFocused();
- await page.reload();await expect(picker).toContainText('DeepSeek V4 Pro');
- await page.getByRole('textbox',{name:'输入问题'}).fill('隔离问题');await page.getByRole('button',{name:'发送',exact:true}).click();
- await expect.poll(()=>state.sent.length).toBe(1);expect(state.sent[0].model).toBe('deepseek-v4-pro');
- await expect(page.getByText('隔离模型回答')).toBeVisible();
- await expect(picker).toBeEnabled();await choose(page,'DeepSeek Flash');
- await page.getByRole('textbox',{name:'输入问题'}).fill('后续问题');await page.getByRole('button',{name:'发送',exact:true}).click();
- await expect.poll(()=>state.sent.length).toBe(2);expect(state.sent[1].model).toBe('deepseek-flash');
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
- await page.screenshot({path:`artifacts/ai-models/selection-${width}.png`,fullPage:true});
-});
-test('model list error is retryable and removed preference is replaced',async({page})=>{
- const state=await setup(page,{fail:true});await page.goto('/c/ai?view=chat');await page.getByRole('textbox',{name:'输入问题'}).fill('保留草稿');
- await expect(page.getByRole('button',{name:'发送',exact:true})).toBeDisabled();await expect(trigger(page)).toContainText('模型未加载');await trigger(page).click();await expect(page.getByText('模型暂未加载，请重试')).toBeVisible();
- state.fail=false;await page.getByRole('button',{name:'重新加载模型'}).click();await expect(sheet(page).getByRole('option',{name:/DeepSeek Flash/})).toHaveAttribute('aria-selected','true');
- await sheet(page).getByRole('option',{name:/DeepSeek V4 Pro/}).click();await expect(page.getByRole('textbox',{name:'输入问题'})).toHaveValue('保留草稿');
- state.models=[models[0]];await page.reload();await expect(trigger(page)).toContainText('DeepSeek Flash');
-});
-test('image history prevents unsupported model selection',async({page})=>{
- await setup(page,{image:true});await page.goto('/c/ai?session=7');await expect(page.getByText('图片问题')).toBeVisible();
- await trigger(page).click();
- await expect(sheet(page).getByRole('option',{name:/DeepSeek V4 Pro/})).toBeDisabled();
- await expect(sheet(page).getByText('本次含图片，暂不可选')).toBeVisible();
- await page.keyboard.press('Escape');await expect(sheet(page)).toHaveCount(0);await expect(trigger(page)).toBeFocused();await expect(trigger(page)).toContainText('DeepSeek Flash');
-});
-test('guest never requests protected model catalog',async({page})=>{
- const state=await setup(page,{guest:true});await page.goto('/c/ai');await expect(trigger(page)).toHaveCount(0);expect(state.calls.some(p=>p.endsWith('/ai/models'))).toBeFalsy();
+
+test('text chat works when model metadata is unavailable', async ({ page }) => {
+  const state = await setup(page, { fail: true });
+  await page.goto('/c/ai?view=chat');
+  await expect.poll(() => state.calls.some(path => path.endsWith('/ai/models'))).toBeTruthy();
+  await page.getByRole('textbox', { name: '输入问题' }).fill('请直接用后台配置回答');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect(page.getByText('隔离模型回答')).toBeVisible();
+  expect(state.sent[0]).not.toHaveProperty('model');
 });
 
-test('outside click and Escape dismiss dropdown without blocking the page',async({page})=>{
- await setup(page);await page.goto('/c/ai?view=chat');await expect(trigger(page)).toContainText('DeepSeek Flash');
- await page.getByRole('textbox',{name:'输入问题'}).fill('不应丢失的问题');await trigger(page).click();
- await page.keyboard.press('Escape');await expect(trigger(page)).toBeFocused();
- await trigger(page).click();await page.mouse.click(8,80);await expect(sheet(page)).toHaveCount(0);
- await expect(trigger(page)).toContainText('DeepSeek Flash');await expect(page.getByRole('textbox',{name:'输入问题'})).toHaveValue('不应丢失的问题');
+test('image history can be continued when the configured model supports images', async ({ page }) => {
+  const state = await setup(page, { image: true });
+  await page.goto('/c/ai?session=7');
+  await expect(page.getByText('图片问题')).toBeVisible();
+  await page.getByRole('textbox', { name: '输入问题' }).fill('继续分析刚才的图片');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect.poll(() => state.sent.length).toBe(1);
+  expect(state.sent[0]).not.toHaveProperty('model');
 });
-test('short narrow viewport supports a long model list and reduced motion',async({page})=>{
- await page.setViewportSize({width:320,height:520});await page.emulateMedia({reducedMotion:'reduce'});
- const state=await setup(page);state.models=Array.from({length:12},(_,i)=>({...models[0],id:'custom-'+i,name:'兼容模型 '+i+' — 较长模型名称示例'}));
- await page.goto('/c/ai?view=chat');await trigger(page).click();await expect(sheet(page)).toBeVisible();
- expect(await sheet(page).evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
- const bounds=await sheet(page).boundingBox();expect(bounds!.y).toBeGreaterThanOrEqual(0);expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(521);
- await sheet(page).getByRole('option',{name:/兼容模型 11/}).click();await expect(sheet(page)).toHaveCount(0);await expect(trigger(page)).toContainText('兼容模型 11');
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+
+test('a text-only configuration explains unavailable images while allowing text chat', async ({ page }) => {
+  const state = await setup(page, { image: true });
+  state.models = [models[1]];
+  await page.goto('/c/ai?session=7');
+  await expect(page.getByRole('status').filter({ hasText: '当前暂不支持图片问事' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '添加图片' })).toBeDisabled();
+  await page.getByRole('textbox', { name: '输入问题' }).fill('继续分析刚才的图片');
+  await expect(page.getByRole('button', { name: '发送', exact: true })).toBeDisabled();
+
+  await page.getByRole('button', { name: '新建问事' }).click();
+  await page.getByRole('textbox', { name: '输入问题' }).fill('新的文字问题');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await expect.poll(() => state.sent.length).toBe(1);
+  expect(state.sent[0]).not.toHaveProperty('model');
+});
+
+test('guest never requests protected model catalog', async ({ page }) => {
+  const state = await setup(page, { guest: true });
+  await page.goto('/c/ai?view=chat');
+  await expect(modelPicker(page)).toHaveCount(0);
+  expect(state.calls.some(path => path.endsWith('/ai/models'))).toBeFalsy();
 });
 
 // A saved conversation must no longer take over the discovery entry.
@@ -155,35 +155,4 @@ test('topic example is a read-only report and does not start a model request',as
  await page.getByRole('textbox',{name:'输入问题'}).fill('补充我的实际情况');
  await page.getByRole('button',{name:'发送',exact:true}).click();
  await expect.poll(()=>state.sent.length).toBe(1);expect(state.sent[0].question).toBe('补充我的实际情况');
-});
-
-test('keyboard changes the active option without committing until Enter',async({page})=>{
- await setup(page);await page.goto('/c/ai?view=chat');await expect(trigger(page)).toContainText('DeepSeek Flash');
- await trigger(page).focus();await page.keyboard.press('ArrowDown');await expect(sheet(page)).toBeVisible();
- await page.keyboard.press('End');
- const option=sheet(page).getByRole('option',{name:/DeepSeek V4 Pro/});
- await expect(trigger(page)).toHaveAttribute('aria-activedescendant',await option.getAttribute('id') as string);
- await expect(trigger(page)).toContainText('DeepSeek Flash');
- await page.keyboard.press('Enter');await expect(sheet(page)).toHaveCount(0);await expect(trigger(page)).toBeFocused();
- await expect(trigger(page)).toContainText('DeepSeek V4 Pro');
-});
-
-test('dropdown never traps focus or locks scrolling, and its trigger toggles it',async({page})=>{
- await setup(page);await page.goto('/c/ai?view=chat');await expect(trigger(page)).toContainText('DeepSeek Flash');
- await trigger(page).click();await expect(sheet(page)).toBeVisible();
- await expect(page.locator('dialog[open]')).toHaveCount(0);
- expect(await page.evaluate(()=>document.body.style.overflow)).not.toBe('hidden');
- await trigger(page).click();await expect(sheet(page)).toHaveCount(0);
- await trigger(page).click();await page.keyboard.press('Tab');await expect(sheet(page)).toHaveCount(0);
- await expect(trigger(page)).not.toBeFocused();
- await trigger(page).click();await page.getByRole('textbox',{name:'输入问题'}).click({position:{x:8,y:10}});
- await expect(sheet(page)).toHaveCount(0);await expect(page.getByRole('textbox',{name:'输入问题'})).toBeFocused();
-});
-
-for(const height of [320,460])test(`model errors remain reachable in short viewport ${height}`,async({page})=>{
- await page.setViewportSize({width:390,height});await setup(page,{fail:true});await page.goto('/c/ai?view=chat');
- await trigger(page).click();await expect(sheet(page)).toBeVisible();
- await expect(sheet(page).getByRole('button',{name:'重新加载模型'})).toBeInViewport();
- await expect.poll(async()=>{const b=(await sheet(page).boundingBox())!;return Math.max(-b.x,-b.y,b.y+b.height-height);}).toBeLessThanOrEqual(1);
- await page.keyboard.press('Escape');await expect(sheet(page)).toHaveCount(0);
 });
