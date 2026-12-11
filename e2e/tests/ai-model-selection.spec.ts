@@ -109,11 +109,14 @@ test('discovery remains default and chat draft survives navigation',async({page}
 for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`all discovery topics share a single viewport at ${width}`,async({page})=>{
  await page.setViewportSize({width,height});const state=await setup(page,{guest:true});await page.goto('/c/ai');
  const nav=page.getByRole('navigation',{name:'AI 问事导航'});
- const tiles=page.locator('.ai-topic-grid>a');
+ const grid=page.getByRole('region',{name:'专题报告'}).locator('.ai-topic-grid');
+ const tiles=grid.locator('a[href^="/c/ai/topics/"]');
  await expect(tiles).toHaveCount(12);
- const pro=page.locator('.ai-discover > :first-child');
+ const pro=grid.locator(':scope > :first-child');
  await expect(pro).toHaveAttribute('href','https://ziwei.51eliauk.top:8443/');
- await expect(pro).toContainText('紫微斗数 Pro');
+ await expect(pro).toHaveAccessibleName('紫微斗数 Pro');
+ await expect(pro).toHaveAccessibleDescription('排盘、合盘与 AI 解读');
+ await expect(grid.locator('a[href="/c/ai/topics/ziwei"]')).toHaveCount(1);
  await expect(page.locator('a[href="https://ziwei.51eliauk.top:8443/"]')).toHaveCount(1);
  await expect(page.locator('.ai-direct-question,.ai-question-entry')).toHaveCount(0);
  await expect(nav.getByRole('link',{name:'问 AI',exact:true})).toHaveCount(1);
@@ -127,7 +130,25 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`all
   return {tabs,last,limit:dock.top>innerHeight/2?dock.top:innerHeight,fits:document.documentElement.scrollWidth<=innerWidth};
  });
  for(const tab of geometry.tabs){expect(tab.width).toBeCloseTo(geometry.tabs[0].width,0);expect(tab.delta).toBeLessThan(1.1);}
+ const feature=await pro.boundingBox(),firstTile=await tiles.first().boundingBox(),list=await grid.boundingBox();
+ const heading=await page.getByRole('heading',{name:'专题解读',exact:true}).boundingBox();
+ expect(feature!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height);
+ expect(feature!.x).toBeCloseTo(list!.x,0);expect(feature!.width).toBeCloseTo(list!.width,0);
+ expect(firstTile!.y).toBeGreaterThan(feature!.y+feature!.height);
+ expect(feature!.height).toBeGreaterThan(firstTile!.height+16);
+ expect(parseFloat(await pro.locator('strong').evaluate(el=>getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(24);
  expect(geometry.last).toBeLessThanOrEqual(geometry.limit+1);expect(geometry.fits).toBeTruthy();expect(state.sent).toHaveLength(0);
+});
+test('the featured Pro topic remains available when the ordinary topic catalog fails',async({page})=>{
+ await setup(page);
+ await page.route('**/api/v1/ai/topics',route=>route.fulfill({status:503,json:{code:50301,message:'unavailable'}}));
+ await page.goto('/c/ai');
+ const topics=page.getByRole('region',{name:'专题报告'});
+ const pro=topics.getByRole('link',{name:'紫微斗数 Pro',exact:true});
+ const retry=topics.getByRole('button',{name:'专题暂未加载，请重试'});
+ await expect(retry).toBeVisible();
+ await expect(pro).toHaveAttribute('href','https://ziwei.51eliauk.top:8443/');
+ expect((await pro.boundingBox())!.y).toBeLessThan((await retry.boundingBox())!.y);
 });
 test('signed-in discovery has one chat entrance and keeps unsent text in chat',async({page})=>{
  const state=await setup(page);await page.goto('/c/ai');
