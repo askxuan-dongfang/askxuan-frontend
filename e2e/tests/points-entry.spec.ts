@@ -207,7 +207,7 @@ async function assertHomeLayout(page: Page, language: string) {
   for (const heading of headings) expect(heading).toEqual(headings[0]);
   await expect(page.locator('.home-quiet-entry')).toHaveAttribute('href', '/c/quiet');
   await expect(page.locator('.home-quiet-copy > small')).toHaveCount(0);
-  for (const surface of layout.surfaces) expect(surface).toEqual({ radius: '12px', left: '0px', right: '0px' });
+  for (const surface of layout.surfaces) expect(surface).toEqual({ radius: '8px', left: '1px', right: '1px' });
   for (const entry of await wishes.all()) expect(await entry.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
   const utilityLayout = await page.locator('.customer-home').evaluate(element => {
     const wishRow = element.querySelector('section[aria-labelledby="home-intents-title"]')!.getBoundingClientRect();
