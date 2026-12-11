@@ -74,7 +74,7 @@ struct AiTopicEntrances: View {
         VStack(alignment: .leading, spacing: 16) {
             if loading { ProgressView(L10n.text("正在展开专题…")) }
             if error { Button(L10n.text("专题暂未加载 · 重试")) { Task { await load() } } }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 12)], spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(orderedTopics) { topic in
                     NavigationLink(value: AiNativeRoute.topic(topic.code)) { AiTopicTile(topic: topic) }
                         .buttonStyle(AiExperiencePressStyle()).disabled(topic.ready == false)
@@ -413,14 +413,20 @@ struct AiTopicArtwork: View {
 struct AiTopicTile: View {
     let topic: AiTopic
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack { Image(systemName: AiReportCatalog.icon(topic.code)).font(.title2); Spacer(); Image(systemName: "arrow.up.right").font(.caption) }.foregroundStyle(Color.accentDefault)
-            Text(L10n.lookup(topic.title)).font(AppTypography.title(20)).fixedSize(horizontal: false, vertical: true)
-            Text(L10n.lookup(topic.ready == false ? (topic.executionNote ?? L10n.text("暂未开放")) : AiReportCatalog.subtitle(topic.code)))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }.padding(16).frame(maxWidth: .infinity, minHeight: 155, alignment: .topLeading)
-            .appCardSurface()
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(L10n.lookup(topic.title)).font(AppTypography.title(19))
+                    Text(L10n.lookup(topic.ready == false ? (topic.executionNote ?? L10n.text("暂未开放")) : AiReportCatalog.subtitle(topic.code)))
+                        .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+                if topic.ready != false {
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }
+            }.padding(.vertical, 13).frame(minHeight: 64).contentShape(Rectangle())
+        }
     }
 }
 

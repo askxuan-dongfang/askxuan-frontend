@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Calendar, Bell, Wallet, UserFilled, Refresh, ArrowRight, ChatDotRound, List, OfficeBuilding, Warning } from '@element-plus/icons-vue'
+import { Calendar, Wallet, UserFilled, Refresh, ArrowRight, ChatDotRound, List, OfficeBuilding, Warning } from '@element-plus/icons-vue'
 import MobileWorkLinks from '../../../../packages/admin-ui/components/MobileWorkLinks.vue'
 import { usePhoneViewport } from '../../../../packages/admin-ui/phone-viewport'
 import JourneySummary from '@/components/JourneySummary.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import StatCard from '@/components/StatCard.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
 import { listBookings } from '@/api/booking'
@@ -30,14 +29,10 @@ const report = ref<TempleReportResp | null>(null)
 const pendingCount = ref<number | string>('—')
 const pendingBlessingCount = ref<number | string>('—')
 const masterCount = ref<number | string>('—')
-const dayTasks = computed(() => [
-  { path: '/bookings?status=pending', label: '待确认预约', icon: Bell, value: pendingCount.value, permission: 'temple.bookings.read' },
-  { path: '/fulfillment', label: '履约工作台', icon: List, permission: 'temple.bookings.read' },
-  { path: '/blessing-tasks?status=dispatched', label: '待分配加持', icon: Calendar, value: pendingBlessingCount.value, permission: 'temple.blessings.read' },
-  { path: '/exceptions', label: '异常跟进', icon: Warning, permission: 'temple.exceptions.read' },
-  { path: '/reviews', label: '评价回复', icon: ChatDotRound, permission: 'temple.reviews.read' }
-].filter(item => auth.can(item.permission)))
 const shortcuts = computed(() => [
+  { path: '/fulfillment', label: '履约工作台', icon: List, permission: 'temple.bookings.read' },
+  { path: '/exceptions', label: '异常跟进', icon: Warning, permission: 'temple.exceptions.read' },
+  { path: '/reviews', label: '评价回复', icon: ChatDotRound, permission: 'temple.reviews.read' },
   { path: '/bookings', label: '预约管理', icon: Calendar, permission: 'temple.bookings.read' },
   { path: '/services', label: '服务管理', icon: OfficeBuilding, permission: 'temple.services.read' },
   { path: '/masters', label: '法师管理', icon: UserFilled, permission: 'temple.people.read' },
@@ -103,226 +98,118 @@ function goBooking(id: string) {
 </script>
 
 <template>
-  <div class="df-page">
-    <PageHeader :title='$t("工作台")'>
-      <el-button :icon="Refresh" :loading="loading" @click="loadAll">{{ $t("刷新") }}</el-button>
+  <div class="df-page temple-workspace">
+    <PageHeader :title="$t('今日工作台')">
+      <el-button :icon="Refresh" :loading="loading" @click="loadAll">{{ $t('刷新') }}</el-button>
     </PageHeader>
-    <JourneySummary v-if="!phone && auth.can('temple.bookings.read')"/>
 
     <div v-if="loadIssueCount" class="ax-page-feedback" :class="{ 'is-error': loadIssueCount === 5 }" role="status">
       <div class="ax-page-feedback__copy">
-        <div class="ax-page-feedback__title">{{ $t((loadIssueCount === 5 ? $t('寺院工作台暂时无法加载') : $t('部分工作台数据加载失败'))) }}</div>
-        <div class="ax-page-feedback__description">{{ $t("失败模块：") }}{{ $t(failedModules.join('、')) }}{{ $t("。失败模块保留为“—”，不会按真实 0 值展示。") }}</div>
+        <div class="ax-page-feedback__title">{{ $t(loadIssueCount === 5 ? '寺院工作台暂时无法加载' : '部分工作台数据加载失败') }}</div>
+        <div class="ax-page-feedback__description">{{ $t('失败模块：') }}{{ $t(failedModules.join('、')) }}</div>
       </div>
-      <el-button :loading="loading" @click="loadAll">{{ $t("重新加载") }}</el-button>
+      <el-button :loading="loading" @click="loadAll">{{ $t('重新加载') }}</el-button>
     </div>
 
-    <MobileWorkLinks v-if="phone" title="待办事项" :items="dayTasks" />
+    <div class="temple-overview">
+      <section v-if="auth.can('temple.bookings.read') || auth.can('temple.blessings.read')" class="temple-register" :aria-label="$t('待办事项')" :aria-busy="loading">
+        <h2>{{ $t('待办事项') }}</h2>
+        <template v-if="auth.can('temple.bookings.read')">
+          <router-link class="temple-queue-heading" to="/bookings?status=pending">
+            <span>{{ $t('待确认预约') }}</span><strong>{{ pendingCount }}</strong><el-icon aria-hidden="true"><ArrowRight /></el-icon>
+          </router-link>
+          <p v-if="failedModules.includes('待确认预约')" class="temple-empty">{{ $t('待确认预约加载失败') }}</p>
+          <p v-else-if="!loading && !pendingBookings.length" class="temple-empty">{{ $t('暂无待确认预约') }}</p>
+          <router-link v-for="b in pendingBookings" :key="b.id" class="temple-record" :to="'/bookings/' + b.id">
+            <span class="temple-record-time"><strong>{{ b.timeSlot }}</strong><small>{{ b.bookingDate }}</small></span>
+            <span class="temple-record-subject"><strong>{{ $t(b.serviceName) }}</strong><small>{{ b.masterName }}</small></span>
+            <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+          </router-link>
+        </template>
+        <template v-if="auth.can('temple.blessings.read')">
+          <router-link class="temple-queue-heading" to="/blessing-tasks?status=dispatched">
+            <span>{{ $t('待分配加持') }}</span><strong>{{ pendingBlessingCount }}</strong><el-icon aria-hidden="true"><ArrowRight /></el-icon>
+          </router-link>
+          <router-link v-for="task in pendingBlessings" :key="task.id" class="temple-record" :to="'/blessing-tasks/' + task.id">
+            <span class="temple-record-subject"><strong>{{ task.taskNo }}</strong><small>{{ $t(blessingStatusText(task.status)) }} · {{ formatDate(task.createTime) }}</small></span>
+            <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+          </router-link>
+        </template>
+      </section>
+
+      <aside v-if="!phone" class="temple-side">
+        <JourneySummary v-if="auth.can('temple.bookings.read')" />
+        <div v-if="auth.can('temple.reviews.read') || auth.can('temple.finance.read')" class="temple-side-links">
+          <router-link v-if="auth.can('temple.reviews.read')" to="/reviews">{{ $t('评价回复') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon></router-link>
+          <router-link v-if="auth.can('temple.finance.read')" to="/report">{{ $t('经营报表') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon></router-link>
+        </div>
+      </aside>
+    </div>
     <MobileWorkLinks v-if="phone" title="常用入口" :items="shortcuts" compact />
 
-    <div v-if="!phone" class="ax-task-grid temple-task-register">
-      <router-link class="ax-task-card" v-if="auth.can('temple.bookings.read')" to="/bookings?status=pending">
-        <span class="ax-task-card__icon"><el-icon><Bell /></el-icon></span>
-        <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("待确认预约") }}</span><span class="ax-task-card__meta">{{ $t("进入已筛选任务列表") }}</span></span>
-        <strong class="ax-task-card__value">{{ $t(pendingCount) }}</strong>
-      </router-link>
-      <router-link class="ax-task-card" v-if="auth.can('temple.blessings.read')" to="/blessing-tasks?status=dispatched">
-        <span class="ax-task-card__icon"><el-icon><Calendar /></el-icon></span>
-        <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("待分配加持") }}</span><span class="ax-task-card__meta">{{ $t("优先分配执行法师") }}</span></span>
-        <strong class="ax-task-card__value">{{ $t(pendingBlessingCount) }}</strong>
-      </router-link>
-      <router-link class="ax-task-card" v-if="auth.can('temple.reviews.read')" to="/reviews">
-        <span class="ax-task-card__icon"><el-icon><ArrowRight /></el-icon></span>
-        <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("评价回复") }}</span><span class="ax-task-card__meta">{{ $t("查看待回复与历史评价") }}</span></span>
-        <strong class="ax-task-card__value">{{ $t("查看") }}</strong>
-      </router-link>
-      <router-link class="ax-task-card" v-if="auth.can('temple.finance.read')" to="/report">
-        <span class="ax-task-card__icon"><el-icon><Wallet /></el-icon></span>
-        <span class="ax-task-card__copy"><span class="ax-task-card__label">{{ $t("经营报表") }}</span><span class="ax-task-card__meta">{{ $t("预约合同与结算分开查看") }}</span></span>
-        <strong class="ax-task-card__value">{{ $t("查看") }}</strong>
-      </router-link>
-    </div>
-
-    <!-- 统计卡片 -->
-    <div v-if="!phone" class="stat-grid">
-      <StatCard v-if="auth.can('temple.bookings.read')" :title='$t("待确认预约")' :value="pendingCount" :icon="Bell" tone="warning" :suffix='$t("单")' />
-      <StatCard v-if="auth.can('temple.finance.read')"
-        :title='$t("累计预约")'
-        :value="report?.revenueStats?.bookingCount ?? '—'"
-        :icon="Calendar"
-        tone="brand"
-        :suffix="report?.revenueStats ? '单' : ''"
-      />
-      <StatCard v-if="auth.can('temple.finance.read')"
-        :title='$t("寺院服务费与随喜")'
-        :value="report?.revenueStats ? formatMoney(report.revenueStats.templeCents / 100) : '—'"
-        :icon="Wallet"
-        tone="accent"
-      />
-      <StatCard v-if="auth.can('temple.people.read')" :title='$t("在册法师")' :value="masterCount" :icon="UserFilled" tone="success" :suffix='$t("位")' />
-    </div>
-
-    <div class="dash-grid" v-if="!phone && auth.can('temple.bookings.read')">
-      <!-- 最近预约 -->
-      <div class="df-card dash-card">
-        <div class="card-head">
-          <span class="card-title">{{ $t("最近预约") }}</span>
-          <el-button link type="primary" @click="router.push('/bookings')">{{ $t("查看全部") }}</el-button>
-        </div>
-        <el-table class="desktop-table" v-loading="loading" :data="recentBookings" size="small" :show-header="true">
-          <el-table-column prop="id" :label='$t("预约号")' width="150" />
-          <el-table-column prop="serviceName" :label='$t("服务")' min-width="110" show-overflow-tooltip />
-          <el-table-column prop="masterName" :label='$t("法师")' width="90" />
-          <el-table-column prop="bookingDate" :label='$t("日期")' width="110" />
-          <el-table-column :label='$t("状态")' width="90">
-            <template #default="{ row }"><StatusTag :status="row.status" kind="booking" /></template>
-          </el-table-column>
-          <el-table-column :label='$t("操作")' width="70">
-            <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="goBooking(row.id)">{{ $t("详情") }}</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+    <section v-if="!phone && auth.can('temple.bookings.read')" class="temple-bookings">
+      <div class="temple-section-title">
+        <h2>{{ $t('最近预约') }}</h2>
+        <router-link to="/bookings">{{ $t('查看全部') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon></router-link>
       </div>
-
-      <!-- 待办 -->
-      <div class="df-card dash-card">
-        <div class="card-head">
-          <span class="card-title">{{ $t("待办事项") }}</span>
-          <el-tag type="warning" round>{{ $t(pendingCount) }}</el-tag>
-        </div>
-        <div class="todo-section">
-          <div class="todo-sub">{{ $t("待确认预约") }}</div>
-          <div v-if="failedModules.includes('待确认预约')" class="todo-empty">{{ $t("待确认预约加载失败") }}</div>
-          <div v-else-if="pendingBookings.length === 0" class="todo-empty">{{ $t("暂无待确认预约") }}</div>
-          <router-link v-for="b in pendingBookings" :key="b.id" class="todo-item" :to="'/bookings/' + b.id">
-            <div class="todo-main">
-              <div class="todo-no">{{ $t(b.serviceName) }}</div>
-              <div class="todo-meta">{{ b.masterName }} · {{ $t(b.bookingDate) }} {{ $t(b.timeSlot) }}</div>
-            </div>
-            <el-icon class="todo-arrow"><ArrowRight /></el-icon>
-          </router-link>
-        </div>
-        <div class="todo-section" v-if="pendingBlessings.length">
-          <div class="todo-sub">{{ $t("待分配加持任务") }}</div>
-          <div v-for="t in pendingBlessings" :key="t.id" class="todo-item">
-            <div class="todo-main">
-              <div class="todo-no">{{ $t(t.taskNo) }}</div>
-              <div class="todo-meta">{{ $t(blessingStatusText(t.status)) }} · {{ $t(formatDate(t.createTime)) }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      <el-table class="desktop-table" v-loading="loading" :data="recentBookings" size="small">
+        <el-table-column prop="serviceName" :label="$t('服务')" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="masterName" :label="$t('法师')" min-width="90" />
+        <el-table-column prop="bookingDate" :label="$t('日期')" width="110" />
+        <el-table-column prop="id" :label="$t('预约号')" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="$t('状态')" width="96">
+          <template #default="{ row }"><StatusTag :status="row.status" kind="booking" /></template>
+        </el-table-column>
+        <el-table-column :label="$t('操作')" width="72">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="goBooking(row.id)">{{ $t('详情') }}</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </section>
+    <dl v-if="!phone && (auth.can('temple.finance.read') || auth.can('temple.people.read'))" class="temple-figures" :aria-label="$t('经营概览')">
+      <template v-if="auth.can('temple.finance.read')">
+        <div><dt>{{ $t('累计预约') }}</dt><dd>{{ report?.revenueStats.bookingCount ?? '—' }}<small v-if="report">{{ $t('单') }}</small></dd></div>
+        <div><dt>{{ $t('寺院服务费与随喜') }}</dt><dd>{{ report ? formatMoney(report.revenueStats.templeCents / 100) : '—' }}</dd></div>
+      </template>
+      <div v-if="auth.can('temple.people.read')"><dt>{{ $t('在册法师') }}</dt><dd>{{ masterCount }}<small v-if="typeof masterCount === 'number'">{{ $t('位') }}</small></dd></div>
+    </dl>
   </div>
 </template>
 
 <style scoped>
-.temple-task-register {
-  gap: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
-  border: 1px solid var(--admin-border);
-  border-radius: var(--radius);
-  background: var(--admin-surface);
-  box-shadow: var(--admin-shadow-sm);
-  overflow: hidden;
+.temple-workspace h2 { margin: 0; color: var(--admin-text); font: 600 var(--type-size-section)/1.45 var(--font-serif); }
+.temple-workspace :deep(.aui-page-header) { border-block-end: 2px solid var(--admin-text); }
+.temple-overview { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; gap: clamp(22px, 4vw, 64px); margin-block-end: 28px; }
+.temple-register { min-width: 0; }
+.temple-register h2 { padding-block-end: 10px; }
+.temple-queue-heading, .temple-record, .temple-section-title a, .temple-side-links a { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--admin-text); text-decoration: none; }
+.temple-queue-heading { border-block-start: 1px solid var(--admin-border); font-weight: 600; }
+.temple-queue-heading strong { font-weight: 500; color: var(--admin-accent); font-variant-numeric: tabular-nums; }
+.temple-queue-heading .el-icon, .temple-record > .el-icon, .temple-side-links .el-icon { margin-inline-start: auto; flex: none; color: var(--admin-text-secondary); }
+.temple-record { padding-block: 8px 13px; gap: 16px; }
+.temple-record + .temple-record { border-block-start: 1px solid var(--admin-border); }
+.temple-record-time { flex: none; min-width: 88px; font-variant-numeric: tabular-nums; }
+.temple-record-subject { min-width: 0; overflow-wrap: anywhere; }
+.temple-record strong, .temple-record small { display: block; }
+.temple-record strong { font-weight: 550; }
+.temple-record small, .temple-empty { font-size: var(--type-size-caption); color: var(--admin-text-secondary); }
+.temple-empty { margin: 0 0 14px; }
+.temple-side { border-inline-start: 1px solid var(--admin-border); padding-inline-start: clamp(16px, 2vw, 32px); }
+.temple-side:empty { display: none; }
+.temple-side-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(110px,1fr)); gap: 0 16px; }
+.temple-side-links a { border-block-end: 1px solid var(--admin-border); }
+.temple-bookings { margin-block-end: 26px; }
+.temple-section-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+.temple-section-title a { color: var(--admin-primary); font-size: var(--type-size-caption); }
+.temple-figures { display: flex; flex-wrap: wrap; gap: 20px 40px; border-block-start: 1px solid var(--admin-border); margin: 0; padding-block: 18px; }
+.temple-figures div { min-width: 120px; }
+.temple-figures dt { color: var(--admin-text-secondary); font-size: var(--type-size-caption); }
+.temple-figures dd { margin: 5px 0 0; color: var(--admin-text); font-size: var(--type-size-section); font-variant-numeric: tabular-nums; }
+.temple-figures small { padding-inline-start: .2em; font-size: var(--type-size-label); }
+.temple-workspace a:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 2px; }
+@media (max-width: 767px) {
+  .temple-overview { grid-template-columns: minmax(0, 1fr); gap: 0; margin-block-end: 18px; }
+  .temple-workspace :deep(.aui-page-header) { display: flex; flex-direction: row; align-items: center; padding-block-end: 12px; }
 }
-.temple-task-register .ax-task-card {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-}
-.temple-task-register .ax-task-card + .ax-task-card {
-  border-inline-start: 1px solid var(--admin-border);
-}
-.temple-task-register .ax-task-card:is(:hover, :focus-visible) {
-  background: var(--admin-surface-muted);
-  transform: none;
-}
-.temple-task-register .ax-task-card:focus-visible {
-  outline: 2px solid var(--admin-primary);
-  outline-offset: -3px;
-}
-@media (min-width: 768px) and (max-width: 1199px) {
-  .temple-task-register { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .temple-task-register .ax-task-card:nth-child(odd) { border-inline-start: 0; }
-  .temple-task-register .ax-task-card:nth-child(n+3) { border-block-start: 1px solid var(--admin-border); }
-}
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin-bottom: 20px;
-}
-.dash-grid {
-  display: grid;
-  grid-template-columns: 1.6fr 1fr;
-  gap: 16px;
-}
-.dash-card {
-  padding: 18px 20px;
-}
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-block-end: 10px;
-  margin-bottom: 10px;
-  border-block-end: 1px solid var(--admin-border);
-}
-.card-title {
-  font-family: var(--font-serif);
-  font-size: var(--type-size-reading);
-  font-weight: var(--type-weight-semibold);
-  color: var(--admin-text);
-}
-.todo-section {
-  margin-bottom: 16px;
-}
-.todo-sub {
-  font-size: var(--type-size-caption);
-  color: var(--admin-text-secondary);
-  margin-bottom: 8px;
-  padding-left: 2px;
-}
-.todo-empty {
-  font-size: var(--type-size-label);
-  color: var(--admin-text-secondary);
-  padding: 12px 0;
-  text-align: start;
-}
-.todo-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  padding: 8px 2px;
-  color: var(--admin-text);
-  text-decoration: none;
-  transition: background-color var(--admin-transition);
-}
-.todo-item + .todo-item { border-block-start: 1px solid var(--admin-border); }
-a.todo-item:is(:hover, :focus-visible) { background: var(--admin-surface-muted); }
-a.todo-item:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 2px; }
-.todo-no {
-  font-size: var(--type-size-body);
-  color: var(--admin-text);
-  font-weight: var(--type-weight-medium);
-}
-.todo-meta {
-  font-size: var(--type-size-caption);
-  color: var(--admin-text-secondary);
-  margin-top: 2px;
-}
-.todo-arrow {
-  color: var(--admin-accent);
-}
-
-@media (max-width: 991px) {
-  .dash-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 </style>

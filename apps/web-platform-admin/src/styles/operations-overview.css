@@ -1,0 +1,76 @@
+/* Both operations desks use the same reading order: work queue, figures, reports. */
+.operations-overview__lead {
+  display: grid;
+  grid-template-columns: minmax(210px, .82fr) minmax(0, 1.65fr);
+  gap: clamp(24px, 4vw, 64px);
+  margin-bottom: 32px;
+}
+.operations-overview__lead > :only-child { grid-column: 1 / -1; }
+.operations-overview .work-links { min-width: 0; margin: 0; }
+.operations-overview .work-links h2,
+.operations-overview__heading {
+  margin: 0 0 12px;
+  color: var(--admin-text);
+  font: var(--type-weight-semibold) var(--type-size-card)/1.5 var(--font-serif);
+}
+.operations-overview .work-links__row {
+  gap: 8px;
+  min-height: 46px;
+  padding-inline-start: 0;
+  font-size: var(--type-size-control);
+}
+.operations-overview .work-links__row .el-icon { display: none; }
+.operations-overview .work-links__row:hover > span,
+.operations-overview .work-links__row:focus-visible > span {
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.operations-overview .work-links__row:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: -2px;
+}
+.operations-overview .work-links__value {
+  color: var(--admin-text);
+  font-variant-numeric: tabular-nums;
+}
+.operations-overview__figures { min-width: 0; }
+.operations-overview__figures > .operations-overview__heading { margin-bottom: 0; }
+.operations-overview__totals,
+.operations-overview__counts {
+  display: grid;
+  gap: 8px 20px;
+  border-top: 1px solid var(--admin-border);
+  padding: 16px 0;
+}
+.operations-overview__totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.operations-overview__counts { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.operations-overview__figures .aui-stat-card {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.operations-overview__figures .aui-stat-card::before { content: none; }
+.operations-overview__figures .aui-stat-card__value {
+  margin-top: 6px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--type-size-section);
+}
+.operations-overview__totals .aui-stat-card__value {
+  font-size: clamp(26px, 3.1vw, 40px);
+  font-weight: var(--type-weight-medium);
+}
+.operations-overview__totals .aui-stat-card__label,
+.operations-overview__counts .aui-stat-card__label { color: var(--admin-text-secondary); }
+.operations-overview .operations-overview__mobile-links { margin-bottom: 24px; }
+
+@media (min-width: 768px) and (max-width: 1079px) {
+  .operations-overview__lead { grid-template-columns: minmax(170px, .83fr) minmax(0, 1.35fr); gap: 24px; }
+  .operations-overview__counts { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .operations-overview__lead { display: block; margin-bottom: 24px; }
+}

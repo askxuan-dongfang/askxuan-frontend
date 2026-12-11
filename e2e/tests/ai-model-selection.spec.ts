@@ -97,7 +97,7 @@ test('short narrow viewport supports a long model list and reduced motion',async
 // A saved conversation must no longer take over the discovery entry.
 test('discovery remains default and chat draft survives navigation',async({page})=>{
  await setup(page,{image:true});await page.goto('/c/ai');
- await expect(page.getByRole('heading',{name:'一份报告，把关心的事看清'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'专题解读',exact:true})).toBeVisible();
  await expect(page.getByRole('textbox',{name:'输入问题'})).toBeHidden();
  await page.getByRole('link',{name:'问 AI',exact:true}).click();
  await page.getByRole('textbox',{name:'输入问题'}).fill('回到发现也保留');

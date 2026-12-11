@@ -4,7 +4,7 @@ const migration = JSON.parse(readFileSync('../scripts/commerce-routes.json','utf
 const platformPaths: string[] = JSON.parse(readFileSync('../scripts/platform-routes.json','utf8'))
 const origin = 'http://127.0.0.1:5388'
 function pageHeading(view: string, title: string, path: string, width = 1280) {
- if(view==='ProductEditView.vue')return path.includes('/edit/')?'编辑这份好物':'上新一份好物'
+ if(view==='ProductEditView.vue')return path.includes('/edit/')?'编辑商品':'新建商品'
  if(view==='MaterialEditView.vue')return path.includes('/edit/')?'编辑材料':'新建材料'
  if(view==='DashboardView.vue')return width < 768 ? '商城工作台' : '今日工作台'
  return ({'MaterialListView.vue':'DIY 材料列表','ServiceEditView.vue':'维护历史附加服务'} as Record<string,string>)[view]||title

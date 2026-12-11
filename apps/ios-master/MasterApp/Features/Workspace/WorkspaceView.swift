@@ -121,47 +121,44 @@ final class WorkspaceViewModel: ObservableObject {
 private struct WorkspaceStat {
     let value: String
     let label: String
-    let highlight: Bool
 }
 
-private struct QuickAction {
-    let icon: String
-    let label: String
+private enum WorkspaceAction: String, CaseIterable {
+    case schedule = "设置日程"
+    case leave = "休息请假"
+    case profile = "个人主页"
+    case earnings = "收入提现"
+    case studio = "内容与直播"
 }
 
 struct WorkspaceView: View {
     @StateObject private var viewModel = WorkspaceViewModel()
     @EnvironmentObject private var authStore: AuthStore
     @State private var manageBy: String = ""
-
-    private var quickActions: [QuickAction] {
-        var actions: [QuickAction] = []
-        if manageBy == "temple" {
-            actions.append(QuickAction(icon: "calendar", label: L10n.text("设置日程")))
-        }
-        actions.append(QuickAction(icon: "clock", label: L10n.text("休息请假")))
-        actions.append(QuickAction(icon: "person", label: L10n.text("个人主页")))
-        actions.append(QuickAction(icon: "yensign", label: L10n.text("收入提现")))
-        return actions
-    }
+    @State private var showToday = false
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    Image("brand-logo").resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
-                    Text(L10n.text("问玄东方 · 师傅工作台")).font(AppTypography.navigation).foregroundStyle(Color.accentDefault)
-                    Spacer()
-                }.padding(.horizontal, AppSpacing.pageHorizontal).padding(.top, 12)
-                greetingSection
-                pendingBookingsSection
-                JourneyEntryView().padding(16)
-                todayBookingsSection
+            VStack(alignment: .leading, spacing: AppSpacing.xl) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.text("今日工作台")).font(AppTypography.hero).foregroundStyle(.textPrimary)
+                    HStack(spacing: 10) {
+                        Text(Date().formatted(.dateTime.month(.wide).day().weekday(.wide).locale(L10n.store.locale)))
+                        Divider().frame(height: 12)
+                        Text(authStore.nickname ?? L10n.text("师傅"))
+                    }
+                    .font(AppTypography.supporting)
+                    .foregroundStyle(.textSecondary)
+                    Color.textPrimary.frame(height: 1).padding(.top, 8)
+                }
+                bookingRegister
+                JourneyEntryView()
                 blessingTaskSection
                 quickActionsSection
-                mediaStudioSection
                 statsRow
             }
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.top, AppSpacing.lg)
             .padding(.bottom, 70)
         }
         .softScrollEdge(.bottom)
@@ -169,303 +166,191 @@ struct WorkspaceView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task {
             await viewModel.load()
-            await loadManageBy()
+            if let profile: MasterProfile = try? await APIClient.shared.request(.masterProfile) {
+                manageBy = profile.manageBy ?? "temple"
+            }
         }
         .refreshable { await viewModel.load() }
     }
 
-    private var mediaStudioSection: some View {
-        NavigationLink {
-            MediaStudioView()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "video.badge.plus")
-                    .font(.system(size: 20))
-                    .foregroundStyle(.accentDefault)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.text("内容与直播"))
-                        .font(.headline)
-                        .foregroundStyle(.textPrimary)
-                    Text(L10n.text("上传短视频并管理直播状态"))
-                        .font(AppTypography.caption)
-                        .foregroundStyle(.textSecondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.textTertiary)
-            }
-            .padding(AppSpacing.lg)
-            .appCardSurface()
-        }
-        .buttonStyle(CardPressButtonStyle())
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.bottom, AppSpacing.lg)
-    }
-
-    // MARK: - 问候区
-
-    private var greetingSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.text("\(authStore.nickname ?? L10n.text("师傅"))，您好"))
-                .font(.pageTitle)
-                .foregroundStyle(.textPrimary)
-            Text(L10n.lookup(Date().formatted(.dateTime.month(.wide).day().weekday(.wide))))
-                .font(AppTypography.caption)
-                .foregroundStyle(.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 24)
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.bottom, AppSpacing.lg)
-    }
-
-    // MARK: - 统计行
-
-    private var statsRow: some View {
-        let stats = [
-            WorkspaceStat(value: viewModel.earnings.map { String(format: "¥%.2f", $0.monthIncome) } ?? "—", label: L10n.text("本月收入"), highlight: true),
-            WorkspaceStat(value: viewModel.reviewsLoaded && viewModel.reviewTotal > 0 ? String(format: "%.1f%%", viewModel.positiveReviewRate) : "—", label: L10n.text("好评率"), highlight: false)
-        ]
-        return HStack(spacing: 0) {
-            ForEach(stats.indices, id: \.self) { index in
-                let stat = stats[index]
-                if index > 0 { Divider().frame(height: 32) }
-                VStack(spacing: 4) {
-                    Text(L10n.lookup(stat.value))
-                        .appNumericFont(stat.highlight ? 18 : 22, weight: .semibold)
-                        .appNumericTransition(value: stat.value)
-                        .foregroundStyle(stat.highlight ? .accentDefault : .textPrimary)
-                    Text(L10n.lookup(stat.label))
-                        .font(.micro)
-                        .foregroundStyle(.textSecondary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .redacted(reason: viewModel.isLoading && viewModel.earnings == nil ? .placeholder : [])
-            }
-        }
-        .appCardSurface()
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-    }
-
-    // MARK: - 快捷操作
-
-    private var quickActionsSection: some View {
-        return HStack(spacing: 12) {
-            ForEach(quickActions.indices, id: \.self) { index in
-                let action = quickActions[index]
-                quickActionItem(action)
-            }
-        }
-        .padding(AppSpacing.lg)
-    }
-
-    private func quickActionItem(_ action: QuickAction) -> some View {
-        NavigationLink {
-            quickActionDestination(action.label)
-        } label: {
-            VStack(spacing: AppSpacing.sm) {
-                Image(systemName: action.icon)
-                    .font(.system(size: 22))
-                    .foregroundStyle(.accentDefault)
-                    .frame(width: 48, height: 48)
-                    .background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.borderDefault) }
-                Text(L10n.lookup(action.label))
-                    .font(.micro)
-                    .foregroundStyle(.textSecondary)
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(CardPressButtonStyle())
-    }
-
-    @ViewBuilder
-    private func quickActionDestination(_ label: String) -> some View {
-        switch label {
-        case "设置日程", "休息请假": CalendarView()
-        case "个人主页": ProfileView(showsBackButton: true)
-        default: EarningsView()
-        }
-    }
-
-    // MARK: - 今日预约
-
-    private func retryRow(_ text: String) -> some View {
-        HStack { Text(L10n.lookup(text)).font(.caption).foregroundStyle(Color.textSecondary); Spacer(); Button(L10n.text("重试")) { Task { await viewModel.load() } }.frame(minHeight: 44) }
-            .tint(Color.accentDefault)
-    }
-    private var pendingBookingsSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private var bookingRegister: some View {
+        let bookings = showToday ? Array(viewModel.todayBookings.prefix(5)) : viewModel.pendingBookings
+        let total = showToday ? viewModel.todayTotal : viewModel.pendingTotal
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(L10n.text("待处理预约 \(viewModel.pendingTotal.map(String.init) ?? "—")")).font(AppTypography.reading.weight(.semibold)).foregroundStyle(Color.textPrimary)
-                Spacer()
-                NavigationLink("查看全部") { BookingsView(status: .pending) }.font(.caption).foregroundStyle(Color.textSecondary).frame(minHeight: 44)
-            }
-            Divider()
-            if viewModel.isLoading { ProgressView().frame(maxWidth: .infinity).padding() }
-            else if viewModel.pendingTotal == nil { retryRow("待处理预约暂时无法加载") }
-            else if viewModel.pendingBookings.isEmpty { Text(L10n.text("暂时没有待确认的预约")).font(.caption).foregroundStyle(Color.textSecondary).frame(maxWidth: .infinity).padding() }
-            ForEach(viewModel.pendingBookings) { booking in
-                NavigationLink { BookingDetailView(bookingId: booking.id) } label: { bookingRow(booking) }.buttonStyle(CardPressButtonStyle())
-                if booking.id != viewModel.pendingBookings.last?.id { Divider() }
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 2)
-        .appCardSurface(cornerRadius: AppRadius.lg)
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-    }
-
-    private var todayBookingsSection: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(L10n.text("今日预约"))
-                    .font(AppTypography.reading.weight(.semibold))
-                    .foregroundStyle(.textPrimary)
+                Text(L10n.text("预约管理")).font(AppTypography.section)
                 Spacer()
                 NavigationLink {
-                    BookingsView(date: WorkspaceViewModel.today)
+                    if showToday { BookingsView(date: WorkspaceViewModel.today) }
+                    else { BookingsView(status: .pending) }
                 } label: {
                     Text(L10n.text("查看全部"))
-                        .font(AppTypography.caption)
-                        .foregroundStyle(.textSecondary)
+                        .font(AppTypography.caption).foregroundStyle(.textSecondary)
+                        .frame(minHeight: 44)
                 }
             }
-            .padding(.top, AppSpacing.lg)
-            .padding(.bottom, AppSpacing.sm)
-
-            if viewModel.isLoading { ProgressView().padding() }
-            else if viewModel.todayTotal == nil { retryRow("今日预约暂时无法加载") }
-            else if viewModel.todayBookings.isEmpty {
-                Text(L10n.text("今日暂无预约"))
-                    .font(AppTypography.caption)
-                    .foregroundStyle(.textTertiary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, AppSpacing.lg)
+            HStack(spacing: 22) {
+                ForEach([false, true], id: \.self) { today in
+                    Button {
+                        showToday = today
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(L10n.lookup(today ? "今日预约" : "待确认预约"))
+                            Text((today ? viewModel.todayTotal : viewModel.pendingTotal).map(String.init) ?? "—")
+                                .font(AppTypography.caption).monospacedDigit()
+                        }
+                        .font(AppTypography.supporting.weight(showToday == today ? .semibold : .regular))
+                        .foregroundStyle(showToday == today ? Color.brandDefault : Color.textSecondary)
+                        .frame(minHeight: 44)
+                        .overlay(alignment: .bottom) {
+                            if showToday == today { Rectangle().fill(Color.brandDefault).frame(height: 2) }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(showToday == today ? .isSelected : [])
+                }
             }
-            ForEach(Array(viewModel.todayBookings.prefix(5))) { booking in
-                Divider()
+            Divider()
+            if viewModel.isLoading {
+                ProgressView().frame(maxWidth: .infinity).padding()
+            } else if total == nil {
+                retryRow(showToday ? "今日预约暂时无法加载" : "待处理预约暂时无法加载")
+            } else if bookings.isEmpty {
+                Text(L10n.lookup(showToday ? "今日暂无预约" : "暂时没有待确认的预约"))
+                    .font(AppTypography.caption).foregroundStyle(.textSecondary).padding(.vertical, AppSpacing.lg)
+            }
+            ForEach(bookings) { booking in
                 NavigationLink {
                     BookingDetailView(bookingId: booking.id)
                 } label: {
-                    bookingRow(booking)
+                    let times = booking.timeSlot.split(separator: "-", maxSplits: 1).map(String.init)
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(times.first ?? booking.timeSlot).font(AppTypography.reading.weight(.semibold))
+                            Text(showToday ? (times.dropFirst().first ?? "") : booking.bookingDate)
+                                .font(AppTypography.caption).foregroundStyle(.textSecondary)
+                        }
+                        .monospacedDigit()
+                        .frame(minWidth: 74, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.lookup(booking.serviceName)).font(AppTypography.body.weight(.semibold))
+                            Text(booking.templeName.isEmpty ? L10n.text("独立服务") : booking.templeName)
+                                .font(AppTypography.caption).foregroundStyle(.textSecondary)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                        if showToday {
+                            Text(L10n.lookup(booking.statusEnum.badgeInfo.text)).font(AppTypography.caption)
+                                .foregroundStyle(booking.statusEnum.badgeInfo.color)
+                        }
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.textTertiary)
+                    }
+                    .padding(.vertical, 12)
+                    .frame(minHeight: 64)
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(CardPressButtonStyle())
+                .buttonStyle(.plain)
+                Divider()
             }
         }
-        .padding(.horizontal, AppSpacing.pageHorizontal)
+        .foregroundStyle(.textPrimary)
     }
 
-    private func bookingRow(_ booking: Booking) -> some View {
-        let times = booking.timeSlot.split(separator: "-", maxSplits: 1).map(String.init)
-        let badge = booking.statusEnum.badgeInfo
-        return HStack(spacing: 12) {
-            // 时间块
-            VStack(spacing: 2) {
-                Text(L10n.lookup(times.first ?? booking.timeSlot))
-                    .font(AppTypography.body.weight(.semibold))
-                    .foregroundStyle(.textPrimary)
-                Text(L10n.lookup(times.count > 1 ? times[1] : ""))
-                    .font(.micro)
-                    .foregroundStyle(.textTertiary)
-            }
-            .frame(minWidth: 56)
-            Divider().frame(height: 28)
-
-            // 预约信息
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.lookup(booking.serviceName))
-                    .font(AppTypography.body.weight(.medium))
-                    .foregroundStyle(.textPrimary)
-                Text(L10n.text("\(booking.bookingDate) · \(booking.templeName.isEmpty ? L10n.text("独立服务") : booking.templeName)"))
-                    .font(AppTypography.caption)
-                    .foregroundStyle(.textSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // 状态徽章
-            Text(L10n.lookup(badge.text))
-                .font(AppTypography.micro.weight(.medium))
-                .foregroundStyle(badge.color)
-                .padding(.horizontal, AppSpacing.sm)
-                .padding(.vertical, 3)
-                .background(badge.color.opacity(0.15))
-                .cornerRadius(AppRadius.sm)
+    private func retryRow(_ text: String) -> some View {
+        HStack {
+            Text(L10n.lookup(text)).font(.caption).foregroundStyle(.textSecondary)
+            Spacer()
+            Button(L10n.text("重试")) { Task { await viewModel.load() } }.frame(minHeight: 44)
         }
-        .padding(.vertical, 12)
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
+        .tint(.brandDefault)
     }
-
-    private func loadManageBy() async {
-        if let profile: MasterProfile = try? await APIClient.shared.request(.masterProfile) {
-            manageBy = profile.manageBy ?? "temple"
-        }
-    }
-
-    private var isWildMaster: Bool { manageBy == "platform" }
-
-    // MARK: - 加持任务
 
     private var blessingTaskSection: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(L10n.text("加持任务"))
-                    .font(AppTypography.body.weight(.semibold))
-                    .foregroundStyle(.textPrimary)
+                Text(L10n.text("加持任务")).font(AppTypography.section)
                 Spacer()
                 NavigationLink {
                     BlessingTasksView()
                 } label: {
-                    Text(L10n.text("查看全部 >"))
-                        .font(AppTypography.caption)
-                        .foregroundStyle(.accentDefault)
+                    Text(L10n.text("查看全部")).font(AppTypography.caption).foregroundStyle(.textSecondary).frame(minHeight: 44)
                 }
             }
-            .padding(.horizontal, AppSpacing.pageHorizontal)
-            .padding(.top, 16)
-            .padding(.bottom, 10)
-
-            if viewModel.isLoading { ProgressView().padding() }
-            else if !viewModel.tasksLoaded { retryRow("加持任务暂时无法加载").padding(.horizontal, AppSpacing.pageHorizontal) }
-            else if let task = viewModel.assignedTasks.first {
+            Divider()
+            if viewModel.isLoading {
+                ProgressView().frame(maxWidth: .infinity).padding()
+            } else if !viewModel.tasksLoaded {
+                retryRow("加持任务暂时无法加载")
+            } else if let task = viewModel.assignedTasks.first {
                 NavigationLink {
                     BlessingTaskDetailView(taskId: task.id)
                 } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.text("加持任务 \(task.taskNo)"))
-                            .font(AppTypography.supporting.weight(.semibold))
-                            .foregroundStyle(.textPrimary)
-                        Text(L10n.text("订单 \(task.diyOrderNo) · \(task.assignTime)"))
-                            .font(.micro)
-                            .foregroundStyle(.textTertiary)
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.text("加持任务 \(task.taskNo)")).font(AppTypography.body.weight(.semibold))
+                            Text(L10n.text("订单 \(task.diyOrderNo) · \(task.assignTime)")).font(AppTypography.caption).foregroundStyle(.textSecondary)
+                        }
+                        Spacer()
+                        Text(L10n.lookup(task.statusEnum.badgeInfo.text)).font(AppTypography.caption).foregroundStyle(.brandDefault)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.textTertiary)
                     }
-                    Spacer()
-                    Text(L10n.lookup(task.statusEnum.badgeInfo.text))
-                        .font(AppTypography.micro.weight(.medium))
-                        .foregroundStyle(.brandDefault)
-                        .padding(.horizontal, AppSpacing.sm)
-                        .padding(.vertical, 3)
-                        .background(Color.brandDefault.opacity(0.15))
-                        .cornerRadius(6)
+                    .padding(.vertical, 10).frame(minHeight: 56).contentShape(Rectangle())
                 }
-                .padding(AppSpacing.md)
-                .frame(minHeight: 56)
-                .contentShape(Rectangle())
-                .overlay(alignment: .top) { Divider() }
-                .padding(.horizontal, AppSpacing.pageHorizontal)
-            }
-            .buttonStyle(CardPressButtonStyle())
+                .buttonStyle(.plain)
             } else {
-                Text(L10n.text("暂无待接单加持任务"))
-                    .font(AppTypography.caption)
-                    .foregroundStyle(.textTertiary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, AppSpacing.lg)
+                Text(L10n.text("暂无待接单加持任务")).font(AppTypography.caption)
+                    .foregroundStyle(.textSecondary).padding(.vertical, AppSpacing.lg)
             }
         }
+        .foregroundStyle(.textPrimary)
+    }
+
+    private var quickActionsSection: some View {
+        let actions = WorkspaceAction.allCases.filter { $0 != .schedule || manageBy == "temple" }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.text("常用功能")).font(AppTypography.section)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: 18)], alignment: .leading, spacing: 0) {
+                ForEach(actions, id: \.self) { action in
+                    NavigationLink {
+                        switch action {
+                        case .schedule, .leave: CalendarView()
+                        case .profile: ProfileView(showsBackButton: true)
+                        case .earnings: EarningsView()
+                        case .studio: MediaStudioView()
+                        }
+                    } label: {
+                        HStack {
+                            Text(L10n.lookup(action.rawValue)).font(AppTypography.supporting)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.textTertiary)
+                        }
+                        .frame(minHeight: 48).contentShape(Rectangle())
+                        .overlay(alignment: .bottom) { Divider() }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .foregroundStyle(.textPrimary)
+    }
+
+    private var statsRow: some View {
+        let stats = [
+            WorkspaceStat(value: viewModel.earnings.map { String(format: "¥%.2f", $0.monthIncome) } ?? "—", label: L10n.text("本月收入")),
+            WorkspaceStat(value: viewModel.reviewsLoaded && viewModel.reviewTotal > 0 ? String(format: "%.1f%%", viewModel.positiveReviewRate) : "—", label: L10n.text("好评率"))
+        ]
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.text("经营概览")).font(AppTypography.section)
+            Divider()
+            HStack(alignment: .top, spacing: 18) {
+                ForEach(stats, id: \.label) { stat in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(stat.label).font(AppTypography.caption).foregroundStyle(.textSecondary)
+                        Text(stat.value).font(AppTypography.section).monospacedDigit().appNumericTransition(value: stat.value)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .foregroundStyle(.textPrimary)
     }
 }
 

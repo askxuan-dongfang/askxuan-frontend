@@ -127,15 +127,14 @@ struct BookingsView: View {
                                 Text("\(viewModel.total)")
                                     .font(AppTypography.micro)
                                     .appNumericTransition(value: viewModel.total)
-                                    .padding(.horizontal, 5).padding(.vertical, 2)
-                                    .background(Color.brandDefault.opacity(0.12), in: Capsule())
+                                    .monospacedDigit()
                             }
                         }
                         .foregroundStyle(isSelected ? Color.brandDefault : Color.textSecondary)
-                        .padding(.horizontal, 14).frame(minHeight: 44)
-                        .background {
+                        .padding(.horizontal, 8).frame(minHeight: 44)
+                        .overlay(alignment: .bottom) {
                             if isSelected {
-                                RoundedRectangle(cornerRadius: 6).fill(Color.brandDefault.opacity(0.10))
+                                Rectangle().fill(Color.brandDefault).frame(height: 2)
                                     .matchedGeometryEffect(id: "booking-filter", in: filterSelection)
                             }
                         }
@@ -196,34 +195,15 @@ struct BookingsView: View {
     private func bookingRow(_ booking: Booking) -> some View {
         let badge = booking.statusEnum.badgeInfo
         return HStack(alignment: .center, spacing: 12) {
-            // 头像
-            Image(systemName: "person.fill")
-                .font(.system(size: 20))
-                .foregroundStyle(.textTertiary)
-                .frame(width: 44, height: 44)
-                .background(Color.bgTertiary)
-                .clipShape(Circle())
-
-            // 中间信息
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(L10n.lookup(booking.userId.isEmpty ? L10n.text("匿名信众") : booking.userId))
-                        .font(AppTypography.body.weight(.medium))
-                        .foregroundStyle(.textPrimary)
-                    Text(L10n.lookup(booking.serviceName))
-                        .font(AppTypography.micro.weight(.medium))
-                        .foregroundStyle(.accentDefault)
-                        .padding(.horizontal, AppSpacing.sm)
-                        .padding(.vertical, 2)
-                        .background(Color.accentDefault.opacity(0.15))
-                        .cornerRadius(AppRadius.sm)
-                }
-                Text("\(booking.bookingDate) \(booking.timeSlot) · \(booking.templeName)")
-                    .font(AppTypography.caption)
-                    .foregroundStyle(.textSecondary)
-                Text(L10n.text("查看详情"))
-                    .font(AppTypography.caption.weight(.medium))
-                    .foregroundStyle(.brandDefault)
+                Text(L10n.lookup(booking.serviceName))
+                    .font(AppTypography.body.weight(.semibold))
+                    .foregroundStyle(.textPrimary)
+                Text("\(booking.bookingDate) \(booking.timeSlot)")
+                    .font(AppTypography.caption).monospacedDigit().foregroundStyle(.textSecondary)
+                Text([booking.userId.isEmpty ? L10n.text("匿名信众") : booking.userId, booking.templeName]
+                    .filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(AppTypography.caption).foregroundStyle(.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -231,20 +211,16 @@ struct BookingsView: View {
             VStack(alignment: .trailing, spacing: 4) {
                 Text(L10n.lookup(booking.orderAmountText))
                     .font(AppTypography.body.weight(.semibold))
-                    .foregroundStyle(.accentDefault)
+                    .monospacedDigit().foregroundStyle(.textPrimary)
                 Text(L10n.lookup(badge.text))
                     .font(AppTypography.micro.weight(.medium))
                     .foregroundStyle(badge.color)
-                    .padding(.horizontal, AppSpacing.sm)
-                    .padding(.vertical, 3)
-                    .background(badge.color.opacity(0.15))
-                    .cornerRadius(AppRadius.sm)
+
             }
         }
         .padding(.horizontal, AppSpacing.pageHorizontal)
         .padding(.vertical, 14)
-        .background(Color.bgSecondary)
-        .overlay(alignment: .bottom) { Divider().padding(.leading, AppSpacing.pageHorizontal + 56) }
+        .overlay(alignment: .bottom) { Divider().padding(.horizontal, AppSpacing.pageHorizontal) }
         .contentShape(Rectangle())
     }
 }
