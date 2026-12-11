@@ -96,12 +96,13 @@ async function assertHomeLayout(page: Page, language: string) {
   }
   const cards = await entries.evaluateAll(elements => elements.map(element => {
     const rect = element.getBoundingClientRect();
-    const label = element.querySelector('strong')!.getBoundingClientRect();
+    const title = element.querySelector('strong')!;
+    const label = title.getBoundingClientRect();
     const photo = element.querySelector<HTMLImageElement>('.home-core-art')!;
     const art = photo.getBoundingClientRect();
     return {
       x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right,
-      image: photo.currentSrc, artHeight: art.height, artWidth: art.width,
+      image: photo.currentSrc, artHeight: art.height, artWidth: art.width, font: getComputedStyle(title).fontFamily,
       artFits: art.left >= rect.left && art.right <= rect.right && art.top >= rect.top && art.bottom <= rect.bottom,
       labelFits: label.left >= rect.left && label.right <= rect.right && label.top >= rect.top && label.bottom <= rect.bottom,
     };
