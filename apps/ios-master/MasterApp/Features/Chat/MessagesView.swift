@@ -276,8 +276,16 @@ struct MessagesView: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ChatNotificationPrompt()
-                HStack {Image(systemName:"magnifyingglass");TextField(L10n.text("搜索姓名、服务或消息"),text:$chatSearch)}
-                    .font(AppTypography.body).padding(13).background(Color.bgTertiary,in:RoundedRectangle(cornerRadius:14)).padding(.horizontal,18).padding(.vertical,8)
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                    TextField(L10n.text("搜索姓名、服务或消息"), text: $chatSearch)
+                }
+                .font(AppTypography.body)
+                .padding(13)
+                .background(Color.bgTertiary, in: RoundedRectangle(cornerRadius: AppRadius.md))
+                .overlay { RoundedRectangle(cornerRadius: AppRadius.md).strokeBorder(Color.borderDefault).allowsHitTesting(false) }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 8)
                 if viewModel.chats.isEmpty && !viewModel.isLoading {
                     EmptyState(icon: "bubble.left.slash",
                                title: L10n.text("暂无咨询"),

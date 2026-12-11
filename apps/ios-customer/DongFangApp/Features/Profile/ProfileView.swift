@@ -149,7 +149,7 @@ struct ProfileView: View {
                             Text(L10n.text("创作收益 · 消费账单 · 退款进度")).font(AppTypography.caption).foregroundStyle(Color.textSecondary)
                         }
                         Spacer(); Image(systemName: "chevron.right").foregroundStyle(Color.textTertiary)
-                    }.padding(18).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 16))
+                    }.padding(18).appCardSurface()
                 }.padding(.horizontal, AppSpacing.lg).padding(.top, 16)
                 JourneyEntryView().padding(.horizontal, AppSpacing.lg).padding(.top, 16)
                 orderCenterSection
@@ -254,7 +254,7 @@ struct ProfileView: View {
 
         }
         .padding(.horizontal, 16)
-        .background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 20))
+        .appCardSurface(cornerRadius: AppRadius.lg)
         .padding(.horizontal, AppSpacing.lg).padding(.top, 16)
     }
 
@@ -321,8 +321,7 @@ struct ProfileView: View {
             }
             .padding(.vertical, 18)
             .padding(.horizontal, 8)
-            .background(Color.bgSecondary)
-            .cornerRadius(AppRadius.lg)
+            .appCardSurface()
         }
         .padding(.horizontal, AppSpacing.lg)
         .padding(.top, 20)
@@ -361,8 +360,7 @@ struct ProfileView: View {
                 .buttonStyle(.plain)
             }
         }
-        .background(Color.bgSecondary)
-        .cornerRadius(AppRadius.lg)
+        .appCardSurface()
         .padding(.horizontal, AppSpacing.lg)
         .padding(.top, 20)
     }
@@ -416,8 +414,7 @@ struct ProfileView: View {
             }
             .buttonStyle(.plain)
         }
-        .background(Color.bgSecondary)
-        .cornerRadius(AppRadius.lg)
+        .appCardSurface()
         .padding(.horizontal, AppSpacing.lg)
         .padding(.top, 20)
     }

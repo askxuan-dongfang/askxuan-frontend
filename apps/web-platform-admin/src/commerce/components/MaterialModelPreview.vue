@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .material-model-preview { min-width: 0; }
-.model-stage { position: relative; height: 360px; background: var(--bg-color, #f7f4ed); border-radius: 12px; overflow: hidden; touch-action: none; }
+.model-stage { position: relative; height: 360px; background: var(--bg-color, #f7f4ed); border: 1px solid var(--admin-border); border-radius: var(--radius); overflow: hidden; touch-action: none; }
 .model-stage :deep(canvas) { display: block; width: 100%; height: 100%; }
 .model-stage.is-picking { cursor: crosshair; }
 .model-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 8px; }

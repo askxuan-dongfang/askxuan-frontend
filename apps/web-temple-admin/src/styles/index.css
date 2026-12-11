@@ -10,3 +10,10 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@media (min-width: 768px) {
+  .temple-register > .filter-bar {
+    padding-block-end: 14px;
+    border-block-end: 1px solid var(--admin-border);
+  }
+}

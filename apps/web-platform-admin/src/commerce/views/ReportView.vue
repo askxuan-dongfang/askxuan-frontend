@@ -346,17 +346,14 @@ function refreshChartAppearance() {
 }
 .summary-list {
   display: grid;
-  gap: 10px;
-  padding: 14px;
 }
 .summary-list div {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 12px;
-  background: var(--admin-surface-muted);
-  border-radius: 8px;
+  padding: 12px 14px;
 }
+.summary-list div + div { border-top: 1px solid var(--admin-border); }
 .summary-list span {
   color: var(--color-text-secondary);
 }

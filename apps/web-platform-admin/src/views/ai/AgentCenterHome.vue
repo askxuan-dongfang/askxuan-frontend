@@ -51,19 +51,19 @@ onMounted(load)
       <el-button link type="primary" @click="load">{{ $t('重试') }}</el-button>
     </div>
     <div v-else-if="workspace" class="studio-overview">
-      <section class="studio-panel" aria-labelledby="studio-draft">
+      <section class="dfx-card studio-panel" aria-labelledby="studio-draft">
         <h2 id="studio-draft">{{ $t('当前草稿') }}</h2>
         <p class="studio-value">{{ workspace.draftSaved ? `${$t('修订')} ${workspace.revision}` : $t('未保存') }}</p>
         <p class="studio-context">{{ $t('发布评测') }} · <span>{{ $t(workspace.tested ? '已通过' : '待通过') }}</span></p>
       </section>
 
-      <section class="studio-panel" aria-labelledby="studio-published">
+      <section class="dfx-card studio-panel" aria-labelledby="studio-published">
         <h2 id="studio-published">{{ $t('用户端配置') }}</h2>
         <p class="studio-value">{{ rollout?.stable ? `v${rollout.stable}` : $t('原始问事配置') }}</p>
         <p v-if="rollout?.candidate" class="studio-context">{{ $t('候选版本') }} v{{ rollout.candidate }} · {{ rollout.percentage }}%</p>
       </section>
 
-      <section class="studio-panel" aria-labelledby="studio-topics">
+      <section class="dfx-card studio-panel" aria-labelledby="studio-topics">
         <h2 id="studio-topics">{{ $t('专题') }}</h2>
         <p v-if="workspace.topicCatalog?.length" class="studio-topic-names">
           {{ workspace.topicCatalog.slice(0, 3).map(topic => $t(topic.title)).join(' · ') }}
@@ -99,9 +99,6 @@ onMounted(load)
 .studio-panel {
   min-width: 0;
   padding: 18px 20px;
-  background: var(--admin-surface);
-  border: 1px solid var(--admin-border);
-  border-radius: var(--radius-lg);
 }
 .studio-panel h2 {
   margin: 0 0 8px;

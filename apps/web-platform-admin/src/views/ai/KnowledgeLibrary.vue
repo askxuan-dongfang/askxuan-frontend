@@ -325,7 +325,7 @@ onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
-  <section v-loading="busy" class="knowledge-workbench" :aria-label='$t("知识库")'>
+  <section v-loading="busy" class="dfx-card knowledge-workbench" :aria-label='$t("知识库")'>
     <aside class="knowledge-sidebar">
       <div class="sidebar-heading">
         <div>
@@ -609,12 +609,14 @@ onUnmounted(() => clearInterval(timer))
   display: grid;
   grid-template-columns: minmax(224px, .9fr) minmax(0, 3fr);
   min-height: 480px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 12px;
-  background: var(--el-bg-color);
 }
 .knowledge-sidebar, .knowledge-main { min-width: 0; padding: 20px; }
-.knowledge-sidebar { border-inline-end: 1px solid var(--el-border-color-light); }
+.knowledge-sidebar {
+  border-inline-end: 1px solid var(--admin-border);
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+  background: color-mix(in srgb, var(--admin-surface-muted) 34%, var(--admin-surface));
+}
 .sidebar-heading, .library-header, .library-title, .workbench-toolbar, .workbench-actions,
 .result-heading, .hit-heading, .preview-meta, .dialog-footer, .chunk-heading {
   display: flex;
@@ -696,7 +698,7 @@ onUnmounted(() => clearInterval(timer))
 }
 @media (max-width: 767px) {
   .knowledge-workbench { grid-template-columns: minmax(0, 1fr); }
-  .knowledge-sidebar { border-inline-end: 0; border-bottom: 1px solid var(--el-border-color-light); }
+  .knowledge-sidebar { border-inline-end: 0; border-bottom: 1px solid var(--admin-border); border-start-end-radius: inherit; border-end-start-radius: 0; }
   .base-list { max-height: 136px; }
   .document-row { grid-template-columns: auto auto minmax(0, 1fr) 18px; gap: 6px; padding-block: 10px; }
   .document-name { grid-column: 1 / -1; }

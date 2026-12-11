@@ -208,11 +208,11 @@ onMounted(async () => {
 .slot-field { min-width: 0; }
 .slot-field :is(.el-select, .el-input-number) { width: 100%; }
 .service-type-picker { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.service-type-tag { min-height: 64px; padding: 10px 12px; border: 0; border-radius: 6px; background: var(--admin-surface-muted); color: var(--el-text-color-primary); text-align: left; cursor: pointer; }
+.service-type-tag { min-height: 64px; padding: 10px 12px; border: 1px solid var(--admin-border); border-radius: var(--radius-sm); background: var(--admin-surface-muted); color: var(--el-text-color-primary); text-align: left; cursor: pointer; }
 .service-type-tag span, .service-type-tag small { display: block; }
 .service-type-tag span { font-size: var(--type-size-body); font-weight: var(--type-weight-semibold); }
 .service-type-tag small { margin-top: 4px; color: var(--el-text-color-secondary); }
-.service-type-tag.selected { background: var(--el-color-primary-light-9); color: var(--el-color-primary); box-shadow: inset 0 0 0 1px currentColor; }
+.service-type-tag.selected { background: var(--el-color-primary-light-9); color: var(--el-color-primary); border-color: currentColor; box-shadow: inset 2px 0 0 currentColor; }
 .service-type-tag.unavailable { opacity: 0.45; cursor: not-allowed; }
 @media (max-width: 767px) {
   .service-type-picker, .slot-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -39,7 +39,7 @@ struct AiDiscoveryView: View {
         Button(action: openChat) {
             HStack { Text(L10n.lookup(hasDraft || viewModel.isSending ? L10n.text("继续问事") : L10n.text("进入对话"))); Image(systemName: "arrow.up.right") }
                 .font(.subheadline.weight(.medium)).padding(.horizontal, 16).frame(minHeight: 44)
-                .foregroundStyle(.white).background(Color.brandDefault, in: RoundedRectangle(cornerRadius: 12))
+                .foregroundStyle(.white).background(Color.brandDefault, in: RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
         }.buttonStyle(AiExperiencePressStyle()).accessibilityIdentifier("ai-open-chat")
     }
 
@@ -83,7 +83,7 @@ struct AiNotebookView: View {
                         }.buttonStyle(.plain)
                         Button { deleteTarget = item } label: { Image(systemName: "trash").frame(width: 44, height: 44) }
                             .accessibilityLabel(L10n.lookup(L10n.text("删除") + item.title)).disabled(deleting)
-                    }.padding(16).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 16))
+                    }.padding(16).appCardSurface()
                 }
                 if loading { ProgressView().frame(maxWidth: .infinity) }
                 if hasMore { Button(L10n.text("加载更多")) { Task { await load(reset: false) } }.disabled(loading) }

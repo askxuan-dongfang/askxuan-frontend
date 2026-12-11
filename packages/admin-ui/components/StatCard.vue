@@ -91,8 +91,8 @@ function trendDirection(): 'up' | 'down' | 'neutral' {
   padding: var(--admin-card-padding);
   overflow: hidden;
   background: var(--color-bg-secondary, var(--card-bg, #fff));
-  border: 0;
-  border-radius: var(--radius-lg, 12px);
+  border: 1px solid var(--admin-card-border);
+  border-radius: var(--radius, 8px);
   box-shadow: var(--shadow-sm, 0 4px 16px rgba(70, 45, 32, 0.06));
   transition: border-color var(--admin-transition), box-shadow var(--admin-transition);
 }
@@ -110,7 +110,7 @@ function trendDirection(): 'up' | 'down' | 'neutral' {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 6px);
   flex: 0 0 40px;
   border: 0;
 }

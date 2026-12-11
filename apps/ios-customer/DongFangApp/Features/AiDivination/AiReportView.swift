@@ -173,13 +173,13 @@ struct AiReportWorkspace: View {
         }.padding(.vertical, 23)
     }
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 16, content: content).padding(22).frame(maxWidth: .infinity, alignment: .leading).background(Color.bgSecondary.opacity(0.9)).clipShape(RoundedRectangle(cornerRadius: 20))
+        VStack(alignment: .leading, spacing: 16, content: content).padding(22).frame(maxWidth: .infinity, alignment: .leading).appCardSurface(cornerRadius: AppRadius.lg)
     }
     private func chapters(_ list: [String]) -> some View {
         ForEach(Array(list.enumerated()), id: \.offset) { index, title in HStack(spacing: 16) { Text(L10n.lookup(String(format: "%02d", index + 1))).font(AppTypography.title(14)).opacity(0.5); Text(L10n.lookup(title)).font(AppTypography.body); Spacer() }.padding(.vertical, 5) }
     }
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(L10n.lookup(busy ? L10n.text("正在处理…") : title)).font(AppTypography.body.weight(.medium)).frame(maxWidth: .infinity).padding(16).background(Color.brandDefault).foregroundStyle(Color.textOnBrand).clipShape(RoundedRectangle(cornerRadius: 12)) }.disabled(busy)
+        Button(action: action) { Text(L10n.lookup(busy ? L10n.text("正在处理…") : title)).font(AppTypography.body.weight(.medium)).frame(maxWidth: .infinity).padding(16).background(Color.brandDefault).foregroundStyle(Color.textOnBrand).clipShape(RoundedRectangle(cornerRadius: AppRadius.md)) }.disabled(busy)
     }
     @ViewBuilder private func topicBody(_ topic: AiTopic) -> some View {
         hero(topic.title, subtitle: topic.subtitle)
@@ -206,10 +206,10 @@ struct AiReportWorkspace: View {
                 primary("下一步，说说问题 →") { AppMotion.perform { step = 1 } }.disabled(skill == nil || !fieldsReady || photoLoading || (topic.code == "face_palm" && photoData == nil))
             } else {
                 ForEach(AiTopicPresentation(code: topic.code).prompts, id: \.self) { prompt in
-                    Button { question = prompt } label: { HStack { Text(L10n.lookup(prompt)).multilineTextAlignment(.leading); Spacer(); Image(systemName: "plus") }.font(AppTypography.caption).padding(13).frame(maxWidth: .infinity, alignment: .leading).background(accent.opacity(0.07)).clipShape(RoundedRectangle(cornerRadius: 12)) }.buttonStyle(.plain).disabled(submittedRequest != nil)
+                    Button { question = prompt } label: { HStack { Text(L10n.lookup(prompt)).multilineTextAlignment(.leading); Spacer(); Image(systemName: "plus") }.font(AppTypography.caption).padding(13).frame(maxWidth: .infinity, alignment: .leading).background(accent.opacity(0.07), in: RoundedRectangle(cornerRadius: AppRadius.md)) }.buttonStyle(.plain).disabled(submittedRequest != nil)
                 }
                 Text(L10n.text("本次关注（选填）")).font(.subheadline)
-                TextEditor(text: $question).frame(minHeight: 125).padding(8).scrollContentBackground(.hidden).background(reportPaper).clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel(L10n.text("最想了解的问题")).disabled(submittedRequest != nil)
+                TextEditor(text: $question).frame(minHeight: 125).padding(8).scrollContentBackground(.hidden).background(reportPaper, in: RoundedRectangle(cornerRadius: AppRadius.md)).accessibilityLabel(L10n.text("最想了解的问题")).disabled(submittedRequest != nil)
                 Text("\(question.count) / 1500").font(.caption2).foregroundStyle(question.count > 1500 ? .red : .secondary).frame(maxWidth: .infinity, alignment: .trailing)
                 if !(skill?.inputSchema.fields.isEmpty ?? true) { Button(L10n.text("← 修改资料")) { step = 0 }.font(.footnote).disabled(busy || submittedRequest != nil) }
                 primary(submittedRequest == nil ? "生成免费摘要 →" : "重试提交") { Task { await create(topic) } }.disabled(skill == nil || !fieldsReady || !questionReady)
@@ -321,7 +321,7 @@ struct AiReportLibrary: View {
                                 }.padding(16).contentShape(Rectangle())
                             }.buttonStyle(.plain)
                         }
-                    }.background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 16))
+                    }.appCardSurface()
                 }
                 if busy { ProgressView() } else if more && !reports.isEmpty { Button(L10n.text("加载更多")) { Task { await load() } } }
             }.padding(16).frame(maxWidth: 880)
@@ -420,7 +420,7 @@ struct AiTopicTile: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }.padding(16).frame(maxWidth: .infinity, minHeight: 155, alignment: .topLeading)
-            .background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 18))
+            .appCardSurface()
     }
 }
 

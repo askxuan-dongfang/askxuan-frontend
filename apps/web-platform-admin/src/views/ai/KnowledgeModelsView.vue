@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import KnowledgeModels from './KnowledgeModels.vue'
 </script>
-<template><div class="knowledge-models"><KnowledgeModels/></div></template>
-<style scoped>:deep(.ops-card){background:var(--el-bg-color);border: 0;border-radius:12px;padding:24px;min-width:0}@media(max-width:600px){:deep(.ops-card){padding:16px}}</style>
+<template><div class="knowledge-models"><KnowledgeModels class="dfx-card"/></div></template>
+<style scoped>
+.knowledge-models > .dfx-card { min-width: 0; padding: 24px; }
+@media (max-width: 600px) {
+  .knowledge-models > .dfx-card { padding: 16px; }
+}
+</style>

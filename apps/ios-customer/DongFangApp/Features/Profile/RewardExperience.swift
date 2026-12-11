@@ -132,7 +132,7 @@ struct RewardCategoryEntry: View {
                 Text(L10n.lookup(kind == "wheel" ? L10n.text("积分转盘") : L10n.text("大奖池"))).font(.headline)
                 Text(L10n.lookup(kind == "wheel" ? L10n.text("扣积分参与 · 即转即开") : L10n.text("每奖品一码 · 满员或到期开奖"))).font(.caption2).lineLimit(2, reservesSpace: true)
             }.foregroundStyle(Color.accentDefault).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                .background(LinearGradient(colors: [.brown.opacity(0.4), Color.bgSecondary], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 18))
+                .background(LinearGradient(colors: [.brown.opacity(0.4), Color.bgSecondary], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: AppRadius.lg))
         }.buttonStyle(.plain).accessibilityIdentifier("reward-category-\(kind)")
             .navigationDestination(isPresented: $showActivity) { RewardsView(initialTab: kind == "wheel" ? 1 : 0) }
     }
@@ -660,7 +660,7 @@ struct RewardWheelExperience: View {
                     .frame(maxWidth: 360).aspectRatio(1, contentMode: .fit).padding(.vertical, 8)
                 Text(L10n.text("可用 \(detail.pointsBalance) 积分")).font(AppTypography.caption).foregroundStyle(.secondary)
                 if blocked && !busy { Text(L10n.lookup(hasError ? L10n.text("加载失败，请重试") : actionLabel)).font(AppTypography.caption).foregroundStyle(.secondary) }
-            }.padding(18).frame(maxWidth: .infinity).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 22))
+            }.padding(18).frame(maxWidth: .infinity).appCardSurface(cornerRadius: AppRadius.lg)
             if let mine = detail.mine { Button(L10n.text("上次：\(mine.outcomeText) · 查看结果"), action: onResult).font(.caption).tint(Color.accentDefault) }
             HStack {
                 Button(L10n.text("抽奖记录")) { showRecords = true }.frame(maxWidth: .infinity)
@@ -751,7 +751,7 @@ private struct RewardWheelInfoSheet: View {
     }
 }
 private extension View {
-    func rewardPanel() -> some View { padding(18).frame(maxWidth: .infinity).background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 18)) }
+    func rewardPanel() -> some View { padding(18).frame(maxWidth: .infinity).appCardSurface() }
 }
 struct RewardResultSheet: View {
     let entry: RewardEntry

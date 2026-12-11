@@ -44,7 +44,7 @@ struct DFPrimaryButton: View {
             .padding(.vertical, 12)
             .frame(minHeight: 48)
             .background(Color.brandDefault)
-            .cornerRadius(AppRadius.lg)
+            .cornerRadius(AppRadius.md)
             .opacity(isEnabled ? 1.0 : 0.5)
         }
         .buttonStyle(CardPressButtonStyle(prominent: true))
@@ -79,7 +79,7 @@ struct DFSecondaryButton: View {
             .padding(.vertical, 12)
             .frame(minHeight: 48)
             .background(Color.bgTertiary)
-            .cornerRadius(AppRadius.lg)
+            .cornerRadius(AppRadius.md)
             .opacity(isEnabled ? 1.0 : 0.5)
         }
         .buttonStyle(CardPressButtonStyle())

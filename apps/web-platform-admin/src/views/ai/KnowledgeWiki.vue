@@ -71,5 +71,22 @@ onBeforeUnmount(()=>{generation++;detailRequest++;dispose()})
  </section>
 </template>
 <style scoped>
-.wiki{margin:24px 0}.wiki header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.wiki h3{margin:0}.wiki p,.wiki span{font-size:13px;color:var(--el-text-color-secondary);line-height:1.65}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.metrics article{background:var(--el-fill-color-light);border-radius:12px;padding:16px}.metrics strong,.metrics span{display:block}.metrics strong{font-size:24px}.search{display:flex;gap:12px;margin:18px 0}.summary{margin:4px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.graph{height:470px;border:1px solid var(--el-border-color);border-radius:12px}.content{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85}.wiki footer{border-top:1px solid var(--el-border-color);margin-top:24px;padding-top:18px}.wiki li{overflow-wrap:anywhere;line-height:1.7}.el-pagination{margin-top:20px}@media(max-width:900px){.metrics{grid-template-columns:repeat(2,1fr)}.graph{height:350px}}
+.wiki{margin:24px 0}.wiki header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.wiki h3{margin:0}.wiki p,.wiki span{font-size:13px;color:var(--el-text-color-secondary);line-height:1.65}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 20px 0;
+  background: var(--admin-surface-muted);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius);
+}
+.metrics article { min-width: 0; padding: 12px 16px; }
+.metrics article + article { border-inline-start: 1px solid var(--admin-border); }
+.metrics strong,.metrics span{display:block}.metrics strong{font-size:24px}.search{display:flex;gap:12px;margin:18px 0}.summary{margin:4px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.graph{height:470px;border:1px solid var(--el-border-color);border-radius:var(--radius)}.content{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85}.wiki footer{border-top:1px solid var(--el-border-color);margin-top:24px;padding-top:18px}.wiki li{overflow-wrap:anywhere;line-height:1.7}.el-pagination{margin-top:20px}
+@media (max-width: 900px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metrics article:nth-child(odd) { border-inline-start: 0; }
+  .metrics article:nth-child(n + 3) { border-top: 1px solid var(--admin-border); }
+  .graph { height: 350px; }
+}
 </style>

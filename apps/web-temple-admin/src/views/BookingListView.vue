@@ -92,7 +92,7 @@ onMounted(load)
       <el-button :icon="Refresh" @click="load">{{ $t("刷新") }}</el-button>
     </PageHeader>
 
-    <div class="df-card list-card">
+    <div class="df-card list-card temple-register">
       <div class="filter-bar ax-quick-filter">
         <el-select v-model="query.status" :placeholder='$t("状态筛选")' :aria-label='$t("状态筛选")' clearable style="width: 160px" @change="onSearch">
           <el-option v-for="s in statusOptions" :key="s.value" :label="$t(s.label)" :value="s.value" />

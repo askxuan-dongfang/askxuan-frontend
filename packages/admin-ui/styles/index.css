@@ -98,7 +98,7 @@ html:root {
   --el-border-color-extra-light: var(--color-border-divider);
   --el-border-color-dark: var(--admin-border-strong);
   --el-border-color-darker: var(--admin-border-strong);
-  --el-border-radius-base: 8px;
+  --el-border-radius-base: var(--radius-sm);
   --el-border-radius-small: 6px;
   --el-font-family: var(--font-sans);
   --el-disabled-bg-color: var(--admin-surface-muted);
@@ -158,7 +158,7 @@ html:root[data-theme=light] {
   --admin-sidebar-muted: #BCCBB7;
   --admin-sidebar-active: rgba(255,249,233,.12);
   --admin-shadow-rgb: 37, 62, 54;
-  --admin-shadow-sm: 0 2px 6px rgba(var(--admin-shadow-rgb),.025);
+  --admin-shadow-sm: 0 1px 3px rgba(var(--admin-shadow-rgb),.07);
   --admin-shadow-md: 0 6px 20px rgba(var(--admin-shadow-rgb),.06);
 }
 
@@ -565,8 +565,8 @@ a:focus-visible,
   gap: 12px;
   color: var(--admin-text);
   background: var(--admin-surface);
-  border: 0;
-  border-radius: 12px;
+  border: 1px solid var(--admin-card-border);
+  border-radius: var(--radius);
   box-shadow: var(--admin-shadow-sm);
   transition: box-shadow var(--admin-transition), transform var(--admin-transition);
 }
@@ -682,13 +682,13 @@ a:focus-visible,
   min-width: 0;
   max-width: 100%;
   background: var(--admin-surface);
-  border: 0;
+  border: 1px solid var(--admin-card-border);
   box-shadow: var(--admin-shadow-sm);
 }
 
 .df-card,
 .dfx-card {
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 
 .el-table {
@@ -1203,7 +1203,7 @@ h4, h5, h6 { font-size: var(--type-size-reading); }
 code, pre { font-family: var(--font-mono); }
 
 /* Appearance is available before sign-in and in every operations header. */
-.ax-appearance{display:inline-flex;align-items:center;gap:7px;flex:none;min-height:36px;padding:0 8px 0 10px;border:1px solid var(--admin-border);border-radius:9px;background:var(--admin-surface);color:var(--admin-text-secondary);font-size:var(--type-size-caption);line-height:var(--type-line-control)}
+.ax-appearance{display:inline-flex;align-items:center;gap:7px;flex:none;min-height:36px;padding:0 8px 0 10px;border:1px solid var(--admin-border);border-radius:var(--radius-sm);background:var(--admin-surface);color:var(--admin-text-secondary);font-size:var(--type-size-caption);line-height:var(--type-line-control)}
 .ax-appearance>svg{flex:none;color:var(--admin-accent)}
 .ax-appearance select{min-width:72px;min-height:34px;max-width:104px;padding:4px 18px 4px 3px;border:0;border-radius:6px;background:var(--admin-surface);color:var(--admin-text);font:inherit;cursor:pointer;color-scheme:inherit}
 .ax-appearance select:focus-visible{outline:2px solid var(--admin-primary);outline-offset:1px}
@@ -1269,7 +1269,7 @@ html:root {
 /* Selects rest on a soft surface; focus and validation retain their own rings. */
 .el-select__wrapper:not(.is-focused),
 .el-select__wrapper:not(.is-focused):hover {
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--admin-border);
   background: var(--admin-surface-muted);
 }
 select:not([aria-invalid="true"]):not(:user-invalid) { border-color: transparent !important; }
@@ -1296,7 +1296,7 @@ select:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 
 .el-form-item__error { padding-top: 5px; font-size: var(--type-size-caption); line-height: 1.4; }
 /* Ordinary actions use their fill; input and selected-control borders are separate. */
 .el-button:not([aria-pressed="true"]):not([aria-selected="true"]) { border-width: 0; }
-.el-button:not(.is-link):not(.is-text) { border-radius: 9px; }
+.el-button:not(.is-link, .is-text, .is-circle, .is-round) { border-radius: var(--radius-sm); }
 .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--info):not(.el-button--warning):not(.el-button--danger):not(.is-link):not(.is-text) {
   --el-button-bg-color: var(--admin-surface-muted);
   --el-button-hover-bg-color: var(--admin-surface-hover);
@@ -1332,8 +1332,8 @@ select:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 
 }
 
 .el-dialog, .el-message-box {
-  border: 0;
-  border-radius: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius-lg);
   box-shadow: var(--admin-overlay-shadow);
 }
 .el-dialog__header { padding-bottom: 16px; border-bottom: 1px solid var(--color-border-divider); }
@@ -1345,10 +1345,10 @@ select:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 
 .el-drawer__footer { border-top: 1px solid var(--color-border-divider); }
 .el-popper.is-light, .el-dropdown__popper, .el-select__popper {
   border-color: var(--admin-border-strong);
-  border-radius: 11px;
+  border-radius: var(--radius);
   box-shadow: 0 10px 30px rgba(var(--admin-shadow-rgb), .16), 0 2px 5px rgba(var(--admin-shadow-rgb), .08);
 }
-.el-dropdown-menu { padding: 6px; border-radius: 11px; }
+.el-dropdown-menu { padding: 6px; border-radius: var(--radius); }
 .el-dropdown__popper.el-popper.is-light,
 .el-select__popper.el-popper.is-light { border: 0; }
 .el-dropdown__popper.el-popper.is-light .el-popper__arrow::before,

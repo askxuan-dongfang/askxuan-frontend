@@ -170,7 +170,12 @@ private struct AppCardSurface: ViewModifier {
         content
             .background(Color.bgSecondary, in: shape)
             .clipShape(shape)
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.1 : 0.025), radius: 6, x: 0, y: 2)
+            .overlay {
+                shape.strokeBorder(Color.borderDefault, lineWidth: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.07), radius: 3, x: 0, y: 2)
     }
 }
 
@@ -188,14 +193,14 @@ private struct AppNumericTransition<Value: Equatable>: ViewModifier {
 extension View {
     /// A single quiet reveal for a small section, without animating the whole page tree.
     func appEntrance(order: Int = 0) -> some View { modifier(AppEntrance(order: order)) }
-    func appCardSurface(cornerRadius: CGFloat = AppRadius.lg) -> some View { modifier(AppCardSurface(cornerRadius: cornerRadius)) }
+    func appCardSurface(cornerRadius: CGFloat = AppRadius.md) -> some View { modifier(AppCardSurface(cornerRadius: cornerRadius)) }
     func appNumericTransition<Value: Equatable>(value: Value) -> some View { modifier(AppNumericTransition(value: value)) }
     /// Retain the system sheet gesture, detents, keyboard avoidance and dismissal behavior.
     func appSheetSurface() -> some View {
         presentationDetents([.medium, .large])
             .presentationContentInteraction(.scrolls)
             .presentationBackground(Color.bgPrimary)
-            .presentationCornerRadius(28)
+            .presentationCornerRadius(AppRadius.lg)
             .presentationDragIndicator(.visible)
     }
 }

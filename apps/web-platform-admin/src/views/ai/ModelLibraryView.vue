@@ -163,7 +163,7 @@ onMounted(() => run(load))
 </script>
 
 <template>
-  <section class="model-library" aria-labelledby="model-library-heading" v-loading="busy && !testDrawer">
+  <section class="dfx-card model-library" aria-labelledby="model-library-heading" v-loading="busy && !testDrawer">
     <header class="catalog-header">
       <h2 id="model-library-heading">{{ $t("模型库") }}</h2>
       <div class="catalog-actions">
@@ -354,7 +354,7 @@ onMounted(() => run(load))
   </section>
 </template>
 <style scoped>
-.model-library { min-width: 0; padding: 12px 20px 20px; border-radius: 12px; background: var(--el-bg-color); }
+.model-library { min-width: 0; padding: 12px 20px 20px; }
 .catalog-header, .filters, .catalog-actions, .capacity { display: flex; flex-wrap: wrap; gap: 8px; }
 .catalog-header { align-items: center; justify-content: space-between; margin: 2px 0 10px; }
 .catalog-header h2 { margin: 0; font-family: var(--font-sans, inherit); font-size: 18px; font-weight: 650; }

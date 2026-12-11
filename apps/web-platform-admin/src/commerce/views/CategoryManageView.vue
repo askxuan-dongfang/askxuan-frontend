@@ -130,7 +130,7 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <section class="category-navigation-preview">
+    <section class="df-card category-navigation-preview">
       <div>
         <h2>{{ $t("商城导航预览") }}</h2>
         <p>{{ $t("按排序值从小到大排列；顾客可通过分类缩小商品范围。") }}</p>
@@ -217,11 +217,7 @@ onMounted(() => {
 
 <style scoped>
 .category-navigation-preview {
-  padding: 24px;
-  border: 0;
-  border-radius: 18px;
   margin-bottom: 22px;
-  background: linear-gradient(120deg, var(--admin-surface), var(--admin-surface-muted));
 }
 .category-navigation-preview h2 {
   font: 600 20px var(--font-serif);
@@ -233,21 +229,21 @@ onMounted(() => {
 }
 .category-navigation-preview nav {
   display: flex;
-  gap: 9px;
-  flex-wrap: wrap;
+  gap: 18px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--admin-border);
   margin-top: 18px;
 }
 .category-navigation-preview nav span {
-  border: 0;
-  border-radius: 22px;
-  padding: 10px 16px;
-  background: var(--admin-surface);
+  flex-shrink: 0;
+  border-bottom: 2px solid transparent;
+  padding: 8px 0;
   font-size: 13px;
 }
 .category-navigation-preview nav .all {
-  background: var(--admin-primary);
-  color: white;
-  border-color: transparent;
+  border-bottom-color: var(--admin-primary);
+  color: var(--admin-primary);
+  font-weight: var(--type-weight-semibold);
 }
 
 .total-bar {

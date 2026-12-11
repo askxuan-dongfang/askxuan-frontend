@@ -38,4 +38,8 @@ const assetBase = import.meta.env.BASE_URL
 :global(html[data-theme='dark'] .ax-brand-logo__dark) {
   display: block;
 }
+@media (min-width: 992px) {
+  :global(.ax-admin-sidebar .ax-brand-logo__light) { display: none; }
+  :global(.ax-admin-sidebar .ax-brand-logo__dark) { display: block; }
+}
 </style>

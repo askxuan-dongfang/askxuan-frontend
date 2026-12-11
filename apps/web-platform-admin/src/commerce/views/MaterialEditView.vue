@@ -344,7 +344,13 @@ onBeforeUnmount(() => { alive = false; clearTimeout(pollTimer); configKey.value 
 .field-help { margin: 8px 0 0; color: var(--text-light); font-size: var(--type-size-caption); line-height: 1.7; width: 100%; }
 .color-field { display: flex; gap: 10px; width: 100%; }.color-field > :deep(.el-input) { flex: 1; }
 .photo-input { width: 100%; }.photo-input.is-busy { pointer-events: none; opacity: .65; }
-.generation-panel { margin: 16px 0 24px; padding: 16px; background: var(--bg-color); border-radius: 12px; }
+.generation-panel {
+  margin: 16px 0 24px;
+  padding: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius);
+  background: var(--admin-surface-muted);
+}
 .generation-panel p { line-height: 1.6; font-size: var(--type-size-caption); }
 .generation-actions { display: flex; flex-wrap: wrap; gap: 8px; }.generation-actions :deep(.el-button + .el-button) { margin: 0; }
 .generation-error { color: var(--el-color-danger); }

@@ -195,8 +195,7 @@ struct WorkspaceView: View {
                     .foregroundStyle(.textTertiary)
             }
             .padding(AppSpacing.lg)
-            .background(Color.bgSecondary)
-            .cornerRadius(AppRadius.md)
+            .appCardSurface()
         }
         .buttonStyle(CardPressButtonStyle())
         .padding(.horizontal, AppSpacing.pageHorizontal)
@@ -227,9 +226,10 @@ struct WorkspaceView: View {
             WorkspaceStat(value: viewModel.earnings.map { String(format: "¥%.2f", $0.monthIncome) } ?? "—", label: L10n.text("本月收入"), highlight: true),
             WorkspaceStat(value: viewModel.reviewsLoaded && viewModel.reviewTotal > 0 ? String(format: "%.1f%%", viewModel.positiveReviewRate) : "—", label: L10n.text("好评率"), highlight: false)
         ]
-        return HStack(spacing: 10) {
+        return HStack(spacing: 0) {
             ForEach(stats.indices, id: \.self) { index in
                 let stat = stats[index]
+                if index > 0 { Divider().frame(height: 32) }
                 VStack(spacing: 4) {
                     Text(L10n.lookup(stat.value))
                         .appNumericFont(stat.highlight ? 18 : 22, weight: .semibold)
@@ -242,9 +242,9 @@ struct WorkspaceView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
                 .redacted(reason: viewModel.isLoading && viewModel.earnings == nil ? .placeholder : [])
-                .appCardSurface(cornerRadius: 12)
             }
         }
+        .appCardSurface()
         .padding(.horizontal, AppSpacing.pageHorizontal)
     }
 
@@ -269,8 +269,8 @@ struct WorkspaceView: View {
                     .font(.system(size: 22))
                     .foregroundStyle(.accentDefault)
                     .frame(width: 48, height: 48)
-                    .background(Color.bgSecondary)
-                    .cornerRadius(AppRadius.md)
+                    .background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.borderDefault) }
                 Text(L10n.lookup(action.label))
                     .font(.micro)
                     .foregroundStyle(.textSecondary)
@@ -293,22 +293,28 @@ struct WorkspaceView: View {
 
     private func retryRow(_ text: String) -> some View {
         HStack { Text(L10n.lookup(text)).font(.caption).foregroundStyle(Color.textSecondary); Spacer(); Button(L10n.text("重试")) { Task { await viewModel.load() } }.frame(minHeight: 44) }
-            .padding(.horizontal, AppSpacing.pageHorizontal).tint(Color.accentDefault)
+            .tint(Color.accentDefault)
     }
     private var pendingBookingsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(L10n.text("待处理预约 \(viewModel.pendingTotal.map(String.init) ?? "—")")).font(AppTypography.reading.weight(.semibold)).foregroundStyle(Color.textPrimary)
                 Spacer()
                 NavigationLink("查看全部") { BookingsView(status: .pending) }.font(.caption).foregroundStyle(Color.textSecondary).frame(minHeight: 44)
-            }.padding(.horizontal, AppSpacing.pageHorizontal)
+            }
+            Divider()
             if viewModel.isLoading { ProgressView().frame(maxWidth: .infinity).padding() }
             else if viewModel.pendingTotal == nil { retryRow("待处理预约暂时无法加载") }
             else if viewModel.pendingBookings.isEmpty { Text(L10n.text("暂时没有待确认的预约")).font(.caption).foregroundStyle(Color.textSecondary).frame(maxWidth: .infinity).padding() }
             ForEach(viewModel.pendingBookings) { booking in
-                NavigationLink { BookingDetailView(bookingId: booking.id) } label: { bookingCard(booking) }.buttonStyle(CardPressButtonStyle())
+                NavigationLink { BookingDetailView(bookingId: booking.id) } label: { bookingRow(booking) }.buttonStyle(CardPressButtonStyle())
+                if booking.id != viewModel.pendingBookings.last?.id { Divider() }
             }
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 2)
+        .appCardSurface(cornerRadius: AppRadius.lg)
+        .padding(.horizontal, AppSpacing.pageHorizontal)
     }
 
     private var todayBookingsSection: some View {
@@ -326,7 +332,6 @@ struct WorkspaceView: View {
                         .foregroundStyle(.textSecondary)
                 }
             }
-            .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.top, AppSpacing.lg)
             .padding(.bottom, AppSpacing.sm)
 
@@ -340,17 +345,19 @@ struct WorkspaceView: View {
                     .padding(.vertical, AppSpacing.lg)
             }
             ForEach(Array(viewModel.todayBookings.prefix(5))) { booking in
+                Divider()
                 NavigationLink {
                     BookingDetailView(bookingId: booking.id)
                 } label: {
-                    bookingCard(booking)
+                    bookingRow(booking)
                 }
                 .buttonStyle(CardPressButtonStyle())
             }
         }
+        .padding(.horizontal, AppSpacing.pageHorizontal)
     }
 
-    private func bookingCard(_ booking: Booking) -> some View {
+    private func bookingRow(_ booking: Booking) -> some View {
         let times = booking.timeSlot.split(separator: "-", maxSplits: 1).map(String.init)
         let badge = booking.statusEnum.badgeInfo
         return HStack(spacing: 12) {
@@ -364,6 +371,7 @@ struct WorkspaceView: View {
                     .foregroundStyle(.textTertiary)
             }
             .frame(minWidth: 56)
+            Divider().frame(height: 28)
 
             // 预约信息
             VStack(alignment: .leading, spacing: 2) {
@@ -385,11 +393,9 @@ struct WorkspaceView: View {
                 .background(badge.color.opacity(0.15))
                 .cornerRadius(AppRadius.sm)
         }
-        .padding(14)
-        .background(Color.bgSecondary)
-        .cornerRadius(AppRadius.lg)
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.top, 10)
+        .padding(.vertical, 12)
+        .frame(minHeight: 56)
+        .contentShape(Rectangle())
     }
 
     private func loadManageBy() async {
@@ -422,7 +428,7 @@ struct WorkspaceView: View {
             .padding(.bottom, 10)
 
             if viewModel.isLoading { ProgressView().padding() }
-            else if !viewModel.tasksLoaded { retryRow("加持任务暂时无法加载") }
+            else if !viewModel.tasksLoaded { retryRow("加持任务暂时无法加载").padding(.horizontal, AppSpacing.pageHorizontal) }
             else if let task = viewModel.assignedTasks.first {
                 NavigationLink {
                     BlessingTaskDetailView(taskId: task.id)
@@ -446,8 +452,9 @@ struct WorkspaceView: View {
                         .cornerRadius(6)
                 }
                 .padding(AppSpacing.md)
-                .background(Color.bgSecondary)
-                .cornerRadius(10)
+                .frame(minHeight: 56)
+                .contentShape(Rectangle())
+                .overlay(alignment: .top) { Divider() }
                 .padding(.horizontal, AppSpacing.pageHorizontal)
             }
             .buttonStyle(CardPressButtonStyle())
@@ -754,7 +761,7 @@ struct MediaStudioView: View {
         }
         .scrollContentBackground(.hidden).background(Color.bgPrimary)
         .disabled(viewModel.isWorking || viewModel.isUploading)
-        .overlay { if viewModel.isWorking { ProgressView(L10n.text("正在处理…")).padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)) } }
+        .overlay { if viewModel.isWorking { ProgressView(L10n.text("正在处理…")).padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.lg)) } }
         .navigationTitle(L10n.text("内容与直播"))
         .task {
             await viewModel.loadCapabilities()

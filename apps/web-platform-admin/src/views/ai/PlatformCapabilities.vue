@@ -107,17 +107,17 @@ async function removePolicy() {
 .platform-panel {
   min-width: 0;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius);
 }
-.platform-catalog { padding: 8px; }
+.platform-catalog { padding: 8px; background: color-mix(in srgb, var(--admin-surface-muted) 34%, var(--admin-surface)); }
 .platform-catalog ul { list-style: none; padding: 0; margin: 0; }
 .platform-catalog button {
   width: 100%;
   min-height: 42px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--el-text-color-primary);
   font: inherit;
@@ -130,7 +130,7 @@ async function removePolicy() {
   color: var(--el-color-primary);
 }
 .platform-catalog button:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
-.platform-details { padding: 18px; }
+.platform-details { padding: 18px; box-shadow: var(--admin-shadow-sm); }
 .platform-details-head, .platform-actions {
   display: flex;
   justify-content: space-between;

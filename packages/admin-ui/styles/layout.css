@@ -31,11 +31,11 @@ html .el-radio-button__inner { min-height: var(--aui-control-height); display: i
 /* Page-local styles must not redefine the spacing of shared surfaces. */
 html .ax-admin-main :is(.df-card, .dfx-card) {
   padding: var(--admin-card-padding);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 html .ax-admin-main .el-card {
   --el-card-padding: var(--admin-card-padding);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 html .ax-admin-main .el-card__body { padding: var(--admin-card-padding); }
 html .ax-admin-main .el-card__header { padding: 16px var(--admin-card-padding); }
