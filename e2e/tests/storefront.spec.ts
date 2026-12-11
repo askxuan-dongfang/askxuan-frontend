@@ -203,7 +203,7 @@ test("pagination failure retries same page without duplicating items", async ({
 }) => {
   const calls = await fixtures(page, { failMore: true });
   await page.goto(h5 + "/c/shop");
-  await page.getByRole("button", { name: /再看看/ }).click();
+  await page.getByRole("button", { name: "加载更多", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   await page.getByRole("button", { name: "重新加载", exact: true }).click();
   await expect(page.locator(".store-product")).toHaveCount(23);

@@ -96,12 +96,13 @@ async function assertHomeLayout(page: Page, language: string) {
   }
   const cards = await entries.evaluateAll(elements => elements.map(element => {
     const rect = element.getBoundingClientRect();
-    const label = element.querySelector('strong')!.getBoundingClientRect();
+    const title = element.querySelector('strong')!;
+    const label = title.getBoundingClientRect();
     const photo = element.querySelector<HTMLImageElement>('.home-core-art')!;
     const art = photo.getBoundingClientRect();
     return {
       x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right,
-      image: photo.currentSrc, artHeight: art.height, artWidth: art.width,
+      image: photo.currentSrc, artHeight: art.height, artWidth: art.width, font: getComputedStyle(title).fontFamily,
       artFits: art.left >= rect.left && art.right <= rect.right && art.top >= rect.top && art.bottom <= rect.bottom,
       labelFits: label.left >= rect.left && label.right <= rect.right && label.top >= rect.top && label.bottom <= rect.bottom,
     };
@@ -371,7 +372,7 @@ test('homepage DIY lists stay reachable for guests and login returns to my desig
   await page.locator('.home-diy-entry').click();
   await expect(page).toHaveURL(/\/c\/diy\?tab=plaza$/);
   await expect(page.getByRole('tab', { name: '设计广场', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('heading', { name: '第一份灵感，等你来发布', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '暂无公开作品', exact: true })).toBeVisible();
   expect(myRequests).toBe(0);
 
   await page.getByRole('tab', { name: '我的设计', exact: true }).click();
@@ -609,3 +610,50 @@ test('late balance from the previous account cannot replace the new account in t
   await expect(page.locator('.points-account-card')).toHaveCount(0);
   expect(accountRequests).toBe(beforeLogout);
 });
+
+for (const [width, height] of [[390, 844], [507, 870], [1280, 900]]) {
+  test(`courtyard sheets cover and uncover on native scroll at ${width}`, async ({ page }) => {
+    await setup(page, { theme: 'light', language: 'zh-Hans' });
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/c/courtyard');
+    const chapters = page.locator('.courtyard-chapter');
+    await expect(chapters).toHaveCount(6);
+    await expect(page.locator('.h5-shell-header nav')).toHaveCount(0);
+    await expect(page.locator('.h5-shell-brand')).toHaveAttribute('href', '/c');
+    const bounds = await page.evaluate(() => {
+      const header = document.querySelector('.h5-shell-header')!;
+      const left = header.firstElementChild!.getBoundingClientRect().left;
+      const right = header.lastElementChild!.getBoundingClientRect().right;
+      return [...document.querySelectorAll('.courtyard-spread')].map(spread => {
+        const text = spread.querySelector('.courtyard-copy')!.getBoundingClientRect();
+        const art = spread.querySelector('.courtyard-plate,.courtyard-study,.courtyard-points-list')!.getBoundingClientRect();
+        return { start: text.left - left, end: art.right - right, apart: text.right <= art.left + 1 || text.bottom <= art.top + 1 };
+      });
+    });
+    for (const box of bounds) {
+      expect(Math.abs(box.start)).toBeLessThan(1.1);
+      expect(Math.abs(box.end)).toBeLessThan(1.1);
+      expect(box.apart).toBe(true);
+    }
+    await page.evaluate(() => {
+      const next = document.querySelectorAll('.courtyard-chapter')[1];
+      const old = document.querySelector('.courtyard-card')!;
+      const pin = document.querySelector('.h5-shell-header')!.getBoundingClientRect().height;
+      scrollTo({ top: scrollY + next.getBoundingClientRect().top - pin - old.getBoundingClientRect().height / 2, behavior: 'instant' });
+    });
+    const surfaces = () => page.evaluate(() => {
+      const [first, second] = [...document.querySelectorAll('.courtyard-card')].map(el => el.getBoundingClientRect());
+      const hit = (y: number) => document.elementFromPoint(innerWidth/2, y)?.closest('section')?.dataset.card;
+      return { still: first.top, next: second.top, above: hit(second.top - 8), below: hit(second.top + 8) };
+    });
+    await expect.poll(async () => (await surfaces()).below).toBe('gift');
+    const half = await surfaces();
+    expect(half.above).toBe('ask');
+    await page.evaluate(() => scrollBy({ top: -48, behavior: 'instant' }));
+    await expect.poll(async () => (await surfaces()).next).toBeCloseTo(half.next + 48, 0);
+    expect((await surfaces()).still).toBeCloseTo(half.still, 0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('.courtyard-card').first()).toHaveCSS('position', 'relative');
+  });
+}
