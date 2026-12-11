@@ -10,10 +10,25 @@ struct AiDiscoveryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.text("一份报告，把关心的事看清")).font(AppTypography.title(27))
-                    Text(L10n.text("选专题，填资料，读解读。还有疑问，再交给 AI 深入分析。"))
-                        .font(.subheadline).foregroundStyle(Color.textSecondary)
+                Text(L10n.text("专题解读")).font(AppTypography.title(28)).accessibilityAddTraits(.isHeader)
+                if let example = AiReportCatalog.examples.first(where: { $0.code == "bazi" }),
+                   let pillars = example.document?.blocks?.first(where: { $0.kind == "pillars" })?.items {
+                    NavigationLink(value: AiNativeRoute.example(example.code)) {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(L10n.text("示例报告")).font(.caption).foregroundStyle(Color.accentDefault)
+                                Text(L10n.lookup(example.title)).font(AppTypography.title(20))
+                            }
+                            Spacer(minLength: 4)
+                            ForEach(pillars, id: \.label) { pillar in
+                                VStack(spacing: 5) {
+                                    Text(L10n.lookup(pillar.label)).font(.caption2).foregroundStyle(Color.textSecondary)
+                                    Text(L10n.lookup(pillar.value)).font(AppTypography.title(17))
+                                }
+                            }
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }.padding(.vertical, 12).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(L10n.text("先看一份示例报告"))
                 }
                 AiTopicEntrances()
                 if auth.isLoggedIn {

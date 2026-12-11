@@ -85,12 +85,13 @@ struct LoginView: View {
     GeometryReader { geometry in
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
-        Image("brand-logo").resizable().scaledToFit().frame(width: 52, height: 52)
-          .accessibilityHidden(true)
-        Text(L10n.lookup(L10n.text("问玄东方 · ") + (master ? L10n.text("师傅工作台") : L10n.text("与美好相遇")))).font(.subheadline).foregroundStyle(
-          .secondary)
-        Text(L10n.lookup(mode == "login" ? L10n.text("欢迎回来") : mode == "register" ? L10n.text("注册独立大师账号") : mode == "activate" ? L10n.text("激活寺院分配账号") : L10n.text("找回密码"))).font(
-          .largeTitle.bold())
+        HStack(spacing: 12) {
+          Image("brand-logo").resizable().scaledToFit().frame(width: 32, height: 32)
+            .accessibilityHidden(true)
+          Text(mode == "reset" ? L10n.text("找回密码") : mode == "activate" ? L10n.text("激活寺院分配账号") : L10n.text("师傅工作台"))
+            .font(AppTypography.title(30)).foregroundStyle(Color.textPrimary)
+            .accessibilityAddTraits(.isHeader)
+        }
         if mode != "reset" && mode != "activate" {
           Picker(L10n.text("认证方式"), selection: $mode) {
             Text(L10n.text("账号登录")).tag("login")

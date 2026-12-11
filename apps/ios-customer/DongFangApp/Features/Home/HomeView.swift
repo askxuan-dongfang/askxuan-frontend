@@ -9,7 +9,6 @@
 import SwiftUI
 
 struct HomeView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .headline) private var entryTitleLineHeight: CGFloat = 25
     @StateObject private var viewModel = HomeViewModel()
@@ -172,10 +171,10 @@ struct HomeView: View {
         let cardWidth = columnWidth(in: width)
         return HStack(spacing: columnSpacing) {
             NavigationLink(value: HomeRoute.templeList) {
-                entryCard(icon: "building.columns", title: "找寺庙", detail: "访寺院，了解文化与服务", pattern: .temple, width: cardWidth)
+                entryCard(photo: "temple-card-lingyinsi", title: "找寺庙", detail: "访寺院，了解文化与服务", width: cardWidth)
             }.boardEntry(.wish).accessibilityIdentifier("home-temples")
             NavigationLink(value: HomeRoute.masterList) {
-                entryCard(icon: "person.crop.circle", title: "找师傅", detail: "按心愿，寻找合适的师傅", pattern: .master, width: cardWidth)
+                entryCard(photo: "master-profile-bg", title: "找师傅", detail: "按心愿，寻找合适的师傅", width: cardWidth)
             }.boardEntry(.wish).accessibilityIdentifier("home-masters")
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -183,26 +182,24 @@ struct HomeView: View {
         .padding(.horizontal, pageInset)
     }
 
-    private func entryCard(icon: String, title: String, detail: String, pattern: HomeEntryPattern.Kind, width: CGFloat) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(Color.brandDefault).accessibilityHidden(true)
-            Text(L10n.lookup(title)).font(AppTypography.title(18)).foregroundStyle(Color.textPrimary)
-            Text(L10n.lookup(detail)).font(AppTypography.caption).foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+    private func entryCard(photo: String, title: String, detail: String, width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Image(photo)
+                .resizable().scaledToFill()
+                .frame(width: width, height: 75)
+                .clipped().accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(L10n.lookup(title)).font(AppTypography.title(18)).foregroundStyle(Color.textPrimary)
+                Text(L10n.lookup(detail)).font(AppTypography.caption).foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
         }
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 12)
-        .frame(width: width)
-        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? max(184, entryTitleLineHeight * 3 + 84) : 164, maxHeight: .infinity)
-        .background(alignment: .trailing) {
-            HomeEntryPattern(kind: pattern)
-                .stroke(Color.accentDefault.opacity(colorScheme == .dark ? 0.12 : 0.07), lineWidth: 1.5)
-                .frame(width: min(132, width), height: 116).allowsHitTesting(false).accessibilityHidden(true)
-        }
+        .frame(width: width, alignment: .leading)
+        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? max(184, entryTitleLineHeight * 3 + 84) : 164, maxHeight: .infinity, alignment: .topLeading)
         .appCardSurface()
-        .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
@@ -301,7 +298,6 @@ struct HomeView: View {
                 .foregroundStyle(Color.textPrimary)
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: contentCardMinHeight, alignment: .leading)
-                .background(LinearGradient(colors: [Color.brandDefault.opacity(0.10), Color.accentDefault.opacity(0.05)], startPoint: .leading, endPoint: .trailing))
                 .appCardSurface()
                 .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
             }
@@ -349,10 +345,7 @@ struct HomeView: View {
     }
 
     private var creatorRewardLabel: some View {
-        Label(L10n.text("创作返利"), systemImage: "sparkles")
-            .font(AppTypography.caption).foregroundStyle(Color.brandDefault)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(Color.brandDefault.opacity(0.10), in: RoundedRectangle(cornerRadius: 4))
+        Text(L10n.text("创作返利")).font(AppTypography.caption).foregroundStyle(Color.accentDefault)
     }
 
     private func designPreview(slots: [DiyBeadSlot]) -> some View {
@@ -988,44 +981,6 @@ struct NativeMarketingActivityView: View {
     }
 }
 
-
-private struct HomeEntryPattern: Shape {
-    enum Kind { case temple, master, bracelet, points }
-    let kind: Kind
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        switch kind {
-        case .temple:
-            path.move(to: CGPoint(x: rect.minX + 8, y: rect.midY - 10))
-            path.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.minY + 9), control: CGPoint(x: rect.midX - 12, y: rect.midY - 14))
-            path.addQuadCurve(to: CGPoint(x: rect.maxX - 8, y: rect.midY - 10), control: CGPoint(x: rect.midX + 12, y: rect.midY - 14))
-            path.move(to: CGPoint(x: 20,y: rect.midY)); path.addLine(to: CGPoint(x: rect.width-20,y: rect.midY))
-            for x in [rect.width*0.3,rect.width*0.5,rect.width*0.7] { path.move(to: CGPoint(x:x,y:rect.midY)); path.addLine(to: CGPoint(x:x,y:rect.maxY-10)) }
-            path.move(to: CGPoint(x: 16,y:rect.maxY-10)); path.addLine(to: CGPoint(x:rect.maxX-16,y:rect.maxY-10))
-        case .master:
-            path.addEllipse(in: CGRect(x:center.x-13,y:center.y-30,width:26,height:26))
-            path.move(to: CGPoint(x:center.x-32,y:rect.maxY-6))
-            path.addCurve(to: CGPoint(x:center.x+32,y:rect.maxY-6), control1: CGPoint(x:center.x-36,y:center.y-8), control2: CGPoint(x:center.x+36,y:center.y-8))
-        case .bracelet:
-            let radius = min(rect.width,rect.height)*0.34
-            path.addEllipse(in: CGRect(x:center.x-radius,y:center.y-radius,width:radius*2,height:radius*2))
-            for i in 0..<10 {
-                let angle = Double(i)*Double.pi/5
-                path.addEllipse(in: CGRect(x:center.x+cos(angle)*radius-5,y:center.y+sin(angle)*radius-5,width:10,height:10))
-            }
-        case .points:
-            for i in 0..<10 {
-                let angle = Double(i)*Double.pi/5-Double.pi/2, radius = i%2 == 0 ? 32.0 : 14.0
-                let point = CGPoint(x:center.x+cos(angle)*radius,y:center.y+sin(angle)*radius)
-                if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
-            }
-            path.closeSubpath()
-            path.addEllipse(in: CGRect(x:center.x-39,y:center.y-39,width:78,height:78))
-        }
-        return path
-    }
-}
 
 struct NativeGlobalSearchView: View {
     @StateObject private var model = NativeGlobalSearchModel()

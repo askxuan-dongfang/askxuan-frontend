@@ -128,21 +128,17 @@ const tagList = computed({
     form.tags = tags.join(",");
   },
 });
-const categoryName = computed(
-  () =>
-    categories.value.find((c) => c.id === form.categoryId)?.name ||
-    "请选择分类",
-);
+const categoryName = computed(() => categories.value.find((item) => item.id === form.categoryId)?.name);
 const imageValid = computed(() =>
   /^(https?:\/\/|\/(?!\/))/.test(form.mainImage || ""),
 );
-const presentationChecks = computed(() => [
+const missingDetails = computed(() => [
   { label: "商品名称", ok: !!form.name.trim() },
   { label: "所属分类", ok: form.categoryId > 0 },
   { label: "主图地址", ok: imageValid.value },
   { label: "商品介绍", ok: !!form.description?.trim() },
   { label: "有可售库存", ok: form.stock > 0 },
-]);
+].filter(item => !item.ok).map(item => item.label));
 
 async function handleSubmit() {
   if (!formRef.value || saving.value || loading.value || !detailReady.value)
@@ -180,12 +176,10 @@ watch(() => route.params.id, loadDetail, { immediate: true });
 
 <template>
   <div class="page-wrap product-editor" v-loading="loading">
-    <PageHeader
-      :title="$t((isEdit ? $t('编辑这份好物') : $t('上新一份好物')))"
-      :subtitle='$t("商品信息与顾客端展示同步维护；保存后在商品列表管理上下架。")'
-    >
+    <PageHeader :title="$t(isEdit ? '编辑商品' : '新建商品')">
       <template #extra>
         <CatalogTranslationButton v-if="productId && detailReady && !saving" :key="productId" :api="catalogTranslations" kind="shop-product" :record-id="productId" />
+        <a class="editor-preview-jump" href="#shop-product-preview">{{ $t('实时预览') }}</a>
         <el-button @click="handleCancel">{{ $t("返回商品列表") }}</el-button>
       </template>
     </PageHeader>
@@ -205,19 +199,14 @@ watch(() => route.params.id, loadDetail, { immediate: true });
         class="store-editor-form"
         :disabled="!detailReady || saving"
       >
-        <section class="df-card store-editor-section">
-          <div class="editor-section-title">
-            <div>
-              <h2>{{ $t("先认识这份好物") }}</h2>
-              <p>{{ $t("名称、分类与首个标签会出现在商城商品卡片。") }}</p>
-            </div>
-          </div>
+        <section class="store-editor-section">
+          <h2 id="shop-product-fields" class="editor-section-title" tabindex="-1">{{ $t("基础信息") }}</h2>
           <el-form-item :label='$t("商品类型")'
             ><el-switch
               v-model="form.isExperience"
               :disabled="isEdit"
-              active-text="体验商品"
-              inactive-text="普通商品"
+              :active-text="$t('体验商品')"
+              :inactive-text="$t('普通商品')"
             /><span class="editor-help"
               >{{ $t("类型创建后固定；体验商品仅模拟支付、库存与物流，不产生消费积分或商城销售收入。") }}</span
             ></el-form-item
@@ -248,7 +237,6 @@ watch(() => route.params.id, loadDetail, { immediate: true });
           <el-form-item :label='$t("商品名称")' prop="name"
             ><el-input
               v-model="form.name"
-              :placeholder='$t("清晰描述材质与品类，例如：天然香珠手串")'
               maxlength="100"
               show-word-limit
           /></el-form-item>
@@ -264,8 +252,6 @@ watch(() => route.params.id, loadDetail, { immediate: true });
                 :key="c.id"
                 :label="$t(c.name)"
                 :value="c.id" /></el-select
-            ><span class="editor-help"
-              >{{ $t("顾客通过此分类找到商品；分类顺序在分类管理中设置。") }}</span
             ></el-form-item
           >
           <el-form-item :label='$t("展示标签")'
@@ -276,7 +262,7 @@ watch(() => route.params.id, loadDetail, { immediate: true });
               allow-create
               default-first-option
               :reserve-keyword="false"
-              :placeholder='$t("输入标签后回车，例如：天然材质、随身好物")'
+              :placeholder='$t("输入标签后按回车")'
               style="width: 100%"
             >
               <el-option :label='$t("送礼")' value="送礼" />
@@ -286,13 +272,8 @@ watch(() => route.params.id, loadDetail, { immediate: true });
             ></el-form-item
           >
         </section>
-        <section class="df-card store-editor-section">
-          <div class="editor-section-title">
-            <div>
-              <h2>{{ $t("让细节看得见") }}</h2>
-              <p>{{ $t("清晰的图片与介绍，让顾客更容易做决定。") }}</p>
-            </div>
-          </div>
+        <section class="store-editor-section">
+          <h2 class="editor-section-title">{{ $t("图文") }}</h2>
           <el-form-item :label='$t("商品主图")' prop="mainImage"
             ><ImageUploader
               v-model="form.mainImage"
@@ -307,18 +288,13 @@ watch(() => route.params.id, loadDetail, { immediate: true });
               v-model="form.description"
               type="textarea"
               :rows="6"
-              :placeholder='$t("介绍材质、尺寸、工艺、使用与养护方式，让顾客看懂这份好物。")'
+              :placeholder="$t('材质、尺寸、工艺及养护方式')"
               maxlength="2000"
               show-word-limit
           /></el-form-item>
         </section>
-        <section class="df-card store-editor-section">
-          <div class="editor-section-title">
-            <div>
-              <h2>{{ $t("价格与履约") }}</h2>
-              <p>{{ $t("库存为零时，商城展示售罄并停止购买。") }}</p>
-            </div>
-          </div>
+        <section class="store-editor-section">
+          <h2 class="editor-section-title">{{ $t("价格与履约") }}</h2>
           <div class="editor-price-grid">
             <el-form-item :label='$t("售价（元）")' prop="price"
               ><el-input-number
@@ -352,73 +328,47 @@ watch(() => route.params.id, loadDetail, { immediate: true });
                 controls-position="right"
             /></el-form-item>
           </div>
-          <p class="editor-help">{{ $t(" 参考价高于售价时才展示划线价；运费模板保留现有配送配置。 ") }}</p>
+          <p class="editor-help">{{ $t("库存为零时，商城展示售罄并停止购买。") }}</p>
         </section>
         <div class="store-editor-actions">
-          <span>{{
-            $t((isEdit ? $t("保存后更新商品展示") : $t("新建商品先保存为草稿")))
-          }}</span
-          ><el-button @click="handleCancel" data-quiet-action="cancel">{{ $t("取消") }}</el-button
-          ><el-button
-            type="primary"
-            :loading="saving"
-            :disabled="!detailReady"
-            @click="handleSubmit"
-            >{{ $t((isEdit ? $t("保存修改") : $t("保存为草稿"))) }}</el-button
-          >
+          <el-button @click="handleCancel" data-quiet-action="cancel">{{ $t("取消") }}</el-button>
+          <el-button type="primary" :loading="saving" :disabled="!detailReady" @click="handleSubmit">
+            {{ $t(isEdit ? "保存修改" : "保存为草稿") }}
+          </el-button>
         </div>
       </el-form>
-      <aside class="store-preview-column">
+      <aside class="store-preview-column" aria-labelledby="shop-product-preview">
         <div class="store-preview-heading">
-          <h2>{{ $t("顾客看到的样子") }}</h2>
-          <span>{{ $t("实时预览") }}</span>
+          <h2 id="shop-product-preview" tabindex="-1">{{ $t("实时预览") }}</h2>
+          <a class="editor-preview-jump" href="#shop-product-fields">{{ $t('返回编辑器') }}</a>
         </div>
-        <div class="store-preview-device">
-          <div class="store-preview-brand">{{ $t("商城 ") }}<small>{{ $t("购物车") }}</small></div>
-          <div class="store-preview-search">{{ $t("搜索商品名称 ") }}<span>{{ $t("搜索") }}</span></div>
-          <div class="store-preview-category">{{ $t(" 全部商品 / ") }}{{ $t(categoryName) }}
+        <article class="store-preview-product">
+          <div class="store-preview-media">
+            <el-image v-if="imageValid" :src="form.mainImage" fit="cover" :alt="$t(form.name)">
+              <template #error><span class="store-preview-fallback">{{ $t("暂无图片") }}</span></template>
+            </el-image>
+            <span v-else class="store-preview-fallback">{{ $t("暂无图片") }}</span>
+            <small v-if="form.stock <= 0">{{ $t("暂时售罄") }}</small>
+            <small v-else-if="form.isExperience">{{ $t("体验商品") }}</small>
+            <small v-else-if="tagList[0]">{{ $t(tagList[0]) }}</small>
           </div>
-          <article class="store-preview-product">
-            <div class="store-preview-media">
-              <el-image v-if="imageValid" :src="form.mainImage" fit="cover"
-                ><template #error
-                  ><span class="store-preview-fallback">{{ $t("物") }}</span></template
-                ></el-image
-              ><span v-else class="store-preview-fallback">{{ $t("物") }}</span
-              ><small v-if="form.stock <= 0">{{ $t("暂时售罄") }}</small
-              ><small v-else-if="tagList[0]">{{ $t(tagList[0]) }}</small>
+          <div class="store-preview-copy">
+            <h3>{{ $t(form.name || "商品名称") }}</h3>
+            <div>
+              <strong>¥{{ $t(Number(form.price || 0).toFixed(2)) }}</strong>
+              <del v-if="(form.marketPrice || 0) > form.price">¥{{ $t(Number(form.marketPrice).toFixed(2)) }}</del>
             </div>
-            <div class="store-preview-copy">
-              <h3>{{ $t((form.name || $t("给这份好物一个名字"))) }}</h3>
-              <div>
-                <strong>¥{{ $t(Number(form.price || 0).toFixed(2)) }}</strong
-                ><del v-if="(form.marketPrice || 0) > form.price"
-                  >¥{{ $t(Number(form.marketPrice).toFixed(2)) }}</del
-                ><span>↗</span>
-              </div>
-            </div>
-          </article>
-        </div>
-        <section class="df-card store-display-check">
-          <h3>{{ $t("展示检查") }}</h3>
-          <p v-for="item in presentationChecks" :key="item.label">
-            <span>{{ $t(item.label) }}</span
-            ><b :class="{ ready: item.ok }">{{
-              $t((item.ok ? $t("已就绪") : $t("待完善")))
-            }}</b>
-          </p>
-          <small
-            >{{ $t("列表突出主图、名称与价格；完整介绍显示在商品详情。预览不会改变商品状态。") }}</small
-          >
-        </section>
-        <a
-          v-if="isEdit"
-          :href="`/c/shop/${productId}`"
-          target="_blank"
-          rel="noopener"
-          class="editor-live-link"
-          >{{ $t("打开顾客端商品详情 ↗") }}</a
-        >
+          </div>
+        </article>
+        <p v-if="categoryName && detailReady" class="preview-details">
+          <strong>{{ $t("所属分类") }}</strong> {{ $t(categoryName) }}
+        </p>
+        <p v-if="missingDetails.length && detailReady" class="preview-details">
+          <strong>{{ $t("待完善资料") }}</strong> {{ missingDetails.map(label => $t(label)).join('、') }}
+        </p>
+        <a v-if="isEdit" :href="`/c/shop/${productId}`" target="_blank" rel="noopener" class="editor-live-link">
+          {{ $t("打开顾客端商品详情 ↗") }}
+        </a>
       </aside>
     </div>
   </div>
@@ -433,21 +383,19 @@ watch(() => route.params.id, loadDetail, { immediate: true });
 .store-editor-form {
   min-width: 0;
   display: grid;
-  gap: 18px;
+  gap: 24px;
 }
 .store-editor-section {
-  padding: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--admin-border);
 }
-.editor-section-title {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--admin-border);
-  margin-bottom: 22px;
+.editor-section-title,
+.store-preview-heading h2 {
+  margin: 0 0 16px;
+  color: var(--admin-text);
+  font: var(--type-weight-semibold) var(--type-size-card)/1.5 var(--font-serif);
+  scroll-margin-top: 84px;
 }
-.editor-section-title h2 {
-  font: 600 19px var(--font-serif);
-  margin: 0 0 8px;
-}
-.editor-section-title p,
 .editor-help {
   font-size: 12px;
   color: var(--text-light);
@@ -468,185 +416,80 @@ watch(() => route.params.id, loadDetail, { immediate: true });
 }
 .store-editor-actions {
   position: sticky;
-  bottom: 16px;
+  bottom: 0;
   z-index: 2;
   display: flex;
-  gap: 10px;
+  justify-content: flex-end;
   align-items: center;
-  border: 1px solid var(--admin-border-strong);
-  border-radius: var(--radius);
-  background: var(--admin-surface);
-  box-shadow: 0 -2px 8px rgba(var(--admin-shadow-rgb), .08);
-  padding: 16px;
-}
-.store-editor-actions > span {
-  flex: 1;
-  font-size: 12px;
-  color: var(--text-light);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--admin-border-strong);
+  background: var(--admin-bg);
 }
 .store-preview-column {
   position: sticky;
   top: 24px;
   min-width: 0;
+  border-inline-start: 1px solid var(--admin-border);
+  padding-inline-start: clamp(16px, 2.2vw, 32px);
 }
-.store-preview-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.store-preview-heading h2 {
-  font: 600 18px var(--font-serif);
-}
-.store-preview-heading span {
-  font-size: 11px;
-  color: var(--text-light);
-}
-.store-preview-device {
-  border: 1px solid var(--admin-border-strong);
-  background: var(--admin-bg);
-  border-radius: var(--radius-lg);
-  padding: 18px;
-  color: var(--admin-text);
-}
-.store-preview-brand {
-  font: 600 22px var(--font-serif);
-  margin: 0 0 18px;
-  color: var(--admin-accent);
-}
-.store-preview-brand small {
-  float: right;
-  font: 12px var(--font-sans);
-  padding-top: 8px;
-}
-.store-preview-search {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border: 1px solid var(--admin-border-strong);
-  border-radius: var(--radius);
-  padding: 5px 5px 5px 13px;
-  font-size: 11px;
-  color: var(--admin-text-secondary);
-}
-.store-preview-search span {
-  background: var(--admin-primary);
-  color: white;
-  padding: 6px 13px;
-  border-radius: var(--radius-sm);
-}
-.store-preview-category {
-  font-size: 11px;
-  padding: 14px 0;
-  color: var(--admin-accent);
-}
-.store-preview-product {
-  max-width: 200px;
-  border: 1px solid var(--admin-border);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--admin-surface);
-  box-shadow: var(--admin-shadow-sm);
-}
+.store-preview-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.editor-preview-jump { display: none; }
+.store-preview-product { margin: 0 0 16px; }
 .store-preview-media {
   aspect-ratio: 1;
   position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
   background: var(--admin-surface-muted);
 }
-.store-preview-media > .el-image {
-  width: 100%;
-  height: 100%;
-}
+.store-preview-media > .el-image { display: block; width: 100%; height: 100%; }
 .store-preview-fallback {
+  height: 100%;
   display: grid;
   place-items: center;
-  height: 100%;
-  font: 600 48px var(--font-serif);
-  color: var(--admin-accent);
+  font-size: var(--type-size-label);
+  color: var(--admin-text-secondary);
 }
 .store-preview-media > small {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  border-radius: 6px;
-  padding: 5px 8px;
-  background: rgba(var(--admin-surface-rgb),.85);
-  color: var(--admin-accent);
-  font-size: 11px;
-  max-width: 90%;
+  top: 7px;
+  left: 7px;
+  max-width: calc(100% - 14px);
+  padding: 3px 6px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  border-radius: var(--radius-sm);
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  font-size: var(--type-size-caption);
 }
-.store-preview-copy {
-  padding: 10px;
-}
-.store-preview-copy > small {
-  color: var(--admin-text-secondary);
-  font-size: 11px;
-}
+.store-preview-copy { padding: 10px 1px 12px; }
 .store-preview-copy h3 {
-  font: 500 14px/1.55 var(--font-sans);
-  margin: 8px 0;
+  margin: 0 0 5px;
   overflow-wrap: anywhere;
+  font: var(--type-weight-semibold) var(--type-size-card)/1.5 var(--font-serif);
 }
-.store-preview-copy p {
-  font-size: 12px;
-  color: var(--admin-text-secondary);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-.store-preview-copy > div {
-  display: flex;
-  gap: 9px;
-  align-items: baseline;
-  flex-wrap: wrap;
-}
+.store-preview-copy > div { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .store-preview-copy strong {
-  color: var(--admin-danger);
-  font-size: 22px;
+  font-size: var(--type-size-body);
+  color: var(--admin-text);
   font-variant-numeric: tabular-nums;
 }
-.store-preview-copy del {
-  font-size: 11px;
+.store-preview-copy del { color: var(--admin-text-secondary); font-size: var(--type-size-caption); }
+.preview-details {
+  margin: 0;
+  padding-block: 8px;
+  border-top: 1px solid var(--admin-border);
+  font-size: var(--type-size-label);
+  line-height: 1.65;
   color: var(--admin-text-secondary);
+  overflow-wrap: anywhere;
 }
-.store-preview-copy > div > span {
-  margin-left: auto;
-  color: var(--admin-accent);
-}
-.store-display-check {
-  padding: 20px;
-  margin-top: 16px;
-}
-.store-display-check h3 {
-  font: 600 16px var(--font-serif);
-  margin-top: 0;
-}
-.store-display-check p {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-}
-.store-display-check b {
-  font-weight: var(--type-weight-regular);
-  color: var(--admin-accent);
-}
-.store-display-check .ready {
-  color: var(--admin-success);
-}
-.store-display-check small {
-  display: block;
-  font-size: 11px;
-  color: var(--text-light);
-  line-height: 1.7;
-}
-.editor-live-link {
-  display: block;
-  padding: 16px;
-  color: var(--primary);
-  font-size: 13px;
-}
+.preview-details strong { margin-inline-end: 6px; color: var(--admin-text); font-weight: var(--type-weight-medium); }
+.editor-live-link, .editor-preview-jump { color: var(--admin-primary); font-size: var(--type-size-label); }
+.editor-live-link { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width: 1100px) {
   .store-editor-layout {
     grid-template-columns: minmax(0, 1fr) 270px;
@@ -654,24 +497,18 @@ watch(() => route.params.id, loadDetail, { immediate: true });
   }
 }
 @media (max-width: 850px) {
-  .store-editor-layout {
-    grid-template-columns: 1fr;
-  }
+  .store-editor-layout { grid-template-columns: minmax(0, 1fr); }
+  .editor-preview-jump { display: inline-flex; align-items: center; min-height: 44px; }
   .store-preview-column {
     position: static;
-    max-width: 400px;
     width: 100%;
-    margin: auto;
+    max-width: 400px;
+    padding: 16px 0 0;
+    border-inline-start: 0;
+    border-top: 1px solid var(--admin-border-strong);
   }
-  .store-editor-actions {
-    bottom: 0;
-    flex-wrap: wrap;
-  }
-  .store-editor-actions > span {
-    flex-basis: 100%;
-  }
-  .store-editor-section {
-    padding: 18px;
-  }
+}
+@media (max-width: 420px) {
+  .editor-price-grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

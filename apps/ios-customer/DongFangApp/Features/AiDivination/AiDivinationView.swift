@@ -617,7 +617,6 @@ struct AiDivinationView: View {
         VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.text("今天想问什么？")).font(AppTypography.title(24)).foregroundStyle(Color.textPrimary)
-                Text(L10n.text("把困惑写在下方，我们从这件事聊起。")).font(AppTypography.body).foregroundStyle(Color.textSecondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Button(L10n.text("也可以先探索一个主题 →")) { section = "探索" }.padding(.top, 8)
         }

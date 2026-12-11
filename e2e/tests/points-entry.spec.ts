@@ -88,41 +88,35 @@ async function assertHomeLayout(page: Page, language: string) {
   await expect(entries.nth(1)).toHaveAttribute('href', '/c/masters');
   await expect(entries.locator('.home-core-copy > span, .home-core-arrow')).toHaveCount(0);
   await expect(page.locator('.home-belief-card, .home-belief-grid, .home-points-entry, .home-points-balance, .home-directory')).toHaveCount(0);
-  await expect(entries.locator('.home-core-icon > svg')).toHaveCount(2);
-  const patterns = entries.locator('svg.home-core-pattern');
-  await expect(patterns).toHaveCount(2);
-  for (let index = 0; index < 2; index++) {
-    await expect(patterns.nth(index)).toHaveAttribute('aria-hidden', 'true');
-    await expect(patterns.nth(index)).toHaveAttribute('focusable', 'false');
-    await expect(patterns.nth(index)).toHaveCSS('pointer-events', 'none');
+  const photos = entries.locator('img.home-core-art');
+  await expect(photos).toHaveCount(2);
+  for (const photo of await photos.all()) {
+    await expect(photo).toHaveAttribute('alt', '');
+    await expect.poll(() => photo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
   const cards = await entries.evaluateAll(elements => elements.map(element => {
     const rect = element.getBoundingClientRect();
     const label = element.querySelector('strong')!.getBoundingClientRect();
-    const icon = element.querySelector('.home-core-icon > svg')!.getBoundingClientRect();
-    const pattern = element.querySelector('svg.home-core-pattern')!;
-    const style = getComputedStyle(element);
-    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right,
-      labelCenter: label.x + label.width / 2, iconCenter: icon.x + icon.width / 2,
+    const photo = element.querySelector<HTMLImageElement>('.home-core-art')!;
+    const art = photo.getBoundingClientRect();
+    return {
+      x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right,
+      image: photo.currentSrc, artHeight: art.height, artWidth: art.width,
+      artFits: art.left >= rect.left && art.right <= rect.right && art.top >= rect.top && art.bottom <= rect.bottom,
       labelFits: label.left >= rect.left && label.right <= rect.right && label.top >= rect.top && label.bottom <= rect.bottom,
-      pattern: pattern.innerHTML, opacity: Number(getComputedStyle(pattern).opacity), color: style.color, background: style.backgroundColor,
-      iconSize: icon.width, font: getComputedStyle(element.querySelector('strong')!).fontFamily };
+    };
   }));
-  expect(new Set(cards.map(card => card.pattern)).size).toBe(2);
+  expect(new Set(cards.map(card => card.image)).size).toBe(2);
   for (const card of cards) {
     expect(Math.abs(card.width - cards[0].width)).toBeLessThan(1);
     expect(Math.abs(card.height - cards[0].height)).toBeLessThan(1);
     expect(card.height).toBeGreaterThanOrEqual(page.viewportSize()!.width < 360 ? 156 : 164);
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.right).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(card.artHeight).toBeGreaterThan(44);
+    expect(card.artWidth).toBeGreaterThan(44);
+    expect(card.artFits).toBeTruthy();
     expect(card.labelFits).toBeTruthy();
-    expect(Math.abs(card.labelCenter - (card.x + card.width / 2))).toBeLessThan(1);
-    expect(Math.abs(card.iconCenter - (card.x + card.width / 2))).toBeLessThan(1);
-    expect(card.opacity).toBeGreaterThan(0);
-    expect(card.opacity).toBeLessThan(0.25);
-    expect(card.background).not.toBe('rgba(0, 0, 0, 0)');
-    expect(card.color).toBe(cards[0].color);
-    expect(card.iconSize).toBe(36);
   }
   expect(Math.abs(cards[0].y - cards[1].y)).toBeLessThan(1);
   expect(cards[1].x - cards[0].right).toBeCloseTo(12, 0);

@@ -1,32 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
-import FeatureIcon from './FeatureIcon.vue'
-defineProps<{title: string; subtitle?: string}>()
-const route = useRoute()
-const feature = computed(() => {
-  const path = route.path
-  if (/review|comment|report$/.test(path)) return 'review'
-  if (/onboarding|role|account/.test(path)) return 'shield'
-  if (/finance|wallet|earnings|reconcile/.test(path)) return 'wallet'
-  if (/order|booking|fulfillment|blessing/.test(path)) return 'orders'
-  if (/logistics|returns/.test(path)) return 'delivery'
-  if (/master|user/.test(path)) return 'people'
-  if (/gallery|banner|design|media/.test(path)) return 'media'
-  if (/temple/.test(path)) return 'building'
-  if (/marketing|coupon|rewards|points/.test(path)) return 'gift'
-  if (/reports|statistics/.test(path)) return 'chart'
-  if (/settings\/ai/.test(path)) return 'ai'
-  if (/settings/.test(path)) return 'settings'
-  if (/dashboard|^\/commerce$/.test(path)) return 'home'
-  return 'catalog'
-})
+defineProps<{ title: string; subtitle?: string }>()
 </script>
 
 <template>
   <header class="aui-page-header">
     <div class="aui-page-header__main">
-      <h1 class="aui-page-header__title"><FeatureIcon :name="feature" :size="24" /><span>{{ $t(title) }}</span></h1>
+      <h1 class="aui-page-header__title">{{ $t(title) }}</h1>
       <p v-if="subtitle" class="aui-page-header__subtitle">{{ $t(subtitle) }}</p>
     </div>
     <div
@@ -54,8 +33,7 @@ const feature = computed(() => {
   min-width: 0;
 }
 .aui-page-header__title {
-  display: flex;
-  align-items: center;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--color-text-primary, var(--text-dark, #2a1e1a));
   font-family: var(--font-serif);
@@ -64,11 +42,8 @@ const feature = computed(() => {
   letter-spacing: .01em;
   line-height: 1.4;
 }
-.aui-page-header__title { align-items: flex-start; gap: 10px; }
-.aui-page-header__title > svg { flex: none; margin-top: calc((1.4em - 24px) / 2); color: var(--color-brand, var(--admin-primary)); }
-.aui-page-header__title > span { min-width: 0; overflow-wrap: anywhere; }
 .aui-page-header__subtitle {
-  margin: 6px 0 0 34px;
+  margin: 6px 0 0;
   color: var(--color-text-secondary, var(--admin-text-secondary, var(--text-medium, #66736c)));
   font-size: var(--type-size-label);
   line-height: 1.6;

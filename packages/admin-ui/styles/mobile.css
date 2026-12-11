@@ -168,8 +168,6 @@
     font: 650 24px/1.3 var(--font-sans);
     letter-spacing: 0;
   }
-  .ax-admin-main .aui-page-header__title > svg { display: none; }
-  .ax-admin-main .aui-page-header__subtitle { margin-inline-start: 0; }
   html .ax-admin-main .aui-page-header:has(.aui-page-header__actions > .el-button:only-child) {
     flex-direction: row;
     align-items: center;

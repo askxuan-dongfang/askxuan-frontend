@@ -1,5 +1,5 @@
 <template>
-  <div class="dfx-page dashboard">
+  <div class="dfx-page dashboard operations-overview">
     <PageHeader :title='$t("平台总览")'>
       <template v-if="!compact" #actions>
         <el-button :loading="loading" @click="loadDashboard">{{ $t("刷新数据") }}</el-button>
@@ -9,51 +9,48 @@
     <div v-if="!compact && loadIssueCount" class="ax-page-feedback" :class="{ 'is-error': loadIssueCount === 5 }" role="status">
       <div class="ax-page-feedback__copy">
         <div class="ax-page-feedback__title">{{ $t((loadIssueCount === 5 ? $t('平台数据暂时无法加载') : $t('部分指标加载失败'))) }}</div>
-        <div class="ax-page-feedback__description">{{ $t("失败模块：") }}{{ failedModules.map(name => $t(name)).join('、') }}{{ $t("。失败数据不会以 0 冒充真实结果，请稍后重试。") }}</div>
+        <div class="ax-page-feedback__description">{{ $t("失败模块：") }}{{ failedModules.map(name => $t(name)).join('、') }}</div>
       </div>
       <el-button :loading="loading" @click="loadDashboard">{{ $t("重新加载") }}</el-button>
     </div>
 
-    <MobileWorkLinks v-if="compact" title="运营待办" :items="visibleTodos" />
-    <MobileWorkLinks v-if="compact" class="dashboard__shortcuts" title="常用入口" :items="visibleShortcuts" compact />
-
-    <section v-if="!compact && visibleTodos.length" class="dfx-card dashboard__todo" aria-labelledby="dashboard-todo-title">
-      <h2 id="dashboard-todo-title" class="chart-card__title">{{ $t("运营待办") }}</h2>
-      <div class="dashboard__todo-grid">
-        <router-link v-for="todo in visibleTodos" :key="todo.path" :to="todo.path" class="todo-item">
-          <el-icon :size="22" :color="todo.color" aria-hidden="true"><component :is="todo.icon" /></el-icon>
-          <span class="todo-item__label">{{ $t(todo.label) }}</span>
-          <span v-if="todo.value !== undefined" class="todo-item__count">{{ $t(todo.value) }}</span>
-        </router-link>
-      </div>
-    </section>
+    <div class="operations-overview__lead">
+      <MobileWorkLinks title="运营待办" :items="visibleTodos" />
+      <section v-if="!compact" class="operations-overview__figures" aria-labelledby="platform-figures">
+        <h2 id="platform-figures" class="operations-overview__heading">{{ $t('经营概览') }}</h2>
+        <div class="operations-overview__totals">
+          <StatCard :label="$t('平台总收入（元）')" :value="stats.totalIncome" prefix="¥" />
+          <StatCard :label="`${$t('结算单')} · ${$t('平台抽成（元）')}`" :value="stats.commissionIncome" prefix="¥" />
+        </div>
+        <div class="operations-overview__counts">
+          <StatCard :label="$t('寺院资料')" :value="stats.templeCount" :suffix="$t(' 家')" />
+          <StatCard :label="$t('法师资料')" :value="stats.masterCount" :suffix="$t(' 位')" />
+          <StatCard :label="$t('注册用户')" :value="stats.userCount" :suffix="$t(' 人')" />
+          <StatCard :label="$t('待审核数')" :value="stats.pendingCount" :suffix="$t(' 项')" />
+        </div>
+      </section>
+    </div>
+    <MobileWorkLinks v-if="compact" class="operations-overview__mobile-links" title="常用入口" :items="visibleShortcuts" compact />
 
     <template v-if="!compact">
-      <div class="dashboard__cards">
-        <StatCard :label='$t("平台总收入（元）")' :value="stats.totalIncome" icon="Money" icon-color="#C8A96E" prefix="¥" />
-        <StatCard :label='`${$t("结算单")} · ${$t("平台抽成（元）")}`' :value="stats.commissionIncome" icon="Coin" icon-color="#D4A843" prefix="¥" />
-        <StatCard :label='$t("寺院资料")' :value="stats.templeCount" icon="OfficeBuilding" icon-color="#C45A3C" :suffix='$t(" 家")' />
-        <StatCard :label='$t("法师资料")' :value="stats.masterCount" icon="Avatar" icon-color="#B5453A" :suffix='$t(" 位")' />
-        <StatCard :label='$t("注册用户")' :value="stats.userCount" icon="User" icon-color="#5B8C5A" :suffix='$t(" 人")' />
-        <StatCard :label='$t("待审核数")' :value="stats.pendingCount" icon="Bell" icon-color="#D4735A" :suffix='$t(" 项")' />
-      </div>
       <div class="dashboard__charts">
-        <div class="dfx-card chart-card">
-          <div class="chart-card__title">{{ $t("结算明细") }}</div>
+        <section class="chart-card">
+          <h2 class="chart-card__title">{{ $t("结算明细") }}</h2>
           <div v-if="overview" ref="pieRef" class="chart-card__body"></div>
           <div v-else class="chart-card__state">{{ $t("收入数据未加载") }}</div>
-        </div>
-        <div class="dfx-card chart-card">
-          <div class="chart-card__title">{{ $t("审核队列状态") }}</div>
+        </section>
+        <section class="chart-card">
+          <h2 class="chart-card__title">{{ $t("审核队列状态") }}</h2>
           <div v-if="audit" ref="barRef" class="chart-card__body"></div>
           <div v-else class="chart-card__state">{{ $t("审核数据未加载") }}</div>
-        </div>
+        </section>
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import '@/styles/operations-overview.css'
 import MobileWorkLinks from '../../../../packages/admin-ui/components/MobileWorkLinks.vue'
 import { withAdminChartTheme, watchAdminCharts } from "../../../../packages/admin-ui/chart-theme"
 
@@ -95,12 +92,12 @@ const stats = reactive<Record<string, number | string>>({
 const overview = ref<FinanceOverview | null>(null)
 const audit = ref<AuditStatistics | null>(null)
 
-const todos = ref<Array<{ path: string; label: string; value?: number | string; icon: string; color: string }>>([
-  { path: '/temple/review', label: '寺院入驻审核', icon: 'OfficeBuilding', color: '#C45A3C' },
-  { path: '/master/review', label: '法师资质审核', icon: 'Avatar', color: '#B5453A' },
-  { path: '/audit/comment', label: '广场评论审核', icon: 'ChatDotRound', color: '#D4A843' },
-  { path: '/audit/report', label: '举报待处理', icon: 'Warning', color: '#C45A3C' },
-  { path: '/finance/reconcile', label: '提现待审核', value: '—', icon: 'Wallet', color: '#C8A96E' }
+const todos = ref<Array<{ path: string; label: string; value?: number | string; icon: string }>>([
+  { path: '/temple/review', label: '寺院入驻审核', icon: 'OfficeBuilding' },
+  { path: '/master/review', label: '法师资质审核', icon: 'Avatar' },
+  { path: '/audit/comment', label: '广场评论审核', icon: 'ChatDotRound' },
+  { path: '/audit/report', label: '举报待处理', icon: 'Warning' },
+  { path: '/finance/reconcile', label: '提现待审核', value: '—', icon: 'Wallet' }
 ])
 const shortcuts = [
   { path: '/ai', label: 'AI 开发中心', icon: 'Connection' },
@@ -247,94 +244,26 @@ function refreshChartAppearance() {
 </script>
 
 <style scoped>
-.dashboard__cards {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 16px;
-  margin-bottom: 20px;
-}
-.dashboard__todo {
-  margin-bottom: 20px;
-}
 .dashboard__charts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(18px, 3vw, 42px);
 }
-.dashboard :is(.chart-card, .dashboard__todo) { padding: 0; }
+.chart-card { min-width: 0; border-top: 1px solid var(--admin-border-strong); }
 .chart-card__title {
-  font-family: var(--font-serif);
-  font-size: var(--type-size-card);
-  font-weight: var(--type-weight-semibold);
-  color: var(--color-text-primary);
   margin: 0;
-  padding: 13px 18px;
-  border-bottom: 1px solid var(--admin-border);
-  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
-  background: color-mix(in srgb, var(--admin-surface-muted) 36%, var(--admin-surface));
+  padding-block: 16px 8px;
+  color: var(--admin-text);
+  font: var(--type-weight-semibold) var(--type-size-card)/1.5 var(--font-serif);
 }
-.chart-card__body {
-  height: 280px;
-  margin-inline: 16px;
-}
+.chart-card__body { height: 266px; }
 .chart-card__state {
-  height: 280px;
+  min-height: 180px;
   display: grid;
   place-items: center;
-  color: var(--admin-text-tertiary);
+  color: var(--admin-text-secondary);
 }
-.dashboard__todo-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  padding: 12px 0;
-}
-.todo-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 60px;
-  padding: 4px 16px;
-  text-decoration: none;
-}
-.todo-item + .todo-item { border-inline-start: 1px solid var(--admin-border); }
-.todo-item:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: -2px; }
-.todo-item:hover .todo-item__label, .todo-item:focus-visible .todo-item__label {
-  text-decoration: underline;
-  text-underline-offset: .2em;
-}
-.todo-item__label {
-  flex: 1;
-  font-size: var(--type-size-control);
-  font-weight: var(--type-weight-medium);
-  color: var(--color-text-primary);
-}
-.todo-item::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-block-start: 1px solid var(--admin-text-tertiary);
-  border-inline-end: 1px solid var(--admin-text-tertiary);
-  transform: rotate(45deg);
-}
-.todo-item__count {
-  font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--type-size-control);
-  font-weight: var(--type-weight-semibold);
-  color: var(--color-text-primary);
-}
-
-@media (max-width: 1199px) {
-  .dashboard__cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .dashboard__todo-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 12px;
-  }
-  .todo-item:nth-child(3n + 1) { border-inline-start: 0; }
+@media (max-width: 959px) {
+  .dashboard__charts { grid-template-columns: 1fr; }
 }
 </style>
