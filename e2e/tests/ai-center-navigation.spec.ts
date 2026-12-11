@@ -1,13 +1,16 @@
 import { test, expect, type Page } from '@playwright/test'
 import { seedPlatformAdmin, fulfillPlatformAdminAccess } from '../fixtures/platform-admin-access'
-async function setup(page: Page, role = 'platform_super', { tested = true, runtimeMode = 'harness', draftModel = 'test-chat' } = {}) {
+async function setup(page: Page, role = 'platform_super', { tested = true, runtimeMode = 'harness', draftModel = 'test-chat', coverage = 100 } = {}) {
   const identity = await seedPlatformAdmin(page, role, '导航验收')
   const calls: string[] = []
   await page.route('**/api/v1/**', async route => {
     if (await fulfillPlatformAdminAccess(route, identity)) return
     const path = new URL(route.request().url()).pathname; calls.push(path)
     let data: any = { list: [], total: 0 }
-    if (path.endsWith('/ai/admin/agent')) data = { runtimeMode, revision: 1, draftSaved: true, activeVersion: 1, draft: { name: '问事助手', instruction: '测试职责', model: draftModel, maxOutputTokens: 8192, skills: [{ code: 'general', enabled: true, prompt: '', useTool: false }], evaluation: [] }, catalog: [{ code: 'general', name: '日常问事', description: '测试', version: '1', inputSchema: { fields: [] }, toolName: '', toolAvailable: false }], versions: [], audit: [], tested, liveEnabled: true, persistentRecovery: true, rollout: { versionId: 1, stableVersion: 1, percentage: 100, revision: 1 } }
+    if (path.endsWith('/ai/admin/agent')) {
+      const versionId = coverage < 100 ? 2 : 1
+      data = { runtimeMode, revision: 1, draftSaved: true, activeVersion: versionId, draft: { name: '问事助手', instruction: '测试职责', model: draftModel, maxOutputTokens: 8192, skills: [{ code: 'general', enabled: true, prompt: '', useTool: false }], evaluation: [] }, catalog: [{ code: 'general', name: '日常问事', description: '测试', version: '1', inputSchema: { fields: [] }, toolName: '', toolAvailable: false }], versions: [], audit: [], tested, liveEnabled: true, persistentRecovery: true, rollout: { versionId, stableVersion: 1, percentage: coverage, revision: 1 } }
+    }
     if (path.endsWith('/ai/admin/model-library')) data = { list: [{ id: 'test-chat', name: '问事测试模型', model: 'fixture-chat', provider: 'openai_compatible', kind: 'language', source: 'registered', bindings: { chat: 'test-chat' } }], uses: {chat:'',vision:'',embedding:'',rerank:'',document:''}, revision:1, writable:true, defaultChat:'deepseek-flash', warnings:[] }
     if (path.endsWith('/ai/admin/provider')) data = { provider: 'deepseek', baseUrl: 'https://api.deepseek.com', defaultModel: 'deepseek-flash', visionModel: '', enabledModels: [], thinkingEnabled: true, maxOutputTokens: 8192, revision: 1, hasApiKey: true, writable: true, source: 'platform', history: [] }
     if (path.endsWith('/ai/admin/products')) data = []
@@ -63,25 +66,28 @@ test('development routes retain the shared draft and guard exits', async ({ page
   await expect(page.getByRole('navigation', { name: 'AI 开发中心', exact: true })).toHaveCount(0)
 })
 test('AI center home derives the next action from the saved draft and release gate', async ({ page }) => {
-  await setup(page, 'platform_super', { tested: false })
+  await setup(page, 'platform_super', { tested: false, coverage: 0 })
   await page.goto('/ai')
   await expect(page.getByRole('heading', { name: '问事助手', exact: true })).toBeVisible()
   await expect(page.getByText('修订 1', { exact: true })).toBeVisible()
   await expect(page.getByText('待通过', { exact: true })).toBeVisible()
   await expect(page.getByText('v1', { exact: true })).toBeVisible()
+  await expect(page.getByText('候选版本 v2 · 0%', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '助手配置', exact: true })).toHaveAttribute('href', '/ai/agent')
+  await expect(page.getByRole('link', { name: '运行监控', exact: true })).toHaveAttribute('href', '/ai/runs')
   await expect(page.getByRole('region', { name: '专题', exact: true }).getByRole('link', { name: '专题配置' })).toHaveAttribute('href', '/ai/topics')
-  const next = page.getByRole('link', { name: '调试当前草稿', exact: true })
-  await expect(next).toHaveAttribute('href', '/ai/debug')
+  const next = page.getByRole('link', { name: '前往发布', exact: true })
+  await expect(next).toHaveAttribute('href', '/ai/releases')
   await next.click()
-  await expect(page).toHaveURL(/\/ai\/debug$/)
+  await expect(page).toHaveURL(/\/ai\/releases$/)
 })
-test('single-agent release shows the saved model and engine and links to a missing evaluation', async ({ page }) => {
+test('single-agent release shows the saved model and links to missing evaluation cases', async ({ page }) => {
   await setup(page, 'platform_super', { tested: false })
   await page.goto('/ai/releases')
   const agent = page.getByRole('region', { name: '问事智能体', exact: true })
   await expect(agent).toHaveCount(1)
   await expect(agent.getByRole('heading', { name: '发布问事智能体' })).toBeVisible()
-  await expect(agent.getByRole('region', { name: '智能体状态' })).toContainText('Eino Harness')
+  await expect(agent.getByRole('region', { name: '智能体状态' })).not.toContainText('Eino Harness')
   await expect(agent.getByText('问事测试模型 · fixture-chat', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '发布当前草稿' })).toBeDisabled()
   const blocker = page.getByRole('status').filter({ hasText: '当前草稿尚未通过质量评测' })
@@ -127,7 +133,7 @@ test('mobile can switch AI pages from the left drawer', async ({ page }) => {
   await drawer.getByText('AI 开发中心', { exact: true }).click()
   await menuItem('问事助手').click()
   await expect(page.getByRole('heading', { name: '问事助手', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: '查看发布条件', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '前往发布', exact: true })).toBeVisible()
   await expect(drawer).toHaveAttribute('aria-hidden', 'true')
   await expect(page.locator('main').getByRole('navigation', { name: 'AI 开发中心', exact: true })).toHaveCount(0)
   await toggle.click()
@@ -148,12 +154,12 @@ test('mobile can switch AI pages from the left drawer', async ({ page }) => {
   expect(promptBox!.y).toBeGreaterThan(nameBox!.y)
   expect(promptBox!.height).toBeLessThan(160)
   await expect(page.getByRole('region', { name: '调试预览', exact: true })).toBeHidden()
-  await page.getByRole('link', { name: '进入单次调试' }).click()
-  await expect(page.getByRole('button', { name: '开始调试' })).toBeVisible()
-  await toggle.click()
-  await expect(menuItem('单次调试')).toHaveAttribute('aria-current', 'page')
-  await menuItem('版本与发布').click()
+  await page.getByRole('link', { name: '前往发布', exact: true }).click()
   await expect(page.getByRole('button', { name: '发布当前草稿' })).toBeEnabled()
+  await toggle.click()
+  await expect(menuItem('版本与发布')).toHaveAttribute('aria-current', 'page')
+  await menuItem('单次调试').click()
+  await expect(page.getByRole('button', { name: '开始调试' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   await toggle.click()
   await drawer.getByRole('combobox', { name: '语言', exact: true }).selectOption('zh-Hant')
@@ -230,8 +236,8 @@ for (const [path, title] of [['agent','职责与模型'],['topics','专题配置
     if (path === 'debug') await expect(page.getByRole('region', { name: '智能体状态' })).toContainText('原问事流程')
     if (path === 'releases') await expect(page.getByText('平台聊天默认模型', { exact: true })).toBeVisible()
     if (path === 'agent') {
-      await page.getByRole('link', { name: '进入单次调试', exact: true }).click()
-      await expect(page).toHaveURL(/\/ai\/debug$/)
+      await page.getByRole('link', { name: '前往发布', exact: true }).click()
+      await expect(page).toHaveURL(/\/ai\/releases$/)
     }
     if (path === 'evaluations') {
       expect(calls.some(p => p.endsWith('/agent/evaluations'))).toBeTruthy()

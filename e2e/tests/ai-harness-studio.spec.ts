@@ -126,6 +126,7 @@ async function capabilityFixture(page: Page, source: 'empty' | 'inherited' | 'le
   const debug: unknown[] = []
   const unknownWrites: string[] = []
   let evaluation: EvaluationRun | undefined
+  let evaluationPolls = 0
   // Keep capability operations in the browser fixture. No application backend is contacted.
   await page.route('**/api/v1/**', async route => {
     if (await fulfillPlatformAdminAccess(route, identity)) return
@@ -152,16 +153,23 @@ async function capabilityFixture(page: Page, source: 'empty' | 'inherited' | 'le
       }
     } else if (path === '/api/v1/ai/admin/agent/evaluations' && method === 'POST') {
       tested.push(request.postDataJSON().revision)
+      evaluationPolls = 0
       evaluation = {
-        id: `eval-${workspace.revision}`, revision: workspace.revision, providerRevision: 1, engine: 'harness', status: 'passed',
+        id: `eval-${workspace.revision}`, revision: workspace.revision, providerRevision: 1, engine: 'harness', status: 'running',
         total: 1, startedAt: '2026-12-06T00:00:00Z', error: '',
-        results: [{ id: 'appointment', name: '预约咨询', skillCode: 'general', passed: true, latencyMs: 330, checks: [] }],
+        results: [],
       }
-      workspace.tested = true
+      workspace.tested = false
       data = evaluation
     } else if (path === '/api/v1/ai/admin/agent/evaluations') data = { list: evaluation ? [evaluation] : [] }
-    else if (path === `/api/v1/ai/admin/agent/evaluations/${evaluation?.id}`) data = evaluation
-    else if (path === '/api/v1/ai/admin/agent/publish') {
+    else if (evaluation && path === `/api/v1/ai/admin/agent/evaluations/${evaluation.id}`) {
+      if (++evaluationPolls === 2) {
+        evaluation.status = 'passed'
+        evaluation.results = [{ id: 'appointment', name: '预约咨询', skillCode: 'general', passed: true, latencyMs: 330, checks: [] }]
+        workspace.tested = true
+      }
+      data = evaluation
+    } else if (path === '/api/v1/ai/admin/agent/publish') {
       const requestBody = request.postDataJSON()
       published.push(requestBody)
       const id = workspace.activeVersion + 1
@@ -191,15 +199,18 @@ async function openAppointmentCapability(page: Page) {
 }
 
 async function publishCapabilityDraft(page: Page, note: string) {
-  await page.goto('/ai/evaluations')
+  await page.goto('/ai/releases')
+  await expect(page.getByRole('row').filter({ hasText: '原稳定版' })).toContainText('线上')
   await page.getByRole('button', { name: '运行评测集', exact: true }).click()
-  await page.getByRole('link', { name: '前往发布', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: '本次评测 · 执行中 · 0/1' })).toBeVisible()
   await expect(page).toHaveURL(/\/ai\/releases$/)
   await page.getByRole('button', { name: '发布当前草稿', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '发布智能体配置', exact: true })
   await dialog.getByPlaceholder('说明本次调整内容').fill(note)
   await dialog.getByRole('button', { name: '确认发布', exact: true }).click()
-  await expect(page.getByRole('row').filter({ hasText: note })).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: note })).toContainText('候选版本')
+  await expect(page.getByRole('button', { name: '10%', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '运行评测集', exact: true })).toHaveCount(0)
 }
 
 async function confirmReleasedCapability(page: Page, id: number, note: string, status: string) {
@@ -282,7 +293,7 @@ test('legacy workspace can use existing tools and saves without inventing platfo
   await page.goto('/ai/agent')
   await page.getByLabel('智能体名称', { exact: true }).fill('仍可使用旧后端')
   await page.getByRole('button', { name: '保存草稿', exact: true }).click()
-  await expect(page.getByRole('link', { name: '进入单次调试', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '前往发布', exact: true })).toBeVisible()
   expect(calls.saved[0].config.name).toBe('仍可使用旧后端')
   expect(calls.saved[0].config).not.toHaveProperty('platformCapabilities')
   expect(calls.unknownWrites).toEqual([])
