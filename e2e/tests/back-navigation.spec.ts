@@ -56,8 +56,8 @@ for (const viewport of [{width:320,height:568},{width:390,height:844},{width:844
  expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.y).toBeGreaterThanOrEqual(0);
  expect(box!.x+box!.width).toBeLessThanOrEqual(viewport.width+1); expect(box!.y+box!.height).toBeLessThanOrEqual(viewport.height+1);
  await page.getByRole('button',{name:'关闭佩戴设置'}).click(); await expect(dialog).not.toBeVisible();
- await expect(page.getByRole('button',{name:'撤销',exact:true})).toHaveText('撤销');
- await expect(page.getByRole('button',{name:'重做',exact:true})).toHaveText('重做');
+ await expect(page.getByRole('button',{name:'撤销',exact:true})).toHaveAttribute('title',/撤销/);
+ await expect(page.getByRole('button',{name:'重做',exact:true})).toHaveAttribute('title',/重做/);
 });
 async function mine(page:Page){await page.goto('/c/diy?tab=mine');await expect(page.getByText('已发布',{exact:true})).toBeVisible();await page.getByRole('link',{name:'编辑设计：返回测试手串',exact:true}).click();await expect(page).toHaveURL(/\/c\/diy\/editor\?design=1$/);}
 async function viewer(page:Page){await page.goto('/c/diy?tab=plaza');await page.getByRole('link',{name:'查看作品：返回测试手串',exact:true}).click();await expect(page).toHaveURL(/\/c\/diy\/1$/);}
@@ -70,19 +70,22 @@ for (const entry of ['direct', 'plaza'] as const) test(`DIY preview fills viewpo
  await expect(page).toHaveURL(/\/c\/diy\/editor$/);
  const viewport=page.locator('.studio-viewport');
  const expand=page.getByRole('button',{name:'扩大预览',exact:true});
- await expect(viewport.locator('.diy-3d-toolbar')).toBeVisible();
+ await expect(viewport.locator('.studio-view-tools')).toBeVisible();
  await page.evaluate(()=>document.fonts.ready);
  const geometry=()=>viewport.evaluate(element=>{
   const box=element.getBoundingClientRect();
   const preview=element.querySelector('.diy-3d-inline')!.getBoundingClientRect();
   const canvas=element.querySelector('.diy-3d-canvas-area')!.getBoundingClientRect();
-  const tools=[element.querySelector('.diy-3d-toolbar button')!,element.querySelector('.studio-expand-preview')!,element.querySelector('.studio-history button')!].map(button=>button.getBoundingClientRect());
-  return {height:box.height,fillError:Math.max(Math.abs(preview.top-box.top),Math.abs(preview.bottom-box.bottom),Math.abs(preview.left-box.left),Math.abs(preview.right-box.right)),canvasGap:preview.bottom-canvas.bottom,toolBottomGaps:tools.map(tool=>Math.abs(tool.bottom-box.bottom)),widthFits:document.documentElement.scrollWidth<=innerWidth};
+  const expand=element.querySelector('.studio-expand-preview')!.getBoundingClientRect();
+  const views=element.querySelector('.studio-view-tools')!.getBoundingClientRect();
+  const history=element.querySelector('.studio-history')!.getBoundingClientRect();
+  return {height:box.height,fillError:Math.max(Math.abs(preview.top-box.top),Math.abs(preview.bottom-box.bottom),Math.abs(preview.left-box.left),Math.abs(preview.right-box.right)),canvasGap:preview.bottom-canvas.bottom,
+   corners:[expand.left-canvas.left,expand.top-canvas.top,canvas.right-views.right,views.top-canvas.top,canvas.right-history.right,canvas.bottom-history.bottom],widthFits:document.documentElement.scrollWidth<=innerWidth};
  });
  const assertGeometry=async()=>{
   await expect.poll(async()=>{
    const result=await geometry();
-   return result.fillError<1&&Math.abs(result.canvasGap-44)<1&&result.toolBottomGaps.every(gap=>gap<1)&&result.widthFits;
+   return result.fillError<1&&Math.abs(result.canvasGap)<1&&result.corners.every(gap=>gap>=0&&gap<=8)&&result.widthFits;
   }).toBe(true);
   return geometry();
  };

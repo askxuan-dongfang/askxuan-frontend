@@ -67,7 +67,7 @@ for (const [width, height] of [[480, 913], [1440, 900]]) {
 
     async function clearCorner() {
       const rect = (await area.boundingBox())!;
-      return page.screenshot({clip:{x:Math.ceil(rect.x)+6,y:Math.ceil(rect.y)+6,width:4,height:4}});
+      return page.screenshot({clip:{x:Math.floor(rect.x+rect.width/2),y:Math.ceil(rect.y)+3,width:4,height:4}});
     }
     const paper = page.getByRole('button',{name:'切换为浅色台面'});
     const velvet = page.getByRole('button',{name:'切换为深色台面'});
@@ -125,12 +125,62 @@ for (const [width, height] of [[480, 913], [1440, 900]]) {
   });
 }
 
+test('compact material cards show the full price and size on one line', async ({page}) => {
+  const fixture = await setup(page);
+  const rows = Array.from({length: 12}, (_, i) => ({
+    ...materials[0], id: i + 1, name: i === 0 ? '小叶紫檀圆珠' : '测试珠材' + i,
+    spec: i === 1 ? '12x30mm' : '10mm', unitPrice: i === 1 ? 88 : i === 2 ? 2.50 : 28,
+    stock: i === 3 ? 0 : i === 0 ? 1 : 100,
+  }));
+  await page.route('**/api/v1/diy/materials*', route => route.fulfill({json:{code:0,data:{list:rows,total:rows.length}}}));
+  await page.setViewportSize({width:480,height:913});
+  await page.goto('/c/diy/editor');
+  await expect(page.locator('.studio-material')).toHaveCount(12);
+  const first = page.getByRole('button',{name:'添加小叶紫檀圆珠',exact:true});
+  await expect(first).toHaveAccessibleDescription(/10mm.*¥28/);
+  await expect(page.locator('.studio-material-price').nth(2)).toHaveText('¥2.50');
+  await expect(page.locator('.studio-material').nth(3)).toBeDisabled();
+  await expect(page.locator('.studio-material').nth(3)).toContainText('暂时缺货');
+  for (const [width,height] of [[480,913],[390,844],[320,568],[1440,900]]) {
+    await page.setViewportSize({width,height});
+    const layout = await page.locator('.studio-material-scroll').evaluate(list => {
+      const pane = list.getBoundingClientRect();
+      const cards = [...list.querySelectorAll('.studio-material')].map(card => {
+        const box = card.getBoundingClientRect(), price = card.querySelector('.studio-material-price')!.getBoundingClientRect();
+        const spec = card.querySelector<HTMLElement>('.studio-material-spec')!;
+        const dimension = spec.getBoundingClientRect();
+        return {box, sameLine: Math.min(price.bottom,dimension.bottom)>Math.max(price.top,dimension.top),
+          fits: spec.scrollWidth<=spec.clientWidth+1 && price.right<=dimension.left+1 && dimension.right<=box.right+1};
+      });
+      return {fits:cards.every(card=>card.sameLine&&card.fits), ratio:cards[0].box.height/cards[0].box.width,
+        fullyVisible:cards.filter(card=>card.box.top>=pane.top&&card.box.bottom<=pane.bottom+.5).length};
+    });
+    expect(layout.fits).toBe(true);
+    expect(layout.ratio).toBeLessThan(1.4);
+    if(width===480)expect(layout.fullyVisible).toBeGreaterThanOrEqual(8);
+    if(width===390)expect(layout.fullyVisible).toBeGreaterThanOrEqual(6);
+  }
+  await first.click();
+  await expect(first).toContainText('×1');
+  await expect(first).toBeDisabled();
+  await expect(first).toContainText('已选满');
+  await page.locator('.studio-history').getByRole('button',{name:'撤销'}).click();
+  await expect(first).toBeEnabled();
+  await page.getByRole('button',{name:'重做',exact:true}).click();
+  await expect(first).toBeDisabled();
+  await page.evaluate(()=>localStorage.setItem('askxuan-language-customer','en'));
+  await page.reload();
+  await expect(page.locator('.studio-material-spec').first()).toHaveText('10mm');
+  await expect(page.locator('.studio-material-spec').nth(1)).toHaveText('12x30mm');
+  expect(fixture.writes).toEqual([]);
+});
+
 async function toolbarGeometry(page: Page) {
   return page.locator('.studio-viewport').evaluate(viewport => {
     const bounds = viewport.getBoundingClientRect();
-    const rail = viewport.querySelector('.diy-3d-toolbar')!;
+    const rail = viewport.querySelector('.studio-view-tools')!;
     const railBounds = rail.getBoundingClientRect(), railStyle = getComputedStyle(rail);
-    const buttons = Array.from(viewport.querySelectorAll<HTMLButtonElement>('.diy-3d-toolbar button, .studio-expand-preview, .studio-history button')).map(button => {
+    const buttons = Array.from(viewport.querySelectorAll<HTMLButtonElement>('.studio-float-tool')).map(button => {
       const box = button.getBoundingClientRect(), style = getComputedStyle(button);
       return { name: button.getAttribute('aria-label') || button.textContent?.trim(), left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height,
         fontFamily: style.fontFamily, fontSize: style.fontSize, paddingLeft: style.paddingLeft, paddingRight: style.paddingRight, minWidth: style.minWidth, boxSizing: style.boxSizing };
@@ -192,12 +242,11 @@ test('DIY gravity materials preserve editing and toolbar access across phone wid
     document.head.append(previewStyle);
   });
   for (const scrollbars of ['platform', 'classic-15px'] as const) {
-    // Linux reserves a classic gutter for scrollbar-gutter:stable. Overlay-only
-    // hosts reserve the same missing width explicitly; native gutters are not doubled.
-    const missingGutter = scrollbars === 'classic-15px' ? await page.evaluate(() => Math.max(0, 15 - (innerWidth - document.body.getBoundingClientRect().width))) : 0;
-    const classicStyle = missingGutter ? await page.addStyleTag({ content: `html{width:calc(100% - ${missingGutter}px)}` }) : null;
     for (const width of [320, 390, 489]) {
       await page.setViewportSize({ width, height: width === 320 ? 568 : 954 });
+      // Cap the available content width for this viewport. A native scrollbar
+      // already reserving 15px reaches the same width without a second deduction.
+      const classicStyle = scrollbars === 'classic-15px' ? await page.addStyleTag({ content: `body{max-width:${width - 15}px}` }) : null;
       await page.evaluate(() => document.fonts.ready);
       const geometry = await toolbarGeometry(page);
       const diagnostic = JSON.stringify({ scrollbars, width, ...geometry }, null, 2);
@@ -207,16 +256,23 @@ test('DIY gravity materials preserve editing and toolbar access across phone wid
       expect(geometry.overlaps, diagnostic).toEqual([]);
       expect(geometry.inside).toBe(true);
       expect(geometry.overflow).toBe(false);
-      for (const button of geometry.buttons) expect(button.height).toBeGreaterThanOrEqual(44);
+      for (const button of geometry.buttons) {
+        expect(button.height).toBeGreaterThanOrEqual(44);
+        expect(button.width).toBeGreaterThanOrEqual(44);
+      }
 
       // Icon-only history actions retain their accessible name and keyboard focus.
       await page.getByRole('button', { name: '扩大预览', exact: true }).focus();
       await page.keyboard.press('Tab');
+      await expect(page.getByRole('button',{name:'重置 3D 视角'})).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(viewport.locator('button[aria-label$="台面"]')).toBeFocused();
+      await page.keyboard.press('Tab');
       await expect(undo).toBeFocused();
       expect(await undo.evaluate(button => parseFloat(getComputedStyle(button).outlineWidth))).toBeGreaterThanOrEqual(2);
       await expect(viewport.locator('.studio-history').getByRole('button', { name: '重做', exact: true })).toBeVisible();
+      await classicStyle?.evaluate(style => style.remove());
     }
-    await classicStyle?.evaluate(style => style.remove());
   }
   expect(fixture.errors).toEqual([]);
   expect(fixture.writes).toEqual([]);
