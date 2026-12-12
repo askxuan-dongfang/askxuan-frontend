@@ -168,6 +168,10 @@ test('compact material cards show the full price and size on one line', async ({
   await expect(first).toBeEnabled();
   await page.getByRole('button',{name:'重做',exact:true}).click();
   await expect(first).toBeDisabled();
+  await page.evaluate(()=>localStorage.setItem('askxuan-language-customer','en'));
+  await page.reload();
+  await expect(page.locator('.studio-material-spec').first()).toHaveText('10mm');
+  await expect(page.locator('.studio-material-spec').nth(1)).toHaveText('12x30mm');
   expect(fixture.writes).toEqual([]);
 });
 
@@ -238,12 +242,11 @@ test('DIY gravity materials preserve editing and toolbar access across phone wid
     document.head.append(previewStyle);
   });
   for (const scrollbars of ['platform', 'classic-15px'] as const) {
-    // Linux reserves a classic gutter for scrollbar-gutter:stable. Overlay-only
-    // hosts reserve the same missing width explicitly; native gutters are not doubled.
-    const missingGutter = scrollbars === 'classic-15px' ? await page.evaluate(() => Math.max(0, 15 - (innerWidth - document.body.getBoundingClientRect().width))) : 0;
-    const classicStyle = missingGutter ? await page.addStyleTag({ content: `html{width:calc(100% - ${missingGutter}px)}` }) : null;
     for (const width of [320, 390, 489]) {
       await page.setViewportSize({ width, height: width === 320 ? 568 : 954 });
+      // Cap the available content width for this viewport. A native scrollbar
+      // already reserving 15px reaches the same width without a second deduction.
+      const classicStyle = scrollbars === 'classic-15px' ? await page.addStyleTag({ content: `body{max-width:${width - 15}px}` }) : null;
       await page.evaluate(() => document.fonts.ready);
       const geometry = await toolbarGeometry(page);
       const diagnostic = JSON.stringify({ scrollbars, width, ...geometry }, null, 2);
@@ -268,8 +271,8 @@ test('DIY gravity materials preserve editing and toolbar access across phone wid
       await expect(undo).toBeFocused();
       expect(await undo.evaluate(button => parseFloat(getComputedStyle(button).outlineWidth))).toBeGreaterThanOrEqual(2);
       await expect(viewport.locator('.studio-history').getByRole('button', { name: '重做', exact: true })).toBeVisible();
+      await classicStyle?.evaluate(style => style.remove());
     }
-    await classicStyle?.evaluate(style => style.remove());
   }
   expect(fixture.errors).toEqual([]);
   expect(fixture.writes).toEqual([]);
