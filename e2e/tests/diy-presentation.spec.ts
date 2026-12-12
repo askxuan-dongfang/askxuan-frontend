@@ -141,8 +141,9 @@ test('compact material cards show the full price and size on one line', async ({
   await expect(page.locator('.studio-material-price').nth(2)).toHaveText('¥2.50');
   await expect(page.locator('.studio-material').nth(3)).toBeDisabled();
   await expect(page.locator('.studio-material').nth(3)).toContainText('暂时缺货');
-  for (const [width,height] of [[480,913],[390,844],[320,568],[1440,900]]) {
+  for (const [width,height,gutter] of [[480,913,0],[480,913,15],[390,844,0],[390,844,15],[320,568,0],[1440,900,0]]) {
     await page.setViewportSize({width,height});
+    const classic = gutter ? await page.addStyleTag({content:`body{max-width:${width-gutter}px}`}) : null;
     const layout = await page.locator('.studio-material-scroll').evaluate(list => {
       const pane = list.getBoundingClientRect();
       const cards = [...list.querySelectorAll('.studio-material')].map(card => {
@@ -152,13 +153,20 @@ test('compact material cards show the full price and size on one line', async ({
         return {box, sameLine: Math.min(price.bottom,dimension.bottom)>Math.max(price.top,dimension.top),
           fits: spec.scrollWidth<=spec.clientWidth+1 && price.right<=dimension.left+1 && dimension.right<=box.right+1};
       });
-      return {fits:cards.every(card=>card.sameLine&&card.fits), ratio:cards[0].box.height/cards[0].box.width,
+      const grid = list.querySelector('.studio-materials')!.getBoundingClientRect();
+      const columns = cards.filter(card=>Math.abs(card.box.top-cards[0].box.top)<1).length;
+      return {fits:cards.every(card=>card.sameLine&&card.fits), ratio:cards[0].box.height/cards[0].box.width, gridWidth:grid.width, columns,
         fullyVisible:cards.filter(card=>card.box.top>=pane.top&&card.box.bottom<=pane.bottom+.5).length};
     });
     expect(layout.fits).toBe(true);
     expect(layout.ratio).toBeLessThan(1.4);
-    if(width===480)expect(layout.fullyVisible).toBeGreaterThanOrEqual(8);
-    if(width===390)expect(layout.fullyVisible).toBeGreaterThanOrEqual(6);
+    if(width===480 || width===390){
+      const diagnostic=JSON.stringify({width,gutter,...layout});
+      expect(layout.fullyVisible,diagnostic).toBeGreaterThanOrEqual(layout.columns*2);
+      if(layout.gridWidth>=359)expect(layout.columns,diagnostic).toBeGreaterThanOrEqual(4);
+      else if(layout.gridWidth>=268)expect(layout.columns,diagnostic).toBeGreaterThanOrEqual(3);
+    }
+    await classic?.evaluate(style=>style.remove());
   }
   await first.click();
   await expect(first).toContainText('×1');
