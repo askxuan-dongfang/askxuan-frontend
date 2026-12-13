@@ -37,6 +37,12 @@ html:root {
 .el-table__body td.el-table__cell {
   transition: background-color var(--motion-duration-fast) var(--motion-ease);
 }
+/* The updated rows are actionable as soon as v-loading ends. */
+.el-table .el-loading-mask.el-loading-fade-leave-active {
+  pointer-events: none;
+  opacity: 0;
+  transition: none;
+}
 .el-list-enter-active, .el-list-leave-active {
   transition: opacity var(--motion-duration-standard) var(--motion-ease), transform var(--motion-duration-standard) var(--motion-settle);
 }

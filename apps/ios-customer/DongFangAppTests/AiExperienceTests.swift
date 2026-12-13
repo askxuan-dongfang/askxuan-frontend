@@ -3,6 +3,27 @@ import XCTest
 @testable import DongFangApp
 
 final class AiExperienceTests: XCTestCase {
+    func testStreamingFollowsLayoutGrowthUntilReaderScrollsBack() {
+        var follow = AiChatFollow()
+        XCTAssertFalse(follow.shouldScroll(.init(contentHeight: 400, viewportHeight: 400, offset: 0)))
+        XCTAssertTrue(follow.shouldScroll(.init(contentHeight: 430, viewportHeight: 400, offset: 0)))
+        XCTAssertFalse(follow.shouldScroll(.init(contentHeight: 430, viewportHeight: 400, offset: 30)))
+        XCTAssertFalse(follow.shouldScroll(.init(contentHeight: 430, viewportHeight: 400, offset: 10)))
+        XCTAssertFalse(follow.shouldScroll(.init(contentHeight: 520, viewportHeight: 400, offset: 10)))
+        XCTAssertFalse(follow.shouldScroll(.init(contentHeight: 520, viewportHeight: 400, offset: 120)))
+        XCTAssertTrue(follow.shouldScroll(.init(contentHeight: 580, viewportHeight: 400, offset: 120)))
+    }
+
+    func testStreamFollowsInitialHistoryAndKeyboardOnlyWhenAtBottom() {
+        var follow = AiChatFollow()
+        XCTAssertTrue(follow.shouldScroll(.init(contentHeight: 900, viewportHeight: 500, offset: 0)))
+        XCTAssertFalse(follow.shouldScroll(.init(contentHeight: 900, viewportHeight: 500, offset: 400)))
+        XCTAssertTrue(follow.shouldScroll(.init(contentHeight: 900, viewportHeight: 300, offset: 400)))
+        XCTAssertFalse(follow.shouldScroll(.init(contentHeight: 900, viewportHeight: 300, offset: 600)))
+        XCTAssertFalse(follow.shouldScroll(.init(contentHeight: 900, viewportHeight: 300, offset: 280)))
+        XCTAssertFalse(follow.shouldScroll(.init(contentHeight: 900, viewportHeight: 500, offset: 280)))
+    }
+
     func testNamingPayloadOmitsInactiveDecisionAndEncodesOnlyContractFields() throws {
         let input = AiExperienceInput(skill: "naming", naming: AiNamingInput(), decision: nil)
         let data = try JSONEncoder().encode(input)

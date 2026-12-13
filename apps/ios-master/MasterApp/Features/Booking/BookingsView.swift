@@ -10,60 +10,59 @@ import SwiftUI
 
 @MainActor
 final class BookingsViewModel: ObservableObject {
-    @Published var bookings: [Booking] = []
-    @Published var selectedStatus: BookingStatus? = nil
-    @Published var isLoading: Bool = false
-    @Published var errorMessage: String? = nil
-    @Published var total: Int64 = 0
+    struct Filter: Equatable {
+        var status: BookingStatus?
+        var date: String?
+    }
 
-    var date: String?
+    @Published var filter: Filter {
+        didSet {
+            guard filter != oldValue else { return }
+            // Invalidate the in-flight page before SwiftUI starts the new filter task.
+            generation += 1
+            bookings = []
+            total = nil
+            nextPage = nil
+            failure = nil
+            isLoading = true
+        }
+    }
+    @Published private(set) var bookings: [Booking] = []
+    @Published private(set) var isLoading = false
+    @Published private(set) var failure: (message: String, page: Int)?
+    @Published private(set) var total: Int64?
+    private(set) var nextPage: Int?
     private let apiClient: APIClient
-    private var page: Int = 1
-    private let size: Int = 20
-    private var hasMore: Bool = true
+    private var generation = 0
 
-    init(apiClient: APIClient = .shared) {
+    init(date: String? = nil, status: BookingStatus? = nil, apiClient: APIClient = .shared) {
+        filter = Filter(status: status, date: date)
         self.apiClient = apiClient
     }
 
-    var statusFilter: String? { selectedStatus?.rawValue }
-
-    func load(reset: Bool = true) async {
-        if reset {
-            page = 1
-            hasMore = true
-        }
-        guard !isLoading else { return }
+    func load(page: Int = 1) async {
+        guard !Task.isCancelled, page == 1 || (!isLoading && page == nextPage) else { return }
+        generation += 1
+        let request = generation
         isLoading = true
-        errorMessage = nil
+        failure = nil
+        defer { if request == generation { isLoading = false } }
         do {
             let resp: BookingListResponse = try await apiClient.request(
-                .masterBookings(status: statusFilter, page: page, size: size, date: date)
+                .masterBookings(status: filter.status?.rawValue, page: page, size: 20, date: filter.date)
             )
-            if reset {
+            guard request == generation, !Task.isCancelled else { return }
+            if page == 1 {
                 bookings = resp.list
             } else {
                 bookings.append(contentsOf: resp.list)
             }
             total = resp.total
-            hasMore = bookings.count < Int(total)
-        } catch let error as APIError {
-            errorMessage = error.errorDescription
+            nextPage = bookings.count < resp.total ? page + 1 : nil
         } catch {
-            errorMessage = "加载失败：\(error.localizedDescription)"
+            guard request == generation, !Task.isCancelled else { return }
+            failure = (error.localizedDescription, page)
         }
-        isLoading = false
-    }
-
-    func loadMore() async {
-        guard hasMore, !isLoading else { return }
-        page += 1
-        await load(reset: false)
-    }
-
-    func switchStatus(_ status: BookingStatus?) async {
-        selectedStatus = status
-        await load(reset: true)
     }
 }
 
@@ -75,8 +74,7 @@ private struct TabFilterItem {
 struct BookingsView: View {
     @Namespace private var filterSelection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @StateObject private var viewModel = BookingsViewModel()
-    @State private var selectedTabIndex: Int = 0
+    @StateObject private var viewModel: BookingsViewModel
 
     private let tabs: [TabFilterItem] = [
         TabFilterItem(title: L10n.text("全部"), status: nil),
@@ -88,22 +86,20 @@ struct BookingsView: View {
     ]
 
     init(date: String? = nil, status: BookingStatus? = nil) {
-        let model = BookingsViewModel(); model.date = date; model.selectedStatus = status
-        _viewModel = StateObject(wrappedValue: model)
-        _selectedTabIndex = State(initialValue: status == .pending ? 1 : 0)
+        _viewModel = StateObject(wrappedValue: BookingsViewModel(date: date, status: status))
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            if let date = viewModel.date {
-                HStack { Text(L10n.lookup(date + L10n.text(" 的预约"))).font(.caption); Spacer(); Button(L10n.text("所有日期")) { viewModel.date = nil; Task { await viewModel.load() } } }.padding(.horizontal).frame(minHeight: 44)
+            if let date = viewModel.filter.date {
+                HStack { Text(L10n.lookup(date + L10n.text(" 的预约"))).font(.caption); Spacer(); Button(L10n.text("所有日期")) { viewModel.filter.date = nil } }.padding(.horizontal).frame(minHeight: 44)
             }
             tabFilters
             bookingList
         }
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
-        .task { await viewModel.load() }
+        .task(id: viewModel.filter) { await viewModel.load() }
         .refreshable { await viewModel.load() }
     }
 
@@ -114,19 +110,17 @@ struct BookingsView: View {
             HStack(spacing: 6) {
                 ForEach(tabs.indices, id: \.self) { index in
                     let tab = tabs[index]
-                    let isSelected = selectedTabIndex == index
+                    let isSelected = viewModel.filter.status == tab.status
                     Button {
-                        guard selectedTabIndex != index else { return }
-                        selectedTabIndex = index
-                        Task { await viewModel.switchStatus(tab.status) }
+                        if !isSelected { viewModel.filter.status = tab.status }
                     } label: {
                         HStack(spacing: 5) {
                             Text(L10n.lookup(tab.title))
                                 .font(AppTypography.supporting.weight(isSelected ? .semibold : .regular))
-                            if isSelected {
-                                Text("\(viewModel.total)")
+                            if isSelected, let total = viewModel.total {
+                                Text("\(total)")
                                     .font(AppTypography.micro)
-                                    .appNumericTransition(value: viewModel.total)
+                                    .appNumericTransition(value: total)
                                     .monospacedDigit()
                             }
                         }
@@ -144,11 +138,11 @@ struct BookingsView: View {
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
-            .animation(reduceMotion ? nil : AppMotion.selection, value: selectedTabIndex)
+            .animation(reduceMotion ? nil : AppMotion.selection, value: viewModel.filter.status)
             .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.vertical, 8)
         }
-        .sensoryFeedback(.selection, trigger: selectedTabIndex)
+        .sensoryFeedback(.selection, trigger: viewModel.filter.status)
         .overlay(alignment: .bottom) { Color.borderDefault.frame(height: 1) }
     }
 
@@ -158,13 +152,20 @@ struct BookingsView: View {
     private var bookingList: some View {
         if viewModel.isLoading && viewModel.bookings.isEmpty {
             LoadingView(fullScreen: true)
-        } else if let error = viewModel.errorMessage, viewModel.bookings.isEmpty {
-            EmptyState(icon: "exclamationmark.triangle.fill", title: L10n.text("加载失败"), message: error) {
+        } else if let failure = viewModel.failure, viewModel.bookings.isEmpty {
+            EmptyState(icon: "exclamationmark.triangle.fill", title: L10n.text("加载失败"), message: failure.message, actionTitle: L10n.text("重试")) {
                 Task { await viewModel.load() }
             }
         } else if viewModel.bookings.isEmpty {
             EmptyState(icon: "calendar.badge.checkmark", title: L10n.text("暂无预约"), message: L10n.text("当前状态下没有预约记录"))
         } else {
+            if let failure = viewModel.failure {
+                HStack {
+                    Text(L10n.lookup(failure.message)).font(AppTypography.caption)
+                    Spacer()
+                    Button(L10n.text("重试")) { Task { await viewModel.load(page: failure.page) } }
+                }.padding(.horizontal, AppSpacing.pageHorizontal).frame(minHeight: 44)
+            }
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(viewModel.bookings) { booking in
@@ -175,8 +176,9 @@ struct BookingsView: View {
                         }
                         .buttonStyle(CardPressButtonStyle())
                         .onAppear {
-                            guard booking.id == viewModel.bookings.last?.id else { return }
-                            Task { await viewModel.loadMore() }
+                            guard booking.id == viewModel.bookings.last?.id, viewModel.failure == nil,
+                                  let page = viewModel.nextPage else { return }
+                            Task { await viewModel.load(page: page) }
                         }
                     }
                     if viewModel.isLoading {
