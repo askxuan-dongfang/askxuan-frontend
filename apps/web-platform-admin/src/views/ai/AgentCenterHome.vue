@@ -8,17 +8,15 @@ const loading = ref(true)
 const loadFailed = ref(false)
 
 const next = computed(() => {
-  const current = workspace.value
-  if (!current?.draftSaved) return { path: '/ai/agent', label: '打开智能体' }
-  if (!current.tested) return { path: '/ai/debug', label: '调试当前草稿' }
-  return { path: '/ai/releases', label: '查看发布条件' }
+  if (!workspace.value?.draftSaved) return { path: '/ai/agent', label: '助手配置' }
+  return { path: '/ai/releases', label: '前往发布' }
 })
 
 const rollout = computed(() => {
   const current = workspace.value
   if (!current?.liveEnabled) return
   const { versionId, stableVersion, percentage } = current.rollout
-  return { stable: versionId && percentage === 100 ? versionId : stableVersion, candidate: percentage > 0 && percentage < 100 ? versionId : 0, percentage }
+  return { stable: versionId && percentage === 100 ? versionId : stableVersion, candidate: percentage < 100 ? versionId : 0, percentage }
 })
 
 async function load() {
@@ -40,7 +38,7 @@ onMounted(load)
   <div class="ax-admin-page studio-home">
     <header class="studio-header">
       <h1>{{ $t('问事助手') }}</h1>
-      <RouterLink v-if="!loading" :to="next.path" class="el-button el-button--primary studio-cta">
+      <RouterLink v-if="workspace && !loading && !loadFailed" :to="next.path" class="el-button el-button--primary studio-cta">
         <span>{{ $t(next.label) }} <el-icon aria-hidden="true"><ArrowRight /></el-icon></span>
       </RouterLink>
     </header>
@@ -55,12 +53,14 @@ onMounted(load)
         <h2 id="studio-draft">{{ $t('当前草稿') }}</h2>
         <p class="studio-value">{{ workspace.draftSaved ? `${$t('修订')} ${workspace.revision}` : $t('未保存') }}</p>
         <p class="studio-context">{{ $t('发布评测') }} · <span>{{ $t(workspace.tested ? '已通过' : '待通过') }}</span></p>
+        <RouterLink v-if="workspace.draftSaved" to="/ai/agent" class="studio-panel-link">{{ $t('助手配置') }} <el-icon aria-hidden="true"><ArrowRight /></el-icon></RouterLink>
       </section>
 
       <section class="dfx-card studio-panel" aria-labelledby="studio-published">
         <h2 id="studio-published">{{ $t('用户端配置') }}</h2>
         <p class="studio-value">{{ rollout?.stable ? `v${rollout.stable}` : $t('原始问事配置') }}</p>
         <p v-if="rollout?.candidate" class="studio-context">{{ $t('候选版本') }} v{{ rollout.candidate }} · {{ rollout.percentage }}%</p>
+        <RouterLink to="/ai/runs" class="studio-panel-link">{{ $t('运行监控') }} <el-icon aria-hidden="true"><ArrowRight /></el-icon></RouterLink>
       </section>
 
       <section class="dfx-card studio-panel" aria-labelledby="studio-topics">
@@ -68,7 +68,7 @@ onMounted(load)
         <p v-if="workspace.topicCatalog?.length" class="studio-topic-names">
           {{ workspace.topicCatalog.slice(0, 3).map(topic => $t(topic.title)).join(' · ') }}
         </p>
-        <RouterLink to="/ai/topics" class="studio-topic-link">
+        <RouterLink to="/ai/topics" class="studio-panel-link">
           {{ $t('专题配置') }} <el-icon aria-hidden="true"><ArrowRight /></el-icon>
         </RouterLink>
       </section>
@@ -94,7 +94,7 @@ onMounted(load)
   line-height: 1.25;
 }
 .studio-cta { min-height: 44px; margin: 0; text-decoration: none }
-.studio-cta > span, .studio-topic-link { display: inline-flex; align-items: center; gap: 6px }
+.studio-cta > span, .studio-panel-link { display: inline-flex; align-items: center; gap: 6px }
 .studio-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
 .studio-panel {
   min-width: 0;
@@ -109,10 +109,10 @@ onMounted(load)
 .studio-value { font-size: 19px; font-weight: 650; line-height: 1.45 }
 .studio-topic-names { font-size: 14px; line-height: 1.6 }
 .studio-context, .studio-feedback { margin: 6px 0 0; color: var(--admin-text-secondary); font-size: 13px }
-.studio-topic-link { min-height: 36px; color: var(--admin-primary); font-size: 13px; font-weight: 600; text-decoration: none }
-.studio-topic-link:hover { text-decoration: underline }
+.studio-panel-link { min-height: 36px; color: var(--admin-primary); font-size: 13px; font-weight: 600; text-decoration: none }
+.studio-panel-link:hover { text-decoration: underline }
 .studio-retry { display: flex; align-items: center; gap: 12px }
-.studio-topic-link:focus-visible, .studio-cta:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 2px }
+.studio-panel-link:focus-visible, .studio-cta:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 2px }
 @media (max-width: 760px) {
   .studio-overview { grid-template-columns: 1fr; gap: 12px }
   .studio-panel { padding: 15px 16px }

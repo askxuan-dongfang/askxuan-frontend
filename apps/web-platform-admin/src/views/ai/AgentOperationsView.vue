@@ -46,8 +46,9 @@ watch(() => !!workspace.value && dirty.value, changed => {
 const draftNeedsSave = computed(() => dirty.value || !workspace.value?.draftSaved)
 const nextStep = computed(() => {
   if (draftNeedsSave.value) return undefined
-  if (editing.value) return { title: '进入单次调试', section: 'debug' }
-  if (tab.value === 'evaluation' && workspace.value?.tested) return { title: '前往发布', section: 'versions' }
+  if (editing.value || tab.value === 'topics' || (tab.value === 'evaluation' && workspace.value?.tested)) {
+    return { title: '前往发布', section: 'versions' }
+  }
 })
 const publishBlock = computed(() => {
   if (draftNeedsSave.value) return '请先保存当前草稿'
@@ -59,9 +60,15 @@ const onlineVersion = computed(() => {
   const { versionId, stableVersion, percentage } = current.rollout
   return {
     stable: versionId && percentage === 100 ? versionId : stableVersion,
-    candidate: percentage > 0 && percentage < 100 ? versionId : 0,
+    candidate: percentage < 100 ? versionId : 0,
     percentage,
   }
+})
+const awaitingCoverage = computed(() => {
+  const current = workspace.value
+  return !!current?.liveEnabled && !!current.active && !!onlineVersion.value?.candidate &&
+    current.rollout.percentage === 0 && !draftNeedsSave.value &&
+    JSON.stringify(current.draft) === JSON.stringify(current.active)
 })
 const selectedPolicy = computed(() => form.value?.skills.find(s => s.code === selectedSkill.value))
 const selectedInfo = computed(() => workspace.value?.catalog.find(s => s.code === selectedSkill.value))
@@ -155,6 +162,12 @@ const uncoveredSkills = computed(() => {
   const covered = new Set(form.value?.evaluation.filter(item => !item.expectInvalid).map(item => item.skillCode))
   return enabledSkills.value.filter(skill => !covered.has(skill.code))
 })
+const evaluationNeedsCases = computed(() => !form.value?.evaluation.length || uncoveredSkills.value.length > 0)
+const evaluationRunning = computed(() => evaluation.value?.status === 'running')
+const releaseEvaluation = computed(() => {
+  const run = evaluation.value
+  if (run && (run.status === 'running' || (run.status === 'failed' && run.revision === workspace.value?.revision))) return run
+})
 let evalTimer: ReturnType<typeof setTimeout> | undefined
 function addCase(trial?: { skillCode: string; question: string; inputs: Record<string, unknown> }) {
   if (!form.value || form.value.evaluation.length >= 100) return
@@ -173,14 +186,22 @@ function editCaseInputs(c: EvaluationCase, text: string) {
   catch { caseErrors[c.id] = '请填写 JSON 对象，例如 {"birthDate":"1990-01-02"}' }
 }
 function removeCase(id: string) { if (form.value) form.value.evaluation = form.value.evaluation.filter(c => c.id !== id); delete caseErrors[id]; delete caseInputs[id] }
-async function loadEvaluations() { try { evaluations.value = (await api.evaluations()).list; const active = evaluations.value.find(e => e.status === 'running'); if (active) { evaluation.value = active; void pollEvaluation(active.id) } } catch { evalError.value = '评测记录加载失败，请刷新重试' } }
+async function loadEvaluations() {
+  try {
+    evaluations.value = (await api.evaluations()).list
+    evalError.value = ''
+    const active = evaluations.value.find(e => e.status === 'running')
+    if (active) { evaluation.value = active; void pollEvaluation(active.id) }
+    else if (!evaluation.value && tab.value === 'versions') evaluation.value = evaluations.value[0]
+  } catch { evalError.value = '评测记录加载失败，请刷新重试' }
+}
 async function pollEvaluation(id: string) {
   if (evalTimer) clearTimeout(evalTimer)
   try { const v = await api.evaluation(id); if (disposed || evaluation.value?.id !== id) return; evaluation.value = v; evalError.value = ''; if (v.status === 'running') evalTimer = setTimeout(() => { void pollEvaluation(id) }, 1500); else { await load(true); evaluations.value = (await api.evaluations()).list } }
   catch { if (!disposed) evalError.value = '评测状态获取失败；可重新获取，避免重复启动' }
 }
 async function startEvaluation() {
-  if (draftNeedsSave.value || !workspace.value || uncoveredSkills.value.length || evalBusy.value || evaluation.value?.status === 'running') return
+  if (draftNeedsSave.value || !workspace.value || evaluationNeedsCases.value || busy.value || evalBusy.value || evaluationRunning.value) return
   evalBusy.value = true
   try { evaluation.value = await api.startEvaluation(workspace.value.revision); void pollEvaluation(evaluation.value.id) } catch { /* server explains missing coverage */ } finally { evalBusy.value = false }
 }
@@ -193,7 +214,7 @@ async function setRollout(percentage: number) {
 }
 watch(tab, (value, previous) => {
   if (value === 'versions' || (value && !previous)) void load(true)
-  if (value === 'evaluation') void loadEvaluations()
+  if (value === 'evaluation' || value === 'versions') void loadEvaluations()
   if (['config', 'context', 'versions'].includes(value)) void loadModelOptions()
   if (value === 'context' || value === 'topics') void loadKnowledgeBases()
 })
@@ -368,7 +389,7 @@ function beforeUnload(e: BeforeUnloadEvent) { if (dirty.value && workspace.value
 onMounted(() => {
   window.addEventListener('beforeunload', beforeUnload)
   void load()
-  if (tab.value === 'evaluation') void loadEvaluations()
+  if (tab.value === 'evaluation' || tab.value === 'versions') void loadEvaluations()
   if (tab.value === 'runs') void loadRecords()
   if (['config', 'context', 'versions'].includes(tab.value)) void loadModelOptions()
   if (tab.value === 'context' || tab.value === 'topics') void loadKnowledgeBases()
@@ -382,14 +403,14 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
       <h1>{{ $t(String(route.meta.title)) }}</h1>
       <section v-if="workspace && form" class="ops-context" :aria-label='$t("智能体状态")'>
         <dl>
-          <div v-if="workspace.runtimeMode && ['debug', 'versions', 'runs'].includes(tab)">
+          <div v-if="workspace.runtimeMode && ['debug', 'runs'].includes(tab)">
             <dt>{{ $t("执行引擎") }}</dt>
             <dd>{{ $t(workspace.runtimeMode === 'harness' ? 'Eino Harness' : '原问事流程') }}</dd>
           </div>
           <div><dt>{{ $t("草稿") }}</dt><dd :class="{ 'is-dirty': draftNeedsSave }">
             {{ draftNeedsSave && !workspace.revision ? $t("未保存") : `r${workspace.revision}` }}<span v-if="draftNeedsSave && workspace.revision"> · {{ $t("未保存") }}</span>
           </dd></div>
-          <div><dt>{{ $t("评测") }}</dt><dd :class="{ ready: workspace.tested && !draftNeedsSave }">
+          <div v-if="tab !== 'versions' || !awaitingCoverage"><dt>{{ $t("评测") }}</dt><dd :class="{ ready: workspace.tested && !draftNeedsSave }">
             {{ $t(workspace.tested && !draftNeedsSave ? '已通过' : '待评测') }}
           </dd></div>
           <div><dt>{{ $t("线上") }}</dt><dd>
@@ -642,7 +663,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
             </el-form>
           </el-collapse-item>
         </el-collapse>
-        <div class="ops-debug-actions"><el-button type="primary" :loading="evalBusy || evaluation?.status === 'running'" :disabled="draftNeedsSave || !form.evaluation.length || !!uncoveredSkills.length" @click="startEvaluation">{{ $t("运行评测集") }}</el-button><el-button @click="loadEvaluations">{{ $t("刷新记录") }}</el-button><el-button v-if="evaluation && evalError" text @click="pollEvaluation(evaluation.id)">{{ $t("获取本次状态") }}</el-button></div>
+        <div class="ops-debug-actions"><el-button type="primary" :loading="evalBusy || evaluationRunning" :disabled="draftNeedsSave || evaluationNeedsCases || busy" @click="startEvaluation">{{ $t("运行评测集") }}</el-button><el-button @click="loadEvaluations">{{ $t("刷新记录") }}</el-button><el-button v-if="evaluation && evalError" text @click="pollEvaluation(evaluation.id)">{{ $t("获取本次状态") }}</el-button></div>
         <p v-if="draftNeedsSave" class="ops-hint">{{ $t("保存当前草稿后才能运行评测。") }}</p>
         <p v-else-if="uncoveredSkills.length" class="ops-hint" role="status">{{ $t('待添加正常回答用例') }} · {{ uncoveredSkills.map(skill => $t(skillName(skill.code))).join('、') }}</p>
         <p class="ops-hint">{{ $t("通过结果在 24 小时内可发布。修改草稿或模型连接后需重新评测。单组最多 100 条，最长 30 分钟。") }}</p>
@@ -676,7 +697,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 
       <section v-if="tab === 'versions'" class="ops-release">
         <div class="ops-release-summary">
-          <section class="ops-card ops-release-check">
+          <section v-if="!awaitingCoverage" class="ops-card ops-release-check">
             <h2>{{ $t("发布问事智能体") }}</h2>
             <p class="ops-hint">{{ $t("将通过评测的草稿发布为新版本，初始覆盖 0%。") }}</p>
             <dl v-if="workspace.draftSaved" class="ops-release-model">
@@ -684,10 +705,22 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
               <dd>{{ $t(savedChatModel) }}</dd>
             </dl>
             <p v-if="publishBlock" class="ops-publish-block" role="status">
-              {{ $t(publishBlock) }}
-              <RouterLink v-if="!draftNeedsSave" :to="agentSectionPath('evaluation')">{{ $t("去评测") }}</RouterLink>
+              <template v-if="!draftNeedsSave && releaseEvaluation">
+                {{ $t('本次评测 · ') }}{{ $t(statusText(releaseEvaluation.status)) }} · {{ releaseEvaluation.results.length }}/{{ releaseEvaluation.total }}
+              </template>
+              <template v-else>{{ $t(publishBlock) }}</template>
+              <RouterLink v-if="!draftNeedsSave && (evaluationNeedsCases || releaseEvaluation?.status === 'failed')" :to="agentSectionPath('evaluation')">
+                {{ $t("去评测") }}
+              </RouterLink>
             </p>
-            <el-button type="primary" :icon="Check" :disabled="!!publishBlock || busy" @click="publish">{{ $t("发布当前草稿") }}</el-button>
+            <el-alert v-if="evalError && !draftNeedsSave && publishBlock" :title="$t(evalError)" type="error" :closable="false">
+              <el-button link @click="evaluation && evaluationRunning ? pollEvaluation(evaluation.id) : loadEvaluations()">
+                {{ $t(evaluationRunning ? '获取本次状态' : '刷新记录') }}
+              </el-button>
+            </el-alert>
+            <el-button v-if="!draftNeedsSave && !workspace.tested && !evaluationNeedsCases" type="primary"
+              :loading="evalBusy || evaluationRunning" :disabled="busy" @click="startEvaluation">{{ $t("运行评测集") }}</el-button>
+            <el-button v-else type="primary" :icon="Check" :disabled="!!publishBlock || busy || evalBusy || evaluationRunning" @click="publish">{{ $t("发布当前草稿") }}</el-button>
           </section>
           <section class="ops-card ops-traffic">
             <h2>{{ $t("版本覆盖") }}</h2>
@@ -695,7 +728,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
             <div v-if="workspace.rollout.versionId" class="ops-traffic-state">
               <strong>{{ workspace.rollout.percentage }}<small>%</small></strong>
               <div>
-                <span>{{ $t("候选版本") }} v{{ workspace.rollout.versionId }}</span>
+                <span>{{ $t(workspace.rollout.percentage === 100 ? '线上' : '候选版本') }} v{{ workspace.rollout.versionId }}</span>
                 <p v-if="workspace.rollout.percentage === 100">{{ $t("当前覆盖全部账号") }}</p>
                 <p v-else>{{ $t("其余账号使用") }}{{ workspace.rollout.stableVersion ? $t("稳定版本 v") + workspace.rollout.stableVersion : $t("原始配置") }}{{ $t("。比例按账号固定分配。") }}</p>
               </div>
@@ -707,11 +740,28 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
                 :disabled="busy || dirty || !workspace.liveEnabled || !workspace.rollout.versionId || workspace.rollout.percentage === percent"
                 @click="setRollout(percent)">{{ percent }}%</el-button>
             </div>
+            <RouterLink v-if="awaitingCoverage" class="ops-field-link" :to="agentSectionPath('evaluation')">
+              {{ $t('质量评测') }}
+            </RouterLink>
           </section>
         </div>
         <section class="ops-card ops-release-history">
           <h2>{{ $t("历史版本") }}</h2>
-          <el-table :data="workspace.versions" :empty-text='$t("尚无发布版本")'><el-table-column :label='$t("版本")' width="150"><template #default="{ row }"><strong>v{{ $t(row.id) }}</strong><el-tag v-if="row.id === workspace.activeVersion" size="small" class="ops-version-tag">{{ $t('候选版本') }}</el-tag></template></el-table-column><el-table-column prop="note" :label='$t("发布说明")' min-width="240" /><el-table-column prop="actor" :label='$t("操作人")' width="100" /><el-table-column prop="createdAt" :label='$t("时间")' min-width="180" /><el-table-column :label='$t("操作")' width="190"><template #default="{ row }"><el-button link type="primary" :disabled="busy" @click="showVersion(row.id)">{{ $t("查看配置") }}</el-button><el-button link type="primary" :disabled="row.id === workspace.activeVersion || busy || dirty" @click="rollback(row.id)">{{ $t("回滚到此版") }}</el-button></template></el-table-column></el-table>
+          <el-table :data="workspace.versions" :empty-text='$t("尚无发布版本")'>
+            <el-table-column :label='$t("版本")' width="150"><template #default="{ row }">
+              <strong>v{{ $t(row.id) }}</strong>
+              <el-tag v-if="row.id === onlineVersion?.stable || row.id === onlineVersion?.candidate" size="small" class="ops-version-tag">
+                {{ $t(row.id === onlineVersion?.stable ? '线上' : '候选版本') }}
+              </el-tag>
+            </template></el-table-column>
+            <el-table-column prop="note" :label='$t("发布说明")' min-width="240" />
+            <el-table-column prop="actor" :label='$t("操作人")' width="100" />
+            <el-table-column prop="createdAt" :label='$t("时间")' min-width="180" />
+            <el-table-column :label='$t("操作")' width="190"><template #default="{ row }">
+              <el-button link type="primary" :disabled="busy" @click="showVersion(row.id)">{{ $t("查看配置") }}</el-button>
+              <el-button link type="primary" :disabled="row.id === workspace.activeVersion || busy || dirty" @click="rollback(row.id)">{{ $t("回滚到此版") }}</el-button>
+            </template></el-table-column>
+          </el-table>
           <div class="ops-fallback"><div><h3>{{ $t("原始问事配置") }}</h3><p>{{ $t("恢复到本次运营管理接入前的技能配置来源。") }}</p></div><el-button :disabled="!workspace.activeVersion || busy || dirty" @click="rollback(0)">{{ $t("恢复原配置") }}</el-button></div>
           <h3>{{ $t("最近操作") }}</h3><el-table :data="workspace.audit" :empty-text='$t("尚无操作记录")'><el-table-column :label='$t("操作")' width="100"><template #default="{ row }">{{ $t((({ save: '保存草稿', publish: '发布', rollback: '回滚', rollout: '调整比例' } as Record<string, string>)[row.action] || row.action)) }}</template></el-table-column><el-table-column prop="note" :label='$t("说明")' min-width="200" /><el-table-column prop="actor" :label='$t("操作人")' width="100" /><el-table-column prop="createdAt" :label='$t("时间")' min-width="180" /></el-table>
         </section>
@@ -759,7 +809,9 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 .ops-platform-snapshot p { margin: 6px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ops-capability-meta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px;color:var(--el-text-color-secondary);font-size:13px}.ops-capability-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid var(--el-border-color-light)}.ops-capability-filters{display:flex;flex-wrap:wrap;margin:16px 0}.ops-library-item{display:flex;align-items:flex-start;gap:16px;padding:20px 0;border-bottom:1px solid var(--el-border-color-light)}.ops-library-item>div{flex:1;min-width:0}.ops-library-item strong{margin-right:10px}.ops-library-item p{font-size:13px;line-height:1.7;color:var(--el-text-color-secondary)}.ops-library-item small{overflow-wrap:anywhere;color:var(--el-text-color-secondary)}.ops-add-capability{margin:8px 0}
 
-.ops-rollout-actions{display:flex;gap:6px;flex-wrap:wrap}.ops-rollout-actions .el-button{margin-left:0}.ops-section-head p,.ops-fallback p{margin:7px 0 0;color:var(--el-text-color-secondary);font-size:13px;line-height:1.6}.ready{color:var(--el-color-success)}.ops-skill-list button:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:-3px}.ops-card {
+.ops-rollout-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px }
+.ops-rollout-actions .el-button { margin: 0; min-width: 0; min-height: 44px; padding-inline: 0 }
+.ops-section-head p,.ops-fallback p{margin:7px 0 0;color:var(--el-text-color-secondary);font-size:13px;line-height:1.6}.ready{color:var(--el-color-success)}.ops-skill-list button:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:-3px}.ops-card {
   min-width: 0;
   padding: 22px;
   border: 1px solid var(--studio-line);
@@ -920,6 +972,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 .ops-release-model dd { margin: 0; font-weight: 650; overflow-wrap: anywhere }
 .ops-release, .ops-release-summary { display: grid; gap: 14px; min-width: 0 }
 .ops-release-summary > section { min-width: 0 }
+.ops-release-summary > section:only-child { grid-column: 1 / -1 }
 .ops-traffic-state { display: flex; align-items: center; gap: 14px; margin: 16px 0 }
 .ops-traffic-state > strong {
   color: var(--el-color-primary);
