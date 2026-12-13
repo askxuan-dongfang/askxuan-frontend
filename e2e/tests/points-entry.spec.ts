@@ -623,7 +623,15 @@ for (const [width, height] of [[390, 568], [1280, 900]]) {
     await zone.click();
     await expect(photo).toContainText('释迦佛堂');
     await sheet.evaluate(el => Promise.all(el.getAnimations().map(anim => anim.finished)));
-    expect((await sheet.boundingBox())!.width).toBeCloseTo(width < 680 ? width - 20 : 480, 0);
+    const bounds = await sheet.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      // On non-overlay scrollbars, the fixed containing block excludes the stable gutter.
+      return { left: rect.left, right: document.documentElement.clientWidth - rect.right, width: rect.width };
+    });
+    if (width <= 680) {
+      expect(bounds.left).toBeCloseTo(10, 0);
+      expect(bounds.right).toBeCloseTo(10, 0);
+    } else expect(bounds.width).toBeCloseTo(480, 0);
     const scroll = await sheet.evaluate(el => el.scrollTop = Math.min(36, el.scrollHeight - el.clientHeight));
     const initial = await frame.boundingBox();
     for (const back of ['button', 'history']) {

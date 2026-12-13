@@ -26,6 +26,51 @@ async function setup(page:Page,options:{fail?:boolean;image?:boolean;guest?:bool
 }
 const modelPicker = (page: Page) => page.getByRole('combobox', { name: /^选择 AI 模型/ });
 
+for (const width of [390, 1360]) {
+  test(`reading earlier answers pauses streaming scroll and reaching the bottom resumes at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const state = await setup(page);
+    await page.addInitScript(() => {
+      const real = window.fetch.bind(window);
+      window.fetch = async (url, params) => {
+        if (!String(url).endsWith('/stream')) return real(url, params);
+        return new Response(new ReadableStream({ start(controller) {
+          window.addEventListener('answer-batch', event => {
+            const n = (event as CustomEvent<number>).detail;
+            const snapshot = Array.from({length:n}, (_, i) => '回答中的第 ' + (i+1) + ' 行。').join('\n\n');
+            controller.enqueue(new TextEncoder().encode('event: delta\ndata: ' + JSON.stringify({ snapshot }) + '\n\n'));
+          });
+          document.documentElement.dataset.mockStream = 'ready';
+        }}), { headers: { 'Content-Type':'text/event-stream' } });
+      };
+    });
+    await page.goto('/c/ai?view=chat');
+    await page.getByRole('textbox', { name: '输入问题' }).fill('阅读测试');
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.mockStream === 'ready');
+    const list = page.locator('.ai-message-list');
+    const gap = () => list.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop);
+    // Scroll and send the next batch in one task, before the scroll event fires.
+    const batch = async (lines: number, scroll: number) => {
+      const top = await list.evaluate((el, {lines, scroll}) => {
+        el.scrollTop += scroll;
+        window.dispatchEvent(new CustomEvent('answer-batch', { detail: lines }));
+        return el.scrollTop;
+      }, { lines, scroll });
+      await expect(list).toContainText('第 ' + lines + ' 行');
+      return top;
+    };
+    await batch(42, 0);
+    expect(await gap()).toBeLessThanOrEqual(2);
+    const earlier = await batch(61, -420);
+    expect(await list.evaluate(el => el.scrollTop)).toBeCloseTo(earlier, 0);
+    expect(await gap()).toBeGreaterThan(420);
+    await batch(87, 10000);
+    expect(await gap()).toBeLessThanOrEqual(2);
+    expect(state.sent).toHaveLength(1);
+  });
+}
+
 for (const width of [375, 557, 768, 1440]) {
   test(`customers can ask and follow up without choosing a model at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
