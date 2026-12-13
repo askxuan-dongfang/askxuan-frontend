@@ -245,7 +245,6 @@ a:focus-visible,
   overflow: hidden;
   background: linear-gradient(180deg, var(--admin-sidebar-elevated), var(--admin-sidebar));
   border-right: 1px solid rgba(var(--admin-accent-rgb),0.14);
-  transition: width var(--admin-transition), transform var(--admin-transition);
 }
 
 .ax-admin-shell.is-collapsed .ax-admin-sidebar {
@@ -260,7 +259,6 @@ a:focus-visible,
   display: flex;
   flex: 1;
   flex-direction: column;
-  transition: margin-left var(--admin-transition);
 }
 
 .ax-admin-shell.is-collapsed .ax-admin-content {

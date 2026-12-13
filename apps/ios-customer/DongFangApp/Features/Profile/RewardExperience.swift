@@ -624,12 +624,17 @@ struct RewardDetailView: View {
             UserDefaults.standard.set(requestKey, forKey: keyName)
             let entry: RewardEntry = try await APIClient.shared.request(.rewardJoin(id, c.pointsCost, requestKey, prizeId: prizeID))
             UserDefaults.standard.removeObject(forKey: keyName)
-            try Task.checkCancellation(); spinning = true; motionID += 1
-            if c.kind == "wheel" {
-                let target = c.wheelAngle(for: entry)
-                withAnimation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 3.7)) { rotation += 2520 + (target - rotation.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) }
-                if !reduceMotion { try await Task.sleep(for: .milliseconds(3700)) }
-            } else if !reduceMotion { try await Task.sleep(for: .milliseconds(1400)) }
+            try Task.checkCancellation()
+            guard c.kind == "wheel" else {
+                result = entry
+                await load()
+                return
+            }
+            spinning = true
+            motionID += 1
+            let target = c.wheelAngle(for: entry)
+            withAnimation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 3.7)) { rotation += 2520 + (target - rotation.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) }
+            if !reduceMotion { try await Task.sleep(for: .milliseconds(3700)) }
             try Task.checkCancellation(); await load(); result = entry
         } catch is CancellationError {} catch { self.error = error.localizedDescription }
     }

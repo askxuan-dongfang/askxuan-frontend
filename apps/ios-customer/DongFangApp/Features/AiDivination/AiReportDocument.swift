@@ -23,21 +23,29 @@ struct AiReportItem: Codable { let label: String; let value: String; var detail:
 
 struct AiReportDocumentView: View {
     let document: AiReportDocument
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
     var body: some View {
         if let blocks = document.blocks, !blocks.isEmpty {
             VStack(alignment: .leading, spacing: 20) {
                 Label(L10n.text("盘面与依据"), systemImage: "chart.xyaxis.line").font(AppTypography.section)
                 ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                    AiReportBlockView(block: block)
+                    AiReportBlockView(block: block, barsPresented: reduceMotion || appeared)
                     Divider()
                 }
             }.accessibilityElement(children: .contain).accessibilityLabel(L10n.text("报告图表"))
+            .onAppear {
+                guard !appeared else { return }
+                withAnimation(reduceMotion ? nil : AppMotion.reveal) { appeared = true }
+            }
         }
     }
 }
 struct AiReportBlockView: View {
     let block: AiReportBlock
     var expanded = false
+    var barsPresented = true
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -69,6 +77,8 @@ struct AiReportBlockView: View {
                     GeometryReader { bounds in
                         Capsule().fill(elementColor(item.label).opacity(0.12))
                         Capsule().fill(elementColor(item.label)).frame(width: bounds.size.width * min(8, max(0, Double(item.value) ?? 0)) / 8)
+                            .scaleEffect(x: barsPresented ? 1 : 0.92, y: 1, anchor: .leading)
+                            .opacity(barsPresented ? 1 : 0.55)
                     }.frame(height: 6)
                     Text(L10n.lookup(item.value + L10n.text(" 个"))).monospacedDigit().font(.caption)
                 }.accessibilityElement(children: .ignore).accessibilityLabel(L10n.lookup(item.label + " " + item.value + L10n.text(" 个")))

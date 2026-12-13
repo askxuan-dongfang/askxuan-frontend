@@ -411,6 +411,31 @@ final class AiDivinationViewModel: ObservableObject {
 
 }
 
+struct AiChatFollow {
+    struct Layout: Equatable {
+        let contentHeight: CGFloat
+        let viewportHeight: CGFloat
+        let offset: CGFloat
+    }
+
+    private var previous: Layout?
+    private var following = true
+
+    mutating func shouldScroll(_ layout: Layout) -> Bool {
+        defer { previous = layout }
+        guard layout.viewportHeight > 0 else { return false }
+        if layout.contentHeight - layout.offset <= layout.viewportHeight + 4 {
+            following = true
+            return false
+        }
+        // A longer answer moves its bottom edge. Reading earlier messages moves the scroll offset.
+        if let previous, layout.offset < previous.offset, layout.viewportHeight == previous.viewportHeight {
+            following = false
+        }
+        return following && (previous?.contentHeight != layout.contentHeight || previous?.viewportHeight != layout.viewportHeight)
+    }
+}
+
 struct AiDivinationView: View {
     @StateObject private var viewModel = AiDivinationViewModel()
     @ObservedObject private var auth = AuthStore.shared
@@ -421,6 +446,7 @@ struct AiDivinationView: View {
     @State private var isDrawerOpen = false
     @State private var deletionTarget: AiConversation?
     @State private var confirmDeletion = false
+    @State private var chatFollow = AiChatFollow()
 	@State private var selectedPhotoItems: [PhotosPickerItem] = []
     @FocusState private var focusedInput: String?
 
@@ -517,15 +543,22 @@ struct AiDivinationView: View {
                     }
                 }
                 .padding(.horizontal, 16)
+                .onGeometryChange(for: AiChatFollow.Layout.self) { geometry in
+                    AiChatFollow.Layout(
+                        contentHeight: geometry.size.height,
+                        viewportHeight: geometry.bounds(of: .scrollView)?.height ?? 0,
+                        offset: -geometry.frame(in: .scrollView).minY
+                    )
+                } action: { layout in
+                    if chatFollow.shouldScroll(layout), let last = viewModel.messages.last {
+                        proxy.scrollTo(last.id, anchor: .bottom)
+                    }
+                }
                 .padding(.vertical, 18)
             }
             .scrollDismissesKeyboard(.interactively)
             .onTapGesture { focusedInput = nil }
-            .onChange(of: viewModel.messages.count) {
-                if let last = viewModel.messages.last {
-                    AppMotion.perform { proxy.scrollTo(last.id, anchor: .bottom) }
-                }
-            }
+            .onChange(of: viewModel.selectedSessionId) { chatFollow = AiChatFollow() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

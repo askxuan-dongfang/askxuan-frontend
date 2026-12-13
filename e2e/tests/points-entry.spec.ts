@@ -611,6 +611,35 @@ test('late balance from the previous account cannot replace the new account in t
   expect(accountRequests).toBe(beforeLogout);
 });
 
+for (const [width, height] of [[390, 568], [1280, 900]]) {
+  test(`courtyard photo stays anchored and restores the guide at ${width}`, async ({ page }) => {
+    await setup(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/c/courtyard#courtyard-park');
+    const sheet = page.locator('.courtyard-sheet');
+    const frame = sheet.locator('.courtyard-photo');
+    const photo = sheet.locator('#courtyard-zone-photo');
+    const zone = sheet.getByRole('button', { name: '藏传佛教区' });
+    await zone.click();
+    await expect(photo).toContainText('释迦佛堂');
+    await sheet.evaluate(el => Promise.all(el.getAnimations().map(anim => anim.finished)));
+    expect((await sheet.boundingBox())!.width).toBeCloseTo(width < 680 ? width - 20 : 480, 0);
+    const scroll = await sheet.evaluate(el => el.scrollTop = Math.min(36, el.scrollHeight - el.clientHeight));
+    const initial = await frame.boundingBox();
+    for (const back of ['button', 'history']) {
+      await photo.click();
+      await expect(sheet.getByRole('heading')).toHaveText('释迦佛堂');
+      expect(await frame.boundingBox()).toEqual(initial);
+      if (back === 'button') await sheet.getByRole('button', { name: '返回专区' }).click();
+      else await page.goBack();
+      await expect(photo).toBeFocused();
+      await expect(zone).toHaveAttribute('aria-pressed', 'true');
+      expect(await sheet.evaluate(el => el.scrollTop)).toBe(scroll);
+      expect(await frame.boundingBox()).toEqual(initial);
+    }
+  });
+}
+
 for (const [width, height] of [[390, 844], [507, 870], [1280, 900]]) {
   test(`courtyard sheets cover and uncover on native scroll at ${width}`, async ({ page }) => {
     await setup(page, { theme: 'light', language: 'zh-Hans' });

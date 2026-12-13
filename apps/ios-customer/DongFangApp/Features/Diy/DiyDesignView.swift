@@ -183,7 +183,8 @@ struct DiyDesignView: View {
     }
 
     private var composition: some View {
-        VStack(spacing: 0) {
+        let fit = viewModel.fitFeedback
+        return VStack(spacing: 0) {
             HStack {
                 Text(L10n.text("我的手串")).font(.subheadline.weight(.semibold))
                 Text(L10n.text("\(viewModel.beadSlots.count) / 60 颗")).font(.caption2).foregroundStyle(Color.textSecondary)
@@ -192,9 +193,9 @@ struct DiyDesignView: View {
                     .font(.caption).foregroundStyle(Color.textSecondary).frame(minHeight: 36)
             }.padding(.horizontal, 4).frame(height: 32)
             HStack(spacing: 8) {
-                Text(L10n.lookup(String(format: "内围预估 %.1f cm", viewModel.fitFeedback.innerMm / 10)))
-                Text(L10n.lookup(viewModel.fitFeedback.label))
-                    .foregroundStyle(viewModel.fitFeedback.state == .good ? Color.stateSuccess : viewModel.fitFeedback.state == .empty ? Color.textSecondary : Color.stateWarning)
+                Text(L10n.lookup(String(format: "内围预估 %.1f cm", fit.innerMm / 10)))
+                Text(L10n.lookup(fit.label))
+                    .foregroundStyle(fit.state == .good ? Color.stateSuccess : fit.state == .empty ? Color.textSecondary : Color.stateWarning)
                 Spacer()
             }.font(.caption).foregroundStyle(Color.textSecondary).monospacedDigit()
                 .padding(.horizontal, 4).frame(minHeight: 22)
@@ -385,8 +386,12 @@ struct DiyDesignView: View {
         let isUnavailable = material.status != "on_shelf" || otherCount >= material.stock || (replacing == nil && material.category != "cord" && viewModel.beadSlots.count >= 60)
         return Button {
             if let replacing {
-                if viewModel.replaceBead(id: replacing.id, with: material) { replacingBeadId = nil }
-            } else { viewModel.addToCart(material) }
+                guard viewModel.replaceBead(id: replacing.id, with: material) else { return }
+                replacingBeadId = nil
+            } else {
+                viewModel.addToCart(material)
+                guard viewModel.count(for: material.id) > count else { return }
+            }
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         } label: {
             VStack(spacing: 5) {
@@ -405,14 +410,18 @@ struct DiyDesignView: View {
                     if count > 0 {
                         Text("×\(count)")
                             .font(AppTypography.micro.weight(.semibold))
+                            .monospacedDigit()
+                            .appNumericTransition(value: count)
                             .foregroundStyle(Color.white)
                             .padding(.horizontal, 4)
                             .frame(minHeight: 16)
                             .background(Color.brandDefault)
                             .clipShape(Capsule())
                             .offset(x: 9, y: -6)
+                            .transition(.opacity)
                     }
                 }
+                .animation(reduceMotion ? nil : AppMotion.selection, value: count > 0)
                 Text(L10n.lookup(material.name))
                     .font(AppTypography.caption.weight(.semibold))
                     .foregroundStyle(.textPrimary)
@@ -481,6 +490,7 @@ struct DiyDesignView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.text("材料预估")).font(.caption2).foregroundStyle(Color.textSecondary)
                 Text(L10n.lookup(viewModel.totalPriceText)).appNumericFont(22, weight: .medium).foregroundStyle(Color.accentLight)
+                    .appNumericTransition(value: viewModel.totalPrice)
             }
             Spacer(minLength: 4)
             Button(L10n.text("保存设计")) { presentSaveDialog(checkout: false) }
@@ -831,6 +841,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
         private var bodyVertices: [String: [SIMD3<Float>]] = [:]
         private var accessibilityBeads: [String: DiyBeadAccessibilityElement] = [:]
         private var owner: DiyNativeStage3D?
+        private var layout = DiyPhysicalLayout(slots: [])
         private var textures = NSCache<NSString, UIImage>()
         private var requests: [URL: URLSessionDataTask] = [:]
         private var textureWaiters: [URL: [SCNMaterialProperty]] = [:]
@@ -852,9 +863,13 @@ struct DiyNativeStage3D: UIViewRepresentable {
         private var startAnchors: [CGPoint] = []
         private var deleteFeedback = false
         private var dynamics = DiyGravity.Simulation()
-        private var templates: [String: SCNGeometry] = [:]
-        private var templateVertices: [String: [SIMD3<Float>]] = [:]
-        private var templateNormals: [String: [SIMD3<Float>]] = [:]
+        private struct HangingMesh {
+            let template: SCNGeometry
+            let vertices: [SIMD3<Float>]
+            let normals: [SIMD3<Float>]
+            let scale: Double
+        }
+        private var hangingMeshes: [String: HangingMesh] = [:]
         private var colliders: [DiyGravity.Collider] = []
         private var movementSignature: Int?
         private var lastFrame = 0.0
@@ -900,19 +915,21 @@ struct DiyNativeStage3D: UIViewRepresentable {
             view.addGestureRecognizer(tap); view.addGestureRecognizer(pan); view.addGestureRecognizer(pinch)
         }
         func update(_ owner: DiyNativeStage3D, view: SCNView) {
+            if self.owner?.slots != owner.slots || self.owner?.wrist != owner.wrist || self.owner?.allowance != owner.allowance {
+                layout = DiyPhysicalLayout(slots: owner.slots, wrist: owner.wrist, allowance: owner.allowance)
+            }
             self.owner = owner
             view.accessibilityValue = L10n.lookup("自由旋转，挂件随重力摆动")
             view.accessibilityHint = L10n.lookup(owner.onMove == nil ? "拖动空白处旋转，双指缩放" : "拖动珠子换位，拖出手串删除，拖动空白处旋转，双指缩放")
             if resetVersion != owner.resetVersion || (!orientedInitialDesign && !owner.slots.isEmpty) {
                 resetVersion = owner.resetVersion; orientedInitialDesign = !owner.slots.isEmpty
-                let layout = DiyPhysicalLayout(slots: owner.slots, wrist: owner.wrist, allowance: owner.allowance)
                 orientation = DiyGravity.initialOrientation(slots: owner.slots, angles: layout.angles)
                 facings.removeAll(); lastFitSignature = nil; distance = 5.3; dynamics.wake()
             }
             // Keep the UI surface outside HDR tone mapping so the paper color
             // matches H5. Only the beads and their lighting pass through HDR.
             view.isOpaque = false; view.backgroundColor = .clear; scene.background.contents = UIColor.clear
-            if drag == nil { render(owner.slots, animated: !owner.reduceMotion) }
+            if drag == nil { render(owner.slots) }
             fitCamera()
         }
         func fitCamera(force: Bool = false, preserveZoom: Bool = false) {
@@ -921,7 +938,6 @@ struct DiyNativeStage3D: UIViewRepresentable {
             guard force || view.bounds.size != viewportSize || signature != lastFitSignature else { return }
             let zoom = preserveZoom ? distance / fittedDistance : 1
             viewportSize = view.bounds.size; lastFitSignature = signature
-            let layout = DiyPhysicalLayout(slots: owner.slots, wrist: owner.wrist, allowance: owner.allowance)
             let bound = DiyGravity.framingRadius(slots: owner.slots, layout: layout)
             let tangent = tan(22 * Double.pi / 180) * min(1, Double(view.bounds.width / view.bounds.height)) * 0.88
             cameraTarget = SCNVector3Zero
@@ -945,7 +961,6 @@ struct DiyNativeStage3D: UIViewRepresentable {
         }
         private func envelopeWorldPoints(presentation: Bool = false) -> [SIMD3<Float>] {
             guard let owner else { return [] }
-            let layout = DiyPhysicalLayout(slots: owner.slots, wrist: owner.wrist, allowance: owner.allowance)
             let cordPoints = DiyGeometry.cordPoints(slots: owner.slots, layout: layout), scale = Float(1.65 / layout.radius)
             // The whole cord loop closes the envelope, including the bracelet's
             // inner opening; real mesh vertices preserve the curved bead and accessory outlines.
@@ -989,9 +1004,10 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 return element
             }
         }
-        private func render(_ slots: [DiyBeadSlot], animated: Bool) {
+        private func render(_ slots: [DiyBeadSlot]) {
             guard let owner else { return }
-            let layout = DiyPhysicalLayout(slots: slots, wrist: owner.wrist, allowance: owner.allowance)
+            // A drag preview can reorder beads without committing the editor's layout.
+            let layout = slots == owner.slots ? self.layout : DiyPhysicalLayout(slots: slots, wrist: owner.wrist, allowance: owner.allowance)
             let scale = 1.65 / layout.radius, ids = Set(slots.map(\.id))
             let signature = slots.hashValue ^ layout.radius.hashValue
             let changed = movementSignature != signature
@@ -1007,8 +1023,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
             cord.geometry?.firstMaterial?.diffuse.contents = cordTint
             for id in Array(nodes.keys) where !ids.contains(id) {
                 nodes.removeValue(forKey: id)?.removeFromParentNode(); signatures.removeValue(forKey: id)
-                bodyVertices.removeValue(forKey: id); templates.removeValue(forKey: id)
-                templateVertices.removeValue(forKey: id); templateNormals.removeValue(forKey: id); facings.removeValue(forKey: id)
+                bodyVertices.removeValue(forKey: id); hangingMeshes.removeValue(forKey: id); facings.removeValue(forKey: id)
             }
             dynamics.chains.removeAll { !ids.contains($0.id) }
             colliders = []
@@ -1017,6 +1032,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 if let existing = nodes[bead.id] { node = existing }
                 else { node = SCNNode(); node.name = bead.id; nodes[bead.id] = node; scene.rootNode.addChildNode(node) }
                 let physical = DiyGeometry.dimensions(bead), suspended = DiyGeometry.isSuspended(bead), studio = DiyGeometry.studio(bead)
+                let hangingProfile = suspended ? DiyGeometry.profile(bead) : nil
                 let angle = layout.angles[index]
                 let localAnchor = SIMD3(Float(cos(angle) * 1.65), Float(physical.centerHeightMm * scale), Float(sin(angle) * 1.65))
                 let worldAnchor = orientation.act(localAnchor)
@@ -1034,16 +1050,23 @@ struct DiyNativeStage3D: UIViewRepresentable {
                     if studio?.source != "generated" { geometry.materials = [material] }
                     node.geometry = nil; node.childNodes.forEach { $0.removeFromParentNode() }
                     let body = SCNNode(geometry: geometry); body.name = "body"
+                    let vertices = DiyMaterialAppearance.vertices(of: geometry)
+                    hangingMeshes.removeValue(forKey: bead.id)
                     if !suspended {
                         if accessory != nil || studio != nil { let diameter = Float(physical.diameterMm * scale); body.scale = SCNVector3(diameter, diameter, diameter) }
                         else { body.simdOrientation = simd_quatf(angle: DiyGeometry.textureTurn(bead.id), axis: SIMD3(1, 0, 0)) * simd_quatf(angle: -.pi / 2, axis: SIMD3(0, 0, 1)) }
-                    } else {
-                        templates[bead.id] = geometry
-                        templateVertices[bead.id] = DiyMaterialAppearance.vertices(of: geometry)
-                        templateNormals[bead.id] = DiyMaterialAppearance.vertices(of: geometry, semantic: .normal)
+                    } else if let profile = hangingProfile {
+                        // Store mount-relative coordinates once per model and bracelet radius.
+                        let mount = profile.anchors["mount"] ?? [0, 0, profile.minZ]
+                        let origin = SIMD3(Float(mount[0]), Float(mount[1]), Float(mount[2]))
+                        let diameter = Float(physical.diameterMm * scale)
+                        hangingMeshes[bead.id] = HangingMesh(
+                            template: geometry, vertices: vertices.map { ($0 - origin) * diameter },
+                            normals: DiyMaterialAppearance.vertices(of: geometry, semantic: .normal), scale: scale
+                        )
                         let connector = SCNNode(); connector.name = "connector"; node.addChildNode(connector)
                     }
-                    node.addChildNode(body); bodyVertices[bead.id] = DiyMaterialAppearance.vertices(of: geometry)
+                    node.addChildNode(body); bodyVertices[bead.id] = vertices
                     let assets = DiyRenderAssets.parse(bead.renderAssets)
                     for (raw, property) in studio?.source == "generated" ? [] : [(assets?.albedoMapUrl, material.diffuse), (assets?.normalMapUrl, material.normal), (assets?.roughnessMapUrl, material.roughness)] {
                         if let raw, !raw.hasPrefix("/assets/diy/textures/wood/"), let url = DiyRenderAssets.url(raw) { load(url, into: property) }
@@ -1057,7 +1080,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
                         outlineGeometry.materials = [highlight]; body.addChildNode(outline)
                     }
                 }
-                if suspended, let profile = DiyGeometry.profile(bead) {
+                if let profile = hangingProfile {
                     let anchor = SIMD3<Double>(worldAnchor), diameter = physical.diameterMm * scale
                     let mountZ = profile.anchors["mount"]?.last ?? profile.minZ
                     let chain = DiyGravity.Chain(id: bead.id, anchor: anchor,
@@ -1088,20 +1111,17 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 node.opacity = 1
             }
             dynamics.advance(delta: 0, colliders: colliders)
-            applyDynamics(slots: slots, scale: scale)
+            applyDynamics()
             if drag == nil && (changed || !dynamics.settled) { startSettling() }
             updateAccessibility()
             updateModelStatus()
         }
-        private func applyDynamics(slots: [DiyBeadSlot], scale: Double, delta: Double = 0) {
+        private func applyDynamics(delta: Double = 0) {
             twisting = false
             for chain in dynamics.chains {
-                guard let bead = slots.first(where: { $0.id == chain.id }), let node = nodes[chain.id],
-                      let template = templates[chain.id], let vertices = templateVertices[chain.id], let normals = templateNormals[chain.id],
-                      let body = node.childNode(withName: "body", recursively: false),
-                      let profile = DiyGeometry.profile(bead), !vertices.isEmpty else { continue }
-                let diameter = Float(DiyGeometry.dimensions(bead).diameterMm * scale)
-                let mount = profile.anchors["mount"] ?? [0, 0, profile.minZ]
+                guard let node = nodes[chain.id], let mesh = hangingMeshes[chain.id], !mesh.vertices.isEmpty,
+                      let body = node.childNode(withName: "body", recursively: false) else { continue }
+                let template = mesh.template, vertices = mesh.vertices, normals = mesh.normals
                 let anchor = chain.anchor
                 let headDirection = SIMD3<Float>(DiyGravity.direction(chain.points[2] - chain.points[1]))
                 let targetFacing = orientation.act(SIMD3<Float>(0, 1, 0))
@@ -1119,25 +1139,22 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 }
                 var positions: [SCNVector3] = [], deformedNormals: [SCNVector3] = []
                 positions.reserveCapacity(vertices.count); deformedNormals.reserveCapacity(vertices.count)
-                let mountX = Float(mount[0]), mountY = Float(mount[1]), mountZ = Float(mount[2])
                 for (index, vertex) in vertices.enumerated() {
-                    let z = (vertex.z - mountZ) * diameter
-                    let segment = segments.first(where: { z <= $0.upper }) ?? segments[segments.count - 1]
-                    let center = segment.start + segment.tangent * (z - segment.lower)
-                    positions.append(SCNVector3(center + segment.right * ((vertex.x - mountX) * diameter) + segment.up * ((vertex.y - mountY) * diameter)))
+                    let segment = segments.first(where: { vertex.z <= $0.upper }) ?? segments[segments.count - 1]
+                    let center = segment.start + segment.tangent * (vertex.z - segment.lower)
+                    positions.append(SCNVector3(center + segment.right * vertex.x + segment.up * vertex.y))
                     let normal = index < normals.count ? normals[index] : SIMD3(0, 1, 0)
                     deformedNormals.append(SCNVector3(segment.right * normal.x + segment.up * normal.y + segment.tangent * normal.z))
                 }
                 let sources = [SCNGeometrySource(vertices: positions), SCNGeometrySource(normals: deformedNormals)] + template.sources.filter { $0.semantic != .vertex && $0.semantic != .normal }
                 let geometry = SCNGeometry(sources: sources, elements: template.elements); geometry.materials = template.materials
                 body.geometry = geometry; bodyVertices[chain.id] = positions.map { SIMD3($0.x, $0.y, $0.z) }
-                if let outline = body.childNode(withName: "selection", recursively: false), let material = outline.geometry?.firstMaterial {
+                if let outline = body.childNode(withName: "selection", recursively: false), !outline.isHidden, let material = outline.geometry?.firstMaterial {
                     let highlighted = SCNGeometry(sources: sources, elements: template.elements); highlighted.materials = [material]; outline.geometry = highlighted
                 }
                 if let connector = node.childNode(withName: "connector", recursively: false) {
-                    connector.geometry = DiyMaterialAppearance.cordGeometry(points: [SIMD3<Double>.zero, (chain.points[1] - anchor) / scale], scale: scale)
-                    let material = SCNMaterial(); material.lightingModel = .physicallyBased; material.roughness.contents = 0.9
-                    material.diffuse.contents = UIColor(Color(hex: owner?.cordColor ?? "B49A73")); connector.geometry?.materials = [material]
+                    connector.geometry = DiyMaterialAppearance.cordGeometry(points: [SIMD3<Double>.zero, (chain.points[1] - anchor) / mesh.scale], scale: mesh.scale)
+                    connector.geometry?.materials = cord.geometry?.materials ?? []
                 }
             }
         }
@@ -1158,8 +1175,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
             let delta = link.timestamp - lastFrame
             dynamics.advance(delta: delta, colliders: colliders, reducedMotion: owner.reduceMotion)
             lastFrame = link.timestamp
-            let layout = DiyPhysicalLayout(slots: owner.slots, wrist: owner.wrist, allowance: owner.allowance)
-            applyDynamics(slots: owner.slots, scale: 1.65 / layout.radius, delta: delta)
+            applyDynamics(delta: delta)
             if dynamics.settled && !manipulating && !twisting { stopSettling(); updateAccessibility() }
         }
         private func stopSettling() { settlingLink?.invalidate(); settlingLink = nil; view?.isPlaying = false }
@@ -1204,7 +1220,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
                     let horizontal = simd_quatf(angle: Float(translation.x) * 0.008, axis: SIMD3(0, 1, 0))
                     let vertical = simd_quatf(angle: Float(translation.y) * 0.008, axis: SIMD3(1, 0, 0))
                     orientation = simd_normalize(horizontal * vertical * gestureOrientation)
-                    render(owner.slots, animated: false)
+                    render(owner.slots)
 
                 }
             case .ended:
@@ -1224,7 +1240,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
             session.update(pointer: pointer, targetIndex: target); drag = session
             var preview = owner.slots
             if !session.deletionArmed { preview.insert(preview.remove(at: from), at: target) }
-            render(preview, animated: !owner.reduceMotion)
+            render(preview)
             SCNTransaction.begin(); SCNTransaction.animationDuration = 0
             nodes[session.id]?.position = view.unprojectPoint(SCNVector3(Float(anchor.x), Float(anchor.y), dragDepth))
             nodes[session.id]?.opacity = session.deletionArmed ? 0.45 : 1
@@ -1244,7 +1260,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
             case .move(let id, let index): owner?.onMove?(id, index)
             case .remove(let id): owner?.onRemove?(id)
             }
-            if let owner { render(owner.slots, animated: !owner.reduceMotion) }
+            if let owner { render(owner.slots) }
         }
         @objc private func pinch(_ recognizer: UIPinchGestureRecognizer) {
             if recognizer.state == .began {
@@ -1301,7 +1317,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 self.modelRequests.removeValue(forKey: url)
                 guard let owner = self.owner else { return }
                 for slot in owner.slots where DiyGeometry.studio(slot)?.source == "generated" { self.signatures.removeValue(forKey: slot.id) }
-                if self.drag == nil { self.render(owner.slots, animated: false) }
+                if self.drag == nil { self.render(owner.slots) }
                 else { self.updateModelStatus() }
             }
             return nil
@@ -1320,7 +1336,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
             failedModels.removeAll()
             guard let owner else { return }
             for slot in owner.slots where DiyGeometry.studio(slot)?.source == "generated" { signatures.removeValue(forKey: slot.id) }
-            render(owner.slots, animated: false)
+            render(owner.slots)
         }
         private func load(_ url: URL, into property: SCNMaterialProperty) {
             if let image = textures.object(forKey: url.absoluteString as NSString) { property.contents = image; return }
@@ -1340,7 +1356,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
         private func texture(_ bead: DiyBeadSlot) -> UIImage {
             DiyMaterialAppearance.fallbackImage(color: bead.colorHex, texture: bead.textureKey, type: bead.materialType) ?? UIImage()
         }
-        func dispose() { NotificationCenter.default.removeObserver(self); stopSettling(); requests.values.forEach { $0.cancel() }; requests.removeAll(); textureWaiters.removeAll(); textures.removeAllObjects(); modelRequests.values.forEach { $0.cancel() }; modelRequests.removeAll(); models.removeAll(); failedModels.removeAll(); accessibilityBeads.removeAll(); bodyVertices.removeAll(); templates.removeAll(); templateVertices.removeAll(); templateNormals.removeAll(); owner = nil }
+        func dispose() { NotificationCenter.default.removeObserver(self); stopSettling(); requests.values.forEach { $0.cancel() }; requests.removeAll(); textureWaiters.removeAll(); textures.removeAllObjects(); modelRequests.values.forEach { $0.cancel() }; modelRequests.removeAll(); models.removeAll(); failedModels.removeAll(); accessibilityBeads.removeAll(); bodyVertices.removeAll(); hangingMeshes.removeAll(); owner = nil }
     }
 }
 
