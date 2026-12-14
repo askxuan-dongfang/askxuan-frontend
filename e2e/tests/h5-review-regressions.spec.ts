@@ -202,3 +202,68 @@ test('AI suggests only a ready topic and fills it without sending the draft', as
   expect(new URL(page.url()).search).toBe('');
   expect(outgoing).toEqual([]);
 });
+
+test('AI only offers recorded tool calls and preserves citations without token diagnostics', async ({ page }) => {
+  await setup(page, 'customer');
+  const list = [{
+    id: 30, sessionId: 10, runId: 7, role: 'assistant', status: 'completed', content: '你好，欢迎提问。',
+    createdAt: '2026-12-14 20:56:00', model: 'test-chat', toolTraceCount: 0, promptTokens: 5600, completionTokens: 786,
+    agent: { toolCalls: 2, context: { estimatedInputTokens: 39052, window: 1000000, outputBudget: 2048 },
+      references: [{ citation: 1, title: '节气示例', source: '公开示例', text: '保留的原文', locator: '第一章', revision: 1 }] },
+  }];
+  let reads = 0;
+  await page.route('**/api/v1/ai/sessions/10/messages?*', route => route.fulfill({ json: { code: 0, data: { list, total: 1 } } }));
+  await page.route('**/api/v1/ai/sessions/10/messages/*/trace*', route => { reads++; return route.abort(); });
+  await page.goto('/c/ai?session=10');
+  const row = page.locator('.ai-message-row.is-assistant');
+  await expect(row).toContainText('你好，欢迎提问。');
+  await expect(row.locator('.ai-agent-details')).toHaveCount(0);
+  await expect(row).not.toContainText(/处理过程|Token|未调用工具|上下文估算/);
+  await row.getByText('来源 1 · 节气示例').click();
+  await expect(row.getByText('保留的原文')).toBeVisible();
+  expect(reads).toBe(0);
+});
+
+test('AI pairs real tool inputs and outputs in order and retries only the trace read', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await setup(page, 'customer');
+  const list = [{ id: 31, sessionId: 10, runId: 8, role: 'assistant', status: 'completed', content: '这是计算结果。',
+    createdAt: '2026-12-14 20:56:00', toolTraceCount: 4, agent: { toolCalls: 5 } }];
+  const tools = [
+    { id: 1, tool: 'bazi', status: 'completed', arguments: { birthPlace: '[已提供]', birthMinute: 0 }, resultSummary: '四柱命盘\n年柱　甲子\n' + '天'.repeat(240) + '末行' },
+    { id: 2, tool: 'search_knowledge', status: 'completed', arguments: { query: '节气' }, resultSummary: '岁时 · 冬至' },
+    { id: 3, tool: 'lookup_platform_catalog', status: 'completed', arguments: { kind: 'temple', date: '2026-12-22' }, resultSummary: '{"count":2,"status":"ready"}' },
+    { id: 4, tool: 'search_knowledge', status: 'failed', arguments: { query: '冬至习俗' }, errorMessage: 'private-error', resultSummary: '' },
+  ];
+  await page.route('**/api/v1/ai/sessions/10/messages?*', route => route.fulfill({ json: { code: 0, data: { list, total: 1 } } }));
+  let reads = 0;
+  await page.route('**/api/v1/ai/sessions/10/messages/31/trace*', route => {
+    expect(route.request().method()).toBe('GET');
+    if (++reads === 1) return route.fulfill({ status: 503, json: { code: 50001 } });
+    return route.fulfill({ json: { code: 0, data: { tools } } });
+  });
+  await page.goto('/c/ai?session=10');
+  const panel = page.locator('.ai-agent-details'), summary = panel.locator('summary'), items = panel.locator('li');
+  await expect(summary).toHaveText('查看工具调用 · 4 次');
+  expect(reads).toBe(0);
+  await summary.click();
+  await panel.getByRole('button', { name: '重试' }).click();
+  await expect(items).toHaveCount(4);
+  await expect(items.nth(0)).toContainText('出生地 已隐去 · 分 0');
+  await expect(items.nth(0)).toContainText('年柱　甲子');
+  await expect(items.nth(0)).not.toContainText('末行');
+  await items.nth(0).getByRole('button', { name: '展开输出' }).click();
+  await expect(items.nth(0)).toContainText('末行');
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await items.nth(0).getByRole('button', { name: '收起输出' }).click();
+  await expect(items.nth(1)).toContainText('检索词 节气');
+  await expect(items.nth(1)).toContainText('岁时 · 冬至');
+  await expect(items.nth(2)).toContainText('类别 寺院 · 日期 2026-12-22');
+  await expect(items.nth(2)).toContainText('查到 2 项结果');
+  await expect(items.nth(3)).toContainText('工具暂不可用');
+  await expect(panel).not.toContainText(/private-error|Token/);
+  await summary.click();
+  await summary.click();
+  await expect(items.first()).toBeVisible();
+  expect(reads).toBe(2);
+});
