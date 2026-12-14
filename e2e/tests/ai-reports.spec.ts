@@ -10,7 +10,8 @@ for(const width of [375,430,768])test(`topic preview purchase and preserved chat
  else if(path.endsWith('/ai/skills'))data={list:skills};else if(path.endsWith('/ai/topics'))data=topics;else if(path.endsWith('/ai/sessions'))data={list:[],total:0};
  else if(path.endsWith('/ai/reports')&&req.method()==='POST'){created=req.postDataJSON();data={...report,unlocked:false,content:''};}
  else if(path.endsWith('/ai/reports/1'))data={...report,unlocked:paid,content:paid?'## 资料与分析边界\n这是一份用于界面验收的报告示例。\n## 性格与优势\n把长期兴趣与已经掌握的技能分别记录，识别相互重叠的领域。\n## 行动与复盘\n制定一周行动计划，并通过实际反馈调整方向。':''};
- else if(path.endsWith('/ai/reports'))data=[report];else if(path.endsWith('/payments/checkout/quote'))data={amountCents:report.priceCents,availableCents:2000,balanceEnabled:true,mockEnabled:true,experience:false};else if(path.endsWith('/payments/checkout')){expect(req.postDataJSON()).toEqual({orderType:'ai_report',orderNo:'AR-DEMO',expectedCents:990,channel:'balance'});charges++;paid=true;data={id:1,paymentNo:'PAY-FIXTURE',status:'success',channel:'balance'};}
+ else if(path.endsWith('/ai/reports'))data=[report];else if(path.endsWith('/payments/wallet/balance'))data={enabled:true,availableCents:2000,heldCents:0,channels:[],entries:[],recharges:[],page:1,hasMore:false};
+  else if(path.endsWith('/payments/checkout/quote'))data={amountCents:report.priceCents,availableCents:2000,balanceEnabled:true,mockEnabled:true,experience:false};else if(path.endsWith('/payments/checkout')){expect(req.postDataJSON()).toEqual({orderType:'ai_report',orderNo:'AR-DEMO',expectedCents:990,channel:'balance'});charges++;paid=true;data={id:1,paymentNo:'PAY-FIXTURE',status:'success',channel:'balance'};}
  await route.fulfill({json:{code:0,message:'ok',data}});
  });
  await page.goto('http://127.0.0.1:5382/c/ai');await expect(page.getByRole('heading',{name:'专题解读',exact:true})).toBeVisible();await expect(page.locator('.ai-topic-grid a[href^="/c/ai/topics/"]')).toHaveCount(codes.length);
@@ -45,6 +46,7 @@ test('generating, failed retry, insufficient balance and readable report navigat
  await page.route('**/api/v1/**',route=>{const path=new URL(route.request().url()).pathname;let data:any={list:[],total:0};
   if(path.endsWith('/ai/reports/4/retry')){status='ready';data={id:4,reportNo:'FIXTURE',question:'',version:'1.0',createdAt:'2026-10-26',skillCode:'tarot',title:'塔罗指引',priceCents:990,status,summary:'真实返回摘要',chapters:['内心关注'],unlocked:paid,content:''};}
   else if(path.endsWith('/ai/reports/4'))data={id:4,reportNo:'FIXTURE',question:'',version:'1.0',createdAt:'2026-10-26',skillCode:'tarot',title:'塔罗指引',priceCents:990,status,summary:'真实返回摘要',chapters:['内心关注'],unlocked:paid,content:paid?'## 内心关注\n**加粗内容**与正文\n<script>不执行</script>\n## 行动\n记录真实反馈':''};
+  else if(path.endsWith('/payments/wallet/balance'))data={enabled:true,availableCents:2000,heldCents:0,channels:[],entries:[],recharges:[],page:1,hasMore:false};
   else if(path.endsWith('/payments/checkout/quote'))data={amountCents:990,availableCents:500,balanceEnabled:true,mockEnabled:false,experience:false};else if(path.endsWith('/ai/topics'))data=topics;else if(path.endsWith('/ai/skills'))data={list:skills};else if(path.endsWith('/payments/checkout')){charges++;data={};}
   return route.fulfill({json:{code:0,data}});
  });

@@ -2,15 +2,16 @@ import {test,expect,type Page} from '@playwright/test';
 import {emptyCreatorWallet} from '../fixtures/creator-wallet';
 
 // AI reports share the cashier, and must never fall back to points or mock payment.
-async function aiReportWallet(page:Page,options:{available?:number;demo?:boolean;disabled?:boolean;failure?:number}={}) {
+async function aiReportWallet(page:Page,options:{available?:number;demo?:boolean;disabled?:boolean;disabledAtCheckout?:boolean;failure?:number}={}) {
  await page.addInitScript(()=>{localStorage.setItem('h5_token','report-wallet-fixture');localStorage.setItem('h5-auth',JSON.stringify({state:{token:'report-wallet-fixture',role:'customer',userId:91001},version:0}));});
- const state={paid:false,payments:[] as any[],pointsCalls:0};
+ const state={paid:false,quotes:0,payments:[] as any[],pointsCalls:0};
  const report={id:801,reportNo:'AR-WALLET-801',skillCode:'bazi',title:'八字命理',version:'1',question:'',chapters:['完整分析'],priceCents:1990,status:'ready',summary:'余额解锁前可阅读摘要',createdAt:'2026-10-26'};
  await page.route('**/api/v1/**',async route=>{
   const path=new URL(route.request().url()).pathname;let data:any={list:[],total:0};
   if(path.includes('/points')||path.endsWith('/payments/ai-report'))state.pointsCalls++;
   if(path.endsWith('/ai/reports/801'))data={...report,unlocked:state.paid,content:state.paid?'## 完整分析\n已通过钱包支付的完整内容。':''};
-  else if(path.endsWith('/payments/checkout/quote'))data={amountCents:1990,availableCents:options.available??5000,balanceEnabled:!options.disabled,mockEnabled:true,experience:false,mode:options.demo?'demo':'cash',balanceChannel:options.demo?'demo_balance':'balance'};
+  else if(path.endsWith('/payments/wallet/balance'))data={availableCents:options.available??5000,heldCents:0,enabled:!options.disabled,channels:[],entries:[],recharges:[],page:1,hasMore:false};
+  else if(path.endsWith('/payments/checkout/quote')){state.quotes++;data={amountCents:1990,availableCents:options.available??5000,balanceEnabled:!options.disabled&&!options.disabledAtCheckout,mockEnabled:true,experience:false,mode:options.demo?'demo':'cash',balanceChannel:options.demo?'demo_balance':'balance'};}
   else if(path.endsWith('/payments/checkout')){
    state.payments.push(route.request().postDataJSON());
    if(options.failure)return route.fulfill({json:{code:options.failure,message:options.failure===40901?'钱包余额不足':'金额已变化，请重新获取报价'}});
@@ -42,8 +43,18 @@ test('AI report uses the current demo wallet with an explicit simulated balance 
  expect(state.payments).toEqual([{orderType:'ai_report',orderNo:'AR-WALLET-801',expectedCents:1990,channel:'demo_balance'}]);expect(state.pointsCalls).toBe(0);
 });
 test('AI report cannot fall back to mock when wallet payments are unavailable',async({page})=>{
- const state=await aiReportWallet(page,{disabled:true});await page.getByRole('button',{name:'使用钱包余额解锁',exact:true}).click();
- await expect(page.getByRole('button',{name:'确认支付 ¥19.90 并解锁'})).toBeDisabled();await expect(page.getByRole('radio',{name:/演示支付/})).toHaveCount(0);expect(state.payments).toHaveLength(0);
+ const state=await aiReportWallet(page,{disabled:true});
+ await expect(page.getByText('余额解锁前可阅读摘要',{exact:true})).toBeVisible();
+ await expect(page.locator('.ai-unlock,.cashier-dialog,.cashier-wallet')).toHaveCount(0);
+ expect(state.quotes).toBe(0);expect(state.payments).toHaveLength(0);
+});
+test('report payment disabled after loading still has no dead cashier or recharge link',async({page})=>{
+ const state=await aiReportWallet(page,{disabledAtCheckout:true});
+ await page.getByRole('button',{name:'使用钱包余额解锁',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('余额支付暂未开通');
+ await expect(page.getByText('余额解锁前可阅读摘要',{exact:true})).toBeVisible();
+ await expect(page.locator('.ai-unlock,.cashier-dialog,.cashier-wallet')).toHaveCount(0);
+ expect(state.quotes).toBe(1);expect(state.payments).toHaveLength(0);
 });
 for(const code of [40901,40902])test(`AI report payment race ${code} preserves the locked report`,async({page})=>{
  const state=await aiReportWallet(page,{failure:code});await page.getByRole('button',{name:'使用钱包余额解锁',exact:true}).click();await page.getByRole('button',{name:'确认支付 ¥19.90 并解锁'}).click();

@@ -118,6 +118,8 @@ for(const width of [390,1280])test(`my design opens editor directly and Back res
 test('direct editor safely replaces with gallery and home',async({page})=>{
  await setup(page);await page.goto('/c/diy/editor');await expect(page.getByRole('button',{name:'保存设计',exact:true})).toBeVisible();
  await back(page).click();await expect(page).toHaveURL(/\/c\/diy$/);expect(await index(page)).toBe(0);
+ // The editor and gallery share a back button. Wait for the gallery to own it.
+ await expect(page.getByRole('tab',{name:'我的设计'})).toBeVisible();
  await back(page).click();await expect(page).toHaveURL(/\/c$/);expect(await index(page)).toBe(0);
 });
 test('saving a published design preserves its public snapshot and returns once to my list',async({page})=>{
