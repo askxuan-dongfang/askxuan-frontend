@@ -65,8 +65,9 @@ async function login(page: Page) {
 
 async function assertDiyEntry(page: Page) {
   const diy = page.locator('.home-diy-section');
-  await expect(diy.locator('.home-diy-entry')).toHaveAttribute('href', '/c/diy?tab=plaza');
-  await expect(diy.locator('.home-diy-navigation, a[href="/c/diy?tab=mine"], a[href="/c/diy/editor"]')).toHaveCount(0);
+  await expect(diy.locator('.home-diy-entry')).toHaveAttribute('href', '/c/diy/editor');
+  await expect(diy.locator('.home-plaza-shortcut, .home-plaza-title')).toHaveAttribute('href', '/c/diy?tab=plaza');
+  await expect(diy.locator('.home-diy-navigation, a[href="/c/diy?tab=mine"]')).toHaveCount(0);
 }
 
 async function assertPlazaHidden(page: Page) {
@@ -210,7 +211,7 @@ async function assertHomeLayout(page: Page, language: string) {
     const wishes = element.querySelector('.home-wishes')!.getBoundingClientRect();
     const wishCards = [...element.querySelectorAll('.home-intent')].map(item => item.getBoundingClientRect());
     const diy = element.querySelector('.home-diy-entry')!.getBoundingClientRect();
-    const diyTitle = element.querySelector('#home-diy-title')!.getBoundingClientRect();
+    const diyTitle = element.querySelector('.home-diy-heading')!.getBoundingClientRect();
     const points = element.querySelector('.home-points-grid')!.getBoundingClientRect();
     const pointCards = [...element.querySelectorAll('.home-points-card')].map(item => item.getBoundingClientRect());
     const pointsSection = element.querySelector('.home-points-section')!.getBoundingClientRect();
@@ -310,7 +311,7 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
   await expect(plaza).toHaveAttribute('href', '/c/diy?tab=plaza');
   await expect(designsRail.locator(':scope > *')).toHaveCount(4);
   await assertDiyEntry(page);
-  await expect(page.locator('.home-diy-section a[href="/c/diy?tab=plaza"]')).toHaveCount(2);
+  await expect(page.locator('.home-diy-section a[href="/c/diy?tab=plaza"]')).toHaveCount(1);
   const rail = await designsRail.evaluate(element => {
     const items = [...element.children].map(child => child.getBoundingClientRect());
     return { display: getComputedStyle(element).display, tops: items.map(item => item.top), gap: items[1].left - items[0].right };
@@ -369,7 +370,7 @@ test('homepage DIY lists stay reachable for guests and login returns to my desig
   page.on('framenavigated', frame => { if (frame === page.mainFrame() && new URL(frame.url()).pathname === '/c/diy/editor') editorVisits++; });
   await page.goto('/c');
   await assertPlazaHidden(page);
-  await page.locator('.home-diy-entry').click();
+  await page.locator('.home-plaza-shortcut').click();
   await expect(page).toHaveURL(/\/c\/diy\?tab=plaza$/);
   await expect(page.getByRole('tab', { name: '设计广场', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: '暂无公开作品', exact: true })).toBeVisible();
@@ -396,7 +397,7 @@ test('signed-in DIY landing opens the saved list and starts a design only on req
     return route.fulfill({ json: { code: 0, data: { total: 1, list: [designFixture(9021, 'private')], page: 1, size: 20 } } });
   });
   await page.goto('/c');
-  await page.locator('.home-diy-entry').click();
+  await page.locator('.home-plaza-shortcut').click();
   await expect(page).toHaveURL(/\/c\/diy\?tab=plaza$/);
   await page.getByRole('tab', { name: '我的设计', exact: true }).click();
   await expect(page).toHaveURL(/\/c\/diy\?tab=mine$/);
@@ -694,3 +695,38 @@ for (const [width, height] of [[390, 844], [507, 870], [1280, 900]]) {
     await expect(page.locator('.courtyard-card').first()).toHaveCSS('position', 'relative');
   });
 }
+
+test('the homepage design action goes directly to the editor; gallery remains separate', async ({ page }) => {
+  await setup(page);
+  await page.goto('/c');
+  await assertDiyEntry(page);
+  await page.locator('.home-diy-entry').click();
+  await expect(page).toHaveURL(/\/c\/diy\/editor$/);
+  await expect(page.locator('.diy-editor')).toBeVisible();
+});
+
+test('home only resumes the signed-in customer and gives pending receipts priority', async ({ page }) => {
+  await setup(page, {token:'local-only', userId:99026});
+  await page.addInitScript(() => {
+    for (const [user,updatedAt] of [[99026,10],[99027,20]]) {
+      localStorage.setItem('diy-studio-draft-v1:' + user + ':sample-' + user, JSON.stringify({
+        version:1, name:'private-'+user, beads:Array(18).fill({}), updatedAt,
+      }));
+    }
+  });
+  let hasReceipt = true;
+  await page.route('**/api/v1/bookings?*', route => {
+    const url = new URL(route.request().url());
+    const list = hasReceipt && url.searchParams.get('status') === 'pending_receipt'
+      ? [{id:'B9',status:'pending_receipt',bookingDate:'2026-12-14',serviceName:'private-service',note:'private-note'}] : [];
+    return route.fulfill({json:{code:0,data:{page:1,size:1,total:list.length,list}}});
+  });
+  await page.goto('/c');
+  const task = page.locator('.home-continue');
+  await expect(task).toHaveAttribute('href','/c/bookings/B9');
+  await expect(task).not.toContainText('private-');
+  hasReceipt = false;
+  await page.reload();
+  await expect(task).toHaveAttribute('href','/c/diy/editor?sample=99026');
+  await expect(task).not.toContainText('private-');
+});
