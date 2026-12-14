@@ -267,3 +267,80 @@ test('AI pairs real tool inputs and outputs in order and retries only the trace 
   await expect(items.first()).toBeVisible();
   expect(reads).toBe(2);
 });
+
+test('checkout keeps all 60 beads, price and long design name together on narrow screens', async ({ page }) => {
+  await setup(page, 'customer');
+  await page.setViewportSize({ width: 320, height: 780 });
+  const name = '我的手串 · 白玉与檀木 ' + 'A'.repeat(40);
+  const beads = Array.from({ length: 60 }, (_, i) => ({ ...bead, position: i, slotId: String(i) }));
+  const design = { id: 1, userId: '7', name, status: 'draft', revision: 1, totalPrice: 600, designData: JSON.stringify({ version: 2, beads, wristSizeMm: 160 }) };
+  await page.route('**/api/v1/diy/materials?*', route => route.fulfill({ json: { code: 0, data: { list: [material], total: 1 } } }));
+  await page.route('**/api/v1/diy/designs/1', route => route.fulfill({ json: { code: 0, data: design } }));
+  await page.route('**/api/v1/diy/designs', route => route.fulfill({ json: { code: 0, data: { id: 1, revision: 2 } } }));
+  await page.route('**/api/v1/diy/orders/availability', route => route.fulfill({ json: { code: 0, data: { orderable: true, materialFee: 580, issues: [] } } }));
+  await page.goto('/c/diy/editor?design=1');
+  await page.getByRole('button', { name: /去定制/ }).click();
+  await page.getByRole('button', { name: '保存并继续' }).click();
+  const product = page.locator('.diy-checkout-product');
+  await expect(product.locator('[data-slot-position]')).toHaveCount(60);
+  await expect(product.locator('strong')).toHaveText(name);
+  await expect(product).toContainText('60 颗 · 手围 16.0cm');
+  await expect(product.locator('b')).toHaveText('¥580.00');
+  await expect(page.locator('.diy-checkout-action strong')).toHaveText('¥580.00');
+  expect(await product.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('closed growth is absent from profile and reservation, old links return to profile', async ({ page }) => {
+  await setup(page, 'customer');
+  await page.route('**/api/v1/payments/growth/**', route => route.fulfill({ json: { code: 40940, message: '成长服务暂未开放' } }));
+  await page.route('**/api/v1/bookings/journeys?*', route => route.fulfill({ json: { code: 0, data: { list: [], total: 0, counts: { active: 0, receipt: 0, complete: 0, confirmed: 0, executing: 0, revision: 0 } } } }));
+  await page.goto('/c/growth?tab=records');
+  await expect(page).toHaveURL(/\/c\/profile$/);
+  await expect(page.locator('.profile-stat')).toHaveCount(2);
+  await expect(page.locator('a[href="/c/growth"]')).toHaveCount(0);
+  await page.route('**/api/v1/temples/T002', route => route.fulfill({ json: { code: 0, data: { id: 'T002', name: '预约测试', rating: 5 } } }));
+  await page.route('**/api/v1/temples/T002/services', route => route.fulfill({ json: { code: 0, data: { list: [{ id: 1, serviceCode: 'S009', serviceName: '测试服务', price: 68, status: 'on_shelf' }] } } }));
+  await page.goto('/c/services/S009?templeId=T002');
+  await expect(page.locator('.reservation-intro h1')).toHaveText('测试服务');
+  await expect(page.locator('.growth-catalog-price,.growth-price-note')).toHaveCount(0);
+  await expect(page.locator('.service-reservation')).not.toContainText(/成长服务暂未开放|等级价|重试/);
+});
+
+test('growth only mentions an earlier snapshot when showing a successful cached read', async ({ page }) => {
+  await setup(page, 'customer');
+  const levels = Array.from({ length: 5 }, (_, i) => ({ code: i + 1, name: '等级' + (i + 1), threshold: i * 100, goodsRateBps: 10000, serviceRateBps: 10000, couponMinimumCents: 0, couponValueCents: 0, benefit: '' }));
+  const data = { total: 51, level: levels[0], levels, nextThreshold: 100, remaining: 49, pending: 0, monthlyEarned: 0, monthlyLimit: 100, badgeVisible: false, discountsEnabled: false, coupons: [], tasks: [] };
+  let fail = true;
+  await page.route('**/api/v1/payments/growth/overview', route => route.fulfill({ json: fail ? { code: 50001, message: '读取失败' } : { code: 0, data } }));
+  await page.goto('/c/growth');
+  const area = page.locator('.growth-content');
+  await expect(area.getByRole('alert')).toHaveCount(1);
+  await expect(area).not.toContainText('上次读取');
+  fail = false;
+  await area.getByRole('button', { name: '重试' }).click();
+  await expect(area.locator('.growth-total')).toContainText('51');
+  fail = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('askxuan:growth-changed')));
+  await expect(area).toContainText('上次读取');
+  await expect(area.locator('.growth-total')).toContainText('51');
+  await expect(area.getByRole('alert')).toHaveCount(0);
+});
+
+test('a reservation only displays an active saving, then drops it on the next price check', async ({ page }) => {
+  await setup(page, 'customer');
+  await page.route('**/api/v1/temples/T002', route => route.fulfill({ json: { code: 0, data: { id: 'T002', name: '预约测试', rating: 5 } } }));
+  await page.route('**/api/v1/temples/T002/services', route => route.fulfill({ json: { code: 0, data: { list: [{ id: 1, serviceCode: 'S009', serviceName: '测试服务', price: 68, status: 'on_shelf' }] } } }));
+  let saving = 800;
+  await page.route('**/api/v1/payments/growth/catalog/preview', route => {
+    const selected = { kind: saving ? 'coupon' : 'normal', payableCents: 6800 - saving, discountCents: saving, estimatedGrowth: 0, lines: [{ amountCents: 6800, netCents: 6800 - saving, discountCents: saving }] };
+    return route.fulfill({ json: { code: 0, data: { grossCents: 6800, reason: '', serverTime: 100, expiresAt: 130, snapshot: { level: { code: 1 }, ruleVersion: '1', offers: [selected], selected } } } });
+  });
+  await page.goto('/c/services/S009?templeId=T002');
+  const offer = page.locator('.growth-catalog-price');
+  await expect(offer).toContainText('券后价 ¥60.00');
+  await expect(offer).toContainText('优惠 ¥8.00');
+  saving = 0;
+  await page.evaluate(() => window.dispatchEvent(new Event('askxuan:growth-changed')));
+  await expect(offer).toHaveCount(0);
+  await expect(page.locator('.service-reservation')).toContainText('68');
+});
