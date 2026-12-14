@@ -855,3 +855,15 @@ test("seeded shop illustrations load in the catalog and detail body", async ({ p
   await expect(extra).toHaveAttribute("alt", /款式示意/);
   await expect.poll(() => extra.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBe(1000);
 });
+
+test("empty gift search relaxes only the occasion", async ({page}) => {
+  const calls = await fixtures(page);
+  const query = new URLSearchParams({category:'9', q:'日常好物', theme:'gift', sort:'price_desc', stock:'1'});
+  await page.goto(h5 + '/c/shop?' + query);
+  await expect(page.locator('.store-relax a')).toHaveAttribute('href','/c/courtyard#courtyard-gift');
+  await page.getByRole('button',{name:'只取消送礼筛选'}).click();
+  await expect(page.locator('.store-product').first()).toContainText('日常好物 23');
+  query.delete('theme');
+  expect(new URL(page.url()).searchParams.toString()).toBe(query.toString());
+  expect(calls.at(-1)?.searchParams.has('tag')).toBe(false);
+});

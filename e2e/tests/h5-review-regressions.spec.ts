@@ -154,3 +154,51 @@ test('a wallet consultation does not claim simulated payment after checkout', as
   await expect(page.getByRole('heading', { name: '咨询已开通', exact: true })).toBeVisible(); await expect(page.getByText('钱包余额', { exact: true })).toBeVisible();
   await expect(page.getByText('模拟支付（测试）', { exact: true })).toHaveCount(0);
 });
+
+test('courtyard starts the advertised sample separately from a resized draft', async ({ page }) => {
+  await setup(page, 'customer');
+  const catalog = [
+    { ...material, name:'小叶紫檀圆珠', unitPrice:28 },
+    { ...material, id:5, name:'青金石', materialType:'stone', unitPrice:25 },
+    { ...material, id:14, name:'弹力绳', shape:'cord', category:'cord', unitPrice:2 },
+  ];
+  await page.route('**/api/v1/diy/materials?*', route => route.fulfill({ json: {code:0, data:{list:catalog, total:catalog.length}} }));
+  await page.goto('/c/courtyard#courtyard-gift');
+  const start = page.getByRole('link',{name:/用这款开始设计/});
+  await expect(start).toContainText('414.00');
+  await start.click();
+  await page.locator('.studio-fit-suggest').click();
+  await page.getByRole('button',{name:/调至 20 颗/}).click();
+  await expect(page.locator('.studio-footer')).toContainText('517.00');
+  await page.goto('/c/courtyard#courtyard-gift');
+  await expect(page.locator('.courtyard-drafts')).toContainText('20 颗');
+  await start.click();
+  await expect(page.locator('.studio-footer')).toContainText('414.00');
+  await page.goto('/c');
+  await expect(page.locator('.home-continue')).toContainText('20 颗');
+  await page.locator('.home-continue').click();
+  await expect(page.locator('.studio-footer')).toContainText('517.00');
+});
+
+test('AI suggests only a ready topic and fills it without sending the draft', async ({page}) => {
+  await setup(page, 'customer');
+  const outgoing: string[] = [];
+  page.on('request', req => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname.startsWith('/api/v1/ai/')) outgoing.push(req.url());
+  });
+  await page.route('**/api/v1/ai/topics', route => route.fulfill({json:{code:0,data:[
+    {code:'bazi', title:'八字排盘', ready:true, chapters:[], priceCents:1200, inputSchema:{fields:[]}},
+    {code:'dream',title:'周公解梦',ready:false}
+  ]}}));
+  await page.goto('/c/ai?view=chat');
+  const input = page.getByRole('textbox',{name:'输入问题',exact:true});
+  await input.fill('昨晚梦见一条河');
+  await expect(page.locator('.ai-question-guide a[href="/c/ai/examples/dream"]')).toBeVisible();
+  await expect(page.locator('.ai-question-guide a[href="/c/ai/topics/dream"]')).toHaveCount(0);
+  const draft = '想看看八字，工作方向怎么选？';
+  await input.fill(draft);
+  await page.locator('.ai-question-guide a[href="/c/ai/topics/bazi"]').click();
+  await expect(page.locator('label textarea:visible')).toHaveValue(draft);
+  expect(new URL(page.url()).search).toBe('');
+  expect(outgoing).toEqual([]);
+});
