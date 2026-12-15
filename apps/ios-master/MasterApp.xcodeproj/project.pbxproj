@@ -24,6 +24,7 @@
 		2D586FE192EA0FF273633150 /* GrowthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5720A522848F0FC091E69721 /* GrowthModels.swift */; };
 		3535182D70CFF39382762EB1 /* SharedMotionTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E588C841018BB5FF471D384 /* SharedMotionTokens.swift */; };
 		39F86E6173BE596A51082751 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 962C28CB4001BEF27D348848 /* Assets.xcassets */; };
+		E9100695018E3ABE00F502C6 /* AskXuanSerif-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E4EE80113A02D7FF92B7B612 /* AskXuanSerif-Medium.ttf */; };
 		3E4B65597259542E69BD61CB /* AskXuanSerif-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F90CCC74025B1545F85AB1A7 /* AskXuanSerif-Semibold.ttf */; };
 		43050B753C728C12BC823809 /* Endpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0CC2D117C0F4925E9A00D3 /* Endpoint.swift */; };
 		4516A81359628A4C198729BB /* GrowthSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB1FE3FEB6E1C3350A6F28F /* GrowthSync.swift */; };
@@ -162,6 +163,7 @@
 		EBF136A072F2CEB2A097FF4C /* OpenIMManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenIMManager.swift; sourceTree = "<group>"; };
 		ED213CAB1B21D786432BE9E4 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		EFBFFE694B85B18E8EE8A464 /* Review.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Review.swift; sourceTree = "<group>"; };
+		E4EE80113A02D7FF92B7B612 /* AskXuanSerif-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AskXuanSerif-Medium.ttf"; sourceTree = "<group>"; };
 		F90CCC74025B1545F85AB1A7 /* AskXuanSerif-Semibold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AskXuanSerif-Semibold.ttf"; sourceTree = "<group>"; };
 		FCCCB75503F1710305953DE9 /* Pods-MasterApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MasterApp.release.xcconfig"; path = "Target Support Files/Pods-MasterApp/Pods-MasterApp.release.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -370,6 +372,7 @@
 		92FBDAEE26B1368B0C2DD0D8 /* fonts */ = {
 			isa = PBXGroup;
 			children = (
+				E4EE80113A02D7FF92B7B612 /* AskXuanSerif-Medium.ttf */,
 				F90CCC74025B1545F85AB1A7 /* AskXuanSerif-Semibold.ttf */,
 				0707AD1F306265EB83E9F0DB /* OFL.txt */,
 			);
@@ -590,6 +593,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E9100695018E3ABE00F502C6 /* AskXuanSerif-Medium.ttf in Resources */,
 				3E4B65597259542E69BD61CB /* AskXuanSerif-Semibold.ttf in Resources */,
 				39F86E6173BE596A51082751 /* Assets.xcassets in Resources */,
 				237B3B68AB7F68140A2F0AE8 /* OFL.txt in Resources */,

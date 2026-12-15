@@ -128,11 +128,8 @@ function trendDirection(): 'up' | 'down' | 'neutral' {
   margin-top: 3px;
   overflow-wrap: anywhere;
   color: var(--color-text-primary, var(--text-dark, #2a1e1a));
-  font-family: var(--font-sans);
-  font-size: var(--type-size-hero);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--type-weight-medium);
-  line-height: 1.25;
+  font: var(--type-metric);
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .aui-stat-card__trend {
   display: flex;
@@ -147,7 +144,7 @@ function trendDirection(): 'up' | 'down' | 'neutral' {
 /* Dense overview grids give the number priority over a decorative icon. */
 @container stat-card (max-width: 220px) {
   .aui-stat-card__icon { display: none; }
-  .aui-stat-card__value { font-size: var(--type-size-section); }
+  .aui-stat-card__value { font: var(--type-total); }
 }
 @media (prefers-reduced-motion: reduce) {
   .aui-stat-card { transition: none; }

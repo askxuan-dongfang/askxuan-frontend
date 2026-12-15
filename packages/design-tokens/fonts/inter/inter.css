@@ -1,0 +1,9 @@
+/* Local OFL subset for Latin text and lining tabular figures. */
+@font-face {
+  font-family: "AskXuan Inter";
+  src: url("./AskXuanInter.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0020-00FF, U+2009, U+2013-2014, U+20AC, U+2212;
+}

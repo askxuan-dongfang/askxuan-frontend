@@ -92,12 +92,12 @@ const stats = reactive<Record<string, number | string>>({
 const overview = ref<FinanceOverview | null>(null)
 const audit = ref<AuditStatistics | null>(null)
 
-const todos = ref<Array<{ path: string; label: string; value?: number | string; icon: string }>>([
-  { path: '/temple/review', label: '寺院入驻审核', icon: 'OfficeBuilding' },
-  { path: '/master/review', label: '法师资质审核', icon: 'Avatar' },
-  { path: '/audit/comment', label: '广场评论审核', icon: 'ChatDotRound' },
-  { path: '/audit/report', label: '举报待处理', icon: 'Warning' },
-  { path: '/finance/reconcile', label: '提现待审核', value: '—', icon: 'Wallet' }
+const todos = ref<Array<{ path: string; label: string; value?: number | string; icon: string; group: string }>>([
+  { path: '/temple/review', label: '寺院入驻审核', group: '审核', icon: 'OfficeBuilding' },
+  { path: '/master/review', label: '法师资质审核', group: '审核', icon: 'Avatar' },
+  { path: '/audit/comment', label: '广场评论审核', group: '内容', icon: 'ChatDotRound' },
+  { path: '/audit/report', label: '举报待处理', group: '内容', icon: 'Warning' },
+  { path: '/finance/reconcile', label: '提现待审核', value: '—', group: '结算', icon: 'Wallet' }
 ])
 const shortcuts = [
   { path: '/ai', label: 'AI 开发中心', icon: 'Connection' },

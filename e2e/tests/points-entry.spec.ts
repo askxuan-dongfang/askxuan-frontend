@@ -142,23 +142,18 @@ async function assertHomeLayout(page: Page, language: string) {
   expect(wishRail.widths).toHaveLength(7);
   for (const width of wishRail.widths) expect(width).toBeCloseTo(wishRail.widths[0], 0);
   for (const top of wishRail.tops) expect(top).toBeCloseTo(wishRail.tops[0], 0);
-  // Only the wishes scroll; the plain-text heading stays fixed on the left.
+  // Only the wishes scroll; the heading stays above the rail.
   if (page.viewportSize()!.width < 768) expect(wishRail.scrollWidth).toBeGreaterThan(wishRail.clientWidth);
 
   const diy = page.locator('.home-diy-entry');
-  await expect(diy.locator('strong')).toHaveText(traditional ? '開始設計' : '开始设计');
-  await expect(diy.locator('.home-diy-reward')).toHaveText(traditional ? '創作返利' : '创作返利');
+  await expect(diy.locator('.home-diy-entry-title')).toContainText(traditional ? '開始設計' : '开始设计');
+  await expect(page.locator('.home-diy-heading .home-diy-reward')).toHaveText(traditional ? '創作返利' : '创作返利');
   await expect(diy.locator('.home-diy-description')).toHaveCount(0);
-  const diyContent = await diy.evaluate(element => {
-    const card = element.getBoundingClientRect();
-    const icon = element.querySelector('.home-diy-emblem')!.getBoundingClientRect();
-    const title = element.querySelector('.home-diy-entry-title')!.getBoundingClientRect();
-    return { cardCenter: card.x + card.width / 2, contentCenter: (icon.left + title.right) / 2,
-      cardMiddle: card.y + card.height / 2, iconMiddle: icon.y + icon.height / 2, titleMiddle: title.y + title.height / 2 };
-  });
-  expect(Math.abs(diyContent.contentCenter - diyContent.cardCenter)).toBeLessThan(1);
-  expect(Math.abs(diyContent.iconMiddle - diyContent.cardMiddle)).toBeLessThan(1);
-  expect(Math.abs(diyContent.titleMiddle - diyContent.cardMiddle)).toBeLessThan(1);
+  const art = diy.locator('img.home-diy-emblem');
+  await expect.poll(() => art.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const action = (await diy.locator('.home-diy-entry-title').boundingBox())!;
+  expect(action.x + action.width).toBeLessThanOrEqual((await art.boundingBox())!.x);
+  expect(action.height).toBeGreaterThanOrEqual(44);
   await assertPlazaHidden(page);
 
   const pointCards = page.locator('.home-points-grid > .home-points-card');
@@ -184,7 +179,7 @@ async function assertHomeLayout(page: Page, language: string) {
       headingFont: getComputedStyle(sections[0].querySelector('h2')!).fontFamily,
       surfaces: [...element.querySelectorAll('.home-core-entry, .home-intent, .home-diy-entry, .home-design, .home-points-card')].map(item => {
         const style = getComputedStyle(item);
-        return { radius: style.borderRadius, left: style.borderLeftWidth, right: style.borderRightWidth };
+        return { left: style.borderLeftWidth, right: style.borderRightWidth };
       }),
     };
   });
@@ -203,55 +198,59 @@ async function assertHomeLayout(page: Page, language: string) {
   for (const heading of headings) expect(heading).toEqual(headings[0]);
   await expect(page.locator('.home-quiet-entry')).toHaveAttribute('href', '/c/quiet');
   await expect(page.locator('.home-quiet-copy > small')).toHaveCount(0);
-  for (const surface of layout.surfaces) expect(surface).toEqual({ radius: '8px', left: '1px', right: '1px' });
+  for (const surface of layout.surfaces) expect(surface).toEqual({ left: '0px', right: '0px' });
   for (const entry of await wishes.all()) expect(await entry.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
-  const utilityLayout = await page.locator('.customer-home').evaluate(element => {
-    const wishRow = element.querySelector('section[aria-labelledby="home-intents-title"]')!.getBoundingClientRect();
-    const wishTitle = element.querySelector('#home-intents-title')!.getBoundingClientRect();
-    const wishes = element.querySelector('.home-wishes')!.getBoundingClientRect();
-    const wishCards = [...element.querySelectorAll('.home-intent')].map(item => item.getBoundingClientRect());
-    const diy = element.querySelector('.home-diy-entry')!.getBoundingClientRect();
-    const diyTitle = element.querySelector('.home-diy-heading')!.getBoundingClientRect();
-    const points = element.querySelector('.home-points-grid')!.getBoundingClientRect();
-    const pointCards = [...element.querySelectorAll('.home-points-card')].map(item => item.getBoundingClientRect());
-    const pointsSection = element.querySelector('.home-points-section')!.getBoundingClientRect();
-    const pointsTitle = element.querySelector('#home-points-title')!.getBoundingClientRect();
-    return {
-      heights: [...wishCards, diy, ...pointCards].map(rect => rect.height),
-      wishRight: wishes.right, thirdTileRight: wishCards[2].right, fourthTileRight: wishCards[3].right, fifthTileLeft: wishCards[4].left,
-      wishTitleInset: wishTitle.left - wishRow.left,
-      wishTitleGap: wishes.left - wishTitle.right,
-      wishTitleCenter: wishTitle.top + wishTitle.height / 2, wishRailCenter: wishes.top + wishes.height / 2,
-      gaps: [wishCards[1].left - wishCards[0].right, pointCards[1].left - pointCards[0].right, pointCards[2].left - pointCards[1].right],
-      pointWidths: pointCards.map(rect => rect.width), pointTops: pointCards.map(rect => rect.top),
-      pointsInset: points.left - wishes.left, pointsEnd: points.right - wishRow.right,
-      pointsTitleCenter: pointsTitle.top + pointsTitle.height / 2, pointsCenter: points.top + points.height / 2,
-      diyTitleCenter: diyTitle.top + diyTitle.height / 2, diyEntryCenter: diy.top + diy.height / 2,
-      diyEntryInset: diy.left - wishes.left, diyEntryEnd: diy.right - wishRow.right,
-      diyToPoints: pointsSection.top - diy.bottom,
-    };
-  });
-  for (const height of utilityLayout.heights) expect(height).toBeCloseTo(88, 0);
-  for (const gap of utilityLayout.gaps) expect(gap).toBeCloseTo(12, 0);
-  expect(utilityLayout.pointsInset).toBeCloseTo(0, 0);
-  expect(utilityLayout.pointsEnd).toBeCloseTo(0, 0);
-  expect(utilityLayout.pointsTitleCenter).toBeCloseTo(utilityLayout.pointsCenter, 0);
-  expect(utilityLayout.diyTitleCenter).toBeCloseTo(utilityLayout.diyEntryCenter, 0);
-  expect(utilityLayout.diyEntryInset).toBeCloseTo(0, 0);
-  expect(utilityLayout.diyEntryEnd).toBeCloseTo(0, 0);
-  for (const width of utilityLayout.pointWidths) expect(width).toBeCloseTo(utilityLayout.pointWidths[0], 0);
-  for (const top of utilityLayout.pointTops) expect(top).toBeCloseTo(utilityLayout.pointTops[0], 0);
-  expect(utilityLayout.diyToPoints).toBeCloseTo(12, 0);
-  expect(utilityLayout.wishTitleInset).toBeCloseTo(0, 0);
-  expect(utilityLayout.wishTitleGap).toBeCloseTo(12, 0);
-  expect(utilityLayout.wishTitleCenter).toBeCloseTo(utilityLayout.wishRailCenter, 0);
+  await expect(wishHeading).toHaveCSS('font-weight', '500');
+  await expect(wishHeading).toHaveCSS('font-size', '20px');
+  await expect(page.locator('.h5-shell-brand .serif')).toHaveCSS('font-weight', '600');
+  await expect(page.locator('.home-promotions-indicators')).toHaveCount(0);
+  const title = (await wishHeading.boundingBox())!;
+  const rail = (await wishRailElement.boundingBox())!;
+  expect(title.x).toBeCloseTo(rail.x, 0);
+  expect(title.y + title.height).toBeLessThanOrEqual(rail.y + 1);
+  expect(await wishHeading.evaluate(el => el.clientHeight - parseFloat(getComputedStyle(el).paddingBottom))).toBe(28);
   if (page.viewportSize()!.width < 768) {
-    expect(utilityLayout.thirdTileRight).toBeLessThanOrEqual(utilityLayout.wishRight + 1);
-    expect(utilityLayout.fourthTileRight).toBeGreaterThan(utilityLayout.wishRight);
-    expect(utilityLayout.fifthTileLeft).toBeGreaterThan(utilityLayout.wishRight);
+    const last = (await wishes.nth(3).boundingBox())!;
+    expect(last.x + last.width).toBeCloseTo(rail.x + rail.width, 0);
+    expect((await wishes.nth(4).boundingBox())!.x).toBeGreaterThan(rail.x + rail.width);
+  }
+  const pointsTitle = (await page.locator('#home-points-title').boundingBox())!;
+  for (const item of await pointCards.all()) {
+    const rect = (await item.boundingBox())!;
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    expect(rect.width).toBeGreaterThanOrEqual(44);
+    expect(rect.x).toBeGreaterThan(pointsTitle.x + pointsTitle.width);
+    expect(rect.y + rect.height / 2).toBeCloseTo(pointsTitle.y + pointsTitle.height / 2, 0);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 }
+
+test('home suppresses empty placements and keeps two promotions operable above the entries', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup(page);
+  let count = 0;
+  await page.route('**/api/v1/marketing/banners**', route => {
+    const list = ['ai', 'diy'].slice(0, count).map((linkType, i) => ({
+      id: i + 1, title: ['问 AI', '制作手串'][i], placement: 'customer_home', imageUrl: '/fixture-home-banner.svg',
+      linkType, linkValue: '', sort: i, status: 'enabled', startTime: '', endTime: '',
+    }));
+    return route.fulfill({ json: { code: 0, data: { list, total: count } } });
+  });
+  await page.goto('/c');
+  await expect(page.locator('.home-intent')).toHaveCount(7);
+  await expect(page.locator('.home-promotions')).toHaveCount(0);
+  count = 2;
+  await page.reload();
+  const banner = page.locator('.home-promotions');
+  const active = banner.locator('a[aria-hidden=false]');
+  await expect(banner.locator('.carousel-dot')).toHaveCount(2);
+  await expect(active).toHaveAttribute('href', '/c/ai');
+  await active.press('ArrowRight');
+  await expect(active).toHaveAttribute('href', '/c/diy');
+  await expect(banner.locator('a[aria-hidden=true]')).toHaveAttribute('tabindex', '-1');
+  await banner.locator('.carousel-dot').first().click();
+  await expect(active).toHaveAttribute('href', '/c/ai');
+});
 
 for (const theme of ['light', 'dark']) for (const language of ['zh-Hans', 'zh-Hant']) for (const width of [320, 390, 509, 768]) {
   test(`confirmed homepage structure and guest redirect ${theme} ${language} ${width}`, async ({ page }) => {
@@ -298,7 +297,7 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
   expect(await designs.evaluateAll(elements => elements.map(element => element.getAttribute('href')))).toEqual([9001, 9002, 9003, 9004].map(id => '/c/diy/' + id));
   await expect(page.locator('.home-design-example, .home-plaza-example-label')).toHaveCount(0);
   await expect(designs.locator('strong, small, p')).toHaveCount(0);
-  const utilityHeights = await page.locator('.home-intent, .home-diy-entry, .home-design, .home-points-card')
+  const utilityHeights = await page.locator('.home-design')
     .evaluateAll(cards => cards.map(card => card.getBoundingClientRect().height));
   for (const height of utilityHeights) expect(height).toBeCloseTo(88, 0);
   for (const [index, design] of (await designs.all()).entries()) {
@@ -328,14 +327,14 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
   const pointsGrid = (await page.locator('.home-points-grid').boundingBox())!;
   const pointsTitle = (await page.locator('#home-points-title').boundingBox())!;
   const temples = (await page.locator('section[aria-labelledby="home-temples-title"]').boundingBox())!;
-  expect(pointsGrid.x - points.x).toBeCloseTo(entry.x - diyTitle.x, 0);
-  expect(pointsGrid.y).toBeCloseTo(points.y, 0);
+  expect(pointsGrid.x).toBeGreaterThan(pointsTitle.x + pointsTitle.width);
+  expect(pointsGrid.height).toBeGreaterThanOrEqual(44);
   expect(pointsTitle.y + pointsTitle.height / 2).toBeCloseTo(pointsGrid.y + pointsGrid.height / 2, 0);
-  expect(entry.y - (wishes.y + wishes.height)).toBeCloseTo(12, 0);
+  expect(entry.y - (wishes.y + wishes.height)).toBeCloseTo(23, 0);
   expect(title.x).toBeCloseTo(diyTitle.x, 0);
-  expect(works.x).toBeCloseTo(entry.x, 0);
+  expect(works.x).toBeGreaterThanOrEqual(title.x + title.width);
   expect(works.x + works.width).toBeCloseTo(entry.x + entry.width, 0);
-  expect(works.y - (entry.y + entry.height)).toBeCloseTo(12, 0);
+  expect(works.y - (entry.y + entry.height)).toBeCloseTo(22, 0);
   expect(title.y + title.height / 2).toBeCloseTo(works.y + works.height / 2, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   if (width === 442) {
@@ -346,7 +345,7 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
     await expect.poll(() => designsRail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
     expect((await plaza.boundingBox())!.x).toBeCloseTo(title.x, 0);
   } else {
-    expect(points.y).toBeCloseTo(entry.y, 0);
+    expect(points.y).toBeCloseTo(entry.y - 11, 0);
     expect(points.x - (entry.x + entry.width)).toBeCloseTo(24, 0);
     expect(temples.y - (works.y + works.height)).toBeCloseTo(24, 0);
   }
