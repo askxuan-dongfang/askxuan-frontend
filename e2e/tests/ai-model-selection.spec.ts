@@ -158,11 +158,11 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`all
  const tiles=grid.locator('a[href^="/c/ai/topics/"]');
  await expect(tiles).toHaveCount(12);
  const pro=grid.locator(':scope > :first-child');
- await expect(pro).toHaveAttribute('href','https://ziwei.51eliauk.top:8443/');
+ await expect(pro).toHaveAttribute('href','https://ziwei.eliaukcloud.cn:8443/');
  await expect(pro).toHaveAccessibleName('紫微斗数 Pro');
  await expect(pro).toHaveAccessibleDescription('排盘、合盘与 AI 解读');
  await expect(grid.locator('a[href="/c/ai/topics/ziwei"]')).toHaveCount(1);
- await expect(page.locator('a[href="https://ziwei.51eliauk.top:8443/"]')).toHaveCount(1);
+ await expect(page.locator('a[href="https://ziwei.eliaukcloud.cn:8443/"]')).toHaveCount(1);
  await expect(page.locator('.ai-direct-question,.ai-question-entry')).toHaveCount(0);
  await expect(nav.getByRole('link',{name:'问 AI',exact:true})).toHaveCount(1);
  const geometry=await nav.evaluate(node=>{
@@ -192,7 +192,7 @@ test('the featured Pro topic remains available when the ordinary topic catalog f
  const pro=topics.getByRole('link',{name:'紫微斗数 Pro',exact:true});
  const retry=topics.getByRole('button',{name:'专题暂未加载，请重试'});
  await expect(retry).toBeVisible();
- await expect(pro).toHaveAttribute('href','https://ziwei.51eliauk.top:8443/');
+ await expect(pro).toHaveAttribute('href','https://ziwei.eliaukcloud.cn:8443/');
  expect((await pro.boundingBox())!.y).toBeLessThan((await retry.boundingBox())!.y);
 });
 test('signed-in discovery has one chat entrance and keeps unsent text in chat',async({page})=>{
