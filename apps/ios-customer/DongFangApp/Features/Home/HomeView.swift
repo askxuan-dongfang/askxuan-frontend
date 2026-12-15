@@ -121,7 +121,7 @@ struct HomeView: View {
                 .accessibilityHidden(true)
 
             Text(L10n.text("问玄东方"))
-                .font(AppTypography.title(18))
+                .font(AppTypography.wordmark)
                 .foregroundStyle(Color.accentDefault)
                 .lineLimit(1)
 
@@ -153,7 +153,7 @@ struct HomeView: View {
                         LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: 10) {
                             Text(L10n.text("精选推荐")).font(AppTypography.title(12, weight: .regular)).tracking(2)
-                            Text(L10n.lookup(banner.title)).font(AppTypography.title(25)).lineLimit(2)
+                            Text(L10n.lookup(banner.title)).font(AppTypography.page).lineLimit(2)
                             Label(L10n.text("查看详情"), systemImage: "arrow.up.right").font(AppTypography.title(12, weight: .regular))
                         }.foregroundStyle(.white).padding(20).padding(.bottom, viewModel.banners.count > 1 ? 12 : 0)
                     }.frame(width: geometry.size.width, height: 184).clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
@@ -189,7 +189,7 @@ struct HomeView: View {
                 .frame(width: width, height: 75)
                 .clipped().accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text(L10n.lookup(title)).font(AppTypography.title(18)).foregroundStyle(Color.textPrimary)
+                Text(L10n.lookup(title)).font(AppTypography.section).foregroundStyle(Color.textPrimary)
                 Text(L10n.lookup(detail)).font(AppTypography.caption).foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -279,11 +279,11 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 10) {
-                                Text(L10n.text("开始设计")).font(AppTypography.title(18))
+                                Text(L10n.text("开始设计")).font(AppTypography.control)
                                 creatorRewardLabel
                             }
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(L10n.text("开始设计")).font(AppTypography.title(18))
+                                Text(L10n.text("开始设计")).font(AppTypography.control)
                                 creatorRewardLabel
                             }
                         }

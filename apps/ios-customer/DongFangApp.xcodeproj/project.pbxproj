@@ -28,6 +28,7 @@
 		2017AB08F83D2EA753BAAB75 /* AiExperienceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88E7A06DAD9CF7C1155C3DC9 /* AiExperienceModels.swift */; };
 		27BD74C27BA1A4BEA38E4C2D /* DiscoveryNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 558AF8CB81F3159044DD5E8A /* DiscoveryNavigationTests.swift */; };
 		27E98D4531895A4CF2246E1A /* ShopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D047F538ABC13EAC55361D /* ShopView.swift */; };
+		283E96CC69344D03C5F99FED /* AskXuanSerif-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FD79D95C276AB34C32845816 /* AskXuanSerif-Medium.ttf */; };
 		2B59AC6FAB733709A6A56407 /* AskXuanSerif-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 73C92736E97EA3C0AACB3480 /* AskXuanSerif-Semibold.ttf */; };
 		2FCBBDF9A6DFC1D4900C5BC3 /* AiHarnessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AF1CD24E4B4113F73EEEAE8 /* AiHarnessView.swift */; };
 		379E0BF411286D340A8362A0 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C321AEBD19A23F58E9FE7483 /* LoginView.swift */; };
@@ -209,6 +210,7 @@
 		6CFC58AD52D44E0D0DBEF61D /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		72C2E2CB76CD043E38E68EDD /* DateFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateFormatter.swift; sourceTree = "<group>"; };
 		73BCF2BD6916BF070476FA4E /* LanguageUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageUITests.swift; sourceTree = "<group>"; };
+		FD79D95C276AB34C32845816 /* AskXuanSerif-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AskXuanSerif-Medium.ttf"; sourceTree = "<group>"; };
 		73C92736E97EA3C0AACB3480 /* AskXuanSerif-Semibold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AskXuanSerif-Semibold.ttf"; sourceTree = "<group>"; };
 		74027B490BEC48BCB2396CE2 /* AiExperienceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiExperienceTests.swift; sourceTree = "<group>"; };
 		746540EA9040535BB5DA0E12 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -349,6 +351,7 @@
 		2E8BF20400CE58856BDAE75D /* fonts */ = {
 			isa = PBXGroup;
 			children = (
+				FD79D95C276AB34C32845816 /* AskXuanSerif-Medium.ttf */,
 				73C92736E97EA3C0AACB3480 /* AskXuanSerif-Semibold.ttf */,
 				74EF474A63421E0F88A0EBF2 /* OFL.txt */,
 			);
@@ -850,6 +853,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DCCFB477C2CDE7B606FF6F3F /* AiReportExamples.json in Resources */,
+				283E96CC69344D03C5F99FED /* AskXuanSerif-Medium.ttf in Resources */,
 				2B59AC6FAB733709A6A56407 /* AskXuanSerif-Semibold.ttf in Resources */,
 				929252235D6B2452438425AF /* Assets.xcassets in Resources */,
 				FFEE9B5B39F0A06B9B340B4C /* DiyMaterials in Resources */,
