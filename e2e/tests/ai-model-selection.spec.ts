@@ -26,6 +26,51 @@ async function setup(page:Page,options:{fail?:boolean;image?:boolean;guest?:bool
 }
 const modelPicker = (page: Page) => page.getByRole('combobox', { name: /^选择 AI 模型/ });
 
+for (const width of [390, 1360]) {
+  test(`reading earlier answers pauses streaming scroll and reaching the bottom resumes at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const state = await setup(page);
+    await page.addInitScript(() => {
+      const real = window.fetch.bind(window);
+      window.fetch = async (url, params) => {
+        if (!String(url).endsWith('/stream')) return real(url, params);
+        return new Response(new ReadableStream({ start(controller) {
+          window.addEventListener('answer-batch', event => {
+            const n = (event as CustomEvent<number>).detail;
+            const snapshot = Array.from({length:n}, (_, i) => '回答中的第 ' + (i+1) + ' 行。').join('\n\n');
+            controller.enqueue(new TextEncoder().encode('event: delta\ndata: ' + JSON.stringify({ snapshot }) + '\n\n'));
+          });
+          document.documentElement.dataset.mockStream = 'ready';
+        }}), { headers: { 'Content-Type':'text/event-stream' } });
+      };
+    });
+    await page.goto('/c/ai?view=chat');
+    await page.getByRole('textbox', { name: '输入问题' }).fill('阅读测试');
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.mockStream === 'ready');
+    const list = page.locator('.ai-message-list');
+    const gap = () => list.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop);
+    // Scroll and send the next batch in one task, before the scroll event fires.
+    const batch = async (lines: number, scroll: number) => {
+      const top = await list.evaluate((el, {lines, scroll}) => {
+        el.scrollTop += scroll;
+        window.dispatchEvent(new CustomEvent('answer-batch', { detail: lines }));
+        return el.scrollTop;
+      }, { lines, scroll });
+      await expect(list).toContainText('第 ' + lines + ' 行');
+      return top;
+    };
+    await batch(42, 0);
+    expect(await gap()).toBeLessThanOrEqual(2);
+    const earlier = await batch(61, -420);
+    expect(await list.evaluate(el => el.scrollTop)).toBeCloseTo(earlier, 0);
+    expect(await gap()).toBeGreaterThan(420);
+    await batch(87, 10000);
+    expect(await gap()).toBeLessThanOrEqual(2);
+    expect(state.sent).toHaveLength(1);
+  });
+}
+
 for (const width of [375, 557, 768, 1440]) {
   test(`customers can ask and follow up without choosing a model at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -113,11 +158,11 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`all
  const tiles=grid.locator('a[href^="/c/ai/topics/"]');
  await expect(tiles).toHaveCount(12);
  const pro=grid.locator(':scope > :first-child');
- await expect(pro).toHaveAttribute('href','https://ziwei.51eliauk.top:8443/');
+ await expect(pro).toHaveAttribute('href','https://ziwei.eliaukcloud.cn:8443/');
  await expect(pro).toHaveAccessibleName('紫微斗数 Pro');
  await expect(pro).toHaveAccessibleDescription('排盘、合盘与 AI 解读');
  await expect(grid.locator('a[href="/c/ai/topics/ziwei"]')).toHaveCount(1);
- await expect(page.locator('a[href="https://ziwei.51eliauk.top:8443/"]')).toHaveCount(1);
+ await expect(page.locator('a[href="https://ziwei.eliaukcloud.cn:8443/"]')).toHaveCount(1);
  await expect(page.locator('.ai-direct-question,.ai-question-entry')).toHaveCount(0);
  await expect(nav.getByRole('link',{name:'问 AI',exact:true})).toHaveCount(1);
  const geometry=await nav.evaluate(node=>{
@@ -147,7 +192,7 @@ test('the featured Pro topic remains available when the ordinary topic catalog f
  const pro=topics.getByRole('link',{name:'紫微斗数 Pro',exact:true});
  const retry=topics.getByRole('button',{name:'专题暂未加载，请重试'});
  await expect(retry).toBeVisible();
- await expect(pro).toHaveAttribute('href','https://ziwei.51eliauk.top:8443/');
+ await expect(pro).toHaveAttribute('href','https://ziwei.eliaukcloud.cn:8443/');
  expect((await pro.boundingBox())!.y).toBeLessThan((await retry.boundingBox())!.y);
 });
 test('signed-in discovery has one chat entrance and keeps unsent text in chat',async({page})=>{

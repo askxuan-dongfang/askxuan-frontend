@@ -154,3 +154,193 @@ test('a wallet consultation does not claim simulated payment after checkout', as
   await expect(page.getByRole('heading', { name: '咨询已开通', exact: true })).toBeVisible(); await expect(page.getByText('钱包余额', { exact: true })).toBeVisible();
   await expect(page.getByText('模拟支付（测试）', { exact: true })).toHaveCount(0);
 });
+
+test('courtyard starts the advertised sample separately from a resized draft', async ({ page }) => {
+  await setup(page, 'customer');
+  const catalog = [
+    { ...material, name:'小叶紫檀圆珠', unitPrice:28 },
+    { ...material, id:5, name:'青金石', materialType:'stone', unitPrice:25 },
+    { ...material, id:14, name:'弹力绳', shape:'cord', category:'cord', unitPrice:2 },
+  ];
+  await page.route('**/api/v1/diy/materials?*', route => route.fulfill({ json: {code:0, data:{list:catalog, total:catalog.length}} }));
+  await page.goto('/c/courtyard#courtyard-gift');
+  const start = page.getByRole('link',{name:/用这款开始设计/});
+  await expect(start).toContainText('414.00');
+  await start.click();
+  await page.locator('.studio-fit-suggest').click();
+  await page.getByRole('button',{name:/调至 20 颗/}).click();
+  await expect(page.locator('.studio-footer')).toContainText('517.00');
+  await page.goto('/c/courtyard#courtyard-gift');
+  await expect(page.locator('.courtyard-drafts')).toContainText('20 颗');
+  await start.click();
+  await expect(page.locator('.studio-footer')).toContainText('414.00');
+  await page.goto('/c');
+  await expect(page.locator('.home-continue')).toContainText('20 颗');
+  await page.locator('.home-continue').click();
+  await expect(page.locator('.studio-footer')).toContainText('517.00');
+});
+
+test('AI suggests only a ready topic and fills it without sending the draft', async ({page}) => {
+  await setup(page, 'customer');
+  const outgoing: string[] = [];
+  page.on('request', req => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname.startsWith('/api/v1/ai/')) outgoing.push(req.url());
+  });
+  await page.route('**/api/v1/ai/topics', route => route.fulfill({json:{code:0,data:[
+    {code:'bazi', title:'八字排盘', ready:true, chapters:[], priceCents:1200, inputSchema:{fields:[]}},
+    {code:'dream',title:'周公解梦',ready:false}
+  ]}}));
+  await page.goto('/c/ai?view=chat');
+  const input = page.getByRole('textbox',{name:'输入问题',exact:true});
+  await input.fill('昨晚梦见一条河');
+  await expect(page.locator('.ai-question-guide a[href="/c/ai/examples/dream"]')).toBeVisible();
+  await expect(page.locator('.ai-question-guide a[href="/c/ai/topics/dream"]')).toHaveCount(0);
+  const draft = '想看看八字，工作方向怎么选？';
+  await input.fill(draft);
+  await page.locator('.ai-question-guide a[href="/c/ai/topics/bazi"]').click();
+  await expect(page.locator('label textarea:visible')).toHaveValue(draft);
+  expect(new URL(page.url()).search).toBe('');
+  expect(outgoing).toEqual([]);
+});
+
+test('AI only offers recorded tool calls and preserves citations without token diagnostics', async ({ page }) => {
+  await setup(page, 'customer');
+  const list = [{
+    id: 30, sessionId: 10, runId: 7, role: 'assistant', status: 'completed', content: '你好，欢迎提问。',
+    createdAt: '2026-12-14 20:56:00', model: 'test-chat', toolTraceCount: 0, promptTokens: 5600, completionTokens: 786,
+    agent: { toolCalls: 2, context: { estimatedInputTokens: 39052, window: 1000000, outputBudget: 2048 },
+      references: [{ citation: 1, title: '节气示例', source: '公开示例', text: '保留的原文', locator: '第一章', revision: 1 }] },
+  }];
+  let reads = 0;
+  await page.route('**/api/v1/ai/sessions/10/messages?*', route => route.fulfill({ json: { code: 0, data: { list, total: 1 } } }));
+  await page.route('**/api/v1/ai/sessions/10/messages/*/trace*', route => { reads++; return route.abort(); });
+  await page.goto('/c/ai?session=10');
+  const row = page.locator('.ai-message-row.is-assistant');
+  await expect(row).toContainText('你好，欢迎提问。');
+  await expect(row.locator('.ai-agent-details')).toHaveCount(0);
+  await expect(row).not.toContainText(/处理过程|Token|未调用工具|上下文估算/);
+  await row.getByText('来源 1 · 节气示例').click();
+  await expect(row.getByText('保留的原文')).toBeVisible();
+  expect(reads).toBe(0);
+});
+
+test('AI pairs real tool inputs and outputs in order and retries only the trace read', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await setup(page, 'customer');
+  const list = [{ id: 31, sessionId: 10, runId: 8, role: 'assistant', status: 'completed', content: '这是计算结果。',
+    createdAt: '2026-12-14 20:56:00', toolTraceCount: 4, agent: { toolCalls: 5 } }];
+  const tools = [
+    { id: 1, tool: 'bazi', status: 'completed', arguments: { birthPlace: '[已提供]', birthMinute: 0 }, resultSummary: '四柱命盘\n年柱　甲子\n' + '天'.repeat(240) + '末行' },
+    { id: 2, tool: 'search_knowledge', status: 'completed', arguments: { query: '节气' }, resultSummary: '岁时 · 冬至' },
+    { id: 3, tool: 'lookup_platform_catalog', status: 'completed', arguments: { kind: 'temple', date: '2026-12-22' }, resultSummary: '{"count":2,"status":"ready"}' },
+    { id: 4, tool: 'search_knowledge', status: 'failed', arguments: { query: '冬至习俗' }, errorMessage: 'private-error', resultSummary: '' },
+  ];
+  await page.route('**/api/v1/ai/sessions/10/messages?*', route => route.fulfill({ json: { code: 0, data: { list, total: 1 } } }));
+  let reads = 0;
+  await page.route('**/api/v1/ai/sessions/10/messages/31/trace*', route => {
+    expect(route.request().method()).toBe('GET');
+    if (++reads === 1) return route.fulfill({ status: 503, json: { code: 50001 } });
+    return route.fulfill({ json: { code: 0, data: { tools } } });
+  });
+  await page.goto('/c/ai?session=10');
+  const panel = page.locator('.ai-agent-details'), summary = panel.locator('summary'), items = panel.locator('li');
+  await expect(summary).toHaveText('查看工具调用 · 4 次');
+  expect(reads).toBe(0);
+  await summary.click();
+  await panel.getByRole('button', { name: '重试' }).click();
+  await expect(items).toHaveCount(4);
+  await expect(items.nth(0)).toContainText('出生地 已隐去 · 分 0');
+  await expect(items.nth(0)).toContainText('年柱　甲子');
+  await expect(items.nth(0)).not.toContainText('末行');
+  await items.nth(0).getByRole('button', { name: '展开输出' }).click();
+  await expect(items.nth(0)).toContainText('末行');
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await items.nth(0).getByRole('button', { name: '收起输出' }).click();
+  await expect(items.nth(1)).toContainText('检索词 节气');
+  await expect(items.nth(1)).toContainText('岁时 · 冬至');
+  await expect(items.nth(2)).toContainText('类别 寺院 · 日期 2026-12-22');
+  await expect(items.nth(2)).toContainText('查到 2 项结果');
+  await expect(items.nth(3)).toContainText('工具暂不可用');
+  await expect(panel).not.toContainText(/private-error|Token/);
+  await summary.click();
+  await summary.click();
+  await expect(items.first()).toBeVisible();
+  expect(reads).toBe(2);
+});
+
+test('checkout keeps all 60 beads, price and long design name together on narrow screens', async ({ page }) => {
+  await setup(page, 'customer');
+  await page.setViewportSize({ width: 320, height: 780 });
+  const name = '我的手串 · 白玉与檀木 ' + 'A'.repeat(40);
+  const beads = Array.from({ length: 60 }, (_, i) => ({ ...bead, position: i, slotId: String(i) }));
+  const design = { id: 1, userId: '7', name, status: 'draft', revision: 1, totalPrice: 600, designData: JSON.stringify({ version: 2, beads, wristSizeMm: 160 }) };
+  await page.route('**/api/v1/diy/materials?*', route => route.fulfill({ json: { code: 0, data: { list: [material], total: 1 } } }));
+  await page.route('**/api/v1/diy/designs/1', route => route.fulfill({ json: { code: 0, data: design } }));
+  await page.route('**/api/v1/diy/designs', route => route.fulfill({ json: { code: 0, data: { id: 1, revision: 2 } } }));
+  await page.route('**/api/v1/diy/orders/availability', route => route.fulfill({ json: { code: 0, data: { orderable: true, materialFee: 580, issues: [] } } }));
+  await page.goto('/c/diy/editor?design=1');
+  await page.getByRole('button', { name: /去定制/ }).click();
+  await page.getByRole('button', { name: '保存并继续' }).click();
+  const product = page.locator('.diy-checkout-product');
+  await expect(product.locator('[data-slot-position]')).toHaveCount(60);
+  await expect(product.locator('strong')).toHaveText(name);
+  await expect(product).toContainText('60 颗 · 手围 16.0cm');
+  await expect(product.locator('b')).toHaveText('¥580.00');
+  await expect(page.locator('.diy-checkout-action strong')).toHaveText('¥580.00');
+  expect(await product.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('closed growth is absent from profile and reservation, old links return to profile', async ({ page }) => {
+  await setup(page, 'customer');
+  await page.route('**/api/v1/payments/growth/**', route => route.fulfill({ json: { code: 40940, message: '成长服务暂未开放' } }));
+  await page.route('**/api/v1/bookings/journeys?*', route => route.fulfill({ json: { code: 0, data: { list: [], total: 0, counts: { active: 0, receipt: 0, complete: 0, confirmed: 0, executing: 0, revision: 0 } } } }));
+  await page.goto('/c/growth?tab=records');
+  await expect(page).toHaveURL(/\/c\/profile$/);
+  await expect(page.locator('.profile-stat')).toHaveCount(2);
+  await expect(page.locator('a[href="/c/growth"]')).toHaveCount(0);
+  await page.route('**/api/v1/temples/T002', route => route.fulfill({ json: { code: 0, data: { id: 'T002', name: '预约测试', rating: 5 } } }));
+  await page.route('**/api/v1/temples/T002/services', route => route.fulfill({ json: { code: 0, data: { list: [{ id: 1, serviceCode: 'S009', serviceName: '测试服务', price: 68, status: 'on_shelf' }] } } }));
+  await page.goto('/c/services/S009?templeId=T002');
+  await expect(page.locator('.reservation-intro h1')).toHaveText('测试服务');
+  await expect(page.locator('.growth-catalog-price,.growth-price-note')).toHaveCount(0);
+  await expect(page.locator('.service-reservation')).not.toContainText(/成长服务暂未开放|等级价|重试/);
+});
+
+test('growth only mentions an earlier snapshot when showing a successful cached read', async ({ page }) => {
+  await setup(page, 'customer');
+  const levels = Array.from({ length: 5 }, (_, i) => ({ code: i + 1, name: '等级' + (i + 1), threshold: i * 100, goodsRateBps: 10000, serviceRateBps: 10000, couponMinimumCents: 0, couponValueCents: 0, benefit: '' }));
+  const data = { total: 51, level: levels[0], levels, nextThreshold: 100, remaining: 49, pending: 0, monthlyEarned: 0, monthlyLimit: 100, badgeVisible: false, discountsEnabled: false, coupons: [], tasks: [] };
+  let fail = true;
+  await page.route('**/api/v1/payments/growth/overview', route => route.fulfill({ json: fail ? { code: 50001, message: '读取失败' } : { code: 0, data } }));
+  await page.goto('/c/growth');
+  const area = page.locator('.growth-content');
+  await expect(area.getByRole('alert')).toHaveCount(1);
+  await expect(area).not.toContainText('上次读取');
+  fail = false;
+  await area.getByRole('button', { name: '重试' }).click();
+  await expect(area.locator('.growth-total')).toContainText('51');
+  fail = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('askxuan:growth-changed')));
+  await expect(area).toContainText('上次读取');
+  await expect(area.locator('.growth-total')).toContainText('51');
+  await expect(area.getByRole('alert')).toHaveCount(0);
+});
+
+test('a reservation only displays an active saving, then drops it on the next price check', async ({ page }) => {
+  await setup(page, 'customer');
+  await page.route('**/api/v1/temples/T002', route => route.fulfill({ json: { code: 0, data: { id: 'T002', name: '预约测试', rating: 5 } } }));
+  await page.route('**/api/v1/temples/T002/services', route => route.fulfill({ json: { code: 0, data: { list: [{ id: 1, serviceCode: 'S009', serviceName: '测试服务', price: 68, status: 'on_shelf' }] } } }));
+  let saving = 800;
+  await page.route('**/api/v1/payments/growth/catalog/preview', route => {
+    const selected = { kind: saving ? 'coupon' : 'normal', payableCents: 6800 - saving, discountCents: saving, estimatedGrowth: 0, lines: [{ amountCents: 6800, netCents: 6800 - saving, discountCents: saving }] };
+    return route.fulfill({ json: { code: 0, data: { grossCents: 6800, reason: '', serverTime: 100, expiresAt: 130, snapshot: { level: { code: 1 }, ruleVersion: '1', offers: [selected], selected } } } });
+  });
+  await page.goto('/c/services/S009?templeId=T002');
+  const offer = page.locator('.growth-catalog-price');
+  await expect(offer).toContainText('券后价 ¥60.00');
+  await expect(offer).toContainText('优惠 ¥8.00');
+  saving = 0;
+  await page.evaluate(() => window.dispatchEvent(new Event('askxuan:growth-changed')));
+  await expect(offer).toHaveCount(0);
+  await expect(page.locator('.service-reservation')).toContainText('68');
+});

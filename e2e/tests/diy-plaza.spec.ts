@@ -193,3 +193,22 @@ test('saved bracelet preview fits its actual beads and honors a supplied cover',
   await page.emulateMedia({reducedMotion:'no-preference'});
   await expect(page.locator('.diy-studio-model .diy-studio-bead').first()).toHaveCSS('animation-name','diy-sample-turn');
 });
+
+test('design progress counts paid rewards separately from copies and reversals', async ({page}) => {
+  const {writes} = await setup(page);
+  await page.route('**/api/v1/diy/creator-wallet?designId=31', route => route.fulfill({json:{code:0,data:{
+    designId:31,groups:[
+      {status:'pending',kind:'cash',orders:1,amountCents:1551},
+      {status:'settled',kind:'cash',orders:2,amountCents:3102},
+      {status:'cancelled',kind:'coupon',orders:1,amountCents:0},
+    ],
+  }}}));
+  await page.goto('/c/diy?tab=mine');
+  await page.getByRole('link',{name:'创作进度'}).click();
+  const progress = page.getByRole('region',{name:'创作进度'});
+  await expect(progress).toContainText('同款计奖成交 3 单');
+  await expect(progress).toContainText('¥31.02');
+  await expect(progress).toContainText('已撤销');
+  await expect(progress).not.toContainText('8672');
+  expect(writes).toEqual([]);
+});

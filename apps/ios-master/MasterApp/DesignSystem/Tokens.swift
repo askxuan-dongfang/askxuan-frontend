@@ -171,18 +171,21 @@ enum AppFont {
     /// 正文与操作控件使用系统无衬线字体。
     static let sans = "-apple-system"
     /// 系统回退字体
-    static let serifFallback = ["AskXuanSerif-Semibold", "NotoSerifSC-SemiBold", "SongtiSC-Regular"]
+    static let serifFallback = ["AskXuanSerif-Medium", "NotoSerifSC-Medium", "SongtiSC-Regular"]
     static let sansFallback = ["-apple-system", "PingFang SC"]
 }
 
 // MARK: - Product typography (shared roles with design-tokens/tokens.json)
 // Resolve installed font names explicitly: Font.custom does not accept a fallback array.
 enum AppTypography {
-    static let serifName = ["AskXuanSerif-Semibold", "NotoSerifSC-SemiBold", "SongtiSC-Regular", "STSongti-SC-Regular"]
+    static let serifName = ["AskXuanSerif-Medium", "NotoSerifSC-Medium", "SongtiSC-Regular", "STSongti-SC-Regular"]
         .first { UIFont(name: $0, size: 17) != nil }
 
     /// Editorial titles retain the Eastern serif; scaling follows the title's role.
-    static func title(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+    static let wordmark = Font.custom("AskXuanSerif-Semibold", size: 18, relativeTo: .headline)
+
+    static func title(_ size: CGFloat, weight: Font.Weight = .medium) -> Font {
+        if size < 20 { return .system(size < 15 ? .footnote : size < 17 ? .subheadline : .headline).weight(weight) }
         let role: Font.TextStyle = size >= 28 ? .largeTitle : size >= 24 ? .title : size >= 20 ? .title2 : .headline
         if let name = serifName { return .custom(name, size: size, relativeTo: role).weight(weight) }
         return .system(role, design: .serif).weight(weight)
@@ -197,20 +200,21 @@ enum AppTypography {
     static let body = Font.system(.subheadline)
     static let reading = Font.system(.body)
     static let supporting = Font.system(.footnote)
-    static let caption = Font.system(.caption)
-    static let micro = Font.system(.caption2)
-    static let control = Font.system(.subheadline).weight(.semibold)
-    static let navigation = title(17)
-    static let hero = title(28)
-    static let page = title(24)
+    static let caption = Font.footnote
+    static let micro = Font.system(.caption)
+    static let control = Font.system(.callout).weight(.semibold)
+    static let navigation = Font.headline
+    static let hero = title(32)
+    static let page = title(26)
     static let section = title(20)
-    static let card = title(18)
+    static let card = Font.headline.weight(.medium)
 
     static func navigationFont(large: Bool = false) -> UIFont {
-        let size: CGFloat = large ? 34 : 17
+        if !large { return .preferredFont(forTextStyle: .headline) }
+        let size: CGFloat = 32
         let font = serifName.flatMap { UIFont(name: $0, size: size) }
             ?? UIFont.systemFont(ofSize: size, weight: .semibold)
-        return UIFontMetrics(forTextStyle: large ? .largeTitle : .headline).scaledFont(for: font)
+        return UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: font)
     }
 }
 

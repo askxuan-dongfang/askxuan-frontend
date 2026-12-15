@@ -64,6 +64,7 @@
 	<true/>
 	<key>UIAppFonts</key>
 	<array>
+		<string>AskXuanSerif-Medium.ttf</string>
 		<string>AskXuanSerif-Semibold.ttf</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>

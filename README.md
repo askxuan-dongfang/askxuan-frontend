@@ -58,6 +58,8 @@ Vite `.vite` 缓存在下次开发启动时重建；npm 下载缓存缺失时可
 
 ## 视觉与品牌权威源
 
+现行方案 A 保留六枚标识及 600 字重字标。文化标题采用 AskXuan Serif 500，正文与操作采用系统黑体，金额和时间使用等宽数字。详见 [19 项文字角色](packages/design-tokens/README.md#文字角色)及[字体来源](packages/design-tokens/fonts/README.md)。
+
 - [packages/brand](packages/brand/README.md)：六身份标识、浅深 Logo、favicon 与 AppIcon；`generate.mjs` 是可编辑母版，`assets/` 为正式导出。
 - [packages/design-tokens](packages/design-tokens/README.md)：`tokens.json`、字体、字号与动效令牌；[packages/admin-ui](packages/admin-ui/README.md) 提供管理端共享组件与主题。
 - Web/iOS 构建使用已同步的应用资源；H5 的 `src/assets/brand`、后台 `public/logos`、原生 Asset Catalog 均须从正式母包同步。正式构建只依赖本仓及独立 H5 已同步的当前资源。

@@ -44,7 +44,7 @@ targets:
       - path: ../../packages/profile-native
       - path: ../../packages/chat-native
       - path: ../../packages/design-tokens/fonts
-        includes: ["AskXuanSerif-Semibold.ttf", "OFL.txt"]
+        includes: ["AskXuanSerif-Medium.ttf", "AskXuanSerif-Semibold.ttf", "OFL.txt"]
         buildPhase: resources
       - path: MasterApp
         excludes:
@@ -72,7 +72,7 @@ targets:
         OPENIM_WS_URL: $(OPENIM_WS_URL)
         NSMicrophoneUsageDescription: 用于录制咨询语音和语音通话
         NSCameraUsageDescription: 用于视频咨询通话
-        UIAppFonts: ["AskXuanSerif-Semibold.ttf"]
+        UIAppFonts: ["AskXuanSerif-Medium.ttf", "AskXuanSerif-Semibold.ttf"]
         CFBundleLocalizations: ["zh-Hans", "zh-Hant"]
         CFBundleDisplayName: 问玄法师端
         CFBundleShortVersionString: "0.0.1"
