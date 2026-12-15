@@ -36,11 +36,8 @@ defineProps<{ title: string; subtitle?: string }>()
   overflow-wrap: anywhere;
   margin: 0;
   color: var(--color-text-primary, var(--text-dark, #2a1e1a));
-  font-family: var(--font-serif);
-  font-size: clamp(var(--type-size-page), 2vw, var(--type-size-hero));
-  font-weight: var(--type-weight-semibold);
-  letter-spacing: .01em;
-  line-height: 1.4;
+  font: var(--type-admin);
+  letter-spacing: 0;
 }
 .aui-page-header__subtitle {
   margin: 6px 0 0;
@@ -62,9 +59,6 @@ defineProps<{ title: string; subtitle?: string }>()
     align-items: stretch;
     flex-direction: column;
     padding-bottom: 14px;
-  }
-  .aui-page-header__title {
-    font-size: var(--type-size-section);
   }
   .aui-page-header__actions {
     justify-content: stretch;

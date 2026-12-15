@@ -36,9 +36,14 @@ async function loadMasters() {
 }
 onMounted(loadMasters)
 </script>
-<template><div class="df-page"><PageHeader :title="$t('排班日历')"/>
-<el-alert :closable="false" type="info" :title="$t('排班调整仅影响新预约，已有订单仍需履约。休息日及不在排班内的时段不可新约，已有冲突请从异常跟进处理。')"/>
-<div class="filters roster-filters"><el-select v-model="masterCode" filterable :loading="mastersLoading" :disabled="saving||mastersLoading" :placeholder="$t('选择本寺院法师')"><el-option v-for="m in masters" :key="m.id" :value="m.id" :label="m.dharmaName"/></el-select><el-date-picker v-model="date" :disabled="saving" type="date" value-format="YYYY-MM-DD" :clearable="false"/><el-button :disabled="saving" @click="mastersReady ? load() : loadMasters()">{{$t('刷新')}}</el-button></div>
+<template><div class="df-page schedule-page">
+<PageHeader :title="$t('排班日历')">
+  <template #actions>
+    <el-button text :disabled="saving||mastersLoading" @click="mastersReady ? load() : loadMasters()">{{$t('刷新')}}</el-button>
+  </template>
+</PageHeader>
+<p class="schedule-note">{{$t('排班调整仅影响新预约，已有订单仍需履约。休息日及不在排班内的时段不可新约，已有冲突请从异常跟进处理。')}}</p>
+<div class="filters roster-filters"><el-select v-model="masterCode" filterable :loading="mastersLoading" :disabled="saving||mastersLoading" :placeholder="$t('选择本寺院法师')"><el-option v-for="m in masters" :key="m.id" :value="m.id" :label="m.dharmaName"/></el-select><el-date-picker v-model="date" :disabled="saving" type="date" value-format="YYYY-MM-DD" :clearable="false"/></div>
 <div v-if="error" role="alert"><p>{{$t(error)}}</p><el-button :loading="loading || mastersLoading" @click="mastersReady ? load() : loadMasters()">{{$t('重新加载')}}</el-button></div>
 <p v-if="mastersLoading" role="status">{{$t('正在加载法师列表')}}</p>
 <el-empty v-else-if="!masters.length&&!error" :description="$t('暂无可排班法师')"/>
@@ -46,6 +51,9 @@ onMounted(loadMasters)
 <template v-if="status==='available'"><div class="slots"><el-tag v-for="slot in slots" :key="slot" :closable="auth.can('temple.schedules.write')&&!saving" @close="slots=slots.filter(s=>s!==slot)">{{slot}}</el-tag></div><el-form-item :label="$t('增加时段')"><div class="filters"><el-time-select v-model="start" start="00:00" end="23:30" step="00:30"/><el-time-select v-model="end" start="00:30" end="23:30" step="00:30"/><el-button @click="addSlot">{{$t('添加')}}</el-button></div></el-form-item></template>
 <el-button v-if="auth.can('temple.schedules.write')" type="primary" :loading="saving" @click="save">{{$t('保存排班')}}</el-button></el-form></section></div></template>
 <style scoped>
+.schedule-note { max-width: 52em; font: var(--type-body); margin-block: 0; color: var(--admin-text-secondary); }
+.schedule-page :deep(.el-form-item__label) { font: var(--type-label); color: var(--admin-text); }
+.schedule-page :deep(input), .schedule-page :deep(.el-select__selected-item) { font-variant-numeric: tabular-nums; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .filters > .el-select { width: 230px; }
 .roster-filters {
@@ -71,7 +79,14 @@ onMounted(loadMasters)
     gap: 8px;
   }
   .filters > .el-select, .roster-filters :deep(.el-date-editor) { width: 100%; min-width: 0; }
-  .roster-filters > .el-select { grid-column: 1 / -1; }
+  .schedule-page :deep(.aui-page-header) { flex-direction: row; align-items: center; }
+  .schedule-page :deep(.aui-page-header__actions) { width: auto; }
+  .schedule-page .roster-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .schedule-page .schedule { padding-inline: 0; background: transparent; }
+  .slots { flex-direction: column; }
+  .slots :deep(.el-tag) { justify-content: space-between; height: auto; min-height: 44px; background: transparent; border: 0; border-bottom: 1px solid var(--admin-border); color: var(--admin-text); font: var(--type-figure); font-variant-numeric: tabular-nums; }
+  .slots :deep(.el-tag__close) { width: 40px; height: 40px; }
+  .schedule .el-form > .el-button { width: 100%; min-height: 46px; font: var(--type-action); }
   .schedule .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .schedule .filters > button { grid-column: 1 / -1; }
 }
