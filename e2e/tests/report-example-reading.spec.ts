@@ -9,8 +9,9 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     const reader = page.locator('.sample-report');
     await expect(reader.getByRole('heading', {level:1})).toHaveText('八字排盘');
     await expect(reader.getByRole('heading', {name:'四柱命盘',exact:true})).toBeVisible();
-    await expect(reader.locator('.pillars article strong')).toHaveText(['己巳','丙子','丁卯','甲辰']);
-    await expect(reader.locator('.sample-prose table')).toHaveCSS('font-size','16px');
+    await expect(reader.locator('.sample-question')).toContainText('技术评审');
+    await expect(reader.locator('.pillars article strong')).toHaveText(['己巳','丁丑','庚辰','辛巳']);
+    await expect(reader.locator('.sample-prose table').first()).toHaveCSS('font-size','16px');
     await expect(reader.locator('.sample-prose p').first()).toHaveCSS('font-size','16px');
     await expect(reader.locator('.sample-report-lead')).toHaveCSS('font-size','16px');
     await expect(reader.locator('.sample-prose h2').first()).toHaveCSS('font-size','20px');
@@ -21,7 +22,7 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
       return {
         left: [box('.sample-masthead h1').left, box('#sample-chart').left, box('.sample-prose').left],
         firstParagraph: box('.sample-prose p').top,
-        tableBelow: box('#sample-appendix').top >= box('.sample-prose').bottom,
+        tableBelow: box('#sample-appendix').top >= box('#sample-chart').bottom && box('#sample-chart').top >= box('.sample-prose').bottom,
         measure: box('.sample-prose').width,
         fits: el.scrollWidth === el.clientWidth && document.documentElement.scrollWidth <= innerWidth,
       };
@@ -36,8 +37,8 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
       await expect(outline).not.toHaveAttribute('open', '');
       await outline.locator('summary').press('Enter');
     }
-    await outline.getByRole('link',{name:'怎样读这张命盘',exact:true}).press('Enter');
-    await expect(reader.getByRole('heading',{name:'怎样读这张命盘',exact:true})).toBeFocused();
+    await outline.getByRole('link',{name:'事业与发展',exact:true}).press('Enter');
+    await expect(reader.getByRole('heading',{name:'事业与发展',exact:true})).toBeFocused();
     if (width < 960) await expect(outline).not.toHaveAttribute('open','');
     expect(new URL(page.url()).hash).toBe('');
 
@@ -50,6 +51,7 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await reader.locator('.sample-related').getByRole('link',{name:'姻缘合盘',exact:true}).click();
     await expect(reader.getByRole('heading',{level:1})).toHaveText('姻缘合盘');
     await expect(reader.locator('#sample-chart')).toHaveCount(0);
+    await expect(reader.locator('.sample-appendix .pillars')).toHaveCount(2);
     await expect.poll(()=>reader.evaluate(el=>el.scrollTop)).toBeLessThan(2);
     await expect(reader.locator('.sample-toolbar a').last()).toHaveAttribute('href','/c/ai/topics/marriage');
   });
