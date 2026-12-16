@@ -29,6 +29,7 @@ const $ = (s) => document.querySelector(s),
   content = $('#content')
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(48, 1, 0.12, 145)
+const host = window.frameElement?.wenxuan
 const params = new URLSearchParams(location.search)
 const base = new URL('./', location.href)
 const entryRoute = location.pathname.slice(base.pathname.length)
@@ -42,12 +43,13 @@ if (renderer) {
 } else {
   document.body.classList.add('paper')
   if (office) document.body.classList.add('office')
+  if (office && host) document.body.classList.add('embedded')
 }
 canvas.addEventListener('webglcontextlost', (event) => {
   event.preventDefault()
   location.search = '?site=' + site + '&light=1'
 })
-const key = 'yunxiu.garden.v1'
+const key = 'yunxiu.garden.v1' + (host ? '.' + host.owner : '')
 const local = JSON.parse(localStorage.getItem(key) || 'null') || {
   look: {},
   counts: {},
@@ -412,9 +414,24 @@ function net(kind) {
 function sendMove() {
   if (ws?.readyState === 1) ws.send(JSON.stringify({ kind: 'move', ...me, look: local.look, alias: local.alias }))
 }
-function connect() {
+let connection = 0
+async function connect() {
   if (!/^https?:$/.test(location.protocol)) return
-  const socket = new WebSocket(new URL('garden?site=' + site, base).href.replace(/^http/, 'ws'))
+  const current = ++connection
+  const url = new URL('garden?site=' + site, base).href.replace(/^http/, 'ws')
+  let socket
+  if (host) {
+    const result = await api('room', site).catch(() => null)
+    if (connection !== current) return
+    if (!result) {
+      toast('暂时无法加入同游，正在重连')
+      setTimeout(() => {
+        if (connection === current) connect()
+      }, 5000)
+      return
+    }
+    socket = new WebSocket(url, ['yunxiu', result.pass])
+  } else socket = new WebSocket(url)
   ws = socket
   socket.onmessage = (e) => {
     if (socket !== ws) return
@@ -553,6 +570,7 @@ function enter(n) {
   save()
   if (location.protocol !== 'file:' && !office)
     history.replaceState({}, '', base.pathname + '?site=' + n + (renderer ? '' : '&light=1'))
+  host?.changeSite?.(location.search)
   Object.assign(me, { x: 0, z: -2, yaw: 0, pose: 'idle' })
   angle = 0
   pitch = 0.171
@@ -1059,7 +1077,7 @@ function logbook() {
       button('myLights', '我的灯') +
       button('rename', '换个别名') +
       button('voices', '祈祷回应') +
-      button('account', '独立账号') +
+      button('account', host ? '问玄账号' : '独立账号') +
       button('library', '山间书房') +
       button('wall', '心愿墙') +
       button('fit', '更换造型') +
@@ -1261,6 +1279,9 @@ function labelPeople() {
         }
     })
     .catch(() => {})
+}
+function inviteUrl() {
+  return host ? location.origin + '/yunxiu/?site=' + site : location.href
 }
 function act(command) {
   const [k, val] = command.split(':'),
@@ -1679,7 +1700,7 @@ function act(command) {
   if (k === 'about' || k === 'help')
     return panelView(
       '云岫 · 山间游记',
-      '<p>一座可以与朋友漫步的虚构庭院。</p><div class="note">点地面前往，拖动画面环顾。用滚轮或双指改变远近。<br><br>按住方向盘，或使用方向键和 WASD。打开地图可以直接寻路。</div><p>找陶坊拿一片瓦，和同伴修好雨廊。走近灯台或钟亭，可以点灯、敲钟。</p><small>原创虚构场景。本机游记仅在浏览器保存，账号资料由本山院的独立服务保存。声音默认关闭。</small>' +
+      '<p>一座可以与朋友漫步的虚构庭院。</p><div class="note">点地面前往，拖动画面环顾。用滚轮或双指改变远近。<br><br>按住方向盘，或使用方向键和 WASD。打开地图可以直接寻路。</div><p>找陶坊拿一片瓦，和同伴修好雨廊。走近灯台或钟亭，可以点灯、敲钟。</p><small>原创虚构场景。本机游记仅在浏览器保存，账号记录可在我的游记中查看。声音默认关闭。</small>' +
         primary('map', '打开地图'),
     )
   if (k === 'self') return logbook()
@@ -1707,20 +1728,20 @@ function act(command) {
         ' · ' +
         region.city +
         '</p><div class="note">' +
-        esc(location.href) +
+        esc(inviteUrl()) +
         '</div><small>将山院地址发给有访问权限的朋友即可同游。链接不含个人记录。</small>' +
         primary('copy', '复制地址') +
         '<h2>山间寄语</h2><textarea rows="2" maxlength="40" placeholder="邀请语只写入图片"></textarea>' +
         primary('card', '保存园景卡片'),
     )
   if (k === 'copy') {
-    navigator.clipboard.writeText(location.href).then(
+    navigator.clipboard.writeText(inviteUrl()).then(
       () => {
         close()
         toast('地址已复制')
       },
       () => {
-        content.querySelector('.note').textContent = location.href + '　请选取链接复制'
+        content.querySelector('.note').textContent = inviteUrl() + '　请选取链接复制'
       },
     )
     return
@@ -1936,12 +1957,13 @@ const extras = pages({
 document.addEventListener('click', (e) => {
   const control = e.target.closest('[data-act]')
   if (control) act(control.dataset.act)
-  if (e.target === panel) panel.close()
+  if (e.target === panel && !(host && office)) panel.close()
 })
 bar()
 resize()
 const initialPath = '/' + entryRoute
 enter(site)
+if (office && host) panel.addEventListener('cancel', (event) => event.preventDefault())
 if (initialPath === '/studio') act('studio')
 else if (initialPath === '/reading') act('library')
 else if (params.has('shared')) act('shared:' + params.get('shared'))

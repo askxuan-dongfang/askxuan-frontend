@@ -210,6 +210,8 @@ export function prayerDialog({ view, site }) {
       })
     }
     async function post(action, data, signal) {
+      const host = window.frameElement?.wenxuan
+      if (host) return host.request({ action, site: current, hall, ...data }, signal)
       const response = await fetch('./api', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -427,7 +429,8 @@ export function prayerDialog({ view, site }) {
             settings.endpoints.chat +
             ' 处理，朗读使用 ' +
             (settings.tts ? settings.endpoints.tts : '系统语音') +
-            '。') + '本站不留存录音或对话。'
+            '。') +
+        (window.frameElement?.wenxuan ? '使用问玄每日免费次数。园区不保存对话。' : '本站不留存录音或对话。')
       $('#continuous').hidden = false
       $('#useClip').hidden = !(settings.stt || settings.nativeAudio)
       $('#useClip').onclick = () => clip.click()

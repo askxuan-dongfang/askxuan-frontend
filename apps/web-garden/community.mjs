@@ -1,7 +1,7 @@
 import { createVoices } from './voices.mjs'
 import { figureFor } from './figures.js'
 import { DatabaseSync } from 'node:sqlite'
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { gardens } from './guide.js'
 import { catalog, calendarDate } from './seasons.js'
 
@@ -21,6 +21,7 @@ export function community(
   notify = () => {},
   hosting = null,
 ) {
+  const shared = hosting?.platform
   const defaults = {
     enabled: true,
     audioModel: '',
@@ -34,6 +35,7 @@ export function community(
   }
   const db = new DatabaseSync(file)
   db.exec(`
+    CREATE TABLE IF NOT EXISTS platform_profiles(owner TEXT PRIMARY KEY,profile TEXT);
     CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY,name TEXT UNIQUE,salt TEXT,verifier BLOB,scope INTEGER,profile TEXT);
     CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, person TEXT,until INTEGER);
     CREATE TABLE IF NOT EXISTS sites(site INTEGER PRIMARY KEY, intro TEXT, notice TEXT, enabled INTEGER DEFAULT 1);
@@ -62,22 +64,67 @@ export function community(
   function active(site) {
     return get('SELECT enabled FROM sites WHERE site=?', site)?.enabled !== 0
   }
-  function handle(input, cookie, signal = new AbortController().signal) {
+  function handle(input, cookie, signal = new AbortController().signal, identity) {
     const { action, site = 0, id } = input,
       ts = now()
     check(Number.isInteger(site) && gardens[site])
     const token = cookie?.match(/(?:^|; *)yx_sid=([a-f0-9]+)/)?.[1] || ''
-    const user = get(
-      'SELECT p.id,p.name,p.scope FROM people p JOIN sessions s ON p.id=s.person WHERE s.id=? AND s.until>?',
-      token,
-      ts,
-    )
+    if (shared) {
+      check(identity?.user, '请使用问玄账号登录')
+      check(
+        ![
+          'signup',
+          'signin',
+          'setup',
+          'signout',
+          'appoint',
+          'trial',
+          'trialResult',
+          'orders',
+          'talk',
+          'listen',
+          'speak',
+        ].includes(action),
+        '此操作由问玄平台统一管理',
+      )
+      if (identity.user.scope === -1)
+        check(
+          [
+            'open',
+            'manage',
+            'setVoice',
+            'voiceInfo',
+            'voiceBoard',
+            'personas',
+            'siteInfo',
+            'event',
+            'toggleEvent',
+            'approve',
+            'reject',
+            'publish',
+            'hide',
+            'lights',
+            'public',
+          ].includes(action),
+          '请从问玄用户端进入',
+        )
+      if (action === 'room') {
+        check(active(site), '山院暂时休整')
+        return shared.issue(site)
+      }
+    }
+    const user = shared
+      ? identity.user
+      : get(
+          'SELECT p.id,p.name,p.scope FROM people p JOIN sessions s ON p.id=s.person WHERE s.id=? AND s.until>?',
+          token,
+          ts,
+        )
     const admin = user?.scope === -1,
       managed = admin || user?.scope === site
     const guestState = () => ({
       user,
-      ready: !!get('SELECT id FROM people WHERE scope=-1'),
-      requiresSetupCode: !!hosting,
+      ready: !!shared || !!get('SELECT id FROM people WHERE scope=-1'),
       sites: list('SELECT * FROM sites'),
       events: list('SELECT * FROM events WHERE site=? AND open=1 ORDER BY start', site),
     })
@@ -91,7 +138,9 @@ export function community(
         check(admin, '仅平台管理员可修改模型')
         const global = input.global === true
         const fields = { enabled: !!input.enabled }
-        for (const key of ['audioModel', 'audioVoice', 'chat', 'stt', 'tts', 'voice', 'prompt', 'name']) {
+        for (const key of shared
+          ? ['prompt', 'name']
+          : ['audioModel', 'audioVoice', 'chat', 'stt', 'tts', 'voice', 'prompt', 'name']) {
           const value = input[key] ?? ''
           check(typeof value === 'string' && value.length <= (key === 'prompt' ? 500 : key === 'name' ? 24 : 100))
           if ((value.trim() || global) && !(key === 'name' && global)) fields[key] = value.trim()
@@ -108,6 +157,22 @@ export function community(
       const globalSettings = read(-1, -1),
         overrides = read(site, h)
       const config = { ...defaults, name: role.name, ...globalSettings, ...overrides }
+      if (shared) {
+        if (action === 'ask') {
+          check(active(site) && config.enabled, '当前角色暂不开放')
+          return identity.ask({ ...input, site }, config)
+        }
+        return {
+          enabled: active(site) && config.enabled,
+          name: config.name,
+          chat: true,
+          nativeAudio: false,
+          tts: false,
+          stt: false,
+          endpoints: { chat: '问玄东方' },
+          admin: admin ? { defaults: { ...defaults, ...globalSettings }, overrides, config } : null,
+        }
+      }
       const mac = services.mac && (!config.tts || config.tts === 'macos')
       const endpoints = { ...services.endpoints }
       if (mac) endpoints.tts = '本机 macOS'
@@ -132,11 +197,11 @@ export function community(
     if (action === 'voiceBoard') {
       check(admin, '仅平台管理员可查看语音配置')
       const setup = Array.from({ length: 6 }, (_, hall) => {
-        const info = handle({ action: 'voiceInfo', site, hall }, cookie)
+        const info = handle({ action: 'voiceInfo', site, hall }, cookie, signal, identity)
         const config = info.admin.config
         const requested = !!(config.audioModel || config.audioVoice)
         const missing = []
-        if (requested || !config.chat) {
+        if (!shared && (requested || !config.chat)) {
           if (!info.endpoints.audioModel) missing.push('服务地址')
           if (!config.audioModel) missing.push('原生语音模型')
           if (!config.audioVoice) missing.push('语音音色')
@@ -159,7 +224,7 @@ export function community(
     }
     if (action === 'personas') {
       return Array.from({ length: 6 }, (_, hall) => {
-        const info = handle({ action: 'voiceInfo', site, hall }, cookie)
+        const info = handle({ action: 'voiceInfo', site, hall }, cookie, signal, identity)
         return { name: info.name, enabled: info.enabled }
       })
     }
@@ -175,10 +240,6 @@ export function community(
         check(!account, '该账号名已使用')
         if (action === 'setup') {
           check(!get('SELECT id FROM people WHERE scope=-1'), '管理台已经初始化')
-          if (hosting) {
-            const hash = createHash('sha256').update(text(input.setupCode, 128)).digest('hex')
-            check(hash === hosting.setupHash, '初始化码不匹配')
-          }
         }
         account = { id: newId(), name, salt: newId(), scope: action === 'setup' ? -1 : null }
         run(
@@ -243,6 +304,8 @@ export function community(
       return { ok: true }
     }
     if (action === 'mine') return list('SELECT * FROM posts WHERE owner=? ORDER BY created DESC', owner)
+    if (action === 'restore' && shared)
+      return JSON.parse(get('SELECT profile FROM platform_profiles WHERE owner=?', owner)?.profile || 'null')
     if (action === 'restore')
       return JSON.parse(get('SELECT profile FROM people WHERE id=?', owner).profile || 'null')
     if (action === 'backup') {
@@ -252,7 +315,9 @@ export function community(
           typeof input.profile.counts === 'object' &&
           Array.isArray(input.profile.history),
       )
-      run('UPDATE people SET profile=? WHERE id=?', JSON.stringify(input.profile), owner)
+      if (shared)
+        run('INSERT OR REPLACE INTO platform_profiles VALUES (?,?)', owner, JSON.stringify(input.profile))
+      else run('UPDATE people SET profile=? WHERE id=?', JSON.stringify(input.profile), owner)
       return { ok: true }
     }
     if (action === 'post') {
@@ -389,9 +454,10 @@ export function community(
           'SELECT r.id,r.alias,r.status,e.title,e.start FROM enrollment r JOIN events e ON e.id=r.event WHERE e.site=? ORDER BY e.start,r.alias',
           site,
         ),
-        orders: admin
-          ? list('SELECT id,sku,cents,status,created FROM orders WHERE site=? ORDER BY created DESC', site)
-          : [],
+        orders:
+          admin && !shared
+            ? list('SELECT id,sku,cents,status,created FROM orders WHERE site=? ORDER BY created DESC', site)
+            : [],
         world: loadWorld(site),
       }
     }
@@ -508,12 +574,23 @@ export function community(
     close: () => db.close(),
     async route(req, res) {
       res.setHeader('Content-Type', 'application/json;charset=utf-8')
-      const respond = (status, msg) => res.writeHead(status).end(JSON.stringify(msg))
-      if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json')
+      const respond = (status, msg) =>
+        res
+          .writeHead(status)
+          .end(
+            JSON.stringify(
+              shared
+                ? status === 200
+                  ? { code: 0, data: msg }
+                  : { code: msg.code ?? status * 100 + 1, message: msg.error }
+                : msg,
+            ),
+          )
+      if (req.method !== 'POST' || req.headers['content-type']?.split(';')[0] !== 'application/json')
         return respond(400, { error: '仅接受本站表单' })
       if (
         hosting
-          ? req.headers.origin !== hosting.origin
+          ? req.headers.origin !== hosting.origin && !(shared && req.headers.origin === shared.adminOrigin)
           : req.headers.origin && req.headers.origin !== 'http://' + req.headers.host
       )
         return respond(403, { error: '请从山院站点访问' })
@@ -529,8 +606,19 @@ export function community(
       try {
         const body = JSON.parse(Buffer.concat(parts))
         check(body && typeof body.action === 'string')
-        const result = await handle(body, req.headers.cookie, controller.signal)
-        if (result && 'session' in result) {
+        const identity = await shared?.authorize(req, controller.signal)
+        if (identity?.status)
+          return respond(identity.status, {
+            code: identity.code,
+            error:
+              identity.status === 401
+                ? '请登录问玄账号'
+                : identity.status === 403
+                  ? '无园区访问权限'
+                  : '问玄服务暂不可用',
+          })
+        const result = await handle(body, req.headers.cookie, controller.signal, identity)
+        if (!shared && result && typeof result === 'object' && 'session' in result) {
           res.setHeader(
             'Set-Cookie',
             'yx_sid=' +

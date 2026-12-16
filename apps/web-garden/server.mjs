@@ -1,3 +1,4 @@
+import { platform } from './platform.mjs'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
 import { readFileSync } from 'node:fs'
@@ -7,7 +8,7 @@ import { mkdirSync } from 'node:fs'
 import { gardens, walkable, layouts } from './guide.js'
 
 export function hostedSettings(env) {
-  if (!env.GARDEN_PUBLIC_URL) return null
+  if (!env.GARDEN_PUBLIC_URL && !env.GARDEN_PLATFORM_API && !env.GARDEN_ADMIN_ORIGIN) return null
   const url = new URL(env.GARDEN_PUBLIC_URL)
   if (
     url.protocol !== 'https:' ||
@@ -18,7 +19,9 @@ export function hostedSettings(env) {
     !/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(url.pathname)
   )
     throw Error('GARDEN_PUBLIC_URL requires an HTTPS directory URL ending in /')
-  return { origin: url.origin, path: url.pathname, setupHash: env.GARDEN_SETUP_SHA256 }
+  const shared = platform(env.GARDEN_PLATFORM_API, env.GARDEN_ADMIN_ORIGIN)
+  if (shared.adminOrigin === url.origin) throw Error('管理端需要单独的来源')
+  return { origin: url.origin, path: url.pathname, platform: shared }
 }
 export function gardenServer(html, file = ':memory:', hosting = null) {
   const rooms = new Map(),
@@ -49,15 +52,36 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
       res.writeHead(404).end()
       return
     }
+    const page = typeof html === 'function' ? html() : html
+    if (hosting?.platform) {
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'")
+      if (
+        path === '/studio'
+          ? req.headers.host !== new URL(hosting.platform.adminOrigin).host
+          : req.headers.host !== new URL(hosting.origin).host
+      )
+        return res.writeHead(404).end()
+    }
     res
       .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-      .end(typeof html === 'function' ? html() : html)
+      .end(
+        hosting?.platform
+          ? String(page).replace(
+              '<head>',
+              '<head><script>if(!window.frameElement?.wenxuan)location.replace("' +
+                (path === '/studio' ? '/admin/marketing/garden' : hosting.path) +
+                '"+location.search)</script>',
+            )
+          : page,
+      )
   })
   const hub = new WebSocketServer({
     server,
     path: '/garden',
     maxPayload: 2048,
-    verifyClient: hosting ? ({ origin }) => origin === hosting.origin : undefined,
+    verifyClient: hosting
+      ? ({ origin, req }) => origin === hosting.origin && (!hosting.platform || hosting.platform.accept(req))
+      : undefined,
   })
   const sweep = setInterval(() => {
     for (const [key, world] of worlds) {

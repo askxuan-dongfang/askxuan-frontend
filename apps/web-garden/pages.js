@@ -70,6 +70,8 @@ const card = (e, btn) =>
 const asForm = (s) => '<form class="editor" autocomplete="off">' + s + '</form>'
 const readOnly = '<small>离线版保存在本机。账号、共用内容和工作台请从本机多人版打开。</small>'
 export async function api(action, site, data = {}) {
+  const host = window.frameElement?.wenxuan
+  if (host) return host.request({ ...data, site, action })
   const res = await fetch('./api', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -94,6 +96,7 @@ export function pages({
   sound,
   local,
 }) {
+  const host = window.frameElement?.wenxuan
   const siteMode = /^https?:$/.test(location.protocol)
   const list = (items) => '<div class="grid two">' + items.map(([key, title]) => b(key, title)).join('') + '</div>'
   const issue = (err) => {
@@ -170,8 +173,8 @@ export function pages({
             ['events', '山院活动'],
             ['circles', '同行小组'],
             ['remembrance', '追思册'],
-            ['account', '独立账号'],
-            ['trial', '模拟订单'],
+            ['account', host ? '问玄账号' : '独立账号'],
+            ...(host ? (host.wallet ? [['wallet', '问玄钱包']] : []) : [['trial', '模拟订单']]),
             ['policy', '隐私与说明'],
           ]) +
           primary('map', '回到地图'),
@@ -180,8 +183,12 @@ export function pages({
     if (k === 'policy')
       return open(
         '隐私与说明',
-        note('云岫展示虚构山院。内容是文化体验，不承诺现实效果。所有数字商品均为本机模拟，不会扣款。') +
-          '<p>本机游记与偏好在同一浏览器可见。账号资料单独保存在山院服务。只有自己主动提交至心愿墙的内容才进入审核，持链接可见的分享可随时撤回。</p><p>请勿填写真实身份证明、财务信息或私人病历。公开墙可举报，登录后可撤回、删除个人记录及导出本机游记。</p>' +
+        note(
+          host
+            ? '云岫是问玄东方的虚构山院。仅供文化体验，园区暂未开放收款。'
+            : '云岫展示虚构山院。内容是文化体验，不承诺现实效果。所有数字商品均为本机模拟，不会扣款。',
+        ) +
+          '<p>本机游记与偏好保存在当前浏览器。账号记录需登录后查看。只有自己主动提交至心愿墙的内容才进入审核，持链接可见的分享可随时撤回。</p><p>请勿填写真实身份证明、财务信息或私人病历。公开墙可举报，登录后可撤回、删除个人记录及导出本机游记。</p>' +
           list([
             ['export', '导出本机游记'],
             ['mine', '管理账号记录'],
@@ -474,7 +481,7 @@ export function pages({
       return open('朋友的寄语', card(item, primary('site:' + item.site, '走进' + gardens[item.site].title)))
     }
     if (k === 'sharePost') {
-      const href = new URL('./', location.href).href + '?site=' + site + '&shared=' + arg
+      const href = new URL(host ? '/yunxiu/' : './', location.href).href + '?site=' + site + '&shared=' + arg
       return open(
         '分享记录',
         '<p>能打开链接的人可查看这份内容，撤回后链接失效。</p><textarea readonly rows="3" id="publicLink">' +
@@ -494,7 +501,7 @@ export function pages({
     }
     if (k === 'signin' || k === 'signup' || k === 'setup') {
       const f = form()
-      const { user } = await call(k, { name: f.name.trim(), pass: f.pass, setupCode: f.setupCode?.trim() })
+      const { user } = await call(k, { name: f.name.trim(), pass: f.pass })
       await refreshLights()
       if (officeReturn === 'studio' && user.scope == null)
         return open(
@@ -510,14 +517,7 @@ export function pages({
       return open(
         mode === 'setup' ? '设置首位山院管理员' : mode === 'signup' ? '注册独立账号' : '独立站登录',
         asForm(
-          (mode === 'setup' && arg === 'hosted'
-            ? field(
-                'setupCode',
-                '初始化码',
-                'type="password" maxlength="128" autocomplete="off" placeholder="仅首次设置使用"',
-              )
-            : '') +
-            field('name', '账号名', 'maxlength="24" autocomplete="username"') +
+          field('name', '账号名', 'maxlength="24" autocomplete="username"') +
             field(
               'pass',
               '口令',
@@ -580,7 +580,7 @@ export function pages({
       )
     }
     const info = await call('open')
-    if (k === 'studio' && !info.ready) return dispatch(info.requiresSetupCode ? 'studioInit:hosted' : 'studioInit')
+    if (k === 'studio' && !info.ready) return dispatch('studioInit')
     if (!info.user) {
       officeReturn = cmd
       return dispatch('auth')
@@ -589,7 +589,7 @@ export function pages({
     const admin = user.scope === -1
     if (k === 'account') {
       return open(
-        '独立账号',
+        host ? '问玄账号' : '独立账号',
         note(
           '<strong>' +
             safe(user.name) +
@@ -604,11 +604,19 @@ export function pages({
             ['circles', '同行小组'],
             ['backupConfirm', '备份本机游记'],
             ['restoreConfirm', '恢复账号备份'],
-            ['trial', '模拟订单'],
-            ['signout', '退出账号'],
+            ...(host
+              ? host.wallet
+                ? [['wallet', '问玄钱包']]
+                : []
+              : [
+                  ['trial', '模拟订单'],
+                  ['signout', '退出账号'],
+                ]),
           ]) +
           (user.scope != null ? primary('studio', '进入工作台') : '') +
-          '<small>账号内容与本机游记分离。退出账号不会清除本机游记。</small>',
+          (host
+            ? '<small>随问玄登录和退出。本机游记按账号分别保存。</small>'
+            : '<small>退出账号不会清除本机游记。</small>'),
       )
     }
     if (k === 'backupConfirm' || k === 'restoreConfirm') {
@@ -761,6 +769,24 @@ export function pages({
       await call(k, { id: arg, ...(k === 'enroll' ? form() : {}) })
       return dispatch('events')
     }
+    if (k === 'wallet' && host?.wallet) {
+      const wallet = await host.wallet()
+      return open(
+        '问玄钱包',
+        note(
+          wallet.demo
+            ? '当前是问玄体验钱包'
+            : wallet.enabled
+              ? '可用余额　¥' + (wallet.available / 100).toFixed(2)
+              : '问玄钱包暂未开放',
+        ) +
+          (!wallet.demo && wallet.enabled && wallet.channels.length
+            ? '<p>平台已开通　' + safe(wallet.channels.join(' · ')) + '</p>'
+            : '') +
+          '<small>园区暂未开放付费项目，不会扣款。</small>' +
+          b('account', '返回账号'),
+      )
+    }
     if (k === 'trial') {
       const orders = await call('orders')
       return open(
@@ -818,16 +844,23 @@ export function pages({
     if (k === 'voiceBoard') {
       if (!admin) return error('仅平台管理员可查看语音配置')
       const { setup, hasNativeAddress, hasTextAddress } = await call('voiceBoard')
-      const modes = { closed: '已关闭', native: '原生语音', text: '文字模型配语音', none: '未配置' }
+      const modes = {
+        closed: '已关闭',
+        native: '原生语音',
+        text: host ? '问玄模型' : '文字模型配语音',
+        none: '未配置',
+      }
       const configured = setup.filter((i) => ['native', 'text'].includes(i.mode)).length
       return open(
         '六殿回应 · ' + gardens[scope].title,
         '<div class="deskHead"><strong>' +
           configured +
-          ' / 6 已配置</strong>' +
+          (host ? ' / 6 已开放</strong>' : ' / 6 已配置</strong>') +
           b('voiceGlobal:0', '统一设置') +
           '</div>' +
-          '<small>仅检查配置，不发送录音或请求供应商。选择殿位可单独调整。</small>' +
+          (host
+            ? '<small>沿用问玄模型。选择殿位可调整角色名、语气和开关。</small>'
+            : '<small>仅检查配置，不发送录音或请求供应商。选择殿位可单独调整。</small>') +
           '<div class="voiceBoard">' +
           setup
             .map((s) =>
@@ -856,11 +889,13 @@ export function pages({
             )
             .join('') +
           '</div>' +
-          '<details><summary>服务地址与接入</summary><p>原生语音地址 ' +
-          (hasNativeAddress ? '已配置' : '未配置') +
-          '，文字对话地址 ' +
-          (hasTextAddress ? '已配置' : '未配置') +
-          '。</p><p>原生语音使用服务端 GARDEN_AUDIO_BASE_URL，另填模型和音色。服务密钥留在服务端。没有指定服务时，访客只能试听示例。</p></details>' +
+          (host
+            ? ''
+            : '<details><summary>服务地址与接入</summary><p>原生语音地址 ' +
+              (hasNativeAddress ? '已配置' : '未配置') +
+              '，文字对话地址 ' +
+              (hasTextAddress ? '已配置' : '未配置') +
+              '。</p><p>原生语音使用服务端 GARDEN_AUDIO_BASE_URL，另填模型和音色。服务密钥留在服务端。没有指定服务时，访客只能试听示例。</p></details>') +
           b('manage', '返回工作台'),
       )
     }
@@ -885,48 +920,55 @@ export function pages({
         )
       const defaults = data.admin.defaults
       return open(
-        global ? '统一模型设置' : '祈祷回应 · ' + gardens[scope].title,
+        global ? (host ? '统一回应风格' : '统一模型设置') : '祈祷回应 · ' + gardens[scope].title,
         (changing ? note('已保存设置。新对话将使用最新配置。') : '') +
           (global
             ? ''
             : b('voiceBoard', '‹ 六殿回应') + '<h2>' + figure.place + ' · ' + safe(data.name) + '</h2>') +
-          '<small>原生语音优先，收发声音。文字模型模式由后台做听写和朗读。</small>' +
+          (host
+            ? '<small>使用问玄用户端默认模型，浏览器负责听写与朗读。</small>'
+            : '<small>原生语音优先，收发声音。文字模型模式由后台做听写和朗读。</small>') +
           asForm(
             '<label>开放回应<input name="enabled" type="checkbox" ' +
               ((cfg.enabled ?? defaults.enabled) ? 'checked' : '') +
               '></label>' +
               (!global ? f('name', '角色名', figure.name, 24) : '') +
-              f('audioModel', '原生语音模型', (!global && defaults.audioModel) || '支持声音输入和输出') +
-              f('audioVoice', '语音音色', (!global && defaults.audioVoice) || '供应商音色名') +
-              f('chat', '对话模型', (!global && defaults.chat) || '填写服务端模型标识') +
-              f(
-                'stt',
-                '转写模型',
-                (!global && defaults.stt) || (data.offlineSTT ? '本机中文听写' : '使用浏览器'),
-              ) +
-              f(
-                'tts',
-                '合成模型',
-                (!global && defaults.tts) || (data.endpoints.tts === '本机 macOS' ? '本机中文朗读' : '使用浏览器'),
-              ) +
-              f('voice', '音色标识', global ? '供应商音色编号' : defaults.voice || '按角色选择') +
-              '<small>系统听写或朗读可填 macos。Mac 音色可选 tingting、meijia、elder、reed、sandy、eddy。</small>' +
+              (host
+                ? ''
+                : f('audioModel', '原生语音模型', (!global && defaults.audioModel) || '支持声音输入和输出') +
+                  f('audioVoice', '语音音色', (!global && defaults.audioVoice) || '供应商音色名') +
+                  f('chat', '对话模型', (!global && defaults.chat) || '填写服务端模型标识') +
+                  f(
+                    'stt',
+                    '转写模型',
+                    (!global && defaults.stt) || (data.offlineSTT ? '本机中文听写' : '使用浏览器'),
+                  ) +
+                  f(
+                    'tts',
+                    '合成模型',
+                    (!global && defaults.tts) ||
+                      (data.endpoints.tts === '本机 macOS' ? '本机中文朗读' : '使用浏览器'),
+                  ) +
+                  f('voice', '音色标识', global ? '供应商音色编号' : defaults.voice || '按角色选择') +
+                  '<small>系统听写或朗读可填 macos。Mac 音色可选 tingting、meijia、elder、reed、sandy、eddy。</small>') +
               box('prompt', '角色语气与回应风格，最多 500 字', 500, cfg.prompt || '') +
-              '<small>原生语音 ' +
-              safe(data.nativeAudio ? data.endpoints.audioModel : '未配置') +
-              '　文字对话 ' +
-              safe(data.endpoints.chat || '未连接') +
-              '　转写 ' +
-              safe(data.endpoints.stt || '浏览器') +
-              '　合成 ' +
-              safe(data.endpoints.tts || '系统') +
-              '</small>' +
+              (host
+                ? ''
+                : '<small>原生语音 ' +
+                  safe(data.nativeAudio ? data.endpoints.audioModel : '未配置') +
+                  '　文字对话 ' +
+                  safe(data.endpoints.chat || '未连接') +
+                  '　转写 ' +
+                  safe(data.endpoints.stt || '浏览器') +
+                  '　合成 ' +
+                  safe(data.endpoints.tts || '系统') +
+                  '</small>') +
               primary((global ? 'globalSave:' : 'voiceSave:') + hall, '保存配置'),
           ) +
           (global
             ? b('voiceSetup:' + hall, '返回造像设置')
             : list([
-                ['voiceGlobal:' + hall, '统一模型设置'],
+                ['voiceGlobal:' + hall, host ? '统一回应风格' : '统一模型设置'],
                 ['voiceReset:' + hall, '恢复继承'],
               ])) +
           b('manage', '返回工作台'),
@@ -1046,7 +1088,7 @@ export function pages({
           '</summary>' +
           feedback.map((e) => note(safe(e.body))).join('') +
           '</details>' +
-          (admin
+          (admin && !host
             ? '<details><summary>人员分工</summary><div id="operator">' +
               field('person', '山院账号') +
               list([
@@ -1067,10 +1109,12 @@ export function pages({
                 .join('') +
               '</details>'
             : '') +
-          list([
-            ['site:' + scope, '查看山院'],
-            ['account', '个人账号'],
-          ]),
+          (host
+            ? ''
+            : list([
+                ['site:' + scope, '查看山院'],
+                ['account', '个人账号'],
+              ])),
       )
     }
     if (k === 'print') {
