@@ -1,25 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ArrowRight } from '@element-plus/icons-vue'
 import { agentOperationsApi, type AgentWorkspace } from '@/api/agentOperations'
 
 const workspace = ref<AgentWorkspace>()
 const loading = ref(true)
 const loadFailed = ref(false)
-
-const next = computed(() => {
-  const current = workspace.value
-  if (!current?.draftSaved) return { path: '/ai/agent', label: '打开智能体' }
-  if (!current.tested) return { path: '/ai/debug', label: '调试当前草稿' }
-  return { path: '/ai/releases', label: '查看发布条件' }
-})
-
-const rollout = computed(() => {
-  const current = workspace.value
-  if (!current?.liveEnabled) return
-  const { versionId, stableVersion, percentage } = current.rollout
-  return { stable: versionId && percentage === 100 ? versionId : stableVersion, candidate: percentage > 0 && percentage < 100 ? versionId : 0, percentage }
-})
 
 async function load() {
   loading.value = true
@@ -40,8 +26,8 @@ onMounted(load)
   <div class="ax-admin-page studio-home">
     <header class="studio-header">
       <h1>{{ $t('问事助手') }}</h1>
-      <RouterLink v-if="!loading" :to="next.path" class="el-button el-button--primary studio-cta">
-        <span>{{ $t(next.label) }} <el-icon aria-hidden="true"><ArrowRight /></el-icon></span>
+      <RouterLink v-if="!loading" to="/ai/agent" class="el-button el-button--primary studio-cta">
+        <span>{{ $t('配置助手') }} <el-icon aria-hidden="true"><ArrowRight /></el-icon></span>
       </RouterLink>
     </header>
 
@@ -51,18 +37,16 @@ onMounted(load)
       <el-button link type="primary" @click="load">{{ $t('重试') }}</el-button>
     </div>
     <div v-else-if="workspace" class="studio-overview">
-      <section class="dfx-card studio-panel" aria-labelledby="studio-draft">
-        <h2 id="studio-draft">{{ $t('当前草稿') }}</h2>
-        <p class="studio-value">{{ workspace.draftSaved ? `${$t('修订')} ${workspace.revision}` : $t('未保存') }}</p>
-        <p class="studio-context">{{ $t('发布评测') }} · <span>{{ $t(workspace.tested ? '已通过' : '待通过') }}</span></p>
+      <section class="dfx-card studio-panel" aria-labelledby="studio-assistant">
+        <h2 id="studio-assistant">{{ $t('当前助手') }}</h2>
+        <p class="studio-value">{{ workspace.active?.name || workspace.draft.name }}</p>
+        <p class="studio-context">{{ $t(workspace.liveEnabled && workspace.activeVersion ? '已生效' : '使用原始配置') }}</p>
       </section>
-
-      <section class="dfx-card studio-panel" aria-labelledby="studio-published">
-        <h2 id="studio-published">{{ $t('用户端配置') }}</h2>
-        <p class="studio-value">{{ rollout?.stable ? `v${rollout.stable}` : $t('原始问事配置') }}</p>
-        <p v-if="rollout?.candidate" class="studio-context">{{ $t('候选版本') }} v{{ rollout.candidate }} · {{ rollout.percentage }}%</p>
+      <section class="dfx-card studio-panel" aria-labelledby="studio-settings">
+        <h2 id="studio-settings">{{ $t('已启用技能') }}</h2>
+        <p class="studio-value">{{ (workspace.active || workspace.draft).skills.filter(item=>item.enabled).length }}</p>
+        <RouterLink to="/ai/tools" class="studio-topic-link">{{ $t('技能与工具') }} <el-icon aria-hidden="true"><ArrowRight /></el-icon></RouterLink>
       </section>
-
       <section class="dfx-card studio-panel" aria-labelledby="studio-topics">
         <h2 id="studio-topics">{{ $t('专题') }}</h2>
         <p v-if="workspace.topicCatalog?.length" class="studio-topic-names">

@@ -128,7 +128,7 @@ function addField() {
         </el-form-item>
       </template>
       <template v-else>
-        <p class="topic-hint">{{ $t("正在使用默认配置。自定义后与问事助手一起保存、评测和发布。") }}</p>
+        <p class="topic-hint">{{ $t("正在使用默认配置。自定义后与其他助手设置一起保存。") }}</p>
         <h2>{{ $t("报告章节") }}</h2>
         <ol class="topic-outline"><li v-for="chapter in topic.chapters" :key="chapter">{{ $t(chapter) }}</li></ol>
       </template>
