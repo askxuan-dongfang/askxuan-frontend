@@ -62,32 +62,31 @@ test('development routes retain the shared draft and guard exits', async ({ page
   await expect(page).toHaveURL(/\/ai\/report-pricing$/)
   await expect(page.getByRole('navigation', { name: 'AI 开发中心', exact: true })).toHaveCount(0)
 })
-test('AI center home derives the next action from the saved draft and release gate', async ({ page }) => {
-  await setup(page, 'platform_super', { tested: false })
+test('single assistant saves without a separate release or evaluation step', async ({ page }) => {
+  const calls = await setup(page, 'platform_super', { tested: false })
   await page.goto('/ai')
   await expect(page.getByRole('heading', { name: '问事助手', exact: true })).toBeVisible()
-  await expect(page.getByText('修订 1', { exact: true })).toBeVisible()
-  await expect(page.getByText('待通过', { exact: true })).toBeVisible()
-  await expect(page.getByText('v1', { exact: true })).toBeVisible()
+  await expect(page.getByText('已生效', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: '专题', exact: true }).getByRole('link', { name: '专题配置' })).toHaveAttribute('href', '/ai/topics')
-  const next = page.getByRole('link', { name: '调试当前草稿', exact: true })
-  await expect(next).toHaveAttribute('href', '/ai/debug')
-  await next.click()
-  await expect(page).toHaveURL(/\/ai\/debug$/)
+  await page.getByRole('link', { name: '配置助手', exact: true }).click()
+  await expect(page).toHaveURL(/\/ai\/agent$/)
+  await page.getByLabel('智能体名称', {exact:true}).fill('统一设置')
+  await page.locator('#admin-navigation').getByRole('menuitem',{name:'知识与上下文',exact:true}).click()
+  const save=page.getByRole('button',{name:'保存',exact:true})
+  const request=page.waitForRequest(req=>req.method()==='PUT' && req.url().endsWith('/ai/admin/agent'))
+  await save.click()
+  expect((await request).postDataJSON().config.name).toBe('统一设置')
+  await expect(page.getByRole('region',{name:'智能体状态'})).toContainText('已生效')
+  expect(calls.some(path=>/agent\/(publish|rollout|evaluations|debug)/.test(path))).toBeFalsy()
 })
-test('single-agent release shows the saved model and engine and links to a missing evaluation', async ({ page }) => {
-  await setup(page, 'platform_super', { tested: false })
+test('configuration history preserves the saved model and engine without a release control', async ({page})=>{
+  await setup(page,'platform_super',{tested:false})
   await page.goto('/ai/releases')
-  const agent = page.getByRole('region', { name: '问事智能体', exact: true })
-  await expect(agent).toHaveCount(1)
-  await expect(agent.getByRole('heading', { name: '发布问事智能体' })).toBeVisible()
-  await expect(agent.getByRole('region', { name: '智能体状态' })).toContainText('Eino Harness')
-  await expect(agent.getByText('问事测试模型 · fixture-chat', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '发布当前草稿' })).toBeDisabled()
-  const blocker = page.getByRole('status').filter({ hasText: '当前草稿尚未通过质量评测' })
-  await blocker.getByRole('link', { name: '去评测' }).click()
-  await expect(page.getByRole('heading', { name: '质量评测', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '添加用例' })).toBeVisible()
+  const agent=page.getByRole('region',{name:'问事智能体',exact:true})
+  await expect(agent.getByRole('heading',{name:'历史版本'})).toBeVisible()
+  await expect(agent.getByRole('region',{name:'智能体状态'})).toContainText('Eino Harness')
+  await expect(agent.getByText('问事测试模型 · fixture-chat',{exact:true})).toBeVisible()
+  await expect(agent.getByRole('button',{name:/发布|比例/})).toHaveCount(0)
 })
 test('desktop can test the saved draft beside the editor and retain its result between configuration pages', async ({ page }) => {
   await setup(page)
@@ -127,7 +126,7 @@ test('mobile can switch AI pages from the left drawer', async ({ page }) => {
   await drawer.getByText('AI 开发中心', { exact: true }).click()
   await menuItem('问事助手').click()
   await expect(page.getByRole('heading', { name: '问事助手', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: '查看发布条件', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '配置助手', exact: true })).toBeVisible()
   await expect(drawer).toHaveAttribute('aria-hidden', 'true')
   await expect(page.locator('main').getByRole('navigation', { name: 'AI 开发中心', exact: true })).toHaveCount(0)
   await toggle.click()
@@ -152,8 +151,8 @@ test('mobile can switch AI pages from the left drawer', async ({ page }) => {
   await expect(page.getByRole('button', { name: '开始调试' })).toBeVisible()
   await toggle.click()
   await expect(menuItem('单次调试')).toHaveAttribute('aria-current', 'page')
-  await menuItem('版本与发布').click()
-  await expect(page.getByRole('button', { name: '发布当前草稿' })).toBeEnabled()
+  await menuItem('配置历史').click()
+  await expect(page.getByRole('heading', { name: '历史版本' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   await toggle.click()
   await drawer.getByRole('combobox', { name: '语言', exact: true }).selectOption('zh-Hant')
@@ -220,7 +219,7 @@ test('leaving the original connection for the library guards unsaved keys', asyn
   await expect(page.getByLabel('API Key', {exact:true})).toHaveValue('fixture-unsaved')
   await expect(page).toHaveURL(/\/ai\/connections\/legacy$/)
 })
-for (const [path, title] of [['agent','职责与模型'],['topics','专题配置'],['tools','技能与工具'],['context','知识与上下文'],['debug','单次调试'],['evaluations','质量评测'],['releases','版本与发布'],['runs','运行监控'],['knowledge','知识引擎']] ) {
+for (const [path, title] of [['agent','职责与模型'],['topics','专题配置'],['tools','技能与工具'],['context','知识与上下文'],['debug','单次调试'],['evaluations','质量评测'],['releases','配置历史'],['runs','运行监控'],['knowledge','知识引擎']] ) {
   test(`direct entry and reload: ${path}`, async ({ page }) => {
     const fixture = path === 'debug' ? { runtimeMode: 'classic' } : path === 'releases' ? { draftModel: '' } : {}
     const calls = await setup(page, 'platform_super', fixture); await page.goto('/ai/' + path)
@@ -235,8 +234,8 @@ for (const [path, title] of [['agent','职责与模型'],['topics','专题配置
     }
     if (path === 'evaluations') {
       expect(calls.some(p => p.endsWith('/agent/evaluations'))).toBeTruthy()
-      await page.getByRole('link', { name: '前往发布', exact: true }).click()
-      await expect(page.getByRole('button', { name: '发布当前草稿' })).toBeEnabled()
+      await expect(page.getByRole('link', { name: '前往发布', exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: '添加用例' })).toBeVisible()
     }
   })
 }

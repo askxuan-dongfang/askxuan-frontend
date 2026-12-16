@@ -68,7 +68,7 @@ test('Harness shows clarification fields, observed retrieval and a reusable eval
   await page.getByRole('dialog', { name: '加入评测集' }).getByRole('button', { name: '加入评测集', exact: true }).click()
   await expect(page).toHaveURL(/\/ai\/evaluations$/)
   await expect(page.getByRole('textbox', { name: '评测问题', exact: true })).toHaveValue(question)
-  await page.getByRole('button', { name: '保存草稿', exact: true }).click()
+  await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByText('待添加正常回答用例 · 八字', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '运行评测集', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: '在调试台打开', exact: true }).click()
@@ -122,7 +122,6 @@ async function capabilityFixture(page: Page, source: 'empty' | 'inherited' | 'le
   const versions = new Map([[1, structuredClone(draft)]])
   const saved: { revision: number; config: AgentConfig }[] = []
   const tested: number[] = []
-  const published: { revision: number; note: string }[] = []
   const debug: unknown[] = []
   const unknownWrites: string[] = []
   let evaluation: EvaluationRun | undefined
@@ -138,6 +137,12 @@ async function capabilityFixture(page: Page, source: 'empty' | 'inherited' | 'le
       const change = request.postDataJSON()
       saved.push(change)
       workspace.draft = structuredClone(change.config)
+      const id = workspace.activeVersion + 1
+      workspace.versions.unshift({id,actor:'fixture',note:'保存配置',createdAt:'2026-12-06T00:00:00Z'})
+      workspace.active=structuredClone(change.config)
+      workspace.activeVersion=id
+      workspace.rollout={versionId:id,stableVersion:id,percentage:100,revision:workspace.rollout.revision+1}
+      versions.set(id,structuredClone(change.config))
       workspace.tested = false
       workspace.revision++
       data = null
@@ -161,25 +166,13 @@ async function capabilityFixture(page: Page, source: 'empty' | 'inherited' | 'le
       data = evaluation
     } else if (path === '/api/v1/ai/admin/agent/evaluations') data = { list: evaluation ? [evaluation] : [] }
     else if (path === `/api/v1/ai/admin/agent/evaluations/${evaluation?.id}`) data = evaluation
-    else if (path === '/api/v1/ai/admin/agent/publish') {
-      const requestBody = request.postDataJSON()
-      published.push(requestBody)
-      const id = workspace.activeVersion + 1
-      workspace.versions.unshift({ id, actor: 'fixture', note: requestBody.note, createdAt: '2026-12-06T00:00:00Z' })
-      workspace.active = structuredClone(workspace.draft)
-      workspace.activeVersion = id
-      workspace.tested = false
-      workspace.revision++
-      workspace.rollout = { ...workspace.rollout, versionId: id, percentage: 0, revision: workspace.rollout.revision + 1 }
-      versions.set(id, structuredClone(workspace.draft))
-      data = { version: id }
-    } else if (path.startsWith('/api/v1/ai/admin/agent/versions/')) {
+    else if (path.startsWith('/api/v1/ai/admin/agent/versions/')) {
       const id = Number(path.split('/').at(-1))
       data = { version: workspace.versions.find(item => item.id === id), config: versions.get(id) }
     } else if (method !== 'GET') unknownWrites.push(`${method} ${path}`)
     await route.fulfill({ json: { code: 0, data } })
   })
-  return { saved, tested, published, debug, unknownWrites }
+  return { saved, tested, debug, unknownWrites }
 }
 
 async function openAppointmentCapability(page: Page) {
@@ -190,22 +183,10 @@ async function openAppointmentCapability(page: Page) {
   await expect(page.getByRole('heading', { name: appointmentCapability.name, exact: true })).toBeVisible()
 }
 
-async function publishCapabilityDraft(page: Page, note: string) {
-  await page.goto('/ai/evaluations')
-  await page.getByRole('button', { name: '运行评测集', exact: true }).click()
-  await page.getByRole('link', { name: '前往发布', exact: true }).click()
-  await expect(page).toHaveURL(/\/ai\/releases$/)
-  await page.getByRole('button', { name: '发布当前草稿', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '发布智能体配置', exact: true })
-  await dialog.getByPlaceholder('说明本次调整内容').fill(note)
-  await dialog.getByRole('button', { name: '确认发布', exact: true }).click()
-  await expect(page.getByRole('row').filter({ hasText: note })).toBeVisible()
-}
-
-async function confirmReleasedCapability(page: Page, id: number, note: string, status: string) {
-  await page.getByRole('row').filter({ hasText: note }).getByRole('button', { name: '查看配置', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: `版本 v${id} · 已发布配置`, exact: true })
-  const section = dialog.getByRole('region', { name: '已发布的平台业务能力', exact: true })
+async function confirmSavedCapability(page: Page, id: number, status: string) {
+  await page.getByRole('row').filter({ hasText: 'v'+id }).getByRole('button', {name:'查看配置',exact:true}).click()
+  const dialog = page.getByRole('dialog', { name: `版本 v${id} · 历史配置`, exact: true })
+  const section = dialog.getByRole('region', { name: '历史配置中的平台业务能力', exact: true })
   await expect(section.getByText(appointmentCapability.name, { exact: true })).toBeVisible()
   await expect(section.getByText(status, { exact: true })).toBeVisible()
   await expect(section.getByText(appointmentGuidance, { exact: true })).toBeVisible()
@@ -213,14 +194,14 @@ async function confirmReleasedCapability(page: Page, id: number, note: string, s
   await expect(dialog).toBeHidden()
 }
 
-test('registers a platform capability, previews a verified appointment and freezes different published policies', async ({ page }) => {
+test('registers a platform capability, previews a verified appointment and keeps each saved policy', async ({ page }) => {
   const calls = await capabilityFixture(page)
   await openAppointmentCapability(page)
   await page.getByRole('button', { name: '登记能力', exact: true }).click()
   const enabled = page.getByRole('switch', { name: '启用此能力', exact: true })
   await expect(enabled).toBeChecked()
   await page.getByRole('textbox', { name: '用途说明', exact: true }).fill(appointmentGuidance)
-  await page.getByRole('button', { name: '保存草稿', exact: true }).click()
+  await page.getByRole('button', { name: '保存', exact: true }).click()
   const example = page.getByRole('button', { name: '用示例调试', exact: true })
   await expect(example).toBeEnabled()
   expect(calls.saved[0]).toMatchObject({ revision: 3, config: { platformCapabilities: [{ code: 'temple_service', enabled: true, guidance: appointmentGuidance }] } })
@@ -238,22 +219,21 @@ test('registers a platform capability, previews a verified appointment and freez
   await expect(results.getByRole('link')).toHaveCount(0)
   expect(calls.debug).toEqual([{ revision: 4, kind: 'harness', skillCode: 'general', question: appointmentExample, inputs: {} }])
 
-  await publishCapabilityDraft(page, '启用预约目录的候选版')
-  await expect(page.getByRole('region', { name: '智能体状态' })).toContainText('v1')
-  await confirmReleasedCapability(page, 2, '启用预约目录的候选版', '已启用')
+  await page.goto('/ai/releases')
+  await expect(page.getByRole('region', { name: '智能体状态' })).toContainText('v2')
+  await confirmSavedCapability(page, 2, '已启用')
   await openAppointmentCapability(page)
   await expect(enabled).toBeChecked()
   await enabled.press('Enter')
   await expect(enabled).not.toBeChecked()
-  await page.getByRole('button', { name: '保存草稿', exact: true }).click()
-  await expect(page.getByRole('button', { name: '保存草稿', exact: true })).toHaveCount(0)
-  expect(calls.saved[1]).toMatchObject({ revision: 5, config: { platformCapabilities: [{ code: 'temple_service', enabled: false, guidance: appointmentGuidance }] } })
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toHaveCount(0)
+  expect(calls.saved[1]).toMatchObject({ revision: 4, config: { platformCapabilities: [{ code: 'temple_service', enabled: false, guidance: appointmentGuidance }] } })
 
-  await publishCapabilityDraft(page, '停用预约目录的候选版')
-  await confirmReleasedCapability(page, 3, '停用预约目录的候选版', '已停用')
-  await confirmReleasedCapability(page, 2, '启用预约目录的候选版', '已启用')
-  expect(calls.tested).toEqual([4, 6])
-  expect(calls.published).toEqual([{ revision: 4, note: '启用预约目录的候选版' }, { revision: 6, note: '停用预约目录的候选版' }])
+  await page.goto('/ai/releases')
+  await confirmSavedCapability(page, 3, '已停用')
+  await confirmSavedCapability(page, 2, '已启用')
+  expect(calls.tested).toEqual([])
   expect(calls.unknownWrites).toEqual([])
 })
 
@@ -263,14 +243,14 @@ test('first registration with inherited defaults keeps all seven existing capabi
   await expect(page.getByText('沿用旧设置', { exact: true })).toHaveCount(2)
   await page.getByRole('button', { name: '登记能力', exact: true }).click()
   await page.getByRole('textbox', { name: '用途说明', exact: true }).fill(appointmentGuidance)
-  await page.getByRole('button', { name: '保存草稿', exact: true }).click()
-  await expect(page.getByRole('button', { name: '保存草稿', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toHaveCount(0)
   expect(calls.saved[0].config.platformCapabilities).toEqual(platformCatalog.map(({ code }) => ({
     code, enabled: true, ...(code === appointmentCapability.code && { guidance: appointmentGuidance }),
   })))
   await page.goto('/ai/releases')
   await page.getByRole('row').filter({ hasText: '原稳定版' }).getByRole('button', { name: '查看配置', exact: true }).click()
-  await expect(page.getByRole('region', { name: '已发布的平台业务能力', exact: true })).toContainText('沿用旧设置')
+  await expect(page.getByRole('region', { name: '历史配置中的平台业务能力', exact: true })).toContainText('沿用旧设置')
 })
 
 test('legacy workspace can use existing tools and saves without inventing platform policies', async ({ page }) => {
@@ -281,7 +261,7 @@ test('legacy workspace can use existing tools and saves without inventing platfo
   await expect(page.getByRole('button', { name: '登记能力', exact: true })).toHaveCount(0)
   await page.goto('/ai/agent')
   await page.getByLabel('智能体名称', { exact: true }).fill('仍可使用旧后端')
-  await page.getByRole('button', { name: '保存草稿', exact: true }).click()
+  await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByRole('link', { name: '进入单次调试', exact: true })).toBeVisible()
   expect(calls.saved[0].config.name).toBe('仍可使用旧后端')
   expect(calls.saved[0].config).not.toHaveProperty('platformCapabilities')

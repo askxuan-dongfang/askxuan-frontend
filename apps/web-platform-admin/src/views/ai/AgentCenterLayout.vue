@@ -11,7 +11,7 @@ provide(agentDraftDirtyKey, draftDirty)
 onBeforeRouteLeave(async () => {
   if (!draftDirty.value) return true
   try {
-    await ElMessageBox.confirm(uiText('当前草稿尚未保存，离开后将丢弃修改。'), uiText('离开智能体管理'), {
+    await ElMessageBox.confirm(uiText('当前配置尚未保存，离开后将丢弃修改。'), uiText('离开智能体管理'), {
       confirmButtonText: uiText('离开'), cancelButtonText: uiText('继续编辑'),
     })
     return true

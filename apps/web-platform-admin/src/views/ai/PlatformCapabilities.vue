@@ -30,7 +30,7 @@ function setPolicy(edit: Parameters<typeof changePlatformCapability>[2]) {
 
 async function removePolicy() {
   const confirmed = await ElMessageBox.confirm(
-    '移除会清空当前草稿中这项能力的用途说明。', '移除能力',
+    '移除会清空当前配置中这项能力的用途说明。', '移除能力',
     { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' },
   ).then(() => true, () => false)
   if (confirmed) setPolicy({ action: 'remove' })
@@ -63,15 +63,15 @@ async function removePolicy() {
       </header>
       <dl class="platform-status">
         <div>
-          <dt>{{ $t('草稿') }}</dt>
+          <dt>{{ $t('编辑中') }}</dt>
           <dd>{{ $t(draftPolicy ? (draftPolicy.enabled ? '已启用' : '已停用') : policies == null ? '沿用旧设置' : '未登记') }}</dd>
         </div>
         <div>
-          <dt>{{ $t('已发布版本') }}<span v-if="publishedVersion"> v{{ publishedVersion }}</span></dt>
-          <dd>{{ $t(!publishedVersion ? '尚未发布' : publishedPolicy ? (publishedPolicy.enabled ? '已启用' : '已停用') : published == null ? '沿用旧设置' : '未登记') }}</dd>
+          <dt>{{ $t('用户端') }}<span v-if="publishedVersion"> v{{ publishedVersion }}</span></dt>
+          <dd>{{ $t(!publishedVersion ? '使用原始配置' : publishedPolicy ? (publishedPolicy.enabled ? '已启用' : '已停用') : published == null ? '沿用旧设置' : '未登记') }}</dd>
         </div>
       </dl>
-      <el-alert v-if="policies == null" :title='$t("首次登记会把沿用的能力加入草稿，可再逐项调整。")'
+      <el-alert v-if="policies == null" :title='$t("首次登记会把沿用的能力加入当前配置，可再逐项调整。")'
         type="info" :closable="false" />
       <el-form v-if="draftPolicy" label-position="top" :disabled="busy" class="platform-guidance" @submit.prevent>
         <el-form-item :label='$t("用途说明")'>

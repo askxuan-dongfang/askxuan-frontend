@@ -8,7 +8,7 @@ import { computed, inject, onMounted, onBeforeUnmount, reactive, ref, watch } fr
 import { useRoute, useRouter } from 'vue-router'
 import { agentDraftDirtyKey, agentSectionPath } from './centerNavigation'
 
-import { VideoPlay, Refresh, Check, Plus, Delete, Search } from '@element-plus/icons-vue'
+import { VideoPlay, Refresh, Plus, Delete, Search } from '@element-plus/icons-vue'
 import { agentOperationsApi as api, type AgentWorkspace, type AgentConfig, type DebugRun, type ProductionRun, type ToolTrace, type EvaluationRun, type EvaluationCase, type PlatformCapabilityInfo } from '@/api/agentOperations'
 
 import { addCapability, changeCapability, capabilityKind } from './agentCapabilities'
@@ -44,25 +44,6 @@ watch(() => !!workspace.value && dirty.value, changed => {
   if (workspaceDirty) workspaceDirty.value = changed
 }, { immediate: true })
 const draftNeedsSave = computed(() => dirty.value || !workspace.value?.draftSaved)
-const nextStep = computed(() => {
-  if (draftNeedsSave.value) return undefined
-  if (editing.value) return { title: '进入单次调试', section: 'debug' }
-  if (tab.value === 'evaluation' && workspace.value?.tested) return { title: '前往发布', section: 'versions' }
-})
-const publishBlock = computed(() => {
-  if (draftNeedsSave.value) return '请先保存当前草稿'
-  return workspace.value?.tested ? '' : '当前草稿尚未通过质量评测'
-})
-const onlineVersion = computed(() => {
-  const current = workspace.value
-  if (!current?.liveEnabled) return
-  const { versionId, stableVersion, percentage } = current.rollout
-  return {
-    stable: versionId && percentage === 100 ? versionId : stableVersion,
-    candidate: percentage > 0 && percentage < 100 ? versionId : 0,
-    percentage,
-  }
-})
 const selectedPolicy = computed(() => form.value?.skills.find(s => s.code === selectedSkill.value))
 const selectedInfo = computed(() => workspace.value?.catalog.find(s => s.code === selectedSkill.value))
 const enabledSkills = computed(() => form.value?.skills.filter(s => s.enabled) || [])
@@ -77,7 +58,7 @@ const availableCapabilities = computed(() => missingSkills.value.filter(s =>
 function addSkill(info: AgentWorkspace['catalog'][number]) {
   if (!form.value || busy.value || !addCapability(form.value, info)) return
   selectedSkill.value = info.code
-  ElMessage.success((uiText("") + String(info.name) + uiText("已加入草稿")))
+  ElMessage.success((uiText("") + String(info.name) + uiText("已加入配置")))
 }
 async function changeSkill(code: string, action: 'remove' | 'disable' | 'enable') {
   if (!form.value || busy.value || (code === 'general' && action !== 'enable')) return
@@ -86,7 +67,7 @@ async function changeSkill(code: string, action: 'remove' | 'disable' | 'enable'
   const related = form.value.evaluation.filter(c => c.skillCode === code)
   if (action === 'remove' || (action === 'disable' && related.length)) {
     const verb = action === 'remove' ? '移除' : '停用'
-    try { await ElMessageBox.confirm((uiText("") + String(verb) + uiText("“") + String(skillName(code)) + uiText("”") + String((related.length ? (uiText("会同时移除草稿中关联的 ") + String(related.length) + uiText(" 条评测用例")) : uiText('只修改当前草稿'))) + uiText("。") + String((action === 'remove' ? uiText('之后可从能力库重新添加；源技能和历史记录保留。') : uiText('技能配置保留，之后可以重新启用。'))) + uiText("发布后才会影响用户端。")), (uiText("") + String(verb) + uiText("能力")), { confirmButtonText: uiText(verb), cancelButtonText: uiText('取消'), type: 'warning' }) } catch { return }
+    try { await ElMessageBox.confirm((uiText("") + String(verb) + uiText("“") + String(skillName(code)) + uiText("”") + String((related.length ? (uiText("会同时移除配置中关联的 ") + String(related.length) + uiText(" 条评测用例")) : uiText('只修改当前配置'))) + uiText("。") + String((action === 'remove' ? uiText('之后可从能力库重新添加；源技能和历史记录保留。') : uiText('技能配置保留，之后可以重新启用。'))) + uiText("保存后立即生效。")), (uiText("") + String(verb) + uiText("能力")), { confirmButtonText: uiText(verb), cancelButtonText: uiText('取消'), type: 'warning' }) } catch { return }
   }
   if (!form.value || !changeCapability(form.value, code, action)) return
   for (const c of related) if (action !== 'enable') { delete caseInputs[c.id]; delete caseErrors[c.id] }
@@ -120,7 +101,7 @@ async function reload() {
   await load()
 }
 async function save() {
-  if (!workspace.value || !form.value) return
+  if (!workspace.value || !form.value || busy.value) return
   if (Object.keys(caseErrors).length) { ElMessage.warning(uiText("请先修正评测资料格式")); return }
   busy.value = true
   try {
@@ -128,25 +109,23 @@ async function save() {
     if (!workspace.value.platformCatalog) delete config.platformCapabilities
     await api.save(workspace.value.revision, config)
     await load()
-    ElMessage.success(uiText('草稿已保存'))
+    ElMessage.success(uiText('已保存，新的问答和报告立即使用这份配置'))
   }
   catch { /* keep editable draft on conflict or validation failure */ } finally { busy.value = false }
 }
-async function publish() {
-  if (!workspace.value || publishBlock.value) return
-  let note: string
-  try { const value = await ElMessageBox.prompt(uiText('生成固定版本，初始发布比例为 0%。请在版本页逐步扩大范围；原稳定版本继续服务。'), uiText('发布智能体配置'), { inputPlaceholder: uiText('说明本次调整内容'), inputValidator: value => Boolean(value?.trim()) && value.length <= 500 || '请填写 1 至 500 字说明', confirmButtonText: uiText('确认发布'), cancelButtonText: uiText('取消') }); note = value.value } catch { return }
-  busy.value = true
-  try { await api.publish(workspace.value.revision, note); await load(); ElMessage.success(uiText('版本已发布')) } catch { /* retain state */ } finally { busy.value = false }
+async function restore(version: number) {
+  if (!workspace.value || busy.value || dirty.value) return
+  const target = version ? 'v' + version : uiText('原始问事配置')
+  const confirmed = await ElMessageBox.confirm(uiText('恢复后，新请求将使用所选配置。'), uiText('恢复配置') + ' · ' + target, {
+    confirmButtonText:uiText('恢复'),cancelButtonText:uiText('取消'),type:'warning'
+  }).then(()=>true,()=>false)
+  if (!confirmed) return
+  busy.value=true
+  await api.rollback(workspace.value.revision,version,'恢复配置 · '+target).then(async()=>{
+    await load()
+    ElMessage.success(uiText('配置已恢复并生效'))
+  },()=>undefined).finally(()=>{busy.value=false})
 }
-async function rollback(version: number) {
-  if (!workspace.value) return
-  let note: string
-  try { const value = await ElMessageBox.prompt((uiText("新请求将使用") + String((version ? (uiText("版本 v") + String(version) + uiText("")) : uiText('原始问事配置'))) + uiText("，当前草稿保持不变。")), uiText('回滚配置'), { inputPlaceholder: uiText('填写回滚原因'), inputValidator: value => Boolean(value?.trim()) && value.length <= 500 || '请填写 1 至 500 字原因', confirmButtonText: uiText('确认回滚'), cancelButtonText: uiText('取消') }); note = value.value } catch { return }
-  busy.value = true
-  try { await api.rollback(workspace.value.revision, version, note); await load(true); ElMessage.success(uiText('已回滚')) } catch { /* client displays error */ } finally { busy.value = false }
-}
-
 
 const evaluations = ref<EvaluationRun[]>([]), evaluation = ref<EvaluationRun>(), evalBusy = ref(false), evalError = ref('')
 const caseInputs = reactive<Record<string, string>>({}), caseErrors = reactive<Record<string, string>>({})
@@ -183,13 +162,6 @@ async function startEvaluation() {
   if (draftNeedsSave.value || !workspace.value || uncoveredSkills.value.length || evalBusy.value || evaluation.value?.status === 'running') return
   evalBusy.value = true
   try { evaluation.value = await api.startEvaluation(workspace.value.revision); void pollEvaluation(evaluation.value.id) } catch { /* server explains missing coverage */ } finally { evalBusy.value = false }
-}
-async function setRollout(percentage: number) {
-  if (!workspace.value) return
-  let note: string
-  try { const result = await ElMessageBox.prompt((uiText("候选版本 v") + String(workspace.value.rollout.versionId) + uiText(" 将覆盖 ") + String(percentage) + uiText("% 的账号，其余继续使用稳定版本。")), uiText('调整发布比例'), { inputPlaceholder: uiText('填写变更原因'), inputValidator: v => Boolean(v?.trim()) && v.length <= 450 || '请填写 1 至 450 字原因', confirmButtonText: uiText('应用比例'), cancelButtonText: uiText('取消') }); note = result.value } catch { return }
-  busy.value = true
-  try { await api.setRollout(workspace.value.rollout.revision, percentage, note); await load(true); ElMessage.success(uiText('发布比例已更新')) } catch { /* retain state */ } finally { busy.value = false }
 }
 watch(tab, (value, previous) => {
   if (value === 'versions' || (value && !previous)) void load(true)
@@ -282,7 +254,7 @@ function openPlatformExample(info: PlatformCapabilityInfo) {
 async function addTrialCase() {
   const trial = lastTrial.value
   if (!trialReady.value || !trial || trial.id !== run.value?.id) return
-  const confirmed = await ElMessageBox.confirm(uiText('只将合成资料加入评测。用例会随草稿和发布版本保存。'), uiText('加入评测集'), {
+  const confirmed = await ElMessageBox.confirm(uiText('只将合成资料加入评测。用例随助手配置一起保存。'), uiText('加入评测集'), {
     confirmButtonText: uiText('加入评测集'), cancelButtonText: uiText('取消'),
   }).catch(() => undefined)
   if (confirmed && addCase(trial)) tab.value = 'evaluation'
@@ -386,27 +358,25 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
             <dt>{{ $t("执行引擎") }}</dt>
             <dd>{{ $t(workspace.runtimeMode === 'harness' ? 'Eino Harness' : '原问事流程') }}</dd>
           </div>
-          <div><dt>{{ $t("草稿") }}</dt><dd :class="{ 'is-dirty': draftNeedsSave }">
-            {{ draftNeedsSave && !workspace.revision ? $t("未保存") : `r${workspace.revision}` }}<span v-if="draftNeedsSave && workspace.revision"> · {{ $t("未保存") }}</span>
-          </dd></div>
-          <div><dt>{{ $t("评测") }}</dt><dd :class="{ ready: workspace.tested && !draftNeedsSave }">
-            {{ $t(workspace.tested && !draftNeedsSave ? '已通过' : '待评测') }}
-          </dd></div>
-          <div><dt>{{ $t("线上") }}</dt><dd>
-            {{ onlineVersion?.stable ? `v${onlineVersion.stable}` : $t("原始配置") }}
-            <span v-if="onlineVersion?.candidate"> · {{ $t("候选") }} v{{ onlineVersion.candidate }} {{ onlineVersion.percentage }}%</span>
-          </dd></div>
+          <div>
+            <dt>{{ $t("助手配置") }}</dt>
+            <dd :class="{ 'is-dirty': draftNeedsSave, ready: !draftNeedsSave && workspace.liveEnabled }" aria-live="polite">
+              {{ $t(!workspace.liveEnabled ? '未启用' : draftNeedsSave ? '未保存' : '已生效') }}
+              <span v-if="workspace.activeVersion && tab === 'versions'"> · v{{ workspace.activeVersion }}</span>
+            </dd>
+          </div>
         </dl>
         <div class="ops-heading-actions">
           <el-button text :icon="Refresh" :disabled="busy" :title='$t("重新加载")' :aria-label='$t("重新加载")' @click="reload" />
-          <template v-if="draftNeedsSave && tab && tab !== 'runs'">
+          <template v-if="draftNeedsSave && tab">
             <el-button v-if="dirty" text :disabled="busy" @click="reload">{{ $t("撤销修改") }}</el-button>
-            <el-button type="primary" :loading="busy" :disabled="busy" @click="save">{{ $t("保存草稿") }}</el-button>
+            <el-button type="primary" :loading="busy" :disabled="busy || !workspace.liveEnabled" :title='$t("保存所有助手配置并立即生效")' @click="save">{{ $t("保存") }}</el-button>
           </template>
-          <RouterLink v-else-if="nextStep" class="ops-heading-link" :to="agentSectionPath(nextStep.section)">{{ $t(nextStep.title) }}</RouterLink>
+          <RouterLink v-else-if="editing" class="ops-heading-link" :to="agentSectionPath('debug')">{{ $t('进入单次调试') }}</RouterLink>
         </div>
       </section>
     </header>
+    <el-alert v-if="workspace && !workspace.liveEnabled" type="warning" :closable="false" :title="$t('服务尚未启用助手配置，请联系管理员')" />
     <el-alert v-if="loadError" :title="$t(loadError)" type="error" :closable="false" show-icon><el-button text @click="reload">{{ $t("重试") }}</el-button></el-alert>
     <template v-if="workspace && form">
 
@@ -506,21 +476,21 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
             <div v-if="selectedPolicy && selectedInfo" class="ops-card">
               <div class="ops-section-head"><div><h2>{{ $t(selectedInfo.name) }}</h2><p>{{ $t(selectedInfo.description) }}</p></div><el-switch :model-value="selectedPolicy.enabled" @change="changeSkill(selectedPolicy!.code, $event ? 'enable' : 'disable')" :disabled="busy || selectedPolicy.code === 'general' || (!selectedPolicy.enabled && selectedInfo.sourceStatus === 'disabled')" :aria-label="$t(($t('启用') + String(selectedInfo.name) + $t('')))" /></div>
               <div class="ops-capability-meta"><el-tag>{{ $t(kindLabel(selectedInfo)) }}</el-tag><span>{{ $t(selectedInfo.version) }}</span><span v-if="selectedInfo.toolServer">{{ $t("服务：") }}{{ $t(selectedInfo.toolServer) }}</span></div>
-              <el-alert v-if="selectedInfo.sourceStatus === 'disabled'" :title='$t("源技能已停用，请停用或移除当前草稿中的这项能力")' type="warning" :closable="false" />
+              <el-alert v-if="selectedInfo.sourceStatus === 'disabled'" :title='$t("源技能已停用，请停用或移除当前配置中的这项能力")' type="warning" :closable="false" />
               <el-form label-position="top" :disabled="busy" @submit.prevent>
                 <el-form-item :label='$t("技能说明与回答规则")'><el-input v-model="selectedPolicy.prompt" type="textarea" :rows="9" maxlength="5000" show-word-limit :aria-label='$t("技能回答规则")' /></el-form-item>
                 <el-form-item :label='$t("允许此智能体调用工具")'><div class="ops-tool-row"><el-switch v-model="selectedPolicy.useTool" :disabled="!selectedInfo.toolAvailable || !selectedPolicy.enabled" :aria-label='$t("使用计算工具")' /><strong>{{ $t((selectedInfo.toolName || $t('此技能不需要外部计算工具'))) }}</strong><el-tag v-if="selectedInfo.einoSupported" size="small" type="info">{{ $t("支持 Harness 调用") }}</el-tag></div><span class="ops-hint">{{ $t("关闭后，此智能体不再调用该技能的计算工具；需要计算依据的专题将无法生成。请在单次调试中验证工具连通性。") }}</span></el-form-item>
               </el-form>
               <p v-if="selectedInfo.sourceRef" class="ops-hint">{{ $t("来源：") }}{{ $t(selectedInfo.sourceRef) }}</p>
-              <h3>{{ $t("输入资料要求") }}</h3><p class="ops-hint">{{ $t("随发布版本固定，来自已接入技能的输入契约。") }}</p>
+              <h3>{{ $t("输入资料要求") }}</h3><p class="ops-hint">{{ $t("输入要求来自已接入的技能。") }}</p>
               <el-table :data="selectedInfo.inputSchema.fields || []" :empty-text='$t("无需结构化资料")'><el-table-column :label='$t("资料")'><template #default="{ row }">{{ $t((row.label || row.key)) }}</template></el-table-column><el-table-column prop="type" :label='$t("类型")' width="120" /><el-table-column :label='$t("要求")' width="110"><template #default="{ row }">{{ $t((row.required ? $t('必填') : $t('按需填写'))) }}</template></el-table-column></el-table>
-              <div class="ops-capability-footer"><span class="ops-hint">{{ $t((selectedPolicy.code === 'general' ? $t('日常问事是必要的兜底能力，保持启用。') : $t('移除只影响当前智能体草稿，源能力与历史报告保留。'))) }}</span><el-button v-if="selectedPolicy.code !== 'general'" type="danger" plain :icon="Delete" :disabled="busy" @click="changeSkill(selectedPolicy!.code, 'remove')">{{ $t("移除能力") }}</el-button></div>
+              <div class="ops-capability-footer"><span class="ops-hint">{{ $t((selectedPolicy.code === 'general' ? $t('日常问事是必要的兜底能力，保持启用。') : $t('保存后移除该能力，保留源能力和历史报告。'))) }}</span><el-button v-if="selectedPolicy.code !== 'general'" type="danger" plain :icon="Delete" :disabled="busy" @click="changeSkill(selectedPolicy!.code, 'remove')">{{ $t("移除能力") }}</el-button></div>
             </div>
             <el-empty v-else class="ops-card" :description='$t("选择一项能力查看配置")' />
           </section>
 
           <el-drawer v-model="capabilityPicker" :title='$t("添加能力")' size="min(580px, 100vw)" append-to-body>
-            <p class="ops-hint">{{ $t("从已接入能力库添加到当前智能体。添加后保存草稿、完成评测并发布。") }}</p>
+            <p class="ops-hint">{{ $t("保存后，新问答即可使用已启用的能力。") }}</p>
             <el-input v-model="capabilitySearch" :prefix-icon="Search" clearable :placeholder='$t("搜索名称、工具或服务")' :aria-label='$t("搜索能力")' />
             <el-radio-group v-model="capabilityFilter" class="ops-capability-filters" :aria-label='$t("能力类型")'><el-radio-button value="all">{{ $t("全部") }}</el-radio-button><el-radio-button value="mcp">{{ $t("MCP 工具") }}</el-radio-button><el-radio-button value="builtin">{{ $t("内置工具") }}</el-radio-button><el-radio-button value="skill">{{ $t("业务技能") }}</el-radio-button></el-radio-group>
             <el-empty v-if="!availableCapabilities.length" :description="$t((missingSkills.length ? $t('没有匹配的能力') : $t('能力库中的项目均已添加')))" />
@@ -542,10 +512,10 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
               <el-icon aria-hidden="true"><VideoPlay /></el-icon>
               <div>
                 <h2>{{ $t(editing ? "调试预览" : "调试输入") }}</h2>
-                <p>{{ $t("使用已保存的草稿，试跑可能产生模型费用。") }}</p>
+                <p>{{ $t("调试使用已保存的配置，可能产生模型费用。") }}</p>
               </div>
             </div>
-            <el-alert v-if="draftNeedsSave && !pending" :title='$t("请先保存草稿，再开始调试")' type="info" :closable="false" />
+            <el-alert v-if="draftNeedsSave && !pending" :title='$t("请先保存配置，再开始调试")' type="info" :closable="false" />
             <el-form label-position="top" @submit.prevent="pending ? resumeDebug() : startDebug()">
               <el-form-item :label='$t("测试问题")'>
                 <el-input v-model="debug.question" type="textarea" :rows="3" maxlength="1500"
@@ -643,9 +613,9 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
           </el-collapse-item>
         </el-collapse>
         <div class="ops-debug-actions"><el-button type="primary" :loading="evalBusy || evaluation?.status === 'running'" :disabled="draftNeedsSave || !form.evaluation.length || !!uncoveredSkills.length" @click="startEvaluation">{{ $t("运行评测集") }}</el-button><el-button @click="loadEvaluations">{{ $t("刷新记录") }}</el-button><el-button v-if="evaluation && evalError" text @click="pollEvaluation(evaluation.id)">{{ $t("获取本次状态") }}</el-button></div>
-        <p v-if="draftNeedsSave" class="ops-hint">{{ $t("保存当前草稿后才能运行评测。") }}</p>
+        <p v-if="draftNeedsSave" class="ops-hint">{{ $t("请先保存配置，再运行评测。") }}</p>
         <p v-else-if="uncoveredSkills.length" class="ops-hint" role="status">{{ $t('待添加正常回答用例') }} · {{ uncoveredSkills.map(skill => $t(skillName(skill.code))).join('、') }}</p>
-        <p class="ops-hint">{{ $t("通过结果在 24 小时内可发布。修改草稿或模型连接后需重新评测。单组最多 100 条，最长 30 分钟。") }}</p>
+        <p class="ops-hint">{{ $t("评测可选，不影响配置生效。单组最多 100 条，最长 30 分钟。") }}</p>
         <el-alert v-if="evalError" :title="$t(evalError)" type="error" :closable="false" />
         <template v-if="evaluation">
           <h3>{{ $t('本次评测 · ') }}{{ $t(statusText(evaluation.status)) }} · {{ evaluation.results.length }}/{{ evaluation.total }}</h3>
@@ -662,7 +632,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
             </el-table-column>
           </el-table>
         </template>
-        <h3>{{ $t("最近评测") }}</h3><el-table :data="evaluations" :empty-text='$t("暂无评测记录")'><el-table-column :label='$t("草稿")' width="100"><template #default="{ row }">r{{ $t(row.revision) }}</template></el-table-column><el-table-column :label='$t("状态")' width="120"><template #default="{ row }">{{ $t(statusText(row.status)) }}</template></el-table-column><el-table-column :label='$t("时间")' min-width="180"><template #default="{ row }">{{ $t(timeText(row.startedAt)) }}</template></el-table-column><el-table-column :label='$t("操作")' width="90"><template #default="{ row }"><el-button link @click="evaluation = row; pollEvaluation(row.id)">{{ $t("查看") }}</el-button></template></el-table-column></el-table>
+        <h3>{{ $t("最近评测") }}</h3><el-table :data="evaluations" :empty-text='$t("暂无评测记录")'><el-table-column :label='$t("修订")' width="100"><template #default="{ row }">r{{ $t(row.revision) }}</template></el-table-column><el-table-column :label='$t("状态")' width="120"><template #default="{ row }">{{ $t(statusText(row.status)) }}</template></el-table-column><el-table-column :label='$t("时间")' min-width="180"><template #default="{ row }">{{ $t(timeText(row.startedAt)) }}</template></el-table-column><el-table-column :label='$t("操作")' width="90"><template #default="{ row }"><el-button link @click="evaluation = row; pollEvaluation(row.id)">{{ $t("查看") }}</el-button></template></el-table-column></el-table>
       </section>
 
       <section v-if="tab === 'runs'" class="ops-card">
@@ -670,57 +640,30 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
         <div class="ops-record-filters"><el-radio-group v-model="recordKind"><el-radio-button value="production">{{ $t("用户问事") }}</el-radio-button><el-radio-button value="debug">{{ $t("后台调试") }}</el-radio-button></el-radio-group><el-select v-if="recordKind === 'production'" v-model="status" clearable :placeholder='$t("全部状态")' :aria-label='$t("运行状态")' @change="changeStatus"><el-option v-for="s in ['completed', 'failed', 'running']" :key="s" :value="s" :label="$t(statusText(s))" /></el-select></div>
         <el-alert v-if="recordsError" :title="$t(recordsError)" type="error" :closable="false" />
         <el-table v-else-if="recordKind === 'production'" :data="records" v-loading="recordsLoading" :empty-text='$t("暂无问事执行记录")'><el-table-column prop="runNo" :label='$t("运行编号")' min-width="200" /><el-table-column :label='$t("技能 / 版本")' min-width="170"><template #default="{ row }">{{ $t(skillName(row.skillCode)) }}<small class="ops-cell-sub">{{ $t(row.skillVersion) }}</small></template></el-table-column><el-table-column prop="model" :label='$t("模型")' min-width="160" /><el-table-column :label='$t("状态")' width="100"><template #default="{ row }">{{ $t(statusText(row.status)) }}</template></el-table-column><el-table-column :label='$t("耗时")' width="100"><template #default="{ row }">{{ $t((row.status === 'running' ? '—' : ($t("") + String((row.latencyMs / 1000).toFixed(1)) + $t("s")))) }}</template></el-table-column><el-table-column :label='$t("输入 / 输出 Token")' width="155"><template #default="{ row }">{{ $t(row.promptTokens) }} / {{ $t(row.completionTokens) }}</template></el-table-column><el-table-column :label='$t("操作")' width="110" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="showTools(row)">{{ $t("工具轨迹") }}</el-button></template></el-table-column></el-table>
-        <el-table v-else :data="debugRecords" v-loading="recordsLoading" :empty-text='$t("暂无后台调试记录")'><el-table-column :label='$t("时间")' min-width="180"><template #default="{ row }">{{ $t(timeText(row.startedAt)) }}</template></el-table-column><el-table-column :label='$t("草稿")' width="90"><template #default="{ row }">r{{ $t(row.revision) }}</template></el-table-column><el-table-column :label='$t("技能")' min-width="130"><template #default="{ row }">{{ $t(skillName(row.skillCode)) }}</template></el-table-column><el-table-column :label='$t("方式")' width="120"><template #default="{ row }">{{ $t((row.kind === 'harness' ? $t('用户端 Harness') : (row.kind === 'eino' ? $t('Eino 验证') : $t('原问事流程')))) }}</template></el-table-column><el-table-column :label='$t("状态")' width="120"><template #default="{ row }">{{ $t(statusText(row.status)) }}</template></el-table-column><el-table-column :label='$t("操作")' width="100"><template #default="{ row }"><el-button link type="primary" @click="showDebug(row)">{{ $t("查看详情") }}</el-button></template></el-table-column></el-table>
+        <el-table v-else :data="debugRecords" v-loading="recordsLoading" :empty-text='$t("暂无后台调试记录")'><el-table-column :label='$t("时间")' min-width="180"><template #default="{ row }">{{ $t(timeText(row.startedAt)) }}</template></el-table-column><el-table-column :label='$t("修订")' width="90"><template #default="{ row }">r{{ $t(row.revision) }}</template></el-table-column><el-table-column :label='$t("技能")' min-width="130"><template #default="{ row }">{{ $t(skillName(row.skillCode)) }}</template></el-table-column><el-table-column :label='$t("方式")' width="120"><template #default="{ row }">{{ $t((row.kind === 'harness' ? $t('用户端 Harness') : (row.kind === 'eino' ? $t('Eino 验证') : $t('原问事流程')))) }}</template></el-table-column><el-table-column :label='$t("状态")' width="120"><template #default="{ row }">{{ $t(statusText(row.status)) }}</template></el-table-column><el-table-column :label='$t("操作")' width="100"><template #default="{ row }"><el-button link type="primary" @click="showDebug(row)">{{ $t("查看详情") }}</el-button></template></el-table-column></el-table>
         <div v-if="recordKind === 'production'" class="ops-pagination"><el-button :disabled="page === 1 || recordsLoading" @click="page--">{{ $t("上一页") }}</el-button><span>{{ $t("第 ") }}{{ $t(page) }}{{ $t(" 页") }}</span><el-button :disabled="!hasMore || recordsLoading" @click="page++">{{ $t("下一页") }}</el-button></div>
       </section>
 
       <section v-if="tab === 'versions'" class="ops-release">
-        <div class="ops-release-summary">
-          <section class="ops-card ops-release-check">
-            <h2>{{ $t("发布问事智能体") }}</h2>
-            <p class="ops-hint">{{ $t("将通过评测的草稿发布为新版本，初始覆盖 0%。") }}</p>
-            <dl v-if="workspace.draftSaved" class="ops-release-model">
-              <dt>{{ $t("已保存草稿的聊天模型") }}</dt>
-              <dd>{{ $t(savedChatModel) }}</dd>
-            </dl>
-            <p v-if="publishBlock" class="ops-publish-block" role="status">
-              {{ $t(publishBlock) }}
-              <RouterLink v-if="!draftNeedsSave" :to="agentSectionPath('evaluation')">{{ $t("去评测") }}</RouterLink>
-            </p>
-            <el-button type="primary" :icon="Check" :disabled="!!publishBlock || busy" @click="publish">{{ $t("发布当前草稿") }}</el-button>
-          </section>
-          <section class="ops-card ops-traffic">
-            <h2>{{ $t("版本覆盖") }}</h2>
-            <el-alert v-if="!workspace.liveEnabled" :title='$t("版本配置接管尚未开启；当前执行引擎不受此开关影响")' type="info" :closable="false" />
-            <div v-if="workspace.rollout.versionId" class="ops-traffic-state">
-              <strong>{{ workspace.rollout.percentage }}<small>%</small></strong>
-              <div>
-                <span>{{ $t("候选版本") }} v{{ workspace.rollout.versionId }}</span>
-                <p v-if="workspace.rollout.percentage === 100">{{ $t("当前覆盖全部账号") }}</p>
-                <p v-else>{{ $t("其余账号使用") }}{{ workspace.rollout.stableVersion ? $t("稳定版本 v") + workspace.rollout.stableVersion : $t("原始配置") }}{{ $t("。比例按账号固定分配。") }}</p>
-              </div>
-            </div>
-            <p v-else class="ops-hint">{{ $t("暂无候选版本") }}</p>
-            <div class="ops-rollout-actions">
-              <el-button v-for="percent in [0, 10, 25, 50, 100]" :key="percent"
-                :type="workspace.rollout.percentage === percent ? 'primary' : 'default'"
-                :disabled="busy || dirty || !workspace.liveEnabled || !workspace.rollout.versionId || workspace.rollout.percentage === percent"
-                @click="setRollout(percent)">{{ percent }}%</el-button>
-            </div>
-          </section>
-        </div>
+        <section class="ops-card">
+          <h2>{{ $t("当前配置") }}</h2>
+          <dl class="ops-release-model">
+            <dt>{{ $t("聊天模型") }}</dt><dd>{{ $t(savedChatModel) }}</dd>
+            <dt>{{ $t("状态") }}</dt><dd>{{ $t(workspace.activeVersion && workspace.liveEnabled ? '已生效' : '使用原始配置') }}</dd>
+          </dl>
+        </section>
         <section class="ops-card ops-release-history">
           <h2>{{ $t("历史版本") }}</h2>
-          <el-table :data="workspace.versions" :empty-text='$t("尚无发布版本")'><el-table-column :label='$t("版本")' width="150"><template #default="{ row }"><strong>v{{ $t(row.id) }}</strong><el-tag v-if="row.id === workspace.activeVersion" size="small" class="ops-version-tag">{{ $t('候选版本') }}</el-tag></template></el-table-column><el-table-column prop="note" :label='$t("发布说明")' min-width="240" /><el-table-column prop="actor" :label='$t("操作人")' width="100" /><el-table-column prop="createdAt" :label='$t("时间")' min-width="180" /><el-table-column :label='$t("操作")' width="190"><template #default="{ row }"><el-button link type="primary" :disabled="busy" @click="showVersion(row.id)">{{ $t("查看配置") }}</el-button><el-button link type="primary" :disabled="row.id === workspace.activeVersion || busy || dirty" @click="rollback(row.id)">{{ $t("回滚到此版") }}</el-button></template></el-table-column></el-table>
-          <div class="ops-fallback"><div><h3>{{ $t("原始问事配置") }}</h3><p>{{ $t("恢复到本次运营管理接入前的技能配置来源。") }}</p></div><el-button :disabled="!workspace.activeVersion || busy || dirty" @click="rollback(0)">{{ $t("恢复原配置") }}</el-button></div>
-          <h3>{{ $t("最近操作") }}</h3><el-table :data="workspace.audit" :empty-text='$t("尚无操作记录")'><el-table-column :label='$t("操作")' width="100"><template #default="{ row }">{{ $t((({ save: '保存草稿', publish: '发布', rollback: '回滚', rollout: '调整比例' } as Record<string, string>)[row.action] || row.action)) }}</template></el-table-column><el-table-column prop="note" :label='$t("说明")' min-width="200" /><el-table-column prop="actor" :label='$t("操作人")' width="100" /><el-table-column prop="createdAt" :label='$t("时间")' min-width="180" /></el-table>
+          <el-table :data="workspace.versions" :empty-text='$t("暂无保存记录")'><el-table-column :label='$t("版本")' width="150"><template #default="{ row }"><strong>v{{ $t(row.id) }}</strong><el-tag v-if="row.id === workspace.activeVersion" size="small" class="ops-version-tag">{{ $t('当前') }}</el-tag></template></el-table-column><el-table-column prop="note" :label='$t("说明")' min-width="240" /><el-table-column prop="actor" :label='$t("操作人")' width="100" /><el-table-column prop="createdAt" :label='$t("时间")' min-width="180" /><el-table-column :label='$t("操作")' width="190"><template #default="{ row }"><el-button link type="primary" :disabled="busy" @click="showVersion(row.id)">{{ $t("查看配置") }}</el-button><el-button link type="primary" :disabled="row.id === workspace.activeVersion || busy || dirty" @click="restore(row.id)">{{ $t("恢复此配置") }}</el-button></template></el-table-column></el-table>
+          <div class="ops-fallback"><div><h3>{{ $t("原始问事配置") }}</h3><p>{{ $t("恢复到本次运营管理接入前的技能配置来源。") }}</p></div><el-button :disabled="!workspace.activeVersion || busy || dirty" @click="restore(0)">{{ $t("恢复原配置") }}</el-button></div>
+          <h3>{{ $t("最近操作") }}</h3><el-table :data="workspace.audit" :empty-text='$t("尚无操作记录")'><el-table-column :label='$t("操作")' width="100"><template #default="{ row }">{{ $t((({ save: '保存', publish: '历史启用', rollback: '恢复', rollout: '历史范围调整' } as Record<string, string>)[row.action] || row.action)) }}</template></el-table-column><el-table-column :label='$t("说明")' min-width="200"><template #default="{row}">{{ row.note === '保存草稿' ? $t('旧配置已存档') : row.note }}</template></el-table-column><el-table-column prop="actor" :label='$t("操作人")' width="100" /><el-table-column prop="createdAt" :label='$t("时间")' min-width="180" /></el-table>
         </section>
       </section>
 
     </template>
-    <el-dialog v-model="versionDialog" :title="$t(($t('版本 v') + String(versionNumber) + $t(' · 已发布配置')))" width="min(760px, 94vw)" append-to-body>
+    <el-dialog v-model="versionDialog" :title="$t(($t('版本 v') + String(versionNumber) + $t(' · 历史配置')))" width="min(760px, 94vw)" append-to-body>
       <template v-if="versionConfig"><h3>{{ $t(versionConfig.name) }}</h3><p class="ops-hint">{{ $t(versionConfig.model) }}{{ $t(" · 最多 ") }}{{ $t(versionConfig.maxOutputTokens) }} Token</p><pre class="ops-answer">{{ $t(versionConfig.instruction) }}</pre><el-collapse><el-collapse-item v-for="skill in versionConfig.skills" :key="skill.code" :name="skill.code" :title="$t(($t('') + String(skillName(skill.code)) + $t(' · ') + String((skill.enabled ? $t('启用') : $t('停用'))) + $t(' · ') + String((skill.useTool ? $t('使用计算工具') : $t('不使用工具'))) + $t('')))"><pre class="ops-answer">{{ $t(skill.prompt) }}</pre></el-collapse-item></el-collapse></template>
-      <section v-if="versionConfig && workspace?.platformCatalog" :aria-label='$t("已发布的平台业务能力")'>
+      <section v-if="versionConfig && workspace?.platformCatalog" :aria-label='$t("历史配置中的平台业务能力")'>
         <h3>{{ $t('平台业务能力') }}</h3>
         <p v-if="versionConfig.platformCapabilities == null" class="ops-hint">{{ $t('沿用旧设置') }}</p>
         <p v-else-if="!versionConfig.platformCapabilities.length" class="ops-hint">{{ $t('未登记平台业务能力') }}</p>
@@ -759,7 +702,7 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 .ops-platform-snapshot p { margin: 6px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ops-capability-meta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px;color:var(--el-text-color-secondary);font-size:13px}.ops-capability-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid var(--el-border-color-light)}.ops-capability-filters{display:flex;flex-wrap:wrap;margin:16px 0}.ops-library-item{display:flex;align-items:flex-start;gap:16px;padding:20px 0;border-bottom:1px solid var(--el-border-color-light)}.ops-library-item>div{flex:1;min-width:0}.ops-library-item strong{margin-right:10px}.ops-library-item p{font-size:13px;line-height:1.7;color:var(--el-text-color-secondary)}.ops-library-item small{overflow-wrap:anywhere;color:var(--el-text-color-secondary)}.ops-add-capability{margin:8px 0}
 
-.ops-rollout-actions{display:flex;gap:6px;flex-wrap:wrap}.ops-rollout-actions .el-button{margin-left:0}.ops-section-head p,.ops-fallback p{margin:7px 0 0;color:var(--el-text-color-secondary);font-size:13px;line-height:1.6}.ready{color:var(--el-color-success)}.ops-skill-list button:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:-3px}.ops-card {
+.ops-section-head p,.ops-fallback p{margin:7px 0 0;color:var(--el-text-color-secondary);font-size:13px;line-height:1.6}.ready{color:var(--el-color-success)}.ops-skill-list button:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:-3px}.ops-card {
   min-width: 0;
   padding: 22px;
   border: 1px solid var(--studio-line);
@@ -918,23 +861,9 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 }
 .ops-release-model dt { color: var(--studio-muted) }
 .ops-release-model dd { margin: 0; font-weight: 650; overflow-wrap: anywhere }
-.ops-release, .ops-release-summary { display: grid; gap: 14px; min-width: 0 }
-.ops-release-summary > section { min-width: 0 }
-.ops-traffic-state { display: flex; align-items: center; gap: 14px; margin: 16px 0 }
-.ops-traffic-state > strong {
-  color: var(--el-color-primary);
-  font-size: 32px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-.ops-traffic-state small { font-size: 16px; margin-inline-start: 2px }
-.ops-traffic-state span { font-size: 13px; font-weight: 650 }
-.ops-traffic-state p { margin: 4px 0 0; color: var(--studio-muted); font-size: 12px; line-height: 1.6 }
+.ops-release { display:grid; gap:14px; min-width:0 }
 .ops-release-history > h2 { margin-bottom: 16px }
-@container agent-workspace (min-width: 760px) {
-  .ops-release-summary { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr) }
-}
-.ops-field-link, .ops-publish-block a {
+.ops-field-link {
   color: var(--el-color-primary);
   font-size: 13px;
   font-weight: 600;
@@ -946,17 +875,6 @@ onBeforeUnmount(() => { disposed = true; if (evalTimer) clearTimeout(evalTimer);
 .ops-card :deep(.el-switch + .ops-field-link) { margin-left: 12px }
 .ops-advanced { padding: 6px 0; border-top: 1px solid var(--el-border-color-light) }
 .ops-advanced summary { padding: 12px 0; cursor: pointer; font-size: 14px; font-weight: 600 }
-.ops-publish-block {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 16px;
-  margin: 0 0 16px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--el-color-warning-light-9);
-  font-size: 13px;
-}
 @media (max-width: 640px) {
   .ops-context { width: 100%; justify-content: space-between }
   .ops-context dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100% }

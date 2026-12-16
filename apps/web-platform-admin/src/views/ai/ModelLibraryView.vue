@@ -154,7 +154,7 @@ async function test(model: LibraryModel) {
   connectionCheck.value.error = error.value
   error.value = ''
 }
-async function remove(m: LibraryModel) { try { await ElMessageBox.confirm((uiText("删除“") + String(m.name) + uiText("”？已绑定或发布使用的模型会保留。")), uiText('删除模型'), { type: 'warning', confirmButtonText: uiText('删除'), cancelButtonText: uiText('取消') }) } catch { return }
+async function remove(m: LibraryModel) { try { await ElMessageBox.confirm((uiText("删除“") + String(m.name) + uiText("”？当前配置和历史配置引用的模型会保留。")), uiText('删除模型'), { type: 'warning', confirmButtonText: uiText('删除'), cancelButtonText: uiText('取消') }) } catch { return }
   await run(async () => { if (m.kind === 'language') await client.delete('/ai/admin/model-library/' + encodeURIComponent(m.id), { data: { revision: library.value?.revision } }); else await client.delete('/ai/admin/knowledge-models/' + encodeURIComponent(m.id)); await load() })
 }
 onBeforeRouteLeave(async () => { if (!dirty.value) return true; try { await ElMessageBox.confirm(uiText('尚有未保存的模型资料或用途选择。'), uiText('离开模型库'), { confirmButtonText: uiText('离开'), cancelButtonText: uiText('继续编辑') }); return true } catch { return false } })

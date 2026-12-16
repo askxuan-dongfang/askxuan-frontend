@@ -6,10 +6,10 @@ export const agentCenterSections = [
   { path: '/ai/agent', title: '职责与模型', section: 'config', menuSection: '助手配置' },
   { path: '/ai/tools', title: '技能与工具', section: 'skills', menuSection: '助手配置' },
   { path: '/ai/context', title: '知识与上下文', section: 'context', menuSection: '助手配置' },
-  { path: '/ai/debug', title: '单次调试', section: 'debug', menuSection: '调试与发布' },
-  { path: '/ai/evaluations', title: '质量评测', section: 'evaluation', menuSection: '调试与发布' },
-  { path: '/ai/releases', title: '版本与发布', section: 'versions', menuSection: '调试与发布' },
-  { path: '/ai/runs', title: '运行监控', section: 'runs', menuSection: '调试与发布' },
+  { path: '/ai/debug', title: '单次调试', section: 'debug', menuSection: '调试与记录' },
+  { path: '/ai/evaluations', title: '质量评测', section: 'evaluation', menuSection: '调试与记录' },
+  { path: '/ai/releases', title: '配置历史', section: 'versions', menuSection: '调试与记录' },
+  { path: '/ai/runs', title: '运行监控', section: 'runs', menuSection: '调试与记录' },
 ] satisfies (WorkspaceItem & { section: string })[]
 
 const aiWorkspaceItems: WorkspaceItem[] = [

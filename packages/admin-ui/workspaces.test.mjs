@@ -24,7 +24,7 @@ test('task workspaces preserve existing targets and separate operations, finance
  const ai=adminWorkspaces.find(g=>g.title==='AI 开发中心')
  assert.ok(!ai.direct)
  assert.deepEqual(ai.children.filter(i=>!i.menuSection).map(i=>i.path),['/ai','/ai/topics'])
- assert.deepEqual([...new Set(ai.children.map(i=>i.menuSection).filter(Boolean))],['助手配置','调试与发布','资源'])
+ assert.deepEqual([...new Set(ai.children.map(i=>i.menuSection).filter(Boolean))],['助手配置','调试与记录','资源'])
  const targets=adminWorkspaces.flatMap(group=>group.children.filter(item=>!item.pending).map(item=>item.path))
  assert.equal(new Set(targets).size,targets.length)
  for(const path of targets)assert.equal(router.resolve(path).matched.at(-1)?.path,path,`Missing route ${path}`)

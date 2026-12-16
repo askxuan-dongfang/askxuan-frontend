@@ -58,13 +58,11 @@ export interface EvaluationRun {
 const base = '/ai/admin/agent'
 export const agentOperationsApi = {
   version: (id: number) => client.get<{ version: AgentVersion; config: AgentConfig }>(`${base}/versions/${id}`),
-  setRollout: (revision: number, percentage: number, note: string) => client.post(`${base}/rollout`, { revision, percentage, note }),
   startEvaluation: (revision: number) => client.post<EvaluationRun>(`${base}/evaluations`, { revision }),
   evaluation: (id: string) => client.get<EvaluationRun>(`${base}/evaluations/${encodeURIComponent(id)}`),
   evaluations: () => client.get<{ list: EvaluationRun[] }>(`${base}/evaluations`),
   workspace: (config?: RequestConfig) => client.get<AgentWorkspace>(base, config),
   save: (revision: number, config: AgentConfig) => client.put(base, { revision, config }),
-  publish: (revision: number, note: string) => client.post<{ version: number }>(`${base}/publish`, { revision, note }),
   rollback: (revision: number, version: number, note: string) => client.post(`${base}/rollback`, { revision, version, note }),
   start: (data: { revision: number; kind: string; skillCode: string; question: string; inputs: Record<string, unknown> }) => client.post<DebugRun>(`${base}/debug`, data),
   debug: (id: string) => client.get<DebugRun>(`${base}/debug/${encodeURIComponent(id)}`),
