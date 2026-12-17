@@ -170,7 +170,8 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`res
    const box=el.getBoundingClientRect(),label=document.createRange();label.selectNodeContents(el);const text=label.getBoundingClientRect();
    return {width:box.width,delta:Math.abs(text.left+text.width/2-box.left-box.width/2)};
   });
-  const last=document.querySelector('.ai-topic-grid>a:last-child')!.getBoundingClientRect().bottom;
+  const topics=document.querySelectorAll('.ai-topic-grid>a[href^="/c/ai/topics/"]');
+  const last=topics[topics.length-1].getBoundingClientRect().bottom;
   const dock=document.querySelector('.h5-bottom-nav, .web-nav')!.getBoundingClientRect();
   return {tabs,last,limit:dock.top>innerHeight/2?dock.top:innerHeight,fits:document.documentElement.scrollWidth<=innerWidth};
  });
@@ -186,6 +187,9 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`res
      if(i%4)expect(rect.x).toBeGreaterThanOrEqual(rects[i-1].right-1);
    }
    if(height>=800)expect(geometry.last).toBeLessThanOrEqual(geometry.limit+1);
+   const chartLinks=grid.locator('.quick-plates .plate-links a');
+   await expect(chartLinks).toHaveCount(5);
+   expect((await chartLinks.first().boundingBox())!.y).toBeGreaterThanOrEqual(geometry.last);
    await pro.scrollIntoViewIfNeeded();
    await expect(pro).toBeInViewport();
    expect(geometry.fits).toBeTruthy();expect(state.sent).toHaveLength(0);
@@ -212,7 +216,7 @@ test('the featured Pro topic remains available when the ordinary topic catalog f
  await expect(pro).toHaveAttribute('href','https://ziwei.eliaukcloud.cn:8443/');
  expect((await pro.boundingBox())!.y).toBeLessThan((await retry.boundingBox())!.y);
 });
-test('signed-in discovery has one chat entrance and keeps unsent text in chat',async({page})=>{
+test('signed-in discovery and the AI tab keep unsent text in the same chat',async({page})=>{
  const state=await setup(page);await page.goto('/c/ai');
  await expect(page.locator('.ai-direct-question,.ai-question-entry')).toHaveCount(0);
  const nav=page.getByRole('navigation',{name:'AI 问事导航'});
