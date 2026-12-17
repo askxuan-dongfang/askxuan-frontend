@@ -21,13 +21,18 @@ test('wheel persists immediate result and shows disclosed odds',async({page})=>{
 for (const width of [390, 1440]) test(`H5 search follows the device layout and sign out remains in profile at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await auth(page);
-  await page.route('**/api/v1/**', route => route.fulfill({ json: {
-    code: 0, message: 'ok', data: new URL(route.request().url()).pathname.endsWith('/bookings/journeys')
-      ? emptyJourneyIndex : { list: [], total: 0, balance: 0 },
-  } }));
+  const arrayResponses = new Set(['/api/v1/ai/topics', '/api/v1/ai/reports', '/api/v1/marketing/rewards/campaigns']);
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    const data = path.endsWith('/bookings/journeys') ? emptyJourneyIndex
+      : arrayResponses.has(path) ? [] : { list: [], total: 0, balance: 0 };
+    return route.fulfill({ json: { code: 0, message: 'ok', data } });
+  });
   for (const path of ['/c', '/c/', '/c/chats', '/c/ai', '/c/shop', '/c/profile', '/c/points', '/c/rewards']) {
     await page.goto('http://127.0.0.1:5386' + path);
     await expect(page.locator('.h5-main')).toBeAttached();
+    if (path === '/c/ai') await expect(page.locator('.ai-topic-grid')).toBeVisible();
+    if (path === '/c/points' || path === '/c/rewards') await expect(page.locator('.points-mode-tabs')).toBeVisible();
     const header = page.locator('header');
     await expect(header.getByRole('button', { name: /退出/ })).toHaveCount(0);
     const search = header.getByRole('link', { name: '搜索', exact: true });
