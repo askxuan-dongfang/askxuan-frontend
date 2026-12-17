@@ -1,16 +1,24 @@
 <script setup lang="ts">
-defineProps<{
+import { watchEffect } from 'vue'
+
+const props = defineProps<{
   identity: 'platform' | 'shop' | 'temple'
   label: string
 }>()
+const base = import.meta.env.BASE_URL + 'logos/cinnabar-v1/'
 
-const assetBase = import.meta.env.BASE_URL
+// The shop shares the platform shell. Switch the tab icon when its workspace changes.
+watchEffect(() => {
+  const icon = document.querySelector<HTMLLinkElement>('#brand-favicon')
+  const bookmark = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')
+  if (icon) icon.href = base + props.identity + '-small.svg'
+  if (bookmark) bookmark.href = base + props.identity + '-180.png'
+})
 </script>
 
 <template>
   <span class="ax-brand-logo" role="img" :aria-label="$t(label)">
-    <img class="ax-brand-logo__light" :src="`${assetBase}logos/logo-${identity}-light.svg`" alt="" width="96" height="96" />
-    <img class="ax-brand-logo__dark" :src="`${assetBase}logos/logo-${identity}-dark.svg`" alt="" width="96" height="96" />
+    <img :src="base + identity + '.svg'" alt="" width="96" height="96" />
   </span>
 </template>
 
@@ -25,21 +33,5 @@ const assetBase = import.meta.env.BASE_URL
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-.ax-brand-logo__light {
-  display: block;
-}
-.ax-brand-logo__dark {
-  display: none;
-}
-:global(html[data-theme='dark'] .ax-brand-logo__light) {
-  display: none;
-}
-:global(html[data-theme='dark'] .ax-brand-logo__dark) {
-  display: block;
-}
-@media (min-width: 992px) {
-  :global(.ax-admin-sidebar .ax-brand-logo__light) { display: none; }
-  :global(.ax-admin-sidebar .ax-brand-logo__dark) { display: block; }
 }
 </style>
