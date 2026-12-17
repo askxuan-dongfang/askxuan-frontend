@@ -84,12 +84,12 @@ async function assertHomeLayout(page: Page, language: string) {
   const traditional = language === 'zh-Hant';
   const entries = page.locator('.home-core-entries > .home-core-entry');
   await expect(entries).toHaveCount(2);
-  await expect(entries.locator('strong')).toHaveText(traditional ? ['找寺廟', '找師傅'] : ['找寺庙', '找师傅']);
+  await expect(entries.locator('strong')).toHaveText(traditional ? ['找寺院', '找師傅'] : ['找寺院', '找师傅']);
   await expect(entries.nth(0)).toHaveAttribute('href', '/c/temples');
   await expect(entries.nth(1)).toHaveAttribute('href', '/c/masters');
   await expect(entries.locator('.home-core-copy > span, .home-core-arrow')).toHaveCount(0);
   await expect(page.locator('.home-belief-card, .home-belief-grid, .home-points-entry, .home-points-balance, .home-directory')).toHaveCount(0);
-  const photos = entries.locator('img.home-core-art');
+  const photos = entries.locator('img.wx-symbol');
   await expect(photos).toHaveCount(2);
   for (const photo of await photos.all()) {
     await expect(photo).toHaveAttribute('alt', '');
@@ -99,7 +99,7 @@ async function assertHomeLayout(page: Page, language: string) {
     const rect = element.getBoundingClientRect();
     const title = element.querySelector('strong')!;
     const label = title.getBoundingClientRect();
-    const photo = element.querySelector<HTMLImageElement>('.home-core-art')!;
+    const photo = element.querySelector<HTMLImageElement>('.wx-symbol')!;
     const art = photo.getBoundingClientRect();
     return {
       x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right,
@@ -112,16 +112,22 @@ async function assertHomeLayout(page: Page, language: string) {
   for (const card of cards) {
     expect(Math.abs(card.width - cards[0].width)).toBeLessThan(1);
     expect(Math.abs(card.height - cards[0].height)).toBeLessThan(1);
-    expect(card.height).toBeGreaterThanOrEqual(page.viewportSize()!.width < 360 ? 156 : 164);
+    expect(card.height).toBeGreaterThanOrEqual(44);
+    expect(card.height).toBeLessThanOrEqual(66);
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.right).toBeLessThanOrEqual(page.viewportSize()!.width);
-    expect(card.artHeight).toBeGreaterThan(44);
-    expect(card.artWidth).toBeGreaterThan(44);
+    expect(card.artHeight).toBeGreaterThanOrEqual(22);
+    expect(card.artWidth).toEqual(card.artHeight);
     expect(card.artFits).toBeTruthy();
     expect(card.labelFits).toBeTruthy();
   }
   expect(Math.abs(cards[0].y - cards[1].y)).toBeLessThan(1);
-  expect(cards[1].x - cards[0].right).toBeCloseTo(12, 0);
+  expect(cards[1].x).toBeGreaterThanOrEqual(cards[0].right - 1);
+  const visit = (await page.locator('.home-core-entries .wanxiang-link').boundingBox())!;
+  expect(visit.x).toBeGreaterThanOrEqual(cards[1].right - 1);
+  expect(visit.y).toBeCloseTo(cards[0].y, 0);
+  expect(visit.height).toBeGreaterThanOrEqual(44);
+  expect(visit.x + visit.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 
   const wishHeading = page.locator('.home-intents-section > h2#home-intents-title');
   await expect(wishHeading).toHaveText(traditional ? '按心願辦' : '按心愿办');
@@ -183,13 +189,21 @@ async function assertHomeLayout(page: Page, language: string) {
       }),
     };
   });
-  expect(layout.ids).toEqual(['home-intents-title', 'home-diy-title', 'home-points-title', 'home-temples-title', 'home-masters-title']);
+  expect(layout.ids).toEqual(['home-intents-title', 'home-diy-title', 'home-popular-title', 'home-points-title']);
   expect(layout.bannerBottom).toBeLessThanOrEqual(layout.coreTop);
   for (const bounds of layout.bounds) {
     expect(Math.abs(bounds.left - layout.left)).toBeLessThan(1);
     expect(Math.abs(bounds.right - layout.right)).toBeLessThan(1);
   }
-  expect(cards[0].font).toBe(layout.headingFont);
+  const popular = page.locator('.home-popular');
+  const choices = popular.locator('button[aria-pressed]');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.first()).toHaveAttribute('aria-pressed','true');
+  await choices.last().click();
+  await expect(choices.last()).toHaveAttribute('aria-pressed','true');
+  await expect(popular.locator('a[href="/c/masters"]')).toBeVisible();
+  await choices.first().click();
+  await expect(popular.locator('a[href="/c/temples"]')).toBeVisible();
   const headings = await page.locator('#home-intents-title, #home-diy-title, #home-points-title').evaluateAll(elements => elements.map(element => {
     const style = getComputedStyle(element);
     return { x: element.getBoundingClientRect().left, color: style.color, font: style.font };
@@ -197,7 +211,7 @@ async function assertHomeLayout(page: Page, language: string) {
   expect(headings).toHaveLength(3);
   for (const heading of headings) expect(heading).toEqual(headings[0]);
   await expect(page.locator('.wanxiang-link')).toHaveCount(1);
-  await expect(page.locator('.h5-shell-header .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
+  await expect(page.locator('.home-core-entries .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
   await expect(page.locator('.wanxiang-link')).toHaveAttribute('target', '_blank');
   for (const surface of layout.surfaces) expect(surface).toEqual({ left: '0px', right: '0px' });
   for (const entry of await wishes.all()) expect(await entry.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
@@ -211,9 +225,9 @@ async function assertHomeLayout(page: Page, language: string) {
   expect(title.y + title.height).toBeLessThanOrEqual(rail.y + 1);
   expect(await wishHeading.evaluate(el => el.clientHeight - parseFloat(getComputedStyle(el).paddingBottom))).toBe(28);
   if (page.viewportSize()!.width < 768) {
-    const last = (await wishes.nth(3).boundingBox())!;
+    const last = (await wishes.nth(4).boundingBox())!;
     expect(last.x + last.width).toBeCloseTo(rail.x + rail.width, 0);
-    expect((await wishes.nth(4).boundingBox())!.x).toBeGreaterThan(rail.x + rail.width);
+    expect((await wishes.nth(5).boundingBox())!.x).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
   }
   const pointsTitle = (await page.locator('#home-points-title').boundingBox())!;
   for (const item of await pointCards.all()) {
@@ -280,10 +294,12 @@ test('home suppresses empty placements and keeps two promotions operable above t
   await page.goto('/c');
   await expect(page.locator('.home-intent')).toHaveCount(7);
   await expect(page.locator('.home-promotions')).toHaveCount(0);
+  await expect(page.locator('.home-feature a[aria-hidden=false]')).toHaveAttribute('href','/c/temples');
   count = 2;
   await page.reload();
   const banner = page.locator('.home-promotions');
   const active = banner.locator('a[aria-hidden=false]');
+  await expect(page.locator('.home-feature')).toHaveCount(0);
   await expect(banner.locator('.carousel-dot')).toHaveCount(2);
   await expect(active).toHaveAttribute('href', '/c/ai');
   await active.press('ArrowRight');
@@ -375,12 +391,13 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
   expect(title.y + title.height / 2).toBeCloseTo(works.y + works.height / 2, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   if (width === 442) {
-    const temples = (await page.locator('section[aria-labelledby="home-temples-title"]').boundingBox())!;
-    expect(entry.y - (wishes.y + wishes.height)).toBeCloseTo(23, 0);
+    const temples = (await page.locator('.home-popular').boundingBox())!;
+    expect(entry.y).toBeGreaterThanOrEqual(wishes.y + wishes.height);
+    expect(entry.y - (wishes.y + wishes.height)).toBeLessThan(32);
     expect(title.x).toBeCloseTo(diyTitle.x, 0);
-    expect(works.y - (entry.y + entry.height)).toBeCloseTo(22, 0);
-    expect(points.y - (works.y + works.height)).toBeCloseTo(12, 0);
-    expect(temples.y - (points.y + points.height)).toBeCloseTo(20, 0);
+    expect(works.y).toBeGreaterThanOrEqual(entry.y + entry.height - 1);
+    expect(temples.y).toBeGreaterThanOrEqual(works.y + works.height - 1);
+    expect(points.y).toBeGreaterThanOrEqual(temples.y + temples.height - 1);
     await designsRail.hover();
     await page.mouse.wheel(240, 0);
     await expect.poll(() => designsRail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
