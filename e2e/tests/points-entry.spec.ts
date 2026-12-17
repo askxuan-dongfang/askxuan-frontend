@@ -196,8 +196,9 @@ async function assertHomeLayout(page: Page, language: string) {
   }));
   expect(headings).toHaveLength(3);
   for (const heading of headings) expect(heading).toEqual(headings[0]);
-  await expect(page.locator('.home-quiet-entry')).toHaveAttribute('href', '/c/quiet');
-  await expect(page.locator('.home-quiet-copy > small')).toHaveCount(0);
+  await expect(page.locator('.wanxiang-link')).toHaveCount(1);
+  await expect(page.locator('.h5-shell-header .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
+  await expect(page.locator('.wanxiang-link')).toHaveAttribute('target', '_blank');
   for (const surface of layout.surfaces) expect(surface).toEqual({ left: '0px', right: '0px' });
   for (const entry of await wishes.all()) expect(await entry.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
   await expect(wishHeading).toHaveCSS('font-weight', '500');
@@ -224,6 +225,46 @@ async function assertHomeLayout(page: Page, language: string) {
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 }
+
+test('desktop search, promotions and 3D link share one home without a second venue directory', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  await page.goto('/c');
+  await expect(page.locator('.web-top nav a')).toHaveCount(7);
+  await expect(page.locator('.wanxiang-link')).toHaveCount(1);
+  await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
+  await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('target', '_blank');
+  await expect(page.locator('.cover-hit a')).toHaveAttribute('href', '/c/diy');
+  await expect(page.locator('.cover-caption strong')).toHaveText('首页活动');
+  await expect(page.locator('.cover-controls')).toHaveCount(0);
+  await page.locator('.web-top nav a[href="/c/ai"]').hover();
+  await expect(page.locator('.web-secondary a[href="/c/ai/reports"]')).toBeVisible();
+  await page.locator('.lookup-tabs button').last().click();
+  const input = page.locator('.lookup-area input');
+  await expect(input).toHaveAttribute('placeholder', '输入师傅名、擅长或地区');
+  await input.fill('明觉');
+  await input.press('Enter');
+  await expect(page).toHaveURL(url => url.pathname === '/c/masters' && url.searchParams.get('q') === '明觉');
+  await page.goto('/c');
+  await input.fill('杭州');
+  await input.press('Enter');
+  await expect(page).toHaveURL(url => url.pathname === '/c/temples' && url.searchParams.get('q') === '杭州');
+});
+
+test('desktop falls back to useful destinations when there are no live ads', async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/v1/marketing/banners**', route => route.fulfill({ json: {code: 0, data: {list: []}} }));
+  await page.goto('/c');
+  const banner = page.locator('.cover-hit a');
+  await expect(banner).toHaveAttribute('href','/c/temples');
+  await banner.press('ArrowRight');
+  await expect(banner).toHaveAttribute('href','/c/diy/editor');
+  await banner.press('ArrowRight');
+  await expect(banner).toHaveAttribute('href','/c/ai/examples/bazi');
+  await expect(page.locator('.cover-controls button')).toHaveCount(2);
+});
 
 test('home suppresses empty placements and keeps two promotions operable above the entries', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -326,18 +367,18 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
   const points = (await page.locator('.home-points-section').boundingBox())!;
   const pointsGrid = (await page.locator('.home-points-grid').boundingBox())!;
   const pointsTitle = (await page.locator('#home-points-title').boundingBox())!;
-  const temples = (await page.locator('section[aria-labelledby="home-temples-title"]').boundingBox())!;
   expect(pointsGrid.x).toBeGreaterThan(pointsTitle.x + pointsTitle.width);
   expect(pointsGrid.height).toBeGreaterThanOrEqual(44);
   expect(pointsTitle.y + pointsTitle.height / 2).toBeCloseTo(pointsGrid.y + pointsGrid.height / 2, 0);
-  expect(entry.y - (wishes.y + wishes.height)).toBeCloseTo(23, 0);
-  expect(title.x).toBeCloseTo(diyTitle.x, 0);
   expect(works.x).toBeGreaterThanOrEqual(title.x + title.width);
   expect(works.x + works.width).toBeCloseTo(entry.x + entry.width, 0);
-  expect(works.y - (entry.y + entry.height)).toBeCloseTo(22, 0);
   expect(title.y + title.height / 2).toBeCloseTo(works.y + works.height / 2, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   if (width === 442) {
+    const temples = (await page.locator('section[aria-labelledby="home-temples-title"]').boundingBox())!;
+    expect(entry.y - (wishes.y + wishes.height)).toBeCloseTo(23, 0);
+    expect(title.x).toBeCloseTo(diyTitle.x, 0);
+    expect(works.y - (entry.y + entry.height)).toBeCloseTo(22, 0);
     expect(points.y - (works.y + works.height)).toBeCloseTo(12, 0);
     expect(temples.y - (points.y + points.height)).toBeCloseTo(20, 0);
     await designsRail.hover();
@@ -345,9 +386,14 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
     await expect.poll(() => designsRail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
     expect((await plaza.boundingBox())!.x).toBeCloseTo(title.x, 0);
   } else {
-    expect(points.y).toBeCloseTo(entry.y - 11, 0);
-    expect(points.x - (entry.x + entry.width)).toBeCloseTo(24, 0);
-    expect(temples.y - (works.y + works.height)).toBeCloseTo(24, 0);
+    const ai = (await page.locator('.desktop-question').boundingBox())!;
+    expect(ai.y).toBeGreaterThanOrEqual(wishes.y + wishes.height);
+    expect(entry.y).toBeGreaterThanOrEqual(ai.y + ai.height);
+    expect(diyTitle.x).toBeGreaterThan(entry.x + entry.width * 0.4);
+    expect(works.y).toBeGreaterThanOrEqual(entry.y + entry.height);
+    expect(points.y).toBeGreaterThanOrEqual(works.y + works.height);
+    expect(points.x).toBeCloseTo(entry.x, 0);
+    await expect(page.locator('.search-cover .home-wishes a')).toHaveCount(7);
   }
   await plaza.click();
   await expect(page).toHaveURL(/\/c\/diy\?tab=plaza$/);

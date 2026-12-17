@@ -171,7 +171,7 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`all
    return {width:box.width,delta:Math.abs(text.left+text.width/2-box.left-box.width/2)};
   });
   const last=document.querySelector('.ai-topic-grid>a:last-child')!.getBoundingClientRect().bottom;
-  const dock=document.querySelector('.h5-bottom-nav')!.getBoundingClientRect();
+  const dock=document.querySelector('.h5-bottom-nav, .web-nav')!.getBoundingClientRect();
   return {tabs,last,limit:dock.top>innerHeight/2?dock.top:innerHeight,fits:document.documentElement.scrollWidth<=innerWidth};
  });
  for(const tab of geometry.tabs){expect(tab.width).toBeCloseTo(geometry.tabs[0].width,0);expect(tab.delta).toBeLessThan(1.1);}
