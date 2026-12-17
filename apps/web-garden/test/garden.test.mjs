@@ -6,7 +6,7 @@ import { gardens, places, nearPoint, pathTo, walkable } from '../guide.js'
 import { gardenServer } from '../server.mjs'
 
 test('七组二十一座山院，十五个目的地两两有通路', () => {
-  assert.equal(new Set(gardens.map((g) => g.title)).size, 21)
+  assert.equal(new Set(gardens.map((g) => g.title)).size, gardens.length)
   assert.equal(new Set(gardens.map((g) => g.style)).size, 7)
   assert.equal(places.length, 15)
   for (const a of places)

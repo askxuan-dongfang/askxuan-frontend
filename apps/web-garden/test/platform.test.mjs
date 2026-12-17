@@ -114,6 +114,29 @@ test('问玄统一身份、权限、档案、模型和同游', async (t) => {
   await post('setVoice', { hall: 0, enabled: false }, 'manager', admin)
   await post('ask', { hall: 0, text: '你好' }, 'visitor', user, 400)
   await post('talk', { hall: 0, audio: 'test' }, 'visitor', user, 400)
+  // Region IDs are internal to virtual prayer. Only send the selected figure and hall to the shared model.
+  const board = await post('voiceBoard', { site: 22 }, 'manager', admin)
+  assert.equal(board.setup.length, 5)
+  assert.equal(board.setup[3].name, '天上圣母')
+  await post('voiceInfo', { site: 22, hall: 5 }, 'visitor', user, 400)
+  settings.platform.speech.synthesize = async (text, role) => {
+    assert.equal(role.place, '法轮殿')
+    assert.equal(role.name, '宗喀巴大师')
+    return 'reply'
+  }
+  assert.equal((await post('talk', { site: 21, hall: 3, audio: 'test-audio' })).audio, 'reply')
+  assert.match(question.character, /法轮殿.*宗喀巴大师/)
+  assert.doesNotMatch(question.character, /雍和宫|灵隐寺/)
+  for (const site of [21, 22, 23, 24, 25, 26, 27, 28]) {
+    const { pass } = await post('room', { site })
+    const peer = new WebSocket(base.replace('http', 'ws') + '/garden?site=' + site, ['yunxiu', pass], {
+      origin: user,
+    })
+    t.after(() => peer.terminate())
+    const [joined] = await once(peer, 'message')
+    assert.equal(JSON.parse(joined).kind, 'welcome')
+    peer.close()
+  }
   const { pass } = await post('room')
   const ws = new WebSocket(base.replace('http', 'ws') + '/garden?site=0', ['yunxiu', pass], { origin: user })
   t.after(() => ws.terminate())

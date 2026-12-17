@@ -6,7 +6,7 @@ import { readFileSync, createReadStream } from 'node:fs'
 import { community } from './community.mjs'
 import { celebration } from './seasons.js'
 import { mkdirSync } from 'node:fs'
-import { gardens, walkable, layouts } from './guide.js'
+import { gardens, walkable, layouts, hallCount } from './guide.js'
 
 export function hostedSettings(env) {
   if (!env.GARDEN_PUBLIC_URL && !env.GARDEN_PLATFORM_API && !env.GARDEN_ADMIN_ORIGIN) return null
@@ -199,7 +199,8 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
           const val = d.look?.[field]
           if (Number.isInteger(val) && val >= 0 && val <= limit) look[field] = val
         }
-        const seat = pose === 'sit' && Number.isInteger(d.seat) && d.seat >= 0 && d.seat < 18 ? d.seat : null
+        const seat =
+          pose === 'sit' && Number.isInteger(d.seat) && d.seat >= 0 && d.seat < hallCount(key) * 3 ? d.seat : null
         if (seat !== null) {
           const h = layouts[key][Math.floor(seat / 3)]
           const dist = Math.hypot(h.x - d.x, h.z - d.z)

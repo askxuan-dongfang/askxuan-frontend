@@ -22,16 +22,23 @@ export const characters = [
 ]
 export function figureFor(site, hall) {
   const garden = gardens[site],
-    index = shrines[garden.style][garden.index][hall]
+    chapel = garden.chapels?.[hall],
+    index = chapel?.role ?? shrines[garden.style][garden.index][hall]
   const [name, focus, guide] = characters[index]
   return {
     index,
     site,
     hall,
     place: layouts[site][hall].title,
-    name,
-    focus,
-    guide,
+    name: chapel?.name ?? name,
+    focus: chapel?.focus ?? focus,
+    guide: chapel
+      ? [
+          chapel.tradition,
+          chapel.focus ? '围绕' + chapel.focus + '，给出温和具体的日常建议' : guide,
+          '仅作为问玄的虚拟陪伴，不代表寺观或神佛，不以神明、真人或寺方身份承诺结果',
+        ].join('。')
+      : guide,
     voice: '',
     speaker: [49, 45, 50, 52, 47, 49, 51, 49, 52, 49, 50, 47, 48, 51, 49, 45, 52][index],
     rate: [0.88, 0.93, 1, 0.94, 0.86, 1.01, 0.96, 0.96, 1, 0.86, 1.03, 0.92, 0.9, 0.94, 0.84, 0.91, 0.91][index],

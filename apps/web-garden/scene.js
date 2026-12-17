@@ -1,4 +1,5 @@
-import { getSurface, originalAt, metalFor, unitHeight, museum } from './bronze.js'
+import { altarStudy } from './temples.js'
+import { consecratedModel } from './sanctuary.js'
 import { statue } from './carving.js'
 import { figureFor } from './figures.js'
 import * as T from 'three'
@@ -302,79 +303,23 @@ function pavilionCap(g, y, w, d, v) {
       }
   }
 }
-// Keep the source shape unchanged. Only scale the display instance to fit the architectural bay.
-function mountSculpture(form, piece, placement) {
-  if (location.protocol === 'file:') return
-  const request = new AbortController()
-  form.userData.cancelSculpture = () => request.abort()
-  getSurface(piece, 'hall', request.signal)
-    .then((surface) => {
-      if (request.signal.aborted) {
-        surface.dispose()
-        return
-      }
-      if (form.userData.carved) form.geometry.dispose()
-      const bounds = surface.boundingBox
-      const height = unitHeight(piece)
-      const ratio = (bounds.max.x - bounds.min.x) / height
-      const depth = (bounds.max.z - bounds.min.z) / height
-      if (placement === 'altar') {
-        const fitted = Math.min(2.07, 1.897 / ratio, 1.395 / depth)
-        form.scale.setScalar(fitted / height)
-        form.position.y = 0.025
-        form.position.z = Math.max(0, 0.5 * fitted * depth - 0.603)
-      } else if (placement === 'gate') {
-        // The two guardian figures are disjoint. Move them out to the jambs, never stretch the figures.
-        const vertices = surface.attributes.position
-        for (let j = 0; j < vertices.count; j++) {
-          const x = vertices.getX(j)
-          vertices.setX(j, x + Math.sign(x) * 0.974)
-        }
-        surface.computeBoundingBox()
-        surface.computeBoundingSphere()
-        form.scale.setScalar(2.03 / height)
-        form.position.set(0, 0.181, -0.29)
-      } else {
-        const fitted = 1.14 / ratio
-        form.scale.setScalar(fitted / height)
-        form.position.set(2.417, 2.11 - 0.5 * fitted, 1.01 + fitted * depth * 0.5)
-      }
-      form.geometry = surface
-      form.material = metalFor(piece)
-      form.userData.carved = form.userData.castMetal = true
-      form.visible = true
-    })
-    .catch(() => {}) // Leave the built-in fallback intact when an individual asset cannot load.
-}
-function displayObject(parent, key, placement) {
-  const slot = new T.Mesh(block, mat('#643a2d'))
-  slot.visible = false
-  slot.userData.carved = true
-  slot.geometry = new T.BufferGeometry()
-  parent.add(slot)
-  mountSculpture(
-    slot,
-    museum.find((m) => m.id === key),
-    placement,
-  )
-}
 function altar(g, p, v) {
   const amber = '#ffd981',
     lacquer = ['#89261c', '#793326', '#912f2a', '#ad3a1c', '#8b2419', '#842b25', '#805337'][v.style]
-  const role = figureFor(v.style * 3 + v.index, p.id).index
+  const role = figureFor(v.site ?? v.style * 3 + v.index, p.id).index
+  const study = altarStudy(v, p.id, role)
   const center = group(g, 0, 1.348, -0.575)
-  const form = statue(role, v.style, v.index)
-  form.scale.setScalar(1.045)
+  const form = study ? consecratedModel(study.study) : statue(role, v.style, v.index)
+  if (!study) form.scale.setScalar(1.045)
+  else if (form.geometry.boundingBox.max.y > 2) form.scale.setScalar(0.925)
   center.add(form)
-  const piece = originalAt(v.style * 3 + v.index, p.id)
-  if (piece) mountSculpture(form, piece, 'altar')
   // Inlaid backboard, petal aureole and the sanctuary's pair of votive lights.
   const jade = ['#215249', '#384943', '#1b655d', '#a1371b', '#513439', '#564064', '#514339'][v.style]
   for (let i = -6; i <= 6; i++) {
     part(g, block, i % 2 ? '#702617' : lacquer, i * 0.496, 2.14, -1.764, 0.488, 3.18, 0.095)
     part(g, block, '#db9951', i * 0.496 - 0.244, 2.14, -1.69, 0.023, 3.2, 0.044)
   }
-  if (piece) {
+  if (study) {
     part(g, block, '#5a3724', 0, 1.354, -0.575, 1.97, 0.037, 1.301)
     part(g, block, '#bf8e4b', 0, 1.373, -0.575, 1.949, 0.012, 1.291)
     // Recessed timber niche leaves the original openwork and crown legible.
@@ -392,8 +337,8 @@ function altar(g, p, v) {
       part(g, post, '#946530', side * 1.05, 2.341, -1.355, 0.093, 2.357, 0.098)
       for (const y of [1.445, 3.343, 3.402]) part(g, post, '#dcb56e', side * 1.05, y, -1.355, 0.158, 0.047, 0.158)
     }
-    if (![767, 768].includes(piece.id))
-      for (const r of [1.05, 1.182, 1.889, 1.941]) part(g, band, '#b18b50', 0, 2.602, -1.42, r, r, 0.236)
+    if (['jade', 'guan', 'wen', 'mazu', 'threePure'].includes(study.study))
+      for (const r of [1.211, 1.36]) part(g, band, '#b18b50', 0, 2.726, -1.42, r, r, 0.236)
   } else if (role === 0 && v.style === 0) {
     part(g, block, '#61301c', 0, 2.45, -1.59, 2.55, 2.54, 0.078)
   } else {
@@ -681,7 +626,6 @@ function pavilion(root, p, v) {
       }
   }
   for (let j = -2; j <= 2; j++) part(g, block, beam, 0, 3.943, 0.03 + 0.856 * j, 6.58, 0.092, 0.08)
-  if (main && (style === 5 || style === 6)) displayObject(g, style === 5 ? 20118 : 20113, 'carving')
   altar(g, p, v)
   part(g, block, '#742d20', 0, 0.83, -0.45, 3.3, 0.8, 1.27)
   for (let i = -1; i <= 1; i++) {
@@ -806,7 +750,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
         : night
           ? ['#758093', '#838a9b', '#6b7686', '#7b8597']
           : ['#c9bdaa', '#cec4b5', '#d0c4b4', '#d7cdbd']
-  const tracks = places.map((p) => Math.atan2(p.z, p.x))
+  const tracks = places.filter((p) => !p.hidden).map((p) => Math.atan2(p.z, p.x))
   const courtyardRadius = [5, 4, 6, 5, 4, 6, 5][v.style]
   const ringRadius = [10, 12, 9][v.index]
 
@@ -836,7 +780,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
         tracks.some(
           (a) => Math.abs(Math.sin(a) * i - Math.cos(a) * j) < 1.29 && i * Math.cos(a) + j * Math.sin(a) > 0,
         )
-      if (path || places.some((p) => p.id < 6 && Math.hypot(p.x - i, p.z - j) < 4.6)) {
+      if (path || places.some((p) => !p.hidden && p.id < 6 && Math.hypot(p.x - i, p.z - j) < 4.6)) {
         part(root, block, tile[Math.floor(rand() * 4)], i, -0.067, j, 0.995, 0.12, 0.995)
       } else if (rand() < 0.18) {
         for (let k = 0; k < 4; k++)
@@ -975,7 +919,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
       part(pos, globe, v.gold, 0, 1.53, 0, 0.12, 0.214, 0.12)
     }
   }
-  for (const p of places.slice(0, 6)) pavilion(root, p, v)
+  for (const p of places.slice(0, v.chapels?.length ?? 6)) pavilion(root, p, v)
   let bellPivot
   for (const i of [6, 9, 11, 12, 13]) {
     const p = places[i],
@@ -994,7 +938,6 @@ export function courtyard(scene, v, night, low, weather = 0) {
         part(g, block, v.roof, x, 2.73, -0.22, 1.75, 0.135, 1.331)
         part(g, post, v.pillar, 2.555 * s, 1.302, -0.27, 0.136, 2.624, 0.136)
       }
-      displayObject(g, 20104, 'gate')
     }
     if (i === 6) {
       bellPivot = group(g, 0, 2.58, 0)
@@ -1204,7 +1147,8 @@ export function courtyard(scene, v, night, low, weather = 0) {
   )
   if (weather) root.add(rain)
   let previous = 0
-  const smoke = group(root, places[1].x * 0.867, 0.8, places[1].z * 0.867)
+  const incenseHall = places[1].hidden ? places[0] : places[1]
+  const smoke = group(root, incenseHall.x * 0.867, 0.8, incenseHall.z * 0.867)
   for (let i = 0; i < 3; i++) part(smoke, post, '#84512d', (i - 1) * 0.069, 0.2, 0, 0.022, 0.49, 0.022)
   const vapor = new T.MeshBasicMaterial({ color: '#ffeed4', transparent: true, opacity: 0.19, depthWrite: false })
   const wisps = Array.from({ length: 21 }, () => {
@@ -1336,8 +1280,6 @@ export function courtyard(scene, v, night, low, weather = 0) {
       rain.material.dispose()
       root.traverse((n) => {
         if (n.isInstancedMesh) n.dispose()
-        n.userData.cancelSculpture?.()
-        if (n.userData.castMetal) n.material.dispose()
         if (n.userData.carved) n.geometry.dispose()
         if (n.material?.map || n === motes || n === dome) {
           n.material.map?.dispose()

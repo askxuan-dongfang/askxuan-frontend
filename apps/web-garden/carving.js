@@ -87,7 +87,7 @@ export class Carving {
   }
 }
 
-const gilt = new T.ShaderMaterial({
+export const gilt = new T.ShaderMaterial({
   vertexColors: true,
   side: T.DoubleSide,
   vertexShader: `

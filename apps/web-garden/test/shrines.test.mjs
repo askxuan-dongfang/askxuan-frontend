@@ -9,8 +9,8 @@ import { samplesOf, spokenReply } from '../speech.mjs'
 
 test('21 座寺院 126 个殿位，17 种造像都有有效网格和音色', () => {
   const seen = new Set()
-  assert.equal(gardens.length, 21)
-  gardens.forEach((g, site) => {
+  assert.equal(gardens.filter((g) => !g.chapels).length, 21)
+  gardens.slice(0, 21).forEach((g, site) => {
     const roles = new Set()
     for (let hall = 0; hall < 6; hall++) {
       const role = figureFor(site, hall)

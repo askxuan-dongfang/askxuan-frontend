@@ -237,6 +237,7 @@ export function pages({
         note(siteMode ? '已送到寺院工作台。' : '意见保存在本机祈愿簿中。') + b('library', '回书房'),
       )
     }
+    if (k === 'spaces' && region.chapels) return go('map')
     if (k === 'spaces' || k === 'reader') {
       const reading = k === 'reader'
       return open(
@@ -852,14 +853,16 @@ export function pages({
       }
       const configured = setup.filter((i) => ['native', 'text'].includes(i.mode)).length
       return open(
-        '六殿回应 · ' + gardens[scope].title,
+        '各殿回应 · ' + gardens[scope].title,
         '<div class="deskHead"><strong>' +
           configured +
-          (host ? ' / 6 已开放</strong>' : ' / 6 已配置</strong>') +
+          ' / ' +
+          setup.length +
+          (host ? ' 已开放</strong>' : ' 已配置</strong>') +
           b('voiceGlobal:0', '统一设置') +
           '</div>' +
           (host
-            ? '<small>沿用问玄模型。选择殿位可调整角色名、语气和开关。</small>'
+            ? '<small>沿用问玄模型。选择殿位可调整音色、语气和开关。</small>'
             : '<small>仅检查配置，不发送录音或请求供应商。选择殿位可单独调整。</small>') +
           '<div class="voiceBoard">' +
           setup
@@ -924,7 +927,7 @@ export function pages({
         (changing ? note('已保存设置。新对话将使用最新配置。') : '') +
           (global
             ? ''
-            : b('voiceBoard', '‹ 六殿回应') + '<h2>' + figure.place + ' · ' + safe(data.name) + '</h2>') +
+            : b('voiceBoard', '‹ 各殿回应') + '<h2>' + figure.place + ' · ' + safe(data.name) + '</h2>') +
           (host
             ? '<small>模型跟随「模型与连接」里的默认聊天设置。</small>'
             : '<small>原生语音优先，收发声音。文字模型模式由后台做听写和朗读。</small>') +
@@ -932,7 +935,7 @@ export function pages({
             '<label>开放回应<input name="enabled" type="checkbox" ' +
               ((cfg.enabled ?? defaults.enabled) ? 'checked' : '') +
               '></label>' +
-              (!global ? f('name', '角色名', figure.name, 24) : '') +
+              (!global && !gardens[scope].chapels ? f('name', '角色名', figure.name, 24) : '') +
               (host
                 ? ''
                 : f('audioModel', '原生语音模型', (!global && defaults.audioModel) || '支持声音输入和输出') +

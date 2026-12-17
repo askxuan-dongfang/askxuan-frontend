@@ -623,3 +623,50 @@
 #bronzeView .bv-list {
   position: relative;
 }
+
+#bronzeView.devotional .bv-visit {
+  background: #824322;
+  color: #fff5d8;
+  font-weight: 600;
+  border-radius: 9px;
+  padding: 10px 18px;
+  flex-shrink: 0;
+}
+#bronzeView.devotional .bv-list button {
+  display: grid;
+  grid-template-columns: 22px auto 1fr;
+  gap: 7px;
+  text-align: left;
+  align-items: center;
+}
+#bronzeView.devotional .bv-list button small {
+  text-align: right;
+  font-size: 12px;
+  white-space: normal;
+}
+#bronzeView.devotional .bv-list {
+  min-height: 96px;
+}
+#bronzeView.devotional .bv-credit {
+  white-space: normal;
+}
+#bronzeView.devotional .bv-stage {
+  background: radial-gradient(ellipse at center, #805232 0%, #38251f 51%, #160f12 100%);
+}
+
+#bronzeView.wide-recline .bv-halo {
+  display: none;
+}
+#bronzeView.devotional .bv-list button {
+  min-height: 40px;
+  padding: 7px 10px;
+}
+@media (max-width: 720px) {
+  #bronzeView.devotional .bv-arrows button {
+    height: 42px;
+    width: 42px;
+  }
+  #bronzeView.devotional .bv-credit {
+    font-size: 12px;
+  }
+}

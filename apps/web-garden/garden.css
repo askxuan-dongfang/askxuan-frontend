@@ -2190,3 +2190,47 @@ body:has(#panel[open]) #objectCredit,
     display: none;
   }
 }
+
+.chapel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 8px;
+}
+#panel .chapel-tabs button {
+  font-size: 14px;
+  padding: 8px 12px;
+  min-height: 36px;
+}
+#panel .chapel-tabs .selected {
+  color: #fff8e2;
+  background: #873f24;
+}
+.chapel-list h3 {
+  font-size: 16px;
+  margin: 14px 0 6px;
+  color: #834022;
+}
+.chapel-list > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+#panel .chapel-list button:first-child {
+  flex: 1;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+#panel .chapel-list small {
+  font-weight: 400;
+}
+#panel .chapel-list .current {
+  border: 1px solid #915630;
+}
+.chapel-list + details {
+  margin: 18px 0;
+}

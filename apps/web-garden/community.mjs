@@ -3,7 +3,7 @@ import { createVoices } from './voices.mjs'
 import { figureFor } from './figures.js'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
-import { gardens } from './guide.js'
+import { gardens, hallCount } from './guide.js'
 import { catalog, calendarDate } from './seasons.js'
 
 const newId = () => randomBytes(18).toString('hex')
@@ -130,7 +130,7 @@ export function community(
     })
     if (['voiceInfo', 'setVoice', 'ask', 'listen', 'speak', 'talk'].includes(action)) {
       const h = input.hall
-      check(Number.isInteger(h) && h >= 0 && h < 6)
+      check(Number.isInteger(h) && h >= 0 && h < hallCount(site))
       const role = figureFor(site, h)
       const read = (s, k) =>
         JSON.parse(get('SELECT settings FROM casting WHERE site=? AND hall=?', s, k)?.settings || '{}')
@@ -142,6 +142,7 @@ export function community(
           ? ['prompt', 'name', 'voice']
           : ['audioModel', 'audioVoice', 'chat', 'stt', 'tts', 'voice', 'prompt', 'name']) {
           const value = input[key] ?? ''
+          if (key === 'name' && gardens[site].chapels) continue
           if (shared && key === 'voice') check(/^(?:4[5-9]|5[0-2])?$/.test(value), '请选择问玄支持的音色')
           check(typeof value === 'string' && value.length <= (key === 'prompt' ? 500 : key === 'name' ? 24 : 100))
           if ((value.trim() || global) && !(key === 'name' && global)) fields[key] = value.trim()
@@ -203,7 +204,7 @@ export function community(
     }
     if (action === 'voiceBoard') {
       check(admin, '仅平台管理员可查看语音配置')
-      const setup = Array.from({ length: 6 }, (_, hall) => {
+      const setup = Array.from({ length: hallCount(site) }, (_, hall) => {
         const info = handle({ action: 'voiceInfo', site, hall }, cookie, signal, identity)
         const config = info.admin.config
         const requested = !!(config.audioModel || config.audioVoice)
@@ -230,7 +231,7 @@ export function community(
       }
     }
     if (action === 'personas') {
-      return Array.from({ length: 6 }, (_, hall) => {
+      return Array.from({ length: hallCount(site) }, (_, hall) => {
         const info = handle({ action: 'voiceInfo', site, hall }, cookie, signal, identity)
         return { name: info.name, enabled: info.enabled }
       })

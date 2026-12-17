@@ -1,3 +1,5 @@
+import { regionalHalls } from './temples.js'
+import { consecratedModel } from './sanctuary.js'
 import * as T from 'three'
 import {
   museum,
@@ -52,16 +54,20 @@ function icon(name, label) {
     '"/></svg></button>'
   )
 }
-export function openMuseum(id = 4358, standalone = false) {
-  let region = museum.find((m) => m.id === id)?.region ?? 0
-  let catalog = regionalCatalog[region]
+export function openMuseum(id = 4358, standalone = false, visit) {
+  const devotional = typeof id === 'string'
+  const areas = devotional ? regionalHalls : regionalCatalog
+  let region = areas.findIndex((area) => area.some((m) => m.id === id))
+  if (region < 0) region = 0
+  let catalog = areas[region]
   const modal = document.createElement('dialog')
   modal.id = 'bronzeView'
-  modal.setAttribute('aria-label', '造像鉴赏')
+  modal.setAttribute('aria-label', devotional ? '各地殿堂' : '造像鉴赏')
+  modal.classList.toggle('devotional', devotional)
   modal.innerHTML = `<div class="bv-shell">
    <div class="bv-stage">
     <div class="bv-halo"></div>
-    <div class="bv-head"><div><em>玄</em>问玄东方<span></span>造像鉴赏</div>${standalone ? '' : icon('close', '返回礼佛')}</div>
+    <div class="bv-head"><div><em>玄</em>问玄东方<span></span>${devotional ? '各地殿堂' : '造像鉴赏'}</div>${standalone ? '' : icon('close', '返回礼佛')}</div>
     <div class="bv-index"></div>
     <div class="bv-status" role="status"></div>
     <div class="bv-scale"><i></i><span></span><i></i></div>
@@ -71,7 +77,7 @@ export function openMuseum(id = 4358, standalone = false) {
     <div class="bv-areas" role="group" aria-label="选择地区">${countries.map((name, i) => '<button data-area="' + i + '">' + name + '</button>').join('')}</div>
     <div class="bv-overline"><span class="bv-number"></span><span class="bv-origin"></span></div>
     <div class="bv-row"><div><h1></h1><div class="bv-size"></div></div><div class="bv-arrows">${icon('back', '上一尊')}${icon('next', '下一尊')}</div></div>
-    <p class="bv-intro"></p>
+    <p class="bv-intro"></p>${visit ? '<button class="bv-visit" data-op="visit">前往此殿</button>' : ''}
     <div class="bv-list"></div>
     <div class="bv-foot"><div class="bv-credit"></div><div class="bv-sources"><a target="_blank" rel="noreferrer" class="bv-link"></a><a target="_blank" rel="noreferrer" class="bv-mesh"></a><a target="_blank" rel="noreferrer" class="bv-rights"></a></div><div class="bv-notice"></div></div>
    </section>
@@ -112,11 +118,11 @@ export function openMuseum(id = 4358, standalone = false) {
     const width = stage.clientWidth,
       height = stage.clientHeight
     const aspect = width / height
-    const unit = unitHeight(catalog[selected])
+    const unit = devotional ? object.geometry.boundingBox.max.y : unitHeight(catalog[selected])
     const bounds = object.geometry.boundingBox
     const ratio = (bounds.max.x - bounds.min.x) / unit
     const depth = (bounds.max.z - bounds.min.z) / unit
-    const space = Math.max(0.94, Math.hypot(ratio, depth) * 1.22)
+    const space = Math.max(0.94, Math.hypot(ratio, depth) * (devotional ? 1.095 : 1.22))
     const full = (unit * Math.max(1.31, space / aspect, 1 / Math.max(0.48, 1 - 133 / height))) / zoom
     const wide = full * aspect * 0.5
     Object.assign(camera, {
@@ -150,7 +156,7 @@ export function openMuseum(id = 4358, standalone = false) {
     if (!object) return
     scene.remove(object)
     object.geometry.dispose()
-    object.material.dispose()
+    if (!devotional) object.material.dispose()
     object = null
   }
   function normal() {
@@ -179,46 +185,64 @@ export function openMuseum(id = 4358, standalone = false) {
     renderer.clear()
     status.textContent = '正在载入造像…'
     $('.bv-scale').hidden = true
+    modal.classList.toggle('wide-recline', entry.study === 'reclining')
     $('.bv-number').textContent = num + ' / ' + String(catalog.length).padStart(2, '0')
-    $('.bv-index').textContent = entry.code
-    $('.bv-origin').textContent = entry.era
-    $('.bv-row h1').textContent = titleFor(entry)
-    $('.bv-size').textContent = entry.metal + '　·　' + (entry.mm ? '通高 ' : '') + displaySize(entry)
-    $('.bv-scale span').textContent = displaySize(entry, true)
-    $('.bv-intro').textContent = objects[entry.id]?.[1] || entry.desc
-    const korea = entry.region === 2,
-      study = entry.license === 'study'
-    $('.bv-credit').textContent = korea
-      ? '三维数据 · ' + museumCredit
-      : study
-        ? '照片复原习作 · 问玄东方'
-        : '三维数据 · ' + (entry.credit || entry.creator)
-    $('.bv-link').href = entry.url
-    $('.bv-link').textContent = korea
-      ? entry.kr + ' ↗'
-      : study
-        ? '参考资料 ↗'
-        : entry.url === entry.modelURL
-          ? '原模型 ↗'
-          : '藏品资料 ↗'
-    const extra = $('.bv-mesh')
-    extra.hidden = !entry.reference && (!entry.modelURL || entry.url === entry.modelURL)
-    extra.href = entry.reference || entry.modelURL || entry.url
-    extra.textContent = study ? '照片资料 ↗' : '原模型 ↗'
-    const rights = $('.bv-rights')
-    rights.hidden = study
-    rights.textContent = korea ? 'KOGL 第 1 类' : entry.license === 'CC0-1.0' ? 'CC0 1.0' : 'CC BY 4.0'
-    rights.href = korea
-      ? licenseURL
-      : entry.license === 'CC0-1.0'
-        ? 'https://creativecommons.org/publicdomain/zero/1.0/'
-        : 'https://creativecommons.org/licenses/by/4.0/'
-    $('.bv-notice').textContent = korea
-      ? ([767, 768, 1978].includes(entry.id)
-          ? '按馆方通高校准，金属颜色为数字重绘。'
-          : '按馆方通高校准，材质取样自原模型。') + (entry.id === 4358 ? '馆方英文页另列 83.2 厘米。' : '')
-      : entry.measureNote || '按馆藏通高校准，网页使用轻量网格与采样色。'
-    if (!korea && !study && entry.license === 'CC-BY-4.0') $('.bv-notice').textContent += ' 已调整网格及颜色。'
+    if (devotional) {
+      $('.bv-index').textContent = entry.title
+      $('.bv-origin').textContent = entry.tradition
+      $('.bv-row h1').textContent = entry.name
+      $('.bv-size').textContent = entry.title + ' · 虚拟祈福'
+      $('.bv-intro').textContent = entry.note
+      $('.bv-credit').textContent =
+        '造像依据 · ' + entry.city + ' ' + entry.reference + ' · ' + (entry.image ? '照片参照' : '图式创作')
+      $('.bv-link').href = entry.source
+      $('.bv-link').textContent = '殿堂资料 ↗'
+      $('.bv-mesh').hidden = entry.referenceURL === entry.source
+      $('.bv-mesh').href = entry.referenceURL
+      $('.bv-mesh').textContent = '背景资料 ↗'
+      $('.bv-rights').hidden = true
+      $('.bv-notice').textContent = '问玄原创示意，未按实物测绘。'
+    } else {
+      $('.bv-index').textContent = entry.code
+      $('.bv-origin').textContent = entry.era
+      $('.bv-row h1').textContent = titleFor(entry)
+      $('.bv-size').textContent = entry.metal + '　·　' + (entry.mm ? '通高 ' : '') + displaySize(entry)
+      $('.bv-scale span').textContent = displaySize(entry, true)
+      $('.bv-intro').textContent = objects[entry.id]?.[1] || entry.desc
+      const korea = entry.region === 2,
+        study = entry.license === 'study'
+      $('.bv-credit').textContent = korea
+        ? '三维数据 · ' + museumCredit
+        : study
+          ? '照片复原习作 · 问玄东方'
+          : '三维数据 · ' + (entry.credit || entry.creator)
+      $('.bv-link').href = entry.url
+      $('.bv-link').textContent = korea
+        ? entry.kr + ' ↗'
+        : study
+          ? '参考资料 ↗'
+          : entry.url === entry.modelURL
+            ? '原模型 ↗'
+            : '藏品资料 ↗'
+      const extra = $('.bv-mesh')
+      extra.hidden = !entry.reference && (!entry.modelURL || entry.url === entry.modelURL)
+      extra.href = entry.reference || entry.modelURL || entry.url
+      extra.textContent = study ? '照片资料 ↗' : '原模型 ↗'
+      const rights = $('.bv-rights')
+      rights.hidden = study
+      rights.textContent = korea ? 'KOGL 第 1 类' : entry.license === 'CC0-1.0' ? 'CC0 1.0' : 'CC BY 4.0'
+      rights.href = korea
+        ? licenseURL
+        : entry.license === 'CC0-1.0'
+          ? 'https://creativecommons.org/publicdomain/zero/1.0/'
+          : 'https://creativecommons.org/licenses/by/4.0/'
+      $('.bv-notice').textContent = korea
+        ? ([767, 768, 1978].includes(entry.id)
+            ? '按馆方通高校准，金属颜色为数字重绘。'
+            : '按馆方通高校准，材质取样自原模型。') + (entry.id === 4358 ? '馆方英文页另列 83.2 厘米。' : '')
+        : entry.measureNote || '按馆藏通高校准，网页使用轻量网格与采样色。'
+      if (!korea && !study && entry.license === 'CC-BY-4.0') $('.bv-notice').textContent += ' 已调整网格及颜色。'
+    }
     if (!entry.mm) $('.bv-scale').hidden = true
     $('[data-op=face]').textContent = entry.relief ? '细节' : '面部'
     modal
@@ -235,9 +259,9 @@ export function openMuseum(id = 4358, standalone = false) {
             '"><span>' +
             String(j + 1).padStart(2, '0') +
             '</span>' +
-            titleFor(piece) +
+            (devotional ? piece.title : titleFor(piece)) +
             '<small>' +
-            displaySize(piece, true) +
+            (devotional ? piece.name : displaySize(piece, true)) +
             '</small></button>',
         )
         .join('')
@@ -252,6 +276,14 @@ export function openMuseum(id = 4358, standalone = false) {
         selectedRow.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     }
     $('.bv-panel').scrollTop = 0
+    if (devotional) {
+      object = consecratedModel(entry.study)
+      scene.add(object)
+      status.textContent = ''
+      normal()
+      resize()
+      return
+    }
     const surface = await getSurface(entry, 'detail', controller.signal).catch(() => null)
     if (controller.signal.aborted) {
       surface?.dispose()
@@ -272,7 +304,7 @@ export function openMuseum(id = 4358, standalone = false) {
     if (!btn) return
     if (btn.dataset.area !== undefined) {
       region = Number(btn.dataset.area)
-      catalog = regionalCatalog[region]
+      catalog = areas[region]
       show(0)
       return
     }
@@ -281,6 +313,10 @@ export function openMuseum(id = 4358, standalone = false) {
       return
     }
     switch (btn.dataset.op) {
+      case 'visit':
+        modal.close()
+        visit(catalog[selected])
+        break
       case 'close':
         modal.close()
         break
@@ -297,6 +333,14 @@ export function openMuseum(id = 4358, standalone = false) {
         angle = 0
         pitch = 0.01
         const chosen = catalog[selected]
+        if (devotional) {
+          const face = object.userData.face
+          shift = face.x
+          focus = face.y
+          zoom = face.zoom
+          draw()
+          break
+        }
         shift = chosen.focusX ?? 0
         focus =
           chosen.focus ??
@@ -352,7 +396,7 @@ export function openMuseum(id = 4358, standalone = false) {
     }
     const dy = e.clientY - p.clientY
     angle -= (e.clientX - p.clientX) * 0.009
-    if (zoom > 1.1 && e.shiftKey) {
+    if (zoom > 1.1 && (e.shiftKey || (devotional && e.pointerType === 'touch'))) {
       angle += (e.clientX - p.clientX) * 0.009
       shift -= (e.clientX - p.clientX) / stage.clientWidth / zoom
     }

@@ -1,3 +1,5 @@
+import { regionalHalls } from '../temples.js'
+import { consecratedModel } from '../sanctuary.js'
 import { openSync, writeSync, closeSync } from 'node:fs'
 import { Vector3 } from 'three'
 import { statue } from '../carving.js'
@@ -55,36 +57,43 @@ function record(model, info) {
   ])
     writeSync(file, data)
 }
-for (let site = 0; site < gardens.length; site++) {
-  const g = gardens[site]
-  for (let hall = 0; hall < 6; hall++) {
-    const role = figureFor(site, hall)
-    const model = statue(role.index, g.style, g.index)
-    record(model, {
-      key: role.index,
-      name: role.name,
-      temple: g.title,
-      hall: role.place,
-      site,
-      style: g.style,
-      country: g.country,
-    })
+if (process.argv.includes('--halls')) {
+  for (const chapel of regionalHalls.flat()) {
+    const model = consecratedModel(chapel.study)
+    record(model, { ...chapel, parts: model.userData.members, country: gardens[chapel.site].country })
     model.geometry.dispose()
   }
-  if (g.index === 0) {
-    const dev = traveller(g, { hair: [2, 1, 2, 0, 2, 3, 5][g.style] })
-    dev.update(g.style % 2 ? 'idle' : 'greet', 2, 0.24, 0)
-    dev.ring.visible = false
-    record(dev.root, {
-      key: 17 + g.style,
-      name: g.country + ' · 礼佛人',
-      temple: '香客',
-      hall: g.cut,
-      site,
-      style: g.style,
-      country: g.country,
-    })
-    dev.dispose()
+} else
+  for (let site = 0; site < gardens.length && !gardens[site].chapels; site++) {
+    const g = gardens[site]
+    for (let hall = 0; hall < 6; hall++) {
+      const role = figureFor(site, hall)
+      const model = statue(role.index, g.style, g.index)
+      record(model, {
+        key: role.index,
+        name: role.name,
+        temple: g.title,
+        hall: role.place,
+        site,
+        style: g.style,
+        country: g.country,
+      })
+      model.geometry.dispose()
+    }
+    if (g.index === 0) {
+      const dev = traveller(g, { hair: [2, 1, 2, 0, 2, 3, 5][g.style] })
+      dev.update(g.style % 2 ? 'idle' : 'greet', 2, 0.24, 0)
+      dev.ring.visible = false
+      record(dev.root, {
+        key: 17 + g.style,
+        name: g.country + ' · 礼佛人',
+        temple: '香客',
+        hall: g.cut,
+        site,
+        style: g.style,
+        country: g.country,
+      })
+      dev.dispose()
+    }
   }
-}
 closeSync(file)

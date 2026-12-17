@@ -108,6 +108,7 @@ export function wayfinder(region, me, seen) {
     py = (z) => 161 + z * 7.42
   const point = (p) => px(p.x) + ' ' + py(p.z)
   const nodes = places
+    .filter((p) => !p.hidden)
     .map((p) => {
       const x = px(p.x),
         z = py(p.z)
@@ -139,7 +140,10 @@ export function wayfinder(region, me, seen) {
     .join('')
   return (
     '<svg id="mini" viewBox="0 0 376 332" aria-label="寺院游览地图"><rect width="376" height="332" fill="#e7e8d6"/><path d="M0 74 Q55 10 119 41T281 35L376 6V0H0ZM0 249Q42 231 93 287T201 311T376 264V340H0Z" fill="#c6d8c5"/><ellipse cx="188" cy="161" rx="171" ry="143" stroke="#b7c5ae" stroke-width="1.5" fill="none" stroke-dasharray="4 4"/><g fill="none" stroke="#fffdf1" stroke-width="6" stroke-linecap="round"><path d="M' +
-    [0, 1, 3, 11, 5, 12, 4, 2].map((i) => point(places[i])).join('L') +
+    [0, 1, 3, 11, 5, 12, 4, 2]
+      .filter((i) => !places[i].hidden)
+      .map((i) => point(places[i]))
+      .join('L') +
     'Z"/>' +
     places.map((p) => '<path d="M188 161L' + point(p) + '"/>').join('') +
     '</g>' +

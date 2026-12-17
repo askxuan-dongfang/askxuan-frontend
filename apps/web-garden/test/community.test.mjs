@@ -11,7 +11,7 @@ import { traveller } from '../traveller.js'
 
 test('二十一院、每院六像、衣装与全部 4410 条双向路径', () => {
   const locations = new Set()
-  for (const [site, v] of gardens.entries()) {
+  for (const [site, v] of gardens.slice(0, 21).entries()) {
     selectLayout(site)
     locations.add(JSON.stringify(places.map((p) => [p.x, p.z])))
     for (let i = 0; i < 6; i++) assert.ok(figureFor(site, i).name)

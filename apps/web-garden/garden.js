@@ -1,3 +1,4 @@
+import { altarStudy, firstRegion, regionalHalls } from './temples.js'
 import { openMuseum } from './museum-view.js'
 import { originalAt, regionalCatalog } from './bronze.js'
 import { distanceFor, cameraOrbit, nearLimit, farLimit } from './viewpoint.js'
@@ -68,8 +69,8 @@ const nickname = () =>
   ['松风', '烟岚', '映月', '晴川', '听澜', '见山', '清和', '素心'][Math.floor(Math.random() * 8)] +
   String(10 + Math.floor(Math.random() * 90))
 local.alias ||= nickname()
-let site = Number(params.get('site') ?? local.site ?? 0)
-if (!gardens[site]) site = 0
+let site = Number(params.get('site') ?? local.site ?? firstRegion)
+if (!gardens[site]) site = firstRegion
 let world,
   avatar,
   region,
@@ -200,7 +201,7 @@ function stop() {
 function panelView(title, html) {
   stop()
   panel.querySelector('h1').textContent = title
-  panel.classList.toggle('atlas', title === '选择寺院')
+  panel.classList.toggle('atlas', title === '选择殿堂')
   panel.classList.toggle('wardrobe', title === '我的形象')
   panel.classList.remove('printing')
   content.innerHTML = html
@@ -235,7 +236,7 @@ function clock() {
     hour12: false,
   })
   $('#here').textContent =
-    '线上礼佛  ' +
+    '虚拟祈福  ' +
     time +
     (local.weather === 1 ? '  雨' : local.weather === 2 ? '  雪' : local.night ? '  夜' : '  晴')
 }
@@ -607,13 +608,16 @@ function enter(n) {
   turns = 0
   lastRing = null
   $('#name').textContent = region.title
-  const entries = regionalCatalog[region.style]
+  const entries = regionalHalls[region.style]
   $('#objectCredit').hidden = !renderer
-  $('#objectCredit').textContent = region.country + ' · 造像鉴赏  ' + entries.length + ' 件  ↗'
+  $('#objectCredit').dataset.act = 'sanctuary'
+  $('#objectCredit').textContent = region.country + ' · 观像  ' + entries.length + ' 殿  ↗'
   $('#seal').textContent = region.country + ' · ' + region.city
   document.documentElement.style.setProperty('--accent', region.gold)
-  document.title = region.title + ' · 问玄东方 · 云端礼佛'
-  $('#cues').innerHTML = places.map((p) => button('go:' + p.id, label(p.title, local.lang))).join('')
+  document.title = region.title + ' · 问玄东方 · 虚拟祈福'
+  $('#cues').innerHTML = places
+    .map((p) => (p.hidden ? '<span hidden></span>' : button('go:' + p.id, label(p.title, local.lang))))
+    .join('')
   clock()
   refreshWorld()
   changeModel()
@@ -626,13 +630,13 @@ function enter(n) {
       '<h1>' +
       region.title +
       '</h1><p>' +
-      region.city +
+      region.country +
       ' · ' +
       region.theme +
       '</p><div class="grid two">' +
       button('voices', '有求必应') +
       button('library', '祈福堂') +
-      button('gardens', '选择寺院') +
+      button('gardens', '选择殿堂') +
       button('three', '进入 3D') +
       (office ? button('studio', '打开工作台') : '') +
       '</div>'
@@ -688,6 +692,7 @@ disc.onlostpointercapture = () => {
   disc.querySelector('i').style.transform = ''
 }
 function walk(p) {
+  if (p?.hidden) return walk(places[0])
   if (!renderer) return act('place:' + p.id)
   stop()
   me.pose = local.carry ? 'tile' : 'idle'
@@ -760,7 +765,7 @@ canvas.onpointerup = (e) => {
   }
   const goal = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0)), new T.Vector3())
   if (!goal) return
-  const place = places.find((p) => Math.hypot(goal.x - p.x, goal.z - p.z) < (p.id < 6 ? 3.8 : 1.25))
+  const place = places.find((p) => !p.hidden && Math.hypot(goal.x - p.x, goal.z - p.z) < (p.id < 6 ? 3.8 : 1.25))
   if (place) return walk(place)
   stop()
   if (!walkable(goal.x, goal.z)) {
@@ -1093,6 +1098,7 @@ function frame(now) {
     min = Infinity
   const labels = markers()
   for (const p of places) {
+    if (p.hidden) continue
     const distP = Math.hypot(me.x - p.x, me.z - p.z)
     const near = distP - (p.id < 6 ? 3.2 : p.kind === 'pond' ? 2.6 : 0.97)
     if (near < min) {
@@ -1139,7 +1145,9 @@ function frame(now) {
         '</small></div>' +
         button('defaultPlace:' + chosen.id, chosen.call, 'speakHere') +
         (chosen.kind === 'incense' ? button('lamp', '供灯') : button('incenseHere', '敬香')) +
-        (originalAt(site, chosen.id) ? button('collection', '观像') : button('meditate', '静坐'))
+        (altarStudy(region, chosen.id, figure.index)
+          ? button('sanctuary:' + chosen.id, '观像')
+          : button('meditate', '静坐'))
     }
     strip.hidden = !chosen
   }
@@ -1175,6 +1183,7 @@ function map() {
     wayfinder(region, me, seen) +
       '<div class="keyline"><small>选择殿堂，前往礼佛</small></div><div class="grid mapbuttons">' +
       places
+        .filter((p) => !p.hidden)
         .map((p) =>
           button('go:' + p.id, p.title + (p.id < 6 ? '<small>' + figureFor(site, p.id).name + '</small>' : '')),
         )
@@ -1382,7 +1391,43 @@ function fitValues() {
 }
 let occupancy = {}
 function siteList() {
-  panelView('选择寺院', directory(site, occupancy, local.stamps))
+  showRegion(region.style)
+}
+function showRegion(style) {
+  const entries = regionalHalls[style]
+  panelView(
+    '虚拟祈福 · 选择殿堂',
+    '<div class="chapel-tabs">' +
+      regionalHalls
+        .map((_, i) => button('area:' + i, gardens[i * 3].country, i === style ? 'selected' : ''))
+        .join('') +
+      '</div>' +
+      '<div class="chapel-list">' +
+      entries
+        .map(
+          (e, i) =>
+            (entries[i - 1]?.site !== e.site ? '<h3>' + gardens[e.site].title + '</h3>' : '') +
+            '<div>' +
+            button(
+              'attend:' + e.study,
+              e.title + '<small>' + e.name + '</small>',
+              e.site === site && activeHall?.id === e.hall ? 'current' : '',
+            ) +
+            (renderer ? button('study:' + e.study, '观像') : '') +
+            '</div>',
+        )
+        .join('') +
+      '</div>' +
+      '<details><summary>原有虚拟院落</summary>' +
+      directory(site, occupancy, local.stamps) +
+      '</details>' +
+      (renderer ? button('collection', '馆藏造像鉴赏') : ''),
+  )
+}
+function attend(entry) {
+  if (panel.open) panel.close()
+  if (entry.site !== site) enter(entry.site)
+  walk(places[entry.hall])
 }
 function primary(k, text) {
   return button(k, text, 'primary')
@@ -1409,6 +1454,16 @@ function act(command) {
   const [k, val] = command.split(':'),
     n = Number(val)
   const close = () => panel.close()
+  if (k === 'area') return showRegion(n)
+  if (k === 'attend') return attend(regionalHalls.flat().find((entry) => entry.study === val))
+  if (k === 'sanctuary' || k === 'study') {
+    const hall = val === undefined ? (activeHall?.id ?? 0) : n
+    const key = k === 'study' ? val : altarStudy(region, hall, figureFor(site, hall).index)?.study
+    stop()
+    if (panel.open) panel.close()
+    openMuseum(key ?? regionalHalls[region.style][0].study, false, attend)
+    return
+  }
   if (k === 'collection') {
     stop()
     if (panel.open) panel.close()
@@ -1830,7 +1885,8 @@ function act(command) {
     local.volume = Number($('#vol').value)
     for (const key of ['music', 'breeze', 'bowl', 'instrument']) local[key] = Number($('#' + key).value)
     local.lang = Number(content.querySelector('[name=lang]').value)
-    for (const [i, el] of [...$('#cues').children].entries()) el.textContent = label(places[i].title, local.lang)
+    for (const [i, el] of [...$('#cues').children].entries())
+      if (!places[i].hidden) el.textContent = label(places[i].title, local.lang)
     local.weather = Number(content.querySelector('[name=weather]').value)
     for (const name of ['night', 'hideMarkers', 'still', 'ambient', 'low']) local[name] = $('#' + name).checked
     bar()
@@ -1908,7 +1964,7 @@ function act(command) {
           '灰色叠塔与纹样围裙，让人想起层层山坡。',
         ][region.style] +
         '</p>' +
-        primary('gardens', '去另一座寺院'),
+        primary('gardens', '选择其他殿堂'),
     )
   if (k === 'card') {
     if (!renderer) {
@@ -2063,7 +2119,7 @@ function act(command) {
   if (k === 'wish')
     return panelView(
       '祈愿',
-      primary('voices', '有求必应　·　六殿') +
+      primary('voices', '有求必应　·　' + halls.length + ' 殿') +
         '<div class="grid two">' +
         [
           ['go:14', '点灯'],
@@ -2072,9 +2128,9 @@ function act(command) {
           ['wall', '心愿墙'],
           ['oracle', '摇签掷筊'],
           ['go:7', '挂愿笺'],
-          ['go:1', '敬香'],
+          [region.chapels ? 'incenseHere' : 'go:1', '敬香'],
           ['go:6', '敲钟'],
-          ['go:4', '追思'],
+          [region.chapels ? 'memory' : 'go:4', '追思'],
           ['go:9', '奉茶'],
           ['go:11', '共建雨廊'],
           ['go:8', '莲池静坐'],
@@ -2119,7 +2175,10 @@ resize()
 const initialPath = '/' + entryRoute
 enter(site)
 if (office && host) panel.addEventListener('cancel', (event) => event.preventDefault())
-if (params.get('view') === 'bronzes' && !office) act('collection')
+if (params.get('view') === 'halls' && !office && renderer) act('sanctuary')
+else if (params.has('hall') && !office && halls[Number(params.get('hall'))])
+  walk(halls[Number(params.get('hall'))])
+else if (params.get('view') === 'bronzes' && !office) act('collection')
 else if (initialPath === '/studio') act('studio')
 else if (initialPath === '/reading') act('library')
 else if (params.has('shared')) act('shared:' + params.get('shared'))

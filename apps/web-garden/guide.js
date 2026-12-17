@@ -1,3 +1,4 @@
+import { prayerRooms } from './temples.js'
 export const menuLanguages = [
   ['简体中文', '地图', '今日签', '静心', '祈愿', '祈愿簿'],
   ['繁體中文', '地圖', '今日籤', '靜心', '祈願', '遊記'],
@@ -115,6 +116,12 @@ export const gardens = regions.flatMap(
       theme: scenery.split(' ')[index],
     })),
 )
+// Keep original site and activity IDs stable so earlier prayers and visits still resolve.
+for (const temple of prayerRooms) {
+  const g = gardens[temple.style * 3 + temple.index]
+  gardens[temple.site] = { ...g, ...temple, city: '虚拟祈福', theme: '虚拟祈福' }
+}
+export const hallCount = (site) => gardens[site].chapels?.length ?? 6
 const blueprint = [
   ['长明殿', 0, -13, 'lamp', '点灯'],
   ['听雨阁', -13, -9, 'incense', '敬香'],
@@ -311,6 +318,18 @@ export function layoutFor(v) {
       if (id === 13) x = variant === 2 ? 2 : -2
       if (id === 10) x = variant === 1 ? 5.3 : -5.5
     }
+    if (v.chapels && id < 6) {
+      const chapel = v.chapels[id]
+      if (!chapel) return { id, x, z, hidden: true, title: '', kind: 'unused' }
+      return {
+        id,
+        x,
+        z,
+        title: chapel.title,
+        kind: id === 0 ? 'lamp' : 'incense',
+        call: id === 0 ? '点灯' : '敬香',
+      }
+    }
     return { ...p, x, z, title: names[id] || p.title }
   })
 }
@@ -319,7 +338,7 @@ export let places = layouts[0],
   halls = places.slice(0, 6)
 export function selectLayout(site) {
   places = layouts[site]
-  halls = places.slice(0, 6)
+  halls = places.slice(0, hallCount(site))
 }
 export const outfits = ['随寺着装', '长衫', '宽袖', '系裙', '斜帛', '斗笠', '披纱', '围裙']
 export const tones = ['#28887d', '#3874af', '#c9534c', '#e2a444', '#b47daf', '#53617d', '#ffeaac']
@@ -379,6 +398,7 @@ export function hallFloor(x, z) {
 export function walkable(x, z, layout = places) {
   if (Math.hypot(x, z) > 21.8) return false
   return !layout.some((p) => {
+    if (p.hidden) return false
     if (p.id < 6) {
       const r = Math.hypot(p.x, p.z)
       const d = ((p.x - x) * p.x + (p.z - z) * p.z) / r
