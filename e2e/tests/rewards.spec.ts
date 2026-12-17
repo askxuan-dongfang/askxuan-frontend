@@ -41,7 +41,16 @@ for (const width of [390, 1440]) test(`H5 search follows the device layout and s
     if (visible) await expect(search).toHaveAttribute('href', '/c/search');
   }
   await page.goto('http://127.0.0.1:5386/c/profile');
-  await expect(page.getByRole('link', { name: /服务进度/ })).toContainText('0 进行中');
+  const progress = page.getByRole('link', { name: /服务进度/ });
+  if(width < 900) {
+    await expect(page.locator('.profile-overview .painting')).toBeVisible();
+    await expect(progress).toHaveAttribute('href','/c/service-progress');
+    await expect(page.locator('.profile-orders')).toContainText('服务进度');
+    await expect(page.locator('.profile-orders + .profile-menu .wallet-entry-link')).toBeVisible();
+    await expect(page.locator('.profile-orders')).not.toContainText('0 进行中');
+    await page.getByRole('button', { name:'外观与语言',exact:true }).click();
+    await expect(page.locator('.appearance-settings')).toBeVisible();
+  } else await expect(progress).toContainText('0 进行中');
   const logout = page.getByRole('button', { name: '退出登录', exact: true });
   await expect(logout).toBeVisible();
   page.once('dialog', dialog => dialog.accept());

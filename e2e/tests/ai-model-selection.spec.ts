@@ -151,7 +151,7 @@ test('discovery remains default and chat draft survives navigation',async({page}
  await expect(page.getByRole('textbox',{name:'输入问题'})).toHaveValue('回到发现也保留');
 });
 
-for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`all discovery topics share a single viewport at ${width}`,async({page})=>{
+for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`responsive discovery topics and accessible chart links at ${width}`,async({page})=>{
  await page.setViewportSize({width,height});const state=await setup(page,{guest:true});await page.goto('/c/ai');
  const nav=page.getByRole('navigation',{name:'AI 问事导航'});
  const grid=page.getByRole('region',{name:'专题报告'}).locator('.ai-topic-grid');
@@ -174,6 +174,23 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`all
   const dock=document.querySelector('.h5-bottom-nav, .web-nav')!.getBoundingClientRect();
   return {tabs,last,limit:dock.top>innerHeight/2?dock.top:innerHeight,fits:document.documentElement.scrollWidth<=innerWidth};
  });
+ if(width<900){
+   const ask=page.locator('.mobile-ask');
+   await expect(ask).toHaveAttribute('href','/c/ai?view=chat');
+   expect((await ask.boundingBox())!.y).toBeLessThan((await tiles.first().boundingBox())!.y);
+   const rects=await tiles.evaluateAll(items=>items.map(item=>item.getBoundingClientRect().toJSON()));
+   for(const [i,rect] of rects.entries()){
+     expect(rect.height).toBeGreaterThanOrEqual(44);
+     expect(rect.x).toBeCloseTo(rects[i%4].x,0);
+     expect(rect.y).toBeCloseTo(rects[i-i%4].y,0);
+     if(i%4)expect(rect.x).toBeGreaterThanOrEqual(rects[i-1].right-1);
+   }
+   if(height>=800)expect(geometry.last).toBeLessThanOrEqual(geometry.limit+1);
+   await pro.scrollIntoViewIfNeeded();
+   await expect(pro).toBeInViewport();
+   expect(geometry.fits).toBeTruthy();expect(state.sent).toHaveLength(0);
+   return;
+ }
  for(const tab of geometry.tabs){expect(tab.width).toBeCloseTo(geometry.tabs[0].width,0);expect(tab.delta).toBeLessThan(1.1);}
  const feature=await pro.boundingBox(),firstTile=await tiles.first().boundingBox(),list=await grid.boundingBox();
  const heading=await page.getByRole('heading',{name:'专题解读',exact:true}).boundingBox();

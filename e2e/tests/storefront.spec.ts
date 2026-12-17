@@ -151,6 +151,14 @@ for (const width of [320, 390, 768])
     await page.setViewportSize({ width, height: 900 });
     await page.goto(h5 + "/c/shop");
     await expect(page.locator(".store-product")).toHaveCount(20);
+    const first = await page.locator('.store-product').nth(0).boundingBox();
+    const second = await page.locator('.store-product').nth(1).boundingBox();
+    expect(first!.y).toBeCloseTo(second!.y,0);
+    expect(second!.x).toBeGreaterThanOrEqual(first!.x+first!.width);
+    await expect(page.locator('.market-storefront h1')).toHaveText('商城');
+    await page.getByRole('button',{name:'筛选商品'}).click();
+    await expect(page.getByRole('combobox',{name:'商品排序'})).toBeVisible();
+    await page.getByRole('button',{name:'筛选商品'}).click();
     await expect(page.locator(".store-picture-fallback").first()).toBeVisible();
     expect(
       await page.evaluate(

@@ -86,3 +86,14 @@ for (const width of [390, 1280]) test(`admin reviews actual media ${width}`, asy
  await page.route('**/api/v1/**', route => { if (route.request().method() !== 'GET') writes++; return route.fulfill({ json: { code: 0, data: { list: [{ ...posts()[1], status: 'pending' }], total: 1, page: 1, size: 20 } } }); });
  await page.goto('http://127.0.0.1:5492/audit/design'); await page.getByRole('button', { name: '查看内容', exact: true }).filter({ visible: true }).click(); await expect(page.getByRole('dialog', { name: '内容审核预览' })).toBeVisible(); await expect(page.locator('.review-media .el-image')).toHaveCount(2); await expect(page.locator('.review-body')).toContainText('走过一段安静的山路'); expect(await page.getByRole('dialog').evaluate(e => e.getBoundingClientRect().width <= innerWidth)).toBeTruthy(); await page.screenshot({ path: `test-results/community/screenshots/admin-${width}.png`, fullPage: true }); await page.getByRole('button', { name: '关闭预览', exact: true }).click(); expect(writes).toBe(0);
 });
+
+test('customer conversations use the mobile header, following and inbox', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await setup(page);
+  await page.goto('/c/chats');
+  await expect(page.getByRole('heading',{name:'对话',exact:true})).toBeVisible();
+  await expect(page.getByRole('tab').first()).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('tab',{name:'我的关注'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'消息中心'})).toHaveAttribute('href','/c/messages');
+  await expect(page.locator('.mobile-title a')).toHaveAttribute('href','/c/masters');
+});
