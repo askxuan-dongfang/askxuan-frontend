@@ -1,3 +1,5 @@
+import { openMuseum } from './museum-view.js'
+import { originalAt } from './bronze.js'
 import { distanceFor, cameraOrbit, nearLimit, farLimit } from './viewpoint.js'
 import { deviceMarker, resolveMarker, displayLights } from './lanterns.js'
 import { label, localize } from './labels.js'
@@ -100,6 +102,8 @@ let tick = 0,
 let turns = 0,
   lastRing = null
 const glyphs = {
+  collection:
+    'M12 2Q3 6 4 12q0 6 8 9 8-3 8-9Q21 6 12 2zM9 18c-3-3-1-6 3-6s6 3 3 6M12 6a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 21h12',
   greet: 'M12 3v14M4 21l5-4 1-12Q10 3 12 3Q14 3 14 5l1 12 5 4M2 17l4-4 1-5M22 17l-4-4-1-5',
   bow: 'M9 4a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0M5 19l1-6q2-5 6-4l6 4 3 5M9 14l-2 7h9l-1-6M2 21h20',
   voiceNow: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0ZM5 10a7 7 0 0 0 14 0M12 17v4M9 21h6',
@@ -127,6 +131,7 @@ const esc = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt
 function bar() {
   $('#tools').innerHTML = [
     ['map', '寺院地图'],
+    ['collection', '造像鉴赏'],
     ['self', '我的祈愿'],
     ['fit', '装束'],
     ['center', '镜头归位'],
@@ -602,6 +607,7 @@ function enter(n) {
   turns = 0
   lastRing = null
   $('#name').textContent = region.title
+  $('#objectCredit').hidden = region.style !== 2 || !renderer
   $('#seal').textContent = region.country + ' · ' + region.city
   document.documentElement.style.setProperty('--accent', region.gold)
   document.title = region.title + ' · 问玄东方 · 云端礼佛'
@@ -774,7 +780,7 @@ window.addEventListener('keydown', (e) => {
     act('beat')
     return
   }
-  if (panel.open || calmSince) return
+  if (panel.open || document.getElementById('bronzeView') || calmSince) return
   const k = dirs[e.key.toLowerCase()]
   if (k) {
     e.preventDefault()
@@ -814,6 +820,11 @@ function updateTimer() {
   }
 }
 function frame(now) {
+  if (document.getElementById('bronzeView')) {
+    last = now
+    requestAnimationFrame(frame)
+    return
+  }
   if (
     !panel.open &&
     !document.hidden &&
@@ -960,7 +971,7 @@ function frame(now) {
   }
   const elevation = hallFloor(me.x, me.z) + (me.seat != null ? 0.112 : 0)
   avatar.root.position.set(me.x, elevation, me.z)
-  const bodyScale = 0.78 - 0.095 * T.MathUtils.smoothstep(elevation, 0.01, 0.5)
+  const bodyScale = 0.78 - 0.13 * T.MathUtils.smoothstep(elevation, 0.01, 0.5)
   avatar.root.scale.setScalar(bodyScale)
   avatar.root.rotation.y +=
     Math.atan2(Math.sin(me.yaw - avatar.root.rotation.y), Math.cos(me.yaw - avatar.root.rotation.y)) *
@@ -1118,7 +1129,7 @@ function frame(now) {
         '</small></div>' +
         button('defaultPlace:' + chosen.id, chosen.call, 'speakHere') +
         (chosen.kind === 'incense' ? button('lamp', '供灯') : button('incenseHere', '敬香')) +
-        button('meditate', '静坐')
+        (originalAt(site, chosen.id) ? button('collection', '观像') : button('meditate', '静坐'))
     }
     strip.hidden = !chosen
   }
@@ -1173,6 +1184,7 @@ function logbook() {
       '</h2><p>' +
       region.title +
       '</p><div class="grid">' +
+      button('collection', '造像鉴赏') +
       button('draw', '今日签') +
       button('myLights', '我的灯') +
       button('rename', '换个别名') +
@@ -1387,6 +1399,12 @@ function act(command) {
   const [k, val] = command.split(':'),
     n = Number(val)
   const close = () => panel.close()
+  if (k === 'collection') {
+    stop()
+    if (panel.open) panel.close()
+    openMuseum(originalAt(site, activeHall?.id)?.id || 4358)
+    return
+  }
 
   if (k === 'zoomOut' || k === 'zoomIn') {
     zoom(desiredDistance * (k === 'zoomOut' ? 1.32 : 1 / 1.32))
@@ -2090,7 +2108,8 @@ resize()
 const initialPath = '/' + entryRoute
 enter(site)
 if (office && host) panel.addEventListener('cancel', (event) => event.preventDefault())
-if (initialPath === '/studio') act('studio')
+if (params.get('view') === 'bronzes' && !office) act('collection')
+else if (initialPath === '/studio') act('studio')
 else if (initialPath === '/reading') act('library')
 else if (params.has('shared')) act('shared:' + params.get('shared'))
 else if (params.has('go') && places.some((p) => p.kind === params.get('go')))

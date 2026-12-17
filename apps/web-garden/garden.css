@@ -2150,3 +2150,43 @@ body:not(.paper) #panel:has(#prayer)::backdrop {
 #dock [data-act='voiceNow'] svg {
   color: #793b28;
 }
+
+#objectCredit {
+  position: fixed;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  right: 12px;
+  background: #241811ad;
+  color: #fff6e3;
+  font-size: 11px;
+  letter-spacing: 0.015em;
+  border: 0;
+  min-height: 26px;
+  padding: 3px 11px;
+  border-radius: 20px;
+  z-index: 4;
+}
+body:is(.paper, .inspecting, .resting) #objectCredit,
+body:has(#panel[open]) #objectCredit,
+#objectCredit[hidden] {
+  display: none;
+}
+@media (max-width: 915px) {
+  #objectCredit {
+    bottom: auto;
+    right: auto;
+    left: 12px;
+    top: calc(101px + env(safe-area-inset-top));
+    max-width: calc(100% - 24px);
+  }
+  #tools button[data-act='collection'] {
+    display: none;
+  }
+  #tools:has([data-act='collection']) button[data-act='self'] {
+    display: grid;
+  }
+}
+@media (max-width: 365px) {
+  #tools button[data-act='sound'] {
+    display: none;
+  }
+}

@@ -1,0 +1,132 @@
+[
+  {
+    "id": 1191,
+    "code": "duk002648",
+    "name": "金铜药师佛立像",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=1191&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31663",
+    "origin": "duk002648_000_30000.obj",
+    "vertices": 13881,
+    "faces": 27762,
+    "mm": 226,
+    "sourceFileSHA256": "236c6675c0d84b1521cd6c0e23c946ea2b7d00e6bb7b217b53930f4aaf8662e4",
+    "originalHeight": 225.0541,
+    "calibratedXYZmm": [
+      64.122,
+      48.96793,
+      226.0
+    ],
+    "textureSHA256": "c50111f3d403e698b475b58a5bff21fc44b84454d4e6abbc5395efde7a705d6f"
+  },
+  {
+    "id": 1255,
+    "code": "duk003310",
+    "name": "金铜观音菩萨坐像",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=1255&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31669",
+    "origin": "duk003310_000_30000.obj",
+    "vertices": 36240,
+    "faces": 72508,
+    "mm": 129,
+    "sourceFileSHA256": "c6879b6a8d2f23bf12bda2924454fc42fbe6e5988780ec8f94365e6bd5c3b080",
+    "originalHeight": 128.6033,
+    "calibratedXYZmm": [
+      77.10189,
+      63.90857,
+      128.99999
+    ],
+    "textureSHA256": "930fbd7e5a079fd88ca1005b77ce19adc7be3bb6dcd79e5f1650ed0588dee923"
+  },
+  {
+    "id": 1256,
+    "code": "duk003312",
+    "name": "金铜半跏思惟像 · 三山冠",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=1256&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/34916",
+    "origin": "duk003312-000-30000.obj",
+    "vertices": 133430,
+    "faces": 266890,
+    "mm": 908,
+    "sourceFileSHA256": "7fa25bc545f2b26198c088a2b3758e1d50bb1c9ca4b1adce176004bd1c8c3e13",
+    "originalHeight": 912.9577,
+    "calibratedXYZmm": [
+      404.06054,
+      471.38044,
+      907.99999
+    ],
+    "textureSHA256": "078acc74372c10fd40cb23bcfef7ffb3ac4564d2723a145e840d63d23f97ebd0"
+  },
+  {
+    "id": 1978,
+    "code": "ssu001637",
+    "name": "金铜观音菩萨立像",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=1978&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31750",
+    "origin": "스캔_PLY/ssu001637_000_30000.ply",
+    "vertices": 101552,
+    "faces": 203117,
+    "mm": 203,
+    "sourceFileSHA256": "214ee9f9e28dbeea95c2d2f6181c77fd3b6162998ad937aa062ff746cc18e177",
+    "originalHeight": 203.2255,
+    "calibratedXYZmm": [
+      71.38107,
+      76.10447,
+      202.99999
+    ]
+  },
+  {
+    "id": 4358,
+    "code": "bon002789",
+    "name": "金铜半跏思惟像 · 日月冠",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=4358&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/34914",
+    "origin": "bon002789-000-30000.obj",
+    "vertices": 133770,
+    "faces": 267636,
+    "mm": 815,
+    "sourceFileSHA256": "009977e0bc2b9aa137488caff758e64ef3fab19480fabdecb341be4d8a815318",
+    "originalHeight": 819.4792,
+    "calibratedXYZmm": [
+      332.82867,
+      388.1008,
+      815.0
+    ],
+    "textureSHA256": "ca3e9a85b880c98a0d3f85d29389642ee22c13745107fcc3bdfa1dc426bf0814"
+  },
+  {
+    "id": 767,
+    "code": "bon014752",
+    "name": "金制如来坐像",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=767&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31714",
+    "origin": "스캔_PLY/bon014752-010-30000.ply",
+    "vertices": 103054,
+    "faces": 206678,
+    "mm": 122,
+    "sourceFileSHA256": "ef7cdb0fbda706b9eec1255635dc03565a484c66baedf2f34c2fda6b9026c01b",
+    "originalHeight": 120.5268,
+    "calibratedXYZmm": [
+      58.68023,
+      44.66832,
+      122.0
+    ]
+  },
+  {
+    "id": 768,
+    "code": "bon014753",
+    "name": "金制如来立像",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=768&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31718",
+    "origin": "스캔_PLY/bon014753-010-30000.ply",
+    "vertices": 90646,
+    "faces": 182456,
+    "mm": 140,
+    "sourceFileSHA256": "21eb3dbf12a21643652f108be5982bb18a341e6cba4c30009bcad8bd433b6c27",
+    "originalHeight": 142.6662,
+    "calibratedXYZmm": [
+      50.71191,
+      50.47837,
+      140.0
+    ]
+  }
+]

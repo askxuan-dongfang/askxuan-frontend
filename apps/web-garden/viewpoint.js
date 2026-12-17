@@ -12,8 +12,8 @@ export function cameraOrbit(distance, incline, elevation) {
   return {
     incline:
       MathUtils.clamp(incline + lift * 0.68, 0.075, 1.27) * (1 - close) +
-      close * MathUtils.clamp(incline - 0.071, 0.09, 0.36),
-    radius: MathUtils.lerp(distance, Math.min(6.6, distance), close),
-    targetHeight: MathUtils.lerp(1.82, 1.8, close) + 0.24 * lift,
+      close * MathUtils.clamp(incline - 0.033, 0.09, 0.36),
+    radius: MathUtils.lerp(distance, Math.min(6.85, distance), close),
+    targetHeight: MathUtils.lerp(1.82, 1.86, close) + 0.24 * lift,
   }
 }

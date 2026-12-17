@@ -106,11 +106,14 @@ const gilt = new T.ShaderMaterial({
       float shine=pow(max(dot(R,L),0.),24.)+.42*pow(max(dot(R,normalize(vec3(.9,.24,.15))),0.),12.);
       float rim=pow(1.-f,3.);
       float gold=smoothstep(.13,.62,tint.r);
+    float grain=fract(sin(dot(floor(positionLocal*360.),vec3(12.921,78.233,45.77)))*434.52);
       float luster=.16*smoothstep(.08,.19,R.y)+.25*smoothstep(.64,.9,R.y)+.32*exp(-abs(R.y+.32)*19.);
       vec3 warm=vec3(1.,.86,.58);
       vec3 c=tint*(vec3(.31,.176,.125)+vec3(1.,.97,.86)*(.17+.76*key)+luster*gold)
         +warm*(shine*(.034+.69*gold)+rim*(.035+.53*gold));
       c*=.88+.12*smoothstep(.08,.55,positionLocal.y);
+      c*=.962+.055*grain;
+      c=mix(c,c*vec3(.52,.38,.26),.38*pow(1.-f,5.));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`,
@@ -877,6 +880,56 @@ export function statue(index, style = 0, variant = 0) {
         14,
       )
   }
+  // Hand-cut folds ride over the raised knee and trail back from the shoulder.
+  if (!reclined && !walking && !joy) {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const x = i * 0.016,
+          delta = 0.013 * i
+        b.cord(
+          [
+            [side * (0.43 - x), 0.54 + delta, 0.36],
+            [side * (0.48 - x), 0.471 + delta, 0.4],
+            [side * (0.54 - x), 0.406 + delta, 0.375],
+            [side * (0.6 - x), 0.375 + delta, 0.269],
+          ],
+          (t) => 0.006 * taper(t),
+          i % 2 ? light : bronze,
+          0.68,
+          10,
+          5,
+        )
+      }
+      b.cord(
+        [
+          [side * 0.118, 1.241, -0.089],
+          [side * 0.197, 1.157, -0.169],
+          [side * 0.278, 1.012, -0.156],
+          [side * 0.268, 0.835, -0.158],
+          [side * 0.313, 0.672, -0.094],
+        ],
+        (t) => 0.038 * taper(t),
+        robe,
+        0.8,
+        16,
+      )
+    }
+    for (let i = 0; i < 5; i++) {
+      b.cord(
+        [
+          [-0.29, 1.126 - i * 0.058, -0.114],
+          [-0.15, 1.063 - i * 0.06, -0.213],
+          [0.035, 0.991 - i * 0.059, -0.244],
+          [0.215, 1.045 - i * 0.06, -0.177],
+          [0.305, 1.161 - i * 0.047, -0.1],
+        ],
+        (t) => 0.014 * taper(t),
+        i % 2 ? gold : robe,
+        0.8,
+        14,
+      )
+    }
+  }
   if (joy) b.bead(0, 0.837, 0.206, 0.336, 0.322, 0.201, face, 32, 21)
   else
     for (let i = 0; i < 6; i++) {
@@ -1026,12 +1079,14 @@ export function statue(index, style = 0, variant = 0) {
     10,
   )
   {
-    const span = joy ? 0.126 : 0.078
+    const span = joy ? 0.126 : monk ? 0.074 : crowned ? 0.064 : 0.075
     b.cord(
       [
-        [-span, joy ? 1.393 : 1.37, 0.208],
+        [-span, joy ? 1.393 : 1.361, 0.208],
+        [-span * 0.45, 1.355, 0.219],
         [0, 1.348, 0.22],
-        [span, joy ? 1.393 : 1.37, 0.208],
+        [span * 0.45, 1.355, 0.219],
+        [span, joy ? 1.393 : 1.361, 0.208],
       ],
       (t) => (joy ? 0.028 : 0.01) * taper(t),
       '#903822',
@@ -1126,6 +1181,20 @@ export function statue(index, style = 0, variant = 0) {
       )
   }
 
+  // Shape all facial features together so the cheek, lid and ear remain aligned.
+  const jaw = [
+    0.972, 0.94, 0.96, 0.99, 0.99, 1.075, 0.985, 0.958, 1.015, 0.938, 1.024, 0.943, 1, 0.92, 0.966, 0.939, 0.982,
+  ][index]
+  const elongated = [
+    0.976, 0.995, 1.012, 0.981, 0.969, 1, 1.015, 0.981, 1.033, 1.035, 0.952, 1.021, 1, 1.054, 0.985, 0.982, 1.02,
+  ][index]
+  for (let k = headStart; k < b.points.length; k += 3) {
+    const h = b.points[k + 1],
+      chin = Math.max(0, 1 - Math.abs(h - 1.358) / 0.18)
+    b.points[k] *= 1 + (jaw - 1) * chin
+    b.points[k + 1] = 1.271 + (h - 1.271) * elongated
+    if (h < 1.58 && b.points[k + 2] > 0) b.points[k + 2] += chin * 0.014
+  }
   if (index === 4) {
     // Pilgrim's staff with loose rings and a luminous jewel.
     b.cord(

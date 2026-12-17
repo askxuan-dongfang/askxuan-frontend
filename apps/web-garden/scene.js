@@ -1,3 +1,4 @@
+import { getSurface, originalAt, metalFor } from './bronze.js'
 import { statue } from './carving.js'
 import { figureFor } from './figures.js'
 import * as T from 'three'
@@ -309,13 +310,51 @@ function altar(g, p, v) {
   const form = statue(role, v.style, v.index)
   form.scale.setScalar(1.045)
   center.add(form)
+  const piece = originalAt(v.style * 3 + v.index, p.id)
+  if (piece && location.protocol !== 'file:') {
+    const request = new AbortController()
+    form.userData.cancelSculpture = () => request.abort()
+    getSurface(piece, 'hall', request.signal)
+      .then((surface) => {
+        if (request.signal.aborted) {
+          surface.dispose()
+          return
+        }
+        form.geometry.dispose()
+        form.geometry = surface
+        form.material = metalFor(piece)
+        form.userData.castMetal = true
+        // Coordinates stay in metres. Only the instance on the altar is enlarged.
+        form.scale.setScalar(2070 / piece.mm)
+        form.position.y = 0.048
+      })
+      .catch(() => {}) // The original carving remains in place while offline.
+  }
   // Inlaid backboard, petal aureole and the sanctuary's pair of votive lights.
   const jade = ['#215249', '#384943', '#1b655d', '#a1371b', '#513439', '#564064', '#514339'][v.style]
   for (let i = -6; i <= 6; i++) {
     part(g, block, i % 2 ? '#702617' : lacquer, i * 0.496, 2.14, -1.764, 0.488, 3.18, 0.095)
     part(g, block, '#db9951', i * 0.496 - 0.244, 2.14, -1.69, 0.023, 3.2, 0.044)
   }
-  if (role === 0 && v.style === 0) {
+  if (piece) {
+    // Recessed timber niche leaves the original openwork and crown legible.
+    const panel = v.index === 1 ? '#23403b' : v.index === 2 ? '#53332a' : '#39292a'
+    part(g, block, panel, 0, 2.4, -1.55, 2.73, 2.71, 0.085)
+    for (const r of [1.13, 1.23, 1.317]) {
+      part(g, block, amber, 0, 2.4 + r, -1.435, r * 2, 0.014, 0.024)
+      for (const side of [-1, 1]) part(g, block, amber, r * side, 2.42, -1.435, 0.015, r * 2, 0.024)
+    }
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 10; j++) {
+        const y = 1.484 + j * 0.202
+        part(g, block, '#94724a', side * 1.17, y, -1.39, 0.062, 0.062, 0.015).rotation.z = 0.7854
+      }
+      part(g, post, '#946530', side * 1.05, 2.341, -1.355, 0.093, 2.357, 0.098)
+      for (const y of [1.445, 3.343, 3.402]) part(g, post, '#dcb56e', side * 1.05, y, -1.355, 0.158, 0.047, 0.158)
+    }
+    if (![767, 768].includes(piece.id))
+      for (const r of [1.05, 1.182, 1.889, 1.941]) part(g, band, '#b18b50', 0, 2.602, -1.42, r, r, 0.236)
+  } else if (role === 0 && v.style === 0) {
     part(g, block, '#61301c', 0, 2.45, -1.59, 2.55, 2.54, 0.078)
   } else {
     for (const [r, c, z] of [
@@ -559,8 +598,74 @@ function pavilion(root, p, v) {
   sign(g, p.title, p.title.length > 4 ? 2.6 : 2.08, 3.856, 2.925)
   pavilionCap(g, 4.2, 8.2, 6.4, v)
   if (main && [0, 2, 4].includes(style)) pavilionCap(g, 5.56, 5.84, 4.12, v)
+  // Painted bracket stacks and coffered soffits change with each architectural family.
+  const beam = ['#284b41', '#583323', '#226758', '#934025', '#643728', '#78452c', '#544136'][style]
+  const leafGold = ['#e7bd72', '#cf8b49', '#dfae62', '#f3c551', '#e6c67c', '#eabb62', '#cead70'][style]
+  for (const dir of [-1, 1])
+    for (const offset of [1.68, 3.14]) {
+      const x = dir * offset
+      for (let j = 0; j < 3; j++) {
+        part(
+          g,
+          block,
+          j === 1 ? leafGold : beam,
+          x,
+          3.56 + 0.133 * j,
+          2.157 + 0.121 * j,
+          0.38 + 0.243 * j,
+          0.104,
+          0.362 + j * 0.093,
+        )
+        for (const s of [-1, 1])
+          part(
+            g,
+            block,
+            j === 1 ? beam : leafGold,
+            x + s * (0.187 + 0.082 * j),
+            3.617 + 0.126 * j,
+            2.29 + 0.122 * j,
+            0.155,
+            0.094,
+            0.133,
+          ).rotation.z = s * 0.32
+      }
+      part(g, block, beam, x, 3.803, 1.849, 0.201, 0.152, 1.89)
+      for (const y of [0.654, 0.711, 3.316]) part(g, post, '#bc9155', x, y, 2.05, 0.314, 0.031, 0.314)
+    }
+  for (let j = -3; j <= 3; j++) {
+    const x = j * 0.862
+    part(g, block, beam, x, 3.96, 0.11, 0.058, 0.086, 3.914)
+    if (j % 2 === 0)
+      for (let k = -1; k <= 1; k++) {
+        part(g, block, leafGold, x, 3.905, k * 0.98, 0.119, 0.022, 0.119).rotation.y = Math.PI / 4
+      }
+  }
+  for (let j = -2; j <= 2; j++) part(g, block, beam, 0, 3.943, 0.03 + 0.856 * j, 6.58, 0.092, 0.08)
   altar(g, p, v)
-  part(g, block, '#934128', 0, 0.83, -0.45, 3.3, 0.8, 1.27)
+  part(g, block, '#742d20', 0, 0.83, -0.45, 3.3, 0.8, 1.27)
+  for (let i = -1; i <= 1; i++) {
+    const x = i * 1.049
+    part(g, block, beam, x, 0.878, 0.226, 0.968, 0.417, 0.056)
+    for (const s of [-1, 1]) {
+      part(g, block, leafGold, x + 0.449 * s, 0.876, 0.267, 0.014, 0.36, 0.019)
+      part(g, block, leafGold, x, 0.876 + 0.18 * s, 0.267, 0.914, 0.017, 0.019)
+      part(g, block, leafGold, x + 0.277 * s, 0.878, 0.274, 0.104, 0.104, 0.016).rotation.z = 0.7854
+    }
+    for (let k = 0; k < 8; k++) {
+      const theta = (k * Math.PI) / 4
+      part(
+        g,
+        petal,
+        leafGold,
+        x + 0.099 * Math.sin(theta),
+        0.875 + 0.077 * Math.cos(theta),
+        0.274,
+        0.083,
+        0.132,
+        0.033,
+      ).rotation.z = -theta
+    }
+  }
   part(g, block, gold, 0, 1.28, -0.45, 3.55, 0.13, 1.36)
 
   for (const side of [-1, 1])
@@ -1179,6 +1284,8 @@ export function courtyard(scene, v, night, low, weather = 0) {
       rain.material.dispose()
       root.traverse((n) => {
         if (n.isInstancedMesh) n.dispose()
+        n.userData.cancelSculpture?.()
+        if (n.userData.castMetal) n.material.dispose()
         if (n.userData.carved) n.geometry.dispose()
         if (n.material?.map || n === motes || n === dome) {
           n.material.map?.dispose()

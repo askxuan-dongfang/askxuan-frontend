@@ -1,0 +1,437 @@
+#bronzeView {
+  --gilt: #ddbb80;
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  background: #18120f;
+  color: #f9ecda;
+  border: 0;
+  border-radius: 0;
+  max-height: none;
+  max-width: none;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  font:
+    14px/1.55 system-ui,
+    -apple-system,
+    sans-serif;
+  letter-spacing: 0.02em;
+  overscroll-behavior: none;
+}
+#bronzeView::backdrop {
+  background: #18120f;
+}
+#bronzeView * {
+  box-sizing: border-box;
+}
+#bronzeView button {
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  white-space: nowrap;
+  box-shadow: none;
+}
+#bronzeView button:focus-visible,
+#bronzeView a:focus-visible {
+  outline: 2px solid #eab15a;
+  outline-offset: -2px;
+}
+#bronzeView button svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.6;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#bronzeView .bv-shell {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr) clamp(355px, 32vw, 510px);
+}
+.bv-stage {
+  min-height: 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 48% 44%, #654733 0%, #35241c 44%, #1c1512 74%, #15110f 100%);
+}
+.bv-stage:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 54%;
+  height: 4%;
+  left: 23%;
+  bottom: 10%;
+  background: radial-gradient(ellipse, #0d0604cc, transparent 68%);
+}
+.bv-halo {
+  position: absolute;
+  width: min(50%, 47vh);
+  aspect-ratio: 1;
+  top: 31%;
+  left: 50%;
+  border: 1px solid #eac58824;
+  box-shadow:
+    0 0 0 9px #efa76605,
+    0 0 60px #e6ab5709;
+  border-radius: 100%;
+  transform: translate(-50%, -50%);
+  z-index: -1;
+}
+.bv-halo:after {
+  content: '';
+  position: absolute;
+  inset: -15px;
+  border: 1px solid #ead2ab10;
+  border-radius: 50%;
+}
+.bv-closeup .bv-halo,
+.bv-closeup:after {
+  visibility: hidden;
+}
+.bv-stage canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  outline: 0;
+}
+.bv-stage canvas:active {
+  cursor: grabbing;
+}
+.bv-head,
+.bv-overline,
+.bv-row,
+.bv-toolbar,
+.bv-arrows,
+.bv-head > div {
+  display: flex;
+  align-items: center;
+}
+.bv-head {
+  position: absolute;
+  inset: 22px 26px auto;
+  justify-content: space-between;
+  pointer-events: none;
+}
+#bronzeView .bv-head button {
+  pointer-events: auto;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #ffffff26;
+  border-radius: 50%;
+}
+.bv-head > div {
+  font:
+    500 17px 'Songti SC',
+    serif;
+  letter-spacing: 0.14em;
+  color: #e1cba8;
+  gap: 14px;
+}
+.bv-head span {
+  width: 1px;
+  background: #b9965a6b;
+  height: 15px;
+}
+.bv-head em {
+  font:
+    600 20px 'Songti SC',
+    serif;
+  border: 1px solid #f7ceb488;
+  outline: 3px solid #91412b;
+  background: #91412b;
+  color: #ffdfae;
+  padding: 1px 3px;
+  border-radius: 4px;
+  letter-spacing: 0;
+}
+.bv-index {
+  position: absolute;
+  bottom: 27px;
+  left: 24px;
+  font: 11px system-ui;
+  letter-spacing: 0.12em;
+  color: #c2aa8a;
+}
+.bv-status {
+  position: absolute;
+  top: 47%;
+  width: 100%;
+  text-align: center;
+  pointer-events: none;
+  color: #decbaa;
+}
+.bv-scale {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  top: 50%;
+  right: 7%;
+  transform: translateY(-50%);
+  gap: 12px;
+  pointer-events: none;
+  font: 12px Georgia;
+  color: #d9bc92;
+}
+.bv-scale[hidden] {
+  display: none;
+}
+.bv-scale i {
+  width: 1px;
+  background: #e4bc7448;
+  flex: 1;
+}
+.bv-scale i:after {
+  content: '';
+  background: #e4bc74ac;
+  width: 9px;
+  height: 1px;
+  position: absolute;
+  margin-left: -4px;
+}
+.bv-scale i:last-child:after {
+  bottom: 0;
+}
+.bv-toolbar {
+  justify-content: center;
+  gap: 4px;
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 40px;
+  border: 1px solid #d1b38840;
+  background: #181511e6;
+}
+#bronzeView .bv-toolbar button {
+  height: 39px;
+  width: 44px;
+  color: #f2d7af;
+  border-radius: 22px;
+}
+#bronzeView .bv-toolbar button:last-child {
+  border-left: 1px solid #ffe8ae2b;
+  padding-left: 14px;
+  margin: 0 9px 0 0;
+  border-radius: 0;
+  font-size: 13px;
+}
+#bronzeView .bv-panel {
+  background: linear-gradient(145deg, #27211d, #1f1b18);
+  border-left: 1px solid #f0d4a81f;
+  min-width: 0;
+  overflow: auto;
+  padding: clamp(23px, 5.3vh, 62px) clamp(24px, 3vw, 54px) 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.bv-overline {
+  justify-content: space-between;
+  color: var(--gilt);
+  letter-spacing: 0.16em;
+  font-size: 13px;
+}
+.bv-number {
+  font: italic 20px Georgia;
+}
+.bv-row {
+  justify-content: space-between;
+  gap: 10px;
+}
+#bronzeView h1 {
+  font:
+    500 clamp(23px, 2.1vw, 35px) / 1.35 'Songti SC',
+    'STSong',
+    serif;
+  color: #fff2d9;
+  margin: 0;
+  letter-spacing: 0.065em;
+  white-space: normal;
+}
+.bv-size {
+  color: #deba85;
+  margin-top: 7px;
+  font-size: 14px;
+}
+.bv-arrows {
+  gap: 8px;
+}
+#bronzeView .bv-arrows button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #dcb37b60;
+  color: #e0bf93;
+  border-radius: 50%;
+}
+.bv-intro {
+  color: #ddcdb7;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.87;
+}
+.bv-list {
+  margin-top: 6px;
+  flex: 1;
+}
+#bronzeView .bv-list button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  border-top: 1px solid #ddbd8e24;
+  text-align: left;
+  width: 100%;
+  min-height: clamp(42px, 6vh, 62px);
+  font-size: 15px;
+  color: #cfbdac;
+}
+#bronzeView .bv-list button[aria-pressed='true'] {
+  color: #ffda94;
+}
+#bronzeView .bv-list button[aria-pressed='true']:before {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  left: -12px;
+  border-radius: 50%;
+  background: #f1c77a;
+}
+.bv-list button span,
+.bv-list small {
+  font: 13px Georgia;
+  opacity: 0.78;
+}
+#bronzeView .bv-foot {
+  color: #bcab97;
+  font-size: 12px;
+  line-height: 1.75;
+  user-select: text;
+}
+.bv-foot a {
+  color: #e6c497;
+  text-underline-offset: 3px;
+}
+.bv-notice {
+  margin-top: 9px;
+}
+@media (hover: hover) {
+  #bronzeView button:hover,
+  #bronzeView .bv-list button:hover {
+    color: #ffe1ac;
+    background: #fff2ce0a;
+  }
+}
+@media (max-width: 1000px) {
+  .bv-index {
+    display: none;
+  }
+}
+@media (max-width: 780px) and (orientation: portrait) {
+  #bronzeView .bv-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #bronzeView .bv-panel {
+    border-left: 0;
+    border-top: 1px solid #dbb8884f;
+    gap: 8px;
+    padding: 16px 23px max(13px, env(safe-area-inset-bottom));
+    max-height: 39dvh;
+  }
+  .bv-head {
+    inset: max(15px, env(safe-area-inset-top)) 18px auto;
+  }
+  .bv-head > div {
+    font-size: 14px;
+    gap: 10px;
+  }
+  .bv-arrows {
+    gap: 12px;
+  }
+  .bv-intro {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .bv-scale {
+    right: 5%;
+  }
+  .bv-toolbar {
+    bottom: 9px;
+  }
+  .bv-number {
+    font-size: 16px;
+  }
+  .bv-size {
+    font-size: 13px;
+    margin-top: 4px;
+  }
+  .bv-overline {
+    font-size: 12px;
+  }
+  #bronzeView .bv-arrows button {
+    width: 42px;
+    height: 42px;
+  }
+  #bronzeView .bv-foot {
+    font-size: 11px;
+    line-height: 1.55;
+  }
+  .bv-notice {
+    margin-top: 3px;
+  }
+  .bv-list {
+    display: none;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #bronzeView .bv-shell {
+    grid-template-columns: 1fr 40vw;
+  }
+  #bronzeView .bv-panel {
+    padding: 14px 22px;
+    gap: 9px;
+  }
+  .bv-index,
+  .bv-head > div {
+    visibility: hidden;
+  }
+  .bv-toolbar {
+    bottom: 4px;
+  }
+  .bv-head {
+    inset: 6px 10px auto;
+  }
+}
+
+#bronzeView .bv-closeup .bv-head > div,
+#bronzeView .bv-closeup .bv-index {
+  visibility: hidden;
+}
+#bronzeView .bv-closeup .bv-head button {
+  background: #1b120dc9;
+  color: #ffeece;
+}
+#bronzeView .bv-list button span {
+  font-variant-numeric: lining-nums;
+}

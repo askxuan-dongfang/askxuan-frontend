@@ -2,7 +2,7 @@ import { templeSpeech } from './speech.mjs'
 import { platform } from './platform.mjs'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
-import { readFileSync } from 'node:fs'
+import { readFileSync, createReadStream } from 'node:fs'
 import { community } from './community.mjs'
 import { celebration } from './seasons.js'
 import { mkdirSync } from 'node:fs'
@@ -49,6 +49,19 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const path = req.url.split('?')[0]
+    if (/^\/bronzes\/\d{3,7}-(hall|detail)\.bin$/.test(path)) {
+      const file = createReadStream('dist' + path)
+      file.once('error', () => {
+        if (!res.headersSent) res.writeHead(404)
+        res.end()
+      })
+      file.once('open', () => {
+        res.setHeader('Content-Type', 'application/octet-stream')
+        res.setHeader('Cache-Control', 'public,max-age=3600')
+        file.pipe(res)
+      })
+      return
+    }
     if (path === '/api') return data.route(req, res)
     if (!['/', '/studio', '/reading'].includes(path)) {
       res.writeHead(404).end()

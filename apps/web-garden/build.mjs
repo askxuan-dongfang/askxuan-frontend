@@ -1,10 +1,10 @@
 import { build } from 'esbuild'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 export async function bundle() {
   const [shell, styles, license, js] = await Promise.all([
     readFile('index.html', 'utf8'),
-    readFile('garden.css', 'utf8'),
+    Promise.all([readFile('garden.css', 'utf8'), readFile('museum.css', 'utf8')]).then((s) => s.join('\n')),
     readFile('node_modules/three/LICENSE', 'utf8'),
     build({
       entryPoints: ['garden.js'],
@@ -26,4 +26,5 @@ export async function bundle() {
 if (import.meta.main) {
   await mkdir('dist', { recursive: true })
   await writeFile('dist/index.html', await bundle())
+  await cp('bronzes', 'dist/bronzes', { recursive: true })
 }
