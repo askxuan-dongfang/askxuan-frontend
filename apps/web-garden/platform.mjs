@@ -1,0 +1,88 @@
+import { randomBytes } from 'node:crypto'
+import { gardens } from './guide.js'
+import { figureFor } from './figures.js'
+
+// Only the platform gateway can identify a visitor. No session is stored here.
+export function platform(api, adminOrigin) {
+  const gateway = new URL(api)
+  if (gateway.protocol !== 'https:' && !(gateway.protocol === 'http:' && gateway.hostname === '127.0.0.1'))
+    throw Error('请配置问玄网关 HTTPS 地址或本机回环地址')
+  const admin = new URL(adminOrigin)
+  if (admin.protocol !== 'https:') throw Error('管理端需要 HTTPS')
+  const passes = new Map()
+  return {
+    adminOrigin: admin.origin,
+    async authorize(req, signal) {
+      const managing = req.headers.origin === admin.origin
+      const authorization = req.headers.authorization
+      if (!authorization?.startsWith('Bearer ')) return { status: 401 }
+      const gatewayCall = async (path, payload) => {
+        const response = await fetch(new URL('/api/v1/' + path, gateway), {
+          headers: { Authorization: authorization, 'Content-Type': 'application/json' },
+          method: payload ? 'POST' : 'GET',
+          body: payload && JSON.stringify(payload),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(payload ? 57000 : 4500)]),
+          redirect: 'error',
+        })
+        if (response.status === 401) return { code: 40101 }
+        if (response.status === 403) return { code: 40301 }
+        if (!response.ok && !payload) throw Error('问玄暂不可用')
+        return response.json()
+      }
+      const { data, code } = await gatewayCall('auth/access')
+      if ([40101, 40102, 40103, 40105].includes(code)) return { status: 401, code }
+      if (code !== 0 && code !== 40301) return { status: 503 }
+      const role = managing ? 'platform_super' : 'customer'
+      if (
+        code ||
+        data?.clientId !== (managing ? 'platform-admin' : 'customer') ||
+        !Number.isSafeInteger(data.userId) ||
+        data.userId < 1 ||
+        !Array.isArray(data.roles) ||
+        !data.roles.includes(role) ||
+        (managing && data.authzScope !== 'platform')
+      )
+        return { status: 403 }
+      return {
+        user: {
+          id: role + ':' + data.userId,
+          name: managing ? '问玄管理员' : '问玄用户',
+          scope: managing ? -1 : null,
+        },
+        async ask(input, config) {
+          const role = figureFor(input.site, input.hall)
+          const reply = await gatewayCall('ai/garden/reply', {
+            character: [
+              gardens[input.site].title,
+              role.place,
+              config.name,
+              role.guide,
+              config.prompt,
+              '请用口语回答，温和简明，控制在三十五字以内，不要使用符号或列表。',
+            ].join('。'),
+            text: input.text,
+            turns: input.turns || [],
+          })
+          if (reply.code === 0 && reply.data?.text) return { text: reply.data.text }
+          if (reply.code === 50321) throw new RangeError('问玄的回应服务现在繁忙，请稍后再试。')
+          throw new RangeError(
+            reply.code === 42901 ? '问玄可用次数已用完，请稍后再试。' : '问玄回应暂不可用，请稍后再试。',
+          )
+        },
+      }
+    },
+    issue(site) {
+      const pass = randomBytes(24).toString('hex')
+      passes.set(pass, site)
+      setTimeout(() => passes.delete(pass), 15000).unref()
+      return { pass }
+    },
+    accept(req) {
+      const [protocol, pass] = (req.headers['sec-websocket-protocol'] || '').split(/, */)
+      if (protocol !== 'yunxiu' || !passes.has(pass)) return false
+      const site = passes.get(pass)
+      passes.delete(pass)
+      return new URL(req.url, 'http://localhost').searchParams.get('site') === String(site)
+    },
+  }
+}

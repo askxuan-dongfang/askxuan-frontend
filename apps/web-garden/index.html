@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>问玄东方 · 云端礼佛</title>
+<!--STYLE-->
+</head>
+<body>
+<canvas id="world" aria-label="可行走的三维寺院"></canvas>
+<main id="reading"></main>
+<header>
+  <div id="badge" class="glass">
+    <button class="seal" data-act="about" aria-label="问玄东方 · 云端礼佛"><svg viewBox="0 0 40 45" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="38" height="43" rx="11"/><path d="M20 33C10 32 6 26 5 19q9 1 15 11 6-10 15-11c-1 7-5 13-15 14ZM20 28q-10-9 0-20 10 11 0 20ZM8 35h24"/></svg></button>
+    <button data-act="gardens"><b id="name">礼佛</b><small id="here"></small></button>
+  </div>
+  <div class="glass" id="tools"></div>
+</header>
+<div id="placeStrip"><span id="seal"></span><span id="presence" role="status"></span></div>
+<button id="festival" data-act="calendar" hidden></button><div id="others"></div><div id="cues"></div>
+<button data-act="inviteTea" id="teaNotice" hidden></button>
+<div id="toast" role="status"></div>
+<div id="pad" aria-label="方向盘"><button data-dir="up" aria-label="向前">⌃</button><button data-dir="right" aria-label="向右">⌃</button><button data-dir="down" aria-label="向后">⌃</button><button data-dir="left" aria-label="向左">⌃</button><i></i></div>
+<div id="zoomTools" class="glass"><button data-act="zoomOut" aria-label="拉远视角">−</button><button data-act="zoomIn" aria-label="拉近视角">＋</button></div>
+<div id="hallActions" class="glass" hidden></div>
+<button id="objectCredit" type="button" data-act="collection" hidden>造像数据 · 韩国国立中央博物馆 ↗</button>
+<div id="focusAction"></div>
+<nav id="dock" class="glass"></nav>
+<div id="calm" hidden><span>吸气</span><strong>00:00</strong><button data-act="stop">结束静坐</button></div>
+<dialog id="panel"><section><div class="panelHead"><h1></h1><button aria-label="关闭" data-act="close">×</button></div><div id="content"></div></section></dialog>
+<aside id="lightDetail" aria-live="polite"></aside>
+<div id="loading">问 玄 东 方<small>云 端 礼 佛</small></div>
+<!--GAME-->
+</body>
+</html>

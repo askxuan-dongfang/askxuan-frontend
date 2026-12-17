@@ -1,0 +1,299 @@
+import { templeSpeech } from './speech.mjs'
+import { platform } from './platform.mjs'
+import { createServer } from 'node:http'
+import { WebSocketServer } from 'ws'
+import { readFileSync, createReadStream } from 'node:fs'
+import { community } from './community.mjs'
+import { celebration } from './seasons.js'
+import { mkdirSync } from 'node:fs'
+import { gardens, walkable, layouts, hallCount } from './guide.js'
+
+export function hostedSettings(env) {
+  if (!env.GARDEN_PUBLIC_URL && !env.GARDEN_PLATFORM_API && !env.GARDEN_ADMIN_ORIGIN) return null
+  const url = new URL(env.GARDEN_PUBLIC_URL)
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(url.pathname)
+  )
+    throw Error('GARDEN_PUBLIC_URL requires an HTTPS directory URL ending in /')
+  const shared = platform(env.GARDEN_PLATFORM_API, env.GARDEN_ADMIN_ORIGIN)
+  if (shared.adminOrigin === url.origin) throw Error('管理端需要单独的来源')
+  if (env.GARDEN_SPEECH_DIR) shared.speech = templeSpeech(env.GARDEN_SPEECH_DIR)
+  return { origin: url.origin, path: url.pathname, platform: shared }
+}
+export function gardenServer(html, file = ':memory:', hosting = null) {
+  const rooms = new Map(),
+    worlds = new Map()
+  const data = community(
+    file,
+    undefined,
+    undefined,
+    (site) => {
+      for (const [name, room] of rooms) if (name.startsWith(site + '-')) send(room, { kind: 'refreshLights' })
+    },
+    hosting,
+  )
+  const liveWorld = (key) => {
+    if (!worlds.has(key)) worlds.set(key, data.loadWorld(key))
+    const w = worlds.get(key)
+    const time = Date.now()
+    w.lamps = (w.lamps || []).filter((exp) => exp > time)
+    w.lights = w.lamps.length
+    w.wishes = (w.wishes || []).filter((exp) => exp > time)
+    return w
+  }
+  const server = createServer((req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const path = req.url.split('?')[0]
+    if (/^\/bronzes\/\d{3,7}-(hall|detail)\.bin$/.test(path)) {
+      const file = createReadStream('dist' + path)
+      file.once('error', () => {
+        if (!res.headersSent) res.writeHead(404)
+        res.end()
+      })
+      file.once('open', () => {
+        res.setHeader('Content-Type', 'application/octet-stream')
+        res.setHeader('Cache-Control', 'public,max-age=3600')
+        file.pipe(res)
+      })
+      return
+    }
+    if (path === '/api') return data.route(req, res)
+    if (!['/', '/studio', '/reading'].includes(path)) {
+      res.writeHead(404).end()
+      return
+    }
+    const page = typeof html === 'function' ? html() : html
+    if (hosting?.platform) {
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'")
+      if (
+        path === '/studio'
+          ? req.headers.host !== new URL(hosting.platform.adminOrigin).host
+          : req.headers.host !== new URL(hosting.origin).host
+      )
+        return res.writeHead(404).end()
+    }
+    res
+      .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      .end(
+        hosting?.platform
+          ? String(page).replace(
+              '<head>',
+              '<head><script>if(!window.frameElement?.wenxuan)location.replace("' +
+                (path === '/studio' ? '/admin/marketing/garden' : hosting.path) +
+                '"+location.search)</script>',
+            )
+          : page,
+      )
+  })
+  const hub = new WebSocketServer({
+    server,
+    path: '/garden',
+    maxPayload: 2048,
+    verifyClient: hosting
+      ? ({ origin, req }) => origin === hosting.origin && (!hosting.platform || hosting.platform.accept(req))
+      : undefined,
+  })
+  const sweep = setInterval(() => {
+    for (const [key, world] of worlds) {
+      const { newyear, ymd } = celebration(gardens[key].zone)
+      const oldLights = world.lights,
+        oldWishes = world.wishes.length
+      const final = newyear && world.finale !== ymd
+      liveWorld(key)
+      if (!final && oldLights === world.lights && oldWishes === world.wishes.length) continue
+      if (final) {
+        world.finale = ymd
+        world.rings = 108
+      }
+      data.saveWorld(key, world)
+      for (const [n, r] of rooms)
+        if (n.startsWith(key + '-')) {
+          if (final) send(r, { kind: 'midnight' })
+          send(r, { kind: 'world', world })
+        }
+    }
+  }, 5000)
+  sweep.unref()
+  server.on('close', () => {
+    hosting?.platform?.speech?.close()
+    clearInterval(sweep)
+    data.close()
+  })
+  function attendance() {
+    const counts = {}
+    for (const [n, r] of rooms) {
+      const site = n.split('-')[0]
+      counts[site] = (counts[site] || 0) + r.size
+    }
+    for (const room of rooms.values()) send(room, { kind: 'occupancy', counts })
+  }
+  let serial = 0
+  function send(room, event) {
+    const packet = JSON.stringify(event)
+    for (const visitor of room.values()) visitor.ws.send(packet)
+  }
+  hub.on('connection', (ws, req) => {
+    const key = Number(new URL(req.url, 'http://localhost').searchParams.get('site'))
+    if (!gardens[key] || !data.active(key)) return ws.close(4004, 'closed')
+    let branch = 1
+    while (rooms.get(key + '-' + branch)?.size >= 20) branch++
+    const name = key + '-' + branch
+    if (!rooms.has(name)) rooms.set(name, new Map())
+    const room = rooms.get(name)
+    const world = liveWorld(key),
+      id = ++serial
+    const used = new Set([...room.values()].map((i) => i.slot))
+    let slot = 0
+    while (used.has(slot)) slot++
+    const spawn = { x: [0, -1.65, 1.65, -3.6, 3.6][slot % 5], z: -2 + 1.55 * Math.floor(slot / 5) }
+    const guest = { id, ...spawn, yaw: 0, pose: 'idle', look: {}, alias: '善友' + id }
+    const visitor = { ws, guest, slot, teacup: null }
+    room.set(id, visitor)
+    ws.send(JSON.stringify({ kind: 'welcome', id, branch, world, spawn }))
+    const snapshot = () => send(room, { kind: 'room', people: [...room.values()].map((p) => p.guest) })
+    snapshot()
+    attendance()
+    ws.on('message', (buf) => {
+      let d
+      try {
+        d = JSON.parse(buf.toString())
+      } catch {
+        return
+      }
+      if (d?.kind === 'move' && [d.x, d.z, d.yaw].every(Number.isFinite) && walkable(d.x, d.z, layouts[key])) {
+        const pose = [
+          'idle',
+          'walk',
+          'bow',
+          'sit',
+          'greet',
+          'bead',
+          'wood',
+          'incense',
+          'tile',
+          'carry',
+          'tea',
+          'wave',
+        ].includes(d.pose)
+          ? d.pose
+          : 'idle'
+        const look = {}
+        for (const [field, limit] of Object.entries({
+          outfit: 7,
+          color: 7,
+          hair: 6,
+          skin: 5,
+          face: 3,
+          bag: 2,
+          cheeks: 3,
+          ornament: 1,
+          hairColor: 7,
+          beads: 4,
+          wood: 2,
+        })) {
+          const val = d.look?.[field]
+          if (Number.isInteger(val) && val >= 0 && val <= limit) look[field] = val
+        }
+        const seat =
+          pose === 'sit' && Number.isInteger(d.seat) && d.seat >= 0 && d.seat < hallCount(key) * 3 ? d.seat : null
+        if (seat !== null) {
+          const h = layouts[key][Math.floor(seat / 3)]
+          const dist = Math.hypot(h.x - d.x, h.z - d.z)
+          if (dist > 2.85) {
+            ws.send(JSON.stringify({ kind: 'occupied' }))
+            return
+          }
+        }
+        if (seat !== null && [...room.values()].some((i) => i.guest.id !== id && i.guest.seat === seat)) {
+          ws.send(JSON.stringify({ kind: 'occupied' }))
+          return
+        }
+        if (typeof d.alias === 'string' && d.alias.trim().length <= 10) guest.alias = d.alias.trim() || '善友' + id
+        Object.assign(guest, { x: d.x, z: d.z, yaw: d.yaw, pose, look, seat })
+        snapshot()
+      } else if (d?.kind === 'offerTea') {
+        const other = room.get(d.to)
+        if (
+          !other ||
+          other === visitor ||
+          other.teacup ||
+          Math.hypot(guest.x - layouts[key][9].x, guest.z - layouts[key][9].z) > 3.35
+        ) {
+          ws.send(JSON.stringify({ kind: 'teaUnavailable' }))
+          return
+        }
+        other.teacup = { from: id, alias: guest.alias }
+        other.ws.send(JSON.stringify({ kind: 'inviteTea', alias: guest.alias }))
+        ws.send(JSON.stringify({ kind: 'teaSent', alias: other.guest.alias }))
+      } else if (d?.kind === 'acceptTea' || d?.kind === 'returnTea') {
+        if (!visitor.teacup) return
+        const cup = visitor.teacup
+        visitor.teacup = null
+        if (d.kind === 'returnTea') {
+          setAside()
+          ws.send(JSON.stringify({ kind: 'teaReturned' }))
+        } else {
+          ws.send(JSON.stringify({ kind: 'acceptedTea', alias: cup.alias }))
+          room.get(cup.from)?.ws.send(JSON.stringify({ kind: 'teaThanks', alias: guest.alias }))
+        }
+      } else if (['bell', 'tea', 'drink', 'lamp', 'tile', 'incense', 'wish'].includes(d?.kind)) {
+        liveWorld(key)
+        if (d.kind === 'drink' && !world.tea) {
+          ws.send(JSON.stringify({ kind: 'empty' }))
+          return
+        }
+        if (d.kind === 'tea') world.tea++
+        if (d.kind === 'drink') {
+          world.tea--
+          ws.send(JSON.stringify({ kind: 'received' }))
+        }
+        if (d.kind === 'tile') world.tiles++
+        if (d.kind === 'lamp') world.lamps.push(Date.now() + 86400000)
+        if (d.kind === 'wish') world.wishes.push(Date.now() + 14 * 86400000)
+        if (d.kind === 'bell') {
+          const season = celebration(gardens[key].zone)
+          if (season.counting) {
+            if (world.eve !== season.ymd) {
+              world.eve = season.ymd
+              world.rings = 0
+            }
+            world.rings = Math.min(107, world.rings + 1)
+          }
+        }
+        if (['bell', 'incense', 'wish'].includes(d.kind)) send(room, { kind: d.kind, id })
+        if (d.kind !== 'incense') {
+          liveWorld(key)
+          data.saveWorld(key, world)
+          for (const [n, r] of rooms) if (n.startsWith(key + '-')) send(r, { kind: 'world', world })
+        }
+      }
+    })
+    function setAside() {
+      world.tea++
+      data.saveWorld(key, world)
+      for (const [n, r] of rooms) if (n.startsWith(key + '-')) send(r, { kind: 'world', world })
+    }
+    ws.on('close', () => {
+      room.delete(id)
+      if (visitor.teacup) setAside()
+      if (!room.size) rooms.delete(name)
+      else snapshot()
+      attendance()
+    })
+  })
+  return server
+}
+if (import.meta.main) {
+  const port = Number(process.env.PORT || 5198)
+  if (!process.env.GARDEN_STORE) mkdirSync('.local', { recursive: true })
+  gardenServer(
+    () => readFileSync('dist/index.html'),
+    process.env.GARDEN_STORE || '.local/garden.sqlite',
+    hostedSettings(process.env),
+  ).listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port + '/'))
+}

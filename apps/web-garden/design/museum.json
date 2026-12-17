@@ -1,0 +1,79 @@
+[
+  {
+    "id": 767,
+    "code": "bon014752",
+    "name": "金制如来坐像",
+    "kr": "금제 여래좌상",
+    "mm": 122,
+    "era": "庆州 · 统一新罗",
+    "metal": "金",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=767&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31714"
+  },
+  {
+    "id": 768,
+    "code": "bon014753",
+    "name": "金制如来立像",
+    "kr": "금제 여래입상",
+    "mm": 140,
+    "era": "庆州 · 统一新罗",
+    "metal": "金",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=768&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31718"
+  },
+  {
+    "id": 1978,
+    "code": "ssu001637",
+    "name": "金铜观音菩萨立像",
+    "kr": "금동 관음보살 입상",
+    "mm": 203,
+    "era": "三国时期",
+    "metal": "鎏金铜",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=1978&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31750"
+  },
+  {
+    "id": 1255,
+    "code": "duk003310",
+    "name": "金铜观音菩萨坐像",
+    "kr": "금동관음보살좌상",
+    "mm": 129,
+    "era": "朝鲜王朝",
+    "metal": "铜合金",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=1255&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31669"
+  },
+  {
+    "id": 1191,
+    "code": "duk002648",
+    "name": "金铜药师佛立像",
+    "kr": "금동약사불입상",
+    "mm": 226,
+    "era": "新罗",
+    "metal": "铜合金",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=1191&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/31663"
+  },
+  {
+    "id": 4358,
+    "code": "bon002789",
+    "name": "金铜半跏思惟像 · 日月冠",
+    "kr": "금동 반가 사유상",
+    "mm": 815,
+    "era": "三国时期",
+    "metal": "鎏金铜",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=4358&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/34914"
+  },
+  {
+    "id": 1256,
+    "code": "duk003312",
+    "name": "金铜半跏思惟像 · 三山冠",
+    "kr": "금동 반가사유상",
+    "mm": 908,
+    "era": "三国时期",
+    "metal": "鎏金铜",
+    "url": "https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=1256&schM=view&searchId=search",
+    "download": "https://www.museum.go.kr/afile/fileDownloadById/34916"
+  }
+]
