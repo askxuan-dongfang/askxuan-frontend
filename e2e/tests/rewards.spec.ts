@@ -49,7 +49,11 @@ for (const width of [390, 1440]) test(`H5 search follows the device layout and s
     await expect(page.locator('.profile-orders + .profile-menu .wallet-entry-link')).toBeVisible();
     await expect(page.locator('.profile-orders')).not.toContainText('0 进行中');
     await page.getByRole('button', { name:'外观与语言',exact:true }).click();
-    await expect(page.locator('.appearance-settings')).toBeVisible();
+    const preferences = page.getByRole('dialog',{name:'外观与语言'});
+    await expect(preferences.locator('.appearance-options')).toBeVisible();
+    await expect(preferences.locator('.language-settings select')).toBeVisible();
+    await preferences.getByRole('button',{name:'关闭',exact:true}).click();
+    await expect(preferences).toBeHidden();
   } else await expect(progress).toContainText('0 进行中');
   const logout = page.getByRole('button', { name: '退出登录', exact: true });
   await expect(logout).toBeVisible();
