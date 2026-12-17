@@ -164,6 +164,15 @@ function details(head, body, style, ht, hair, skin, cloth, trim, look, border, g
   }
   if (style === 5 && ornate) {
     part(head, globe, cloth, 0, 0.05, -0.21, 1.076, 1.01, 0.78)
+    for (let row = 0; row < 2; row++) {
+      for (let j = -8; j <= 8; j++) {
+        const a = j * 0.133,
+          x = 0.4 * Math.sin(a)
+        const y = 0.32 - 0.216 * Math.cos(a) - 0.043 * row
+        const z = -0.21 - 0.39 * Math.sqrt(Math.max(0.01, 1 - (x / 0.538) ** 2 - ((y - 0.05) / 0.505) ** 2))
+        part(head, dot, j % 3 === 0 && row === 0 ? gem : trim, x, y, z - 0.005, 0.031, 0.029, 0.029)
+      }
+    }
     for (let i = -5; i <= 5; i++)
       part(
         head,
@@ -427,7 +436,8 @@ export function traveller(v, look = {}) {
   const hairBow = new T.Group()
   hairBow.position.set(0, 0.344, -0.403)
   head.add(hairBow)
-  if ([2, 3, 5].includes(ht) && style !== 4 && look.ornament !== 0) sashKnot(hairBow, trim, gem, border)
+  if ([2, 3, 5].includes(ht) && style !== 4 && style !== 5 && look.ornament !== 0)
+    sashKnot(hairBow, trim, gem, border)
   const cushion = new T.Group()
   root.add(cushion)
   part(cushion, post, border, 0, 0.067, 0, 1.095, 0.134, 0.886)

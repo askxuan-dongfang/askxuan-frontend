@@ -435,3 +435,191 @@
 #bronzeView .bv-list button span {
   font-variant-numeric: lining-nums;
 }
+
+#bronzeView .bv-panel {
+  padding: clamp(21px, 4vh, 44px) clamp(23px, 2.65vw, 50px) 22px;
+  gap: clamp(12px, 2vh, 20px);
+}
+.bv-areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 4px;
+  margin-inline: -6px;
+  align-items: center;
+}
+#bronzeView .bv-areas button {
+  flex: 0 0 calc(25% - 3px);
+  min-height: 37px;
+  padding: 3px 5px;
+  color: #cbb597;
+  border: 1px solid #dec08f21;
+  border-radius: 8px;
+  font-size: 14px;
+  letter-spacing: 0.055em;
+}
+#bronzeView .bv-areas button[aria-pressed='true'] {
+  color: #ffe1ae;
+  background: #be773b30;
+  border-color: #ecc78970;
+}
+#bronzeView .bv-areas button:last-child {
+  font-size: 12px;
+}
+#bronzeView .bv-list {
+  min-height: 107px;
+  overflow: auto;
+  margin: 0 -10px 0 -15px;
+  padding: 0 10px 0 15px;
+  scrollbar-color: #836749 #372a22;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#bronzeView .bv-list button {
+  min-height: clamp(40px, 5.2vh, 54px);
+}
+#bronzeView .bv-credit {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bv-sources {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 13px;
+  min-height: 21px;
+}
+.bv-sources a[hidden] {
+  display: none;
+}
+.bv-sources a {
+  letter-spacing: 0;
+}
+#bronzeView .bv-head {
+  z-index: 3;
+}
+#bronzeView .bv-toolbar button {
+  min-height: 40px;
+}
+#bronzeView .bv-scale {
+  white-space: nowrap;
+}
+#bronzeView .bv-overline {
+  gap: 9px;
+  font-size: 13px;
+}
+#bronzeView .bv-origin {
+  text-align: right;
+  letter-spacing: 0.06em;
+}
+#bronzeView .bv-number {
+  white-space: nowrap;
+}
+#bronzeView .bv-index {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#bronzeView .bv-size {
+  line-height: 1.4;
+}
+#bronzeView .bv-arrows {
+  flex-shrink: 0;
+}
+#bronzeView h1 {
+  font-size: clamp(22px, 2vw, 31px);
+}
+#bronzeView .bv-intro {
+  line-height: 1.72;
+}
+@media (min-width: 781px) and (max-height: 690px) {
+  #bronzeView .bv-panel {
+    gap: 10px;
+    padding: 14px 23px;
+  }
+  #bronzeView .bv-list {
+    min-height: 83px;
+  }
+}
+@media (max-width: 780px) and (orientation: portrait) {
+  #bronzeView .bv-panel {
+    padding: 10px 18px max(10px, env(safe-area-inset-bottom));
+    gap: 6px;
+    max-height: 43dvh;
+  }
+  .bv-areas {
+    flex-wrap: nowrap;
+    margin-inline: -8px;
+    gap: 3px;
+    justify-content: space-between;
+  }
+  #bronzeView .bv-areas button {
+    flex: 1;
+    min-height: 36px;
+    padding: 2px 4px;
+    font-size: 13px;
+  }
+  #bronzeView .bv-areas button:last-child {
+    flex: 1.7;
+    font-size: 12px;
+  }
+  #bronzeView .bv-overline {
+    font-size: 11px;
+  }
+  #bronzeView .bv-foot {
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  #bronzeView .bv-size {
+    font-size: 12px;
+  }
+  #bronzeView .bv-intro {
+    font-size: 13px;
+    line-height: 1.53;
+  }
+  #bronzeView .bv-sources {
+    min-height: 17px;
+  }
+  #bronzeView .bv-scale {
+    right: 4%;
+  }
+  #bronzeView .bv-list {
+    display: none;
+  }
+  .bv-notice {
+    margin-top: 3px;
+  }
+}
+@media (max-width: 360px) {
+  #bronzeView .bv-areas button {
+    font-size: 12px;
+    padding: 2px;
+  }
+  #bronzeView .bv-areas button:last-child {
+    font-size: 11px;
+  }
+  #bronzeView .bv-panel {
+    padding-inline: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #bronzeView .bv-panel {
+    padding: 12px 21px;
+    gap: 8px;
+  }
+  #bronzeView .bv-list {
+    flex: none;
+    min-height: 0;
+  }
+  #bronzeView .bv-size,
+  #bronzeView .bv-intro {
+    font-size: 12px;
+  }
+  #bronzeView .bv-areas button {
+    min-height: 34px;
+    font-size: 12px;
+  }
+}
+
+#bronzeView .bv-list {
+  position: relative;
+}

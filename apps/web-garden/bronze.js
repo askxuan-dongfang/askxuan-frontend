@@ -1,25 +1,53 @@
 import * as T from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import sources from './design/museum.json' with { type: 'json' }
-export const museum = sources
+import globe from './design/region-sources.json' with { type: 'json' }
+export const countries = ['中国', '日本', '韩国', '泰国', '越南', '印度', '印度尼西亚']
+export const museum = [...sources.map((item) => ({ ...item, region: 2 })), ...globe]
+export const regionalCatalog = countries.map((_, region) => {
+  const entries = museum.filter((m) => m.region === region)
+  return region === 2
+    ? [4358, 1256, 767, 768, 1978, 1255, 1191].map((id) => entries.find((m) => m.id === id))
+    : entries
+})
+export const unitHeight = (entry) => (entry.mm || 1000) / 1000
 export const museumCredit = '韩国国立中央博物馆 · 국립중앙박물관'
 export const licenseURL = 'https://www.kogl.or.kr/info/licenseType1.do'
+// A region may also have objects for study only. Never attach a fragment or relief to an unrelated altar.
 export const museumWorks = {
+  0: [20116, 20100],
+  1: [null, 20103, null, null, null, 20119],
+  2: [null, 20100],
+  3: [20107, null, null, null, 20106],
+  4: [null, null, null, null, 20106],
+  5: [null, null, null, null, 20106],
   6: [768, 1978, 1256, null, null, 1191],
   7: [767, 1255, null, 4358],
   8: [null, 1191, 4358, null, null, 1978],
+  9: [20120, 20108, null, null, 20109],
+  10: [20108, 20120, null, null, null, 20109],
+  11: [20120, 20109, null, null, 20108],
+  12: [null, 20123],
+  13: [20110],
+  14: [null, 20123],
+  15: [20111],
+  16: [null, 20111],
+  17: [null, null, 20111],
+  18: [20122],
+  19: [null, 20122],
+  20: [null, 20122],
 }
 export function originalAt(site, hall) {
   const id = museumWorks[site]?.[hall]
-  return id && sources.find((entry) => entry.id === id)
+  return id && museum.find((entry) => entry.id === id)
 }
 export async function decodeSurface(item, buffer) {
   const header = new DataView(buffer)
   if (
     header.byteLength < 32 ||
-    header.getUint32(0) !== 0x57584d31 ||
+    header.getUint32(0) !== (item.key ? 0x57584d32 : 0x57584d31) ||
     header.getUint32(4, true) !== item.id ||
-    header.getUint32(8, true) !== item.mm
+    header.getUint32(8, true) !== (item.key ? Math.round((item.mm || 0) * 1000) : item.mm)
   )
     throw Error('造像资料不匹配')
   const count = header.getUint32(12, true),
@@ -34,11 +62,12 @@ export async function decodeSurface(item, buffer) {
   const xyz = new Float32Array(3 * count),
     detail = new Uint8Array(count)
   const color = new Uint8Array(count * 3)
-  const step = item.mm / 65535000
+  const step = unitHeight(item) / 65535,
+    across = item.key ? (step * header.getUint32(24, true)) / 1024 : step
   for (let i = 0; i < count; i++) {
-    xyz[i * 3] = (v[i * stride] - 32767) * step
+    xyz[i * 3] = (v[i * stride] - 32767) * across
     xyz[i * 3 + 1] = v[i * stride + 1] * step
-    xyz[i * 3 + 2] = (v[i * stride + 2] - 32767) * step
+    xyz[i * 3 + 2] = (v[i * stride + 2] - 32767) * across
     detail[i] = v[stride * i + 3]
     if (stride === 6) {
       color[3 * i] = v[i * stride + 4] & 255
@@ -71,11 +100,25 @@ export function metalFor(entry) {
   const gold = entry.metal === '金'
   const deep = entry.id === 4358 || entry.id === 1256
   return new T.ShaderMaterial({
-    defines: [767, 768, 1978].includes(entry.id) ? {} : { PIGMENT: 1 },
+    defines: [767, 768, 1978].includes(entry.id) ? {} : { PIGMENT: 1, STUDY: entry.license==='study'?1:0 },
     uniforms: {
+      exposure: {
+        value:
+          {
+            20100: 0.86,
+            20102: 0.68,
+            20110: 0.71,
+            20114: 0.72,
+            20116: 0.94,
+            20119: 0.88,
+            20120: 1.28,
+            20117: 0.73,
+          }[entry.id] || 1,
+      },
+      specular: { value: entry.key && !entry.metal?.includes('铜') ? 0.21 : 1 },
       tint: { value: new T.Color(gold ? '#e7aa52' : deep ? '#be8544' : '#d49a4e') },
       oxide: { value: new T.Color(deep ? '#2e3b31' : '#582711') },
-      scale: { value: 1000 / entry.mm },
+      scale: { value: 1 / unitHeight(entry) },
     },
     side: T.DoubleSide,
     vertexShader: `
@@ -90,7 +133,7 @@ export function metalFor(entry) {
         gl_Position=projectionMatrix*world;
       }`,
     fragmentShader: `
-      uniform vec3 tint,oxide; varying vec3 pigment;
+      uniform float exposure,specular;uniform vec3 tint,oxide; varying vec3 pigment;
       varying float cavity; varying vec3 n,eye,p;
       float fleck(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
       float grain(vec3 p){
@@ -117,6 +160,17 @@ export function metalFor(entry) {
           vec3 patinated=coating*(.52+1.38*key+.34*bounce)+alloy*.061;
           patinated+=vec3(1.,.87,.64)*(.127*strip+.187*edge+.077*gloss+.026*rim)*polish;
           c=patinated*(.53+.48*cavity);
+          float sun=.70+.7*key+.14*bounce;
+          vec3 diffuse=coating*(sun*(.61+.44*cavity)) + vec3(.12,.083,.052)*rim;
+          c=exposure*mix(diffuse,c,specular);
+          #if STUDY
+            float sheen=pow(max(dot(R,normalize(vec3(-.38,.73,.65))),0.),16.);
+            float etched=grain(p*575.)*.08+grain(p*117.)*.26+grain(p*33.)*.66;
+            vec3 surfaceMetal=coating*(.32+.90*key+.28*bounce+.32*gloss);
+            vec3 weathered=mix(vec3(.055,.048,.024),surfaceMetal,smoothstep(.06,.64,etched+.19));
+            c=(weathered*(.69+.53*etched)+vec3(1.,.85,.6)*(.29*strip+.41*edge+.48*sheen+.15*rim+.1*gloss))*(.37+.76*cavity);
+          #endif
+          c=c/(1.+max(0.,max(max(c.r,c.g),c.b)-.68)*.67);
         #endif
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>

@@ -1,5 +1,5 @@
 import { openMuseum } from './museum-view.js'
-import { originalAt } from './bronze.js'
+import { originalAt, regionalCatalog } from './bronze.js'
 import { distanceFor, cameraOrbit, nearLimit, farLimit } from './viewpoint.js'
 import { deviceMarker, resolveMarker, displayLights } from './lanterns.js'
 import { label, localize } from './labels.js'
@@ -607,7 +607,9 @@ function enter(n) {
   turns = 0
   lastRing = null
   $('#name').textContent = region.title
-  $('#objectCredit').hidden = region.style !== 2 || !renderer
+  const entries = regionalCatalog[region.style]
+  $('#objectCredit').hidden = !renderer
+  $('#objectCredit').textContent = region.country + ' · 造像鉴赏  ' + entries.length + ' 件  ↗'
   $('#seal').textContent = region.country + ' · ' + region.city
   document.documentElement.style.setProperty('--accent', region.gold)
   document.title = region.title + ' · 问玄东方 · 云端礼佛'
@@ -1053,7 +1055,15 @@ function frame(now) {
     : innerWidth < 600
       ? 54 + 14 * overview
       : 43 + 6 * overview
-  if (Math.abs(camera.fov - lens) > 0.02) {
+  // A bell pavilion or a tree can sit between a side hall's doorway and the
+  // third-person camera. Once on the raised floor, keep the near plane just outside the doorway.
+  const clip = prayerOpen
+    ? 1.1
+    : viewEnd
+      ? 0.12
+      : 0.12 + Math.max(0, radius - 2.58) * T.MathUtils.smoothstep(elevation, 0.05, 0.42) * (1 - overview)
+  if (Math.abs(camera.fov - lens) > 0.02 || Math.abs(camera.near - clip) > 0.001) {
+    camera.near = clip
     camera.fov = lens
     camera.updateProjectionMatrix()
   }
@@ -1402,7 +1412,8 @@ function act(command) {
   if (k === 'collection') {
     stop()
     if (panel.open) panel.close()
-    openMuseum(originalAt(site, activeHall?.id)?.id || 4358)
+    const preferred = originalAt(site, activeHall?.id)?.id
+    openMuseum(preferred || regionalCatalog[region.style][0].id)
     return
   }
 

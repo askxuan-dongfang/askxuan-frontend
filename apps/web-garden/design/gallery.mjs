@@ -1,12 +1,12 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
-const source = JSON.parse(readFileSync('design/museum.json'))
+const source = ['museum', 'region-sources'].flatMap((n) => JSON.parse(readFileSync('design/' + n + '.json')))
 const packed = Object.fromEntries(
   source.map((entry) => [entry.id, readFileSync('bronzes/' + entry.id + '-detail.bin').toString('base64')]),
 )
 const result = await build({
   stdin: {
-    contents: "import{openMuseum} from './museum-view.js';openMuseum(4358,true)",
+    contents: "import{openMuseum} from './museum-view.js';openMuseum(20100,true)",
     resolveDir: process.cwd(),
   },
   bundle: true,

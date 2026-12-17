@@ -1,4 +1,4 @@
-import { getSurface, originalAt, metalFor } from './bronze.js'
+import { getSurface, originalAt, metalFor, unitHeight, museum } from './bronze.js'
 import { statue } from './carving.js'
 import { figureFor } from './figures.js'
 import * as T from 'three'
@@ -302,6 +302,62 @@ function pavilionCap(g, y, w, d, v) {
       }
   }
 }
+// Keep the source shape unchanged. Only scale the display instance to fit the architectural bay.
+function mountSculpture(form, piece, placement) {
+  if (location.protocol === 'file:') return
+  const request = new AbortController()
+  form.userData.cancelSculpture = () => request.abort()
+  getSurface(piece, 'hall', request.signal)
+    .then((surface) => {
+      if (request.signal.aborted) {
+        surface.dispose()
+        return
+      }
+      if (form.userData.carved) form.geometry.dispose()
+      const bounds = surface.boundingBox
+      const height = unitHeight(piece)
+      const ratio = (bounds.max.x - bounds.min.x) / height
+      const depth = (bounds.max.z - bounds.min.z) / height
+      if (placement === 'altar') {
+        const fitted = Math.min(2.07, 1.897 / ratio, 1.395 / depth)
+        form.scale.setScalar(fitted / height)
+        form.position.y = 0.025
+        form.position.z = Math.max(0, 0.5 * fitted * depth - 0.603)
+      } else if (placement === 'gate') {
+        // The two guardian figures are disjoint. Move them out to the jambs, never stretch the figures.
+        const vertices = surface.attributes.position
+        for (let j = 0; j < vertices.count; j++) {
+          const x = vertices.getX(j)
+          vertices.setX(j, x + Math.sign(x) * 0.974)
+        }
+        surface.computeBoundingBox()
+        surface.computeBoundingSphere()
+        form.scale.setScalar(2.03 / height)
+        form.position.set(0, 0.181, -0.29)
+      } else {
+        const fitted = 1.14 / ratio
+        form.scale.setScalar(fitted / height)
+        form.position.set(2.417, 2.11 - 0.5 * fitted, 1.01 + fitted * depth * 0.5)
+      }
+      form.geometry = surface
+      form.material = metalFor(piece)
+      form.userData.carved = form.userData.castMetal = true
+      form.visible = true
+    })
+    .catch(() => {}) // Leave the built-in fallback intact when an individual asset cannot load.
+}
+function displayObject(parent, key, placement) {
+  const slot = new T.Mesh(block, mat('#643a2d'))
+  slot.visible = false
+  slot.userData.carved = true
+  slot.geometry = new T.BufferGeometry()
+  parent.add(slot)
+  mountSculpture(
+    slot,
+    museum.find((m) => m.id === key),
+    placement,
+  )
+}
 function altar(g, p, v) {
   const amber = '#ffd981',
     lacquer = ['#89261c', '#793326', '#912f2a', '#ad3a1c', '#8b2419', '#842b25', '#805337'][v.style]
@@ -311,25 +367,7 @@ function altar(g, p, v) {
   form.scale.setScalar(1.045)
   center.add(form)
   const piece = originalAt(v.style * 3 + v.index, p.id)
-  if (piece && location.protocol !== 'file:') {
-    const request = new AbortController()
-    form.userData.cancelSculpture = () => request.abort()
-    getSurface(piece, 'hall', request.signal)
-      .then((surface) => {
-        if (request.signal.aborted) {
-          surface.dispose()
-          return
-        }
-        form.geometry.dispose()
-        form.geometry = surface
-        form.material = metalFor(piece)
-        form.userData.castMetal = true
-        // Coordinates stay in metres. Only the instance on the altar is enlarged.
-        form.scale.setScalar(2070 / piece.mm)
-        form.position.y = 0.048
-      })
-      .catch(() => {}) // The original carving remains in place while offline.
-  }
+  if (piece) mountSculpture(form, piece, 'altar')
   // Inlaid backboard, petal aureole and the sanctuary's pair of votive lights.
   const jade = ['#215249', '#384943', '#1b655d', '#a1371b', '#513439', '#564064', '#514339'][v.style]
   for (let i = -6; i <= 6; i++) {
@@ -337,6 +375,8 @@ function altar(g, p, v) {
     part(g, block, '#db9951', i * 0.496 - 0.244, 2.14, -1.69, 0.023, 3.2, 0.044)
   }
   if (piece) {
+    part(g, block, '#5a3724', 0, 1.354, -0.575, 1.97, 0.037, 1.301)
+    part(g, block, '#bf8e4b', 0, 1.373, -0.575, 1.949, 0.012, 1.291)
     // Recessed timber niche leaves the original openwork and crown legible.
     const panel = v.index === 1 ? '#23403b' : v.index === 2 ? '#53332a' : '#39292a'
     part(g, block, panel, 0, 2.4, -1.55, 2.73, 2.71, 0.085)
@@ -641,6 +681,7 @@ function pavilion(root, p, v) {
       }
   }
   for (let j = -2; j <= 2; j++) part(g, block, beam, 0, 3.943, 0.03 + 0.856 * j, 6.58, 0.092, 0.08)
+  if (main && (style === 5 || style === 6)) displayObject(g, style === 5 ? 20118 : 20113, 'carving')
   altar(g, p, v)
   part(g, block, '#742d20', 0, 0.83, -0.45, 3.3, 0.8, 1.27)
   for (let i = -1; i <= 1; i++) {
@@ -944,6 +985,17 @@ export function courtyard(scene, v, night, low, weather = 0) {
       for (const z of [-0.84, 0.84]) part(g, post, v.pillar, x, 1.49, z, 0.18, 3, 0.18)
     pavilionCap(g, 2.85, 3.3, 2.84, v)
     sign(g, p.title, 1.35, 2.64, 1.16)
+    if (i === 13 && v.style === 1) {
+      for (const s of [-1, 1]) {
+        const x = s * 1.87
+        part(g, block, '#79604b', x, 0.075, -0.28, 1.18, 0.154, 0.891)
+        part(g, block, '#ae9163', x, 0.167, -0.28, 1.24, 0.034, 0.949)
+        part(g, block, '#633628', x, 2.618, -0.22, 1.614, 0.139, 1.082)
+        part(g, block, v.roof, x, 2.73, -0.22, 1.75, 0.135, 1.331)
+        part(g, post, v.pillar, 2.555 * s, 1.302, -0.27, 0.136, 2.624, 0.136)
+      }
+      displayObject(g, 20104, 'gate')
+    }
     if (i === 6) {
       bellPivot = group(g, 0, 2.58, 0)
       part(bellPivot, bellForm, '#975e32', 0, -1.44, 0, 1.14, 1.14, 1.14)

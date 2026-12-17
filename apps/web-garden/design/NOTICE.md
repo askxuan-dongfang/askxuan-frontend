@@ -1,3 +1,5 @@
+> 本页记录韩国七件。其余六地区见[新增作品的来源和授权](REGIONS.md)。
+
 # 问玄东方 · 馆藏造像来源
 
 授权标示为 **국립중앙박물관（韩国国立中央博物馆）**。以下七件作品的三维数据和所用的四套原始色彩贴图均由馆方发布，采用[공공누리 제1유형 / KOGL Type 1](https://www.kogl.or.kr/info/licenseType1.do)。保留作者、题名、出处和变更说明。本项目与该馆没有隶属或代言关系。数字展示不涵盖指定文物的实物复制许可，馆方[另有说明](https://www.museum.go.kr/MUSEUM/contents/M0505000000.do?relicId=4358&schM=view&searchId=search)。
@@ -21,6 +23,6 @@
 1. 用安装了 NumPy 的 Python 3 运行 `python3 design/unpack.py <档案目录> <网格目录>`。
 2. 用 Blender 后台运行 `blender -b --factory-startup --python-exit-code 1 --python design/museum_blend.py -- <网格目录> <贴图目录> <输出.blend>`。输出的 .blend 和同名 .json 应保留在同一目录。
 3. 运行 `blender -b <输出.blend> --python-exit-code 1 --python design/bake_surface.py -- <网格目录>`，再运行 `python3 design/pigment.py <网格目录>`。
-4. 运行 `node design/encode.mjs <网格目录>`，再运行 `npm run build` 和 `npm test`。使用 `node design/gallery.mjs <输出.html>` 可生成无需联网的三维鉴赏文件。
+4. 运行 `node design/encode.mjs <网格目录> 767 768 1978 1255 1191 4358 1256`，再运行 `npm run build` 和 `npm test`。使用 `node design/gallery.mjs <输出.html>` 可生成无需联网的三维鉴赏文件。
 
 原有 17 种原创造像在 carving.js 中保留，未匹配馆藏的殿位仍采用原创设计。七尊馆藏的来源和数字重绘范围仅限于本表。

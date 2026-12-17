@@ -1,7 +1,25 @@
 import * as T from 'three'
-import { museum, metalFor, getSurface, museumCredit, licenseURL } from './bronze.js'
+import {
+  museum,
+  regionalCatalog,
+  countries,
+  unitHeight,
+  metalFor,
+  getSurface,
+  museumCredit,
+  licenseURL,
+} from './bronze.js'
 
-const catalog = [4358, 1256, 767, 768, 1978, 1255, 1191].map((id) => museum.find((m) => m.id === id))
+const displaySize = (m, small = false) => {
+  if (!m.mm) return '比例展示'
+  const unit = m.mm >= 3000 ? 1000 : 10
+  return (
+    (m.approx ? '约 ' : '') +
+    Number((m.mm / unit).toFixed(3)) +
+    (small ? (unit === 10 ? ' cm' : ' m') : unit === 10 ? ' 厘米' : ' 米')
+  )
+}
+const titleFor = (item) => objects[item.id]?.[0] || item.name
 const objects = {
   4358: ['日月冠思惟像', '顺着垂落的衣带看向莲台。右腿搭在左膝上，指尖轻触面颊，身体微微前倾。'],
   1256: ['三山冠思惟像', '简洁的三峰宝冠下，双眼微垂。转到侧面，可以看清上身的前倾与膝前的衣褶。'],
@@ -35,6 +53,8 @@ function icon(name, label) {
   )
 }
 export function openMuseum(id = 4358, standalone = false) {
+  let region = museum.find((m) => m.id === id)?.region ?? 0
+  let catalog = regionalCatalog[region]
   const modal = document.createElement('dialog')
   modal.id = 'bronzeView'
   modal.setAttribute('aria-label', '造像鉴赏')
@@ -48,11 +68,12 @@ export function openMuseum(id = 4358, standalone = false) {
     <div class="bv-toolbar">${icon('minus', '缩小')}${icon('plus', '放大')}${icon('spin', '转到背面')}${icon('home', '恢复正面')}<button data-op="face">面部</button></div>
    </div>
    <section class="bv-panel">
+    <div class="bv-areas" role="group" aria-label="选择地区">${countries.map((name, i) => '<button data-area="' + i + '">' + name + '</button>').join('')}</div>
     <div class="bv-overline"><span class="bv-number"></span><span class="bv-origin"></span></div>
     <div class="bv-row"><div><h1></h1><div class="bv-size"></div></div><div class="bv-arrows">${icon('back', '上一尊')}${icon('next', '下一尊')}</div></div>
     <p class="bv-intro"></p>
-    <div class="bv-list">${catalog.map((entry, j) => '<button type="button" data-idx="' + j + '"><span>' + String(j + 1).padStart(2, '0') + '</span>' + objects[entry.id][0] + '<small>' + entry.mm / 10 + ' cm</small></button>').join('')}</div>
-    <div class="bv-foot"><div>三维数据 · ${museumCredit}</div><div><a target="_blank" rel="noreferrer" class="bv-link"></a>　<a target="_blank" rel="noreferrer" href="${licenseURL}">KOGL 第 1 类</a></div><div class="bv-notice"></div></div>
+    <div class="bv-list"></div>
+    <div class="bv-foot"><div class="bv-credit"></div><div class="bv-sources"><a target="_blank" rel="noreferrer" class="bv-link"></a><a target="_blank" rel="noreferrer" class="bv-mesh"></a><a target="_blank" rel="noreferrer" class="bv-rights"></a></div><div class="bv-notice"></div></div>
    </section>
   </div>`
   document.body.append(modal)
@@ -83,6 +104,7 @@ export function openMuseum(id = 4358, standalone = false) {
     pitch = 0.045,
     zoom = 1,
     focus = 0.5,
+    shift = 0,
     request
   const points = new Map()
   function draw() {
@@ -90,10 +112,21 @@ export function openMuseum(id = 4358, standalone = false) {
     const width = stage.clientWidth,
       height = stage.clientHeight
     const aspect = width / height
-    const unit = catalog[selected].mm / 1000
-    const full = (unit * Math.max(1.31, 0.94 / aspect, 1 / Math.max(0.48, 1 - 133 / height))) / zoom
+    const unit = unitHeight(catalog[selected])
+    const bounds = object.geometry.boundingBox
+    const ratio = (bounds.max.x - bounds.min.x) / unit
+    const depth = (bounds.max.z - bounds.min.z) / unit
+    const space = Math.max(0.94, Math.hypot(ratio, depth) * 1.22)
+    const full = (unit * Math.max(1.31, space / aspect, 1 / Math.max(0.48, 1 - 133 / height))) / zoom
     const wide = full * aspect * 0.5
-    Object.assign(camera, { left: -wide, right: wide, top: full / 2, bottom: -full / 2 })
+    Object.assign(camera, {
+      left: -wide + shift * unit,
+      right: wide + shift * unit,
+      top: full / 2,
+      bottom: -full / 2,
+      near: unit * 0.001,
+      far: unit * 10,
+    })
     camera.position.set(
       Math.sin(angle) * Math.cos(pitch) * unit * 2.7,
       focus * unit + Math.sin(pitch) * unit * 2.7,
@@ -103,7 +136,7 @@ export function openMuseum(id = 4358, standalone = false) {
     camera.updateProjectionMatrix()
     const ruler = $('.bv-scale')
     ruler.style.height = (height * unit) / full + 'px'
-    ruler.hidden = zoom > 1.1 || Math.abs(pitch) > 0.16
+    ruler.hidden = !catalog[selected].mm || zoom > 1.1 || Math.abs(pitch) > 0.16
     stage.classList.toggle('bv-closeup', zoom > 1.8)
     renderer.render(scene, camera)
   }
@@ -124,12 +157,16 @@ export function openMuseum(id = 4358, standalone = false) {
     angle = 0
     pitch = 0.035
     zoom = 1
+    shift = 0
     focus = 0.5
     draw()
   }
   function adjust(value) {
     zoom = T.MathUtils.clamp(value, 1, 5.2)
-    if (zoom === 1) focus = 0.5
+    if (zoom === 1) {
+      focus = 0.5
+      shift = 0
+    }
     draw()
   }
   async function show(next) {
@@ -142,20 +179,79 @@ export function openMuseum(id = 4358, standalone = false) {
     renderer.clear()
     status.textContent = '正在载入造像…'
     $('.bv-scale').hidden = true
-    $('.bv-number').textContent = num + ' / 07'
-    $('.bv-index').textContent = '藏品 ' + entry.code.toUpperCase()
+    $('.bv-number').textContent = num + ' / ' + String(catalog.length).padStart(2, '0')
+    $('.bv-index').textContent = entry.code
     $('.bv-origin').textContent = entry.era
-    $('.bv-row h1').textContent = objects[entry.id][0]
-    $('.bv-size').textContent = entry.metal + '　·　通高 ' + entry.mm / 10 + ' 厘米'
-    $('.bv-scale span').textContent = entry.mm / 10 + ' cm'
-    $('.bv-intro').textContent = objects[entry.id][1]
+    $('.bv-row h1').textContent = titleFor(entry)
+    $('.bv-size').textContent = entry.metal + '　·　' + (entry.mm ? '通高 ' : '') + displaySize(entry)
+    $('.bv-scale span').textContent = displaySize(entry, true)
+    $('.bv-intro').textContent = objects[entry.id]?.[1] || entry.desc
+    const korea = entry.region === 2,
+      study = entry.license === 'study'
+    $('.bv-credit').textContent = korea
+      ? '三维数据 · ' + museumCredit
+      : study
+        ? '照片复原习作 · 问玄东方'
+        : '三维数据 · ' + (entry.credit || entry.creator)
     $('.bv-link').href = entry.url
-    $('.bv-link').textContent = entry.kr + ' ↗'
-    $('.bv-notice').textContent =
-      ([767, 768, 1978].includes(entry.id)
-        ? '按馆方通高校准，金属颜色为数字重绘。'
-        : '按馆方通高校准，材质取样自原模型。') + (entry.id === 4358 ? '馆方英文页另列 83.2 厘米。' : '')
+    $('.bv-link').textContent = korea
+      ? entry.kr + ' ↗'
+      : study
+        ? '参考资料 ↗'
+        : entry.url === entry.modelURL
+          ? '原模型 ↗'
+          : '藏品资料 ↗'
+    const extra = $('.bv-mesh')
+    extra.hidden = !entry.reference && (!entry.modelURL || entry.url === entry.modelURL)
+    extra.href = entry.reference || entry.modelURL || entry.url
+    extra.textContent = study ? '照片资料 ↗' : '原模型 ↗'
+    const rights = $('.bv-rights')
+    rights.hidden = study
+    rights.textContent = korea ? 'KOGL 第 1 类' : entry.license === 'CC0-1.0' ? 'CC0 1.0' : 'CC BY 4.0'
+    rights.href = korea
+      ? licenseURL
+      : entry.license === 'CC0-1.0'
+        ? 'https://creativecommons.org/publicdomain/zero/1.0/'
+        : 'https://creativecommons.org/licenses/by/4.0/'
+    $('.bv-notice').textContent = korea
+      ? ([767, 768, 1978].includes(entry.id)
+          ? '按馆方通高校准，金属颜色为数字重绘。'
+          : '按馆方通高校准，材质取样自原模型。') + (entry.id === 4358 ? '馆方英文页另列 83.2 厘米。' : '')
+      : entry.measureNote || '按馆藏通高校准，网页使用轻量网格与采样色。'
+    if (!korea && !study && entry.license === 'CC-BY-4.0') $('.bv-notice').textContent += ' 已调整网格及颜色。'
+    if (!entry.mm) $('.bv-scale').hidden = true
+    $('[data-op=face]').textContent = entry.relief ? '细节' : '面部'
+    modal
+      .querySelectorAll('[data-area]')
+      .forEach((button, i) => button.setAttribute('aria-pressed', String(i === region)))
+    const list = $('.bv-list')
+    if (list.dataset.area !== String(region)) {
+      list.dataset.area = region
+      list.innerHTML = catalog
+        .map(
+          (piece, j) =>
+            '<button type="button" data-idx="' +
+            j +
+            '"><span>' +
+            String(j + 1).padStart(2, '0') +
+            '</span>' +
+            titleFor(piece) +
+            '<small>' +
+            displaySize(piece, true) +
+            '</small></button>',
+        )
+        .join('')
+    }
     modal.querySelectorAll('[data-idx]').forEach((e, j) => e.setAttribute('aria-pressed', String(j === selected)))
+    const selectedRow = list.children[selected]
+    if (selectedRow && list.clientHeight) {
+      if (
+        selectedRow.offsetTop < list.scrollTop ||
+        selectedRow.offsetTop + selectedRow.offsetHeight > list.scrollTop + list.clientHeight
+      )
+        selectedRow.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    }
+    $('.bv-panel').scrollTop = 0
     const surface = await getSurface(entry, 'detail', controller.signal).catch(() => null)
     if (controller.signal.aborted) {
       surface?.dispose()
@@ -174,6 +270,12 @@ export function openMuseum(id = 4358, standalone = false) {
   modal.addEventListener('click', (e) => {
     const btn = e.target.closest('button')
     if (!btn) return
+    if (btn.dataset.area !== undefined) {
+      region = Number(btn.dataset.area)
+      catalog = regionalCatalog[region]
+      show(0)
+      return
+    }
     if (btn.dataset.idx !== undefined) {
       show(Number(btn.dataset.idx))
       return
@@ -194,14 +296,19 @@ export function openMuseum(id = 4358, standalone = false) {
       case 'face':
         angle = 0
         pitch = 0.01
-        focus = { 767: 0.715, 768: 0.674, 1191: 0.87, 1978: 0.81, 4358: 0.815, 1256: 0.86, 1255: 0.735 }[
-          catalog[selected].id
-        ]
-        zoom = 3.1
+        const chosen = catalog[selected]
+        shift = chosen.focusX ?? 0
+        focus =
+          chosen.focus ??
+          { 767: 0.715, 768: 0.674, 1191: 0.87, 1978: 0.81, 4358: 0.815, 1256: 0.86, 1255: 0.735 }[
+            catalog[selected].id
+          ]
+        zoom = chosen.relief ? 2.12 : 3.1
         draw()
         break
       case 'spin':
         angle += Math.PI
+        shift = 0
         draw()
         break
       case 'plus':
@@ -245,6 +352,10 @@ export function openMuseum(id = 4358, standalone = false) {
     }
     const dy = e.clientY - p.clientY
     angle -= (e.clientX - p.clientX) * 0.009
+    if (zoom > 1.1 && e.shiftKey) {
+      angle += (e.clientX - p.clientX) * 0.009
+      shift -= (e.clientX - p.clientX) / stage.clientWidth / zoom
+    }
     if (zoom > 1.1) focus = T.MathUtils.clamp(focus + ((dy / stage.clientHeight) * 1.31) / zoom, 0.025, 0.975)
     else pitch = T.MathUtils.clamp(pitch + dy * 0.005, -0.62, 0.62)
     draw()
