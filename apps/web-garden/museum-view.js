@@ -1,5 +1,5 @@
 import { regionalHalls } from './temples.js'
-import { consecratedModel } from './sanctuary.js'
+import { loadAltar } from './altar-model.js'
 import * as T from 'three'
 import {
   museum,
@@ -183,6 +183,8 @@ export function openMuseum(id = 4358, standalone = false, visit) {
       num = String(selected + 1).padStart(2, '0')
     clear()
     renderer.clear()
+    delete canvas.dataset.sculpture
+    delete canvas.dataset.edition
     status.textContent = '正在载入造像…'
     $('.bv-scale').hidden = true
     modal.classList.toggle('wide-recline', entry.study === 'reclining')
@@ -277,9 +279,14 @@ export function openMuseum(id = 4358, standalone = false, visit) {
     }
     $('.bv-panel').scrollTop = 0
     if (devotional) {
-      object = consecratedModel(entry.study)
+      const sculpture = await loadAltar(entry.study, 'detail', controller.signal)
+      if (!sculpture) return
+      object = sculpture
       scene.add(object)
+      canvas.dataset.sculpture = entry.study
+      canvas.dataset.edition = object.userData.edition || 'fallback'
       status.textContent = ''
+      if (!object.userData.edition) $('.bv-notice').textContent = '当前为简化造像，点选殿名可重试。'
       normal()
       resize()
       return
@@ -302,6 +309,7 @@ export function openMuseum(id = 4358, standalone = false, visit) {
   modal.addEventListener('click', (e) => {
     const btn = e.target.closest('button')
     if (!btn) return
+    if (!object && ['face', 'spin', 'plus', 'minus', 'home'].includes(btn.dataset.op)) return
     if (btn.dataset.area !== undefined) {
       region = Number(btn.dataset.area)
       catalog = areas[region]

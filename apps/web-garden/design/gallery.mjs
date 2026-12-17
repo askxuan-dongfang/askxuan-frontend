@@ -2,7 +2,7 @@ import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 const virtual = process.argv.includes('--halls')
 const source = virtual
-  ? []
+  ? Object.values(JSON.parse(readFileSync('design/altars.json')))
   : ['museum', 'region-sources'].flatMap((n) => JSON.parse(readFileSync('design/' + n + '.json')))
 const packed = Object.fromEntries(
   source.map((entry) => [entry.id, readFileSync('bronzes/' + entry.id + '-detail.bin').toString('base64')]),

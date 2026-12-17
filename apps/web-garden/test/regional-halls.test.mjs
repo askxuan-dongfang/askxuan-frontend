@@ -12,7 +12,7 @@ test('七地区共 22 个殿位，寺观只用于取材，旧院仍能选到对�
   assert.equal(new Set(entries.map((a) => a.region)).size, 7)
   assert.equal(new Set(entries.map((a) => a.id)).size, 22)
   assert.equal(new Set(entries.map((a) => a.reference)).size, 12)
-  assert.equal(entries.filter((a) => a.image).length, 12)
+  assert.ok(entries.every((e) => e.image))
   assert.equal(new Set(gardens.map((g) => g.title)).size, gardens.length)
   for (const e of entries) {
     assert.ok(!gardens.some((g) => g.title === e.reference))
@@ -26,7 +26,7 @@ test('七地区共 22 个殿位，寺观只用于取材，旧院仍能选到对�
   assert.equal(altarStudy(gardens[7], 0, figureFor(7, 0).index).study, 'silla')
   assert.equal(altarStudy(gardens[7], 5, figureFor(7, 5).index).study, 'amitabha')
 })
-test('原型独立成网格，侧后可转动，主尊和胁侍能分开导出', () => {
+test('离线回退原型独立成网格，侧后可转动，主尊和胁侍能分开导出', () => {
   let count = 0
   for (const entry of regionalHalls.flat()) {
     const mesh = consecratedModel(entry.study)

@@ -2234,3 +2234,16 @@ body:has(#panel[open]) #objectCredit,
 .chapel-list + details {
   margin: 18px 0;
 }
+
+/* 万象私有陈列与平台模拟记录 */
+#content .gift-list { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr));gap:10px }
+#content .gift-choice,.gift-heading {display:flex;align-items:center;gap:10px;text-align:left;min-height:72px;padding:12px 10px}
+#content .gift-mark {display:grid;place-items:center;width:34px;height:38px;flex:none;border-radius:19px 19px 6px 6px;color:#fff2ce;background:linear-gradient(#9c5735,#73391e);font:18px serif}
+#content .gift-choice small,.gift-receipt small {display:block;font-size:12px;margin-top:4px;line-height:1.55}
+#content .gift-nav {display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#content .gift-nav button {flex:1 1 auto;min-height:44px;margin:0}
+#content .gift-context {font-size:13px;line-height:1.5;margin-bottom:16px}
+#content .gift-receipt {border-top:1px solid #b992574d;padding:10px 0 8px;overflow-wrap:anywhere}
+#content .gift-receipt .gift-heading {padding-inline:0;min-height:58px}
+#content .gift-form .grid label {min-width:0}
+#content .gift-form input,#content .gift-form select {max-width:100%;box-sizing:border-box}

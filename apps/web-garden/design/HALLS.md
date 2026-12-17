@@ -1,28 +1,28 @@
 # 虚拟祈福造像取材
 
-资料页仅用于考证殿堂、主尊与形象。照片参照表示人工比对过该图，背面、未入镜部位、材质与衣饰仍有推定。图式创作表示主要根据文字及传统形制进行设计。表内寺观与问玄没有因此建立合作关系。
+22 个殿位的 32 尊造像按公开实拍与图录塑造。照片未覆盖、远景或遮挡部位有补作，未按实物测绘。参考来源和现实场所仅用于核对形制，不表示合作。网页只分发造像网格，不包含参考照片。
 
-| 地区 | 宗派或信仰背景 | 取材出处 | 主尊 | 方法 | 造型处理 |
-|---|---|---|---|---|---|
-| [中国 · 杭州](https://www.lingyinsi.org/detail_747.html) | 汉传佛教 · 禅宗 | [灵隐寺 · 大雄宝殿](https://www.lingyinsi.org/detail_1055_13387.html) | 释迦牟尼佛 | 照片参照 | 香樟木雕贴金。取微俯的头部、轻抬的右手与宽阔的跏趺坐姿。 |
-| [中国 · 杭州](https://www.lingyinsi.org/detail_747.html) | 汉传佛教 · 禅宗 | [灵隐寺 · 药师殿](https://www.lingyinsi.org/detail_57_12222.html) | 药师佛 | 照片参照 | 日光、月光菩萨分侍药师佛。对照三尊合照，日月两轮和药器按寺方说明补绘。 |
-| [中国 · 杭州](https://www.lingyinsi.org/detail_747.html) | 汉传佛教 · 禅宗 | [灵隐寺 · 天王殿](https://www.lingyinsi.org/detail_1055_13387.html) | 弥勒菩萨 | 照片参照 | 从寺方照片取布袋弥勒袒腹笑坐、手持念珠的形象。与万福阁冠饰立像不同。 |
-| [中国 · 北京](https://www.yonghegong.cn/2017-03/07/content_40424333.htm) | 藏传佛教 · 格鲁派 | [雍和宫 · 法轮殿](https://www.yonghegong.cn/2017-03/07/content_40424333.htm) | 宗喀巴大师 | 照片参照 | 对照寺方正面像。尖顶黄帽垂至肩侧，双手结印于胸前，两侧青莲向上展开。 |
-| [中国 · 北京](https://www.yonghegong.cn/2017-03/07/content_40424333.htm) | 藏传佛教 · 格鲁派 | [雍和宫 · 万福阁](https://www.yonghegong.cn/node_7249378.htm) | 弥勒菩萨 | 照片参照 | 白檀木雕的迈达拉大佛。取高冠立姿，据上身照片塑冠饰与斜帛，长裙为推定。 |
-| [中国 · 台北](https://www.lungshan.org.tw/zh-Hant/visit) | 观音信仰 · 民间信仰 | [艋舺龙山寺 · 正殿](https://www.lungshan.org.tw/zh-Hant/about/deities/guanyin-buddha) | 观世音菩萨 | 照片参照 | 按寺方说明，左持经卷、右结法印，眉目低垂。 |
-| [中国 · 北京](https://www.beijing.gov.cn/renwen/rwzyd/qgzdwwbhdw/byg/202210/t20221027_2846347.html) | 道教 · 全真派 | [白云观 · 玉皇殿](https://www.visitbeijing.com.cn/article/47QrM9euqIJ) | 玉皇大帝 | 图式创作 | 取冕旒、朱袍、双手执笏的帝王坐姿，冠服纹样为创作。 |
-| [中国 · 北京](https://www.beijing.gov.cn/renwen/rwzyd/qgzdwwbhdw/byg/202210/t20221027_2846347.html) | 道教 · 全真派 | [白云观 · 三清阁](https://www.visitbeijing.com.cn/article/4E7mqfsy1Ox) | 三清尊神 | 图式创作 | 元始天尊居中，灵宝、道德二尊分列两侧。以宝珠、如意、团扇区分。 |
-| [中国 · 台南](https://taiwangods.moi.gov.tw/html/Landscape/1_0011.aspx?i=81) | 关帝信仰 | [祀典武庙 · 正殿](https://taiwangods.moi.gov.tw/html/cultural/3_0011.aspx?i=28) | 关圣帝君 | 图式创作 | 以丹面、卧蚕眉、五绺长髯与绿袍表现关帝，冠服和手势为传统题材创作。 |
-| [中国 · 台北](https://www.lungshan.org.tw/zh-Hant/visit) | 观音信仰 · 民间信仰 | [艋舺龙山寺 · 天上圣母殿](https://www.lungshan.org.tw/zh-Hant/about/deities/mazu) | 天上圣母 | 照片参照 | 后殿中央供妈祖。取珠冠、垂旒和绣袍，千里眼、顺风耳未纳入本件。 |
-| [中国 · 台北](https://www.lungshan.org.tw/zh-Hant/visit) | 观音信仰 · 民间信仰 | [艋舺龙山寺 · 文昌帝君殿](https://www.lungshan.org.tw/zh-Hant/about/deities/wenchang-dijun) | 文昌帝君 | 照片参照 | 后殿文昌帝君，取朱冠金饰、双穗、长髯及蓝金文官袍，下半身补绘。 |
-| [日本 · 宇治](https://www.byodoin.or.jp/ch1/faq/byodoin/) | 日本佛教 · 独立寺院 | [平等院 · 凤凰堂](https://www.byodoin.or.jp/learn/sculpture/) | 阿弥陀如来 | 照片参照 | 取定朝木造坐像的圆润面庞、水平肩线和膝上定印，重叠莲瓣，背光用卷草透雕。 |
-| [日本 · 奈良](https://www.yakushiji.or.jp/) | 日本佛教 · 法相宗 | [药师寺 · 金堂](https://www.yakushiji.or.jp/guide/garan_kondo.html) | 药师如来 | 照片参照 | 深色铜像三尊。药师如来结跏趺坐，日光、月光两胁侍以曲腰立姿呼应。 |
-| [韩国 · 庆州](https://www.jokb.org/bbs/content.php?co_id=203010&tid=11) | 韩国佛教 · 曹溪宗 | [佛国寺 · 大雄殿](https://bulguksa.or.kr/bbs/content.php?co_id=palace) | 释迦牟尼佛 | 图式创作 | 本殿以释迦牟尼佛居中。取端坐、右手下垂的形象，仅塑中尊。 |
-| [韩国 · 庆州](https://www.jokb.org/bbs/content.php?co_id=203010&tid=11) | 韩国佛教 · 曹溪宗 | [佛国寺 · 极乐殿](https://bulguksa.or.kr/bbs/content.php?co_id=palace) | 阿弥陀如来 | 图式创作 | 金铜阿弥陀坐像，取宽肩和一上一下的双手，衣线自肩部层层垂落。 |
-| [韩国 · 庆州](https://www.jokb.org/bbs/content.php?co_id=203010&tid=11) | 韩国佛教 · 曹溪宗 | [佛国寺 · 毗卢殿](https://bulguksa.or.kr/bbs/content.php?co_id=palace) | 毗卢遮那佛 | 图式创作 | 以两手相握的智拳印和通肩衣，与极乐殿的阿弥陀如来区分。 |
-| [泰国 · 曼谷](https://www.watpho.com/en/architecture/detail/263) | 泰国佛教 · 上座部 | [卧佛寺 · 正殿](https://watpho.com/en/buddha/detail/198) | 释迦牟尼佛 | 照片参照 | 正殿主尊 Phra Buddha Theva Patimakorn。双掌相叠，三层台座，顶饰如焰。 |
-| [泰国 · 曼谷](https://www.watpho.com/en/architecture/detail/263) | 泰国佛教 · 上座部 | [卧佛寺 · 卧佛殿](https://watpho.com/en/buddha/detail/204) | 涅槃佛 | 照片参照 | Phra Buddha Saiyas。右侧卧，右手支颐，双足相叠。足底螺钿仅示意。 |
-| [越南 · 宁平](https://baoninhbinh.org.vn/chua-bai-dinh-diem-du-lich-ninh-binh/d20120820081200000.htm) | 越南佛教 · Bái Đính | [拜顶寺 · 法主殿](https://baoninhbinh.org.vn/ninh-binh-co-pho-tuong-phat-to-lon-nhat-viet-nam/d20090211103700000.htm) | 释迦牟尼佛 | 图式创作 | 取铜铸释迦坐像为主尊，手印、袈裟褶线为图式推定。 |
-| [越南 · 宁平](https://baoninhbinh.org.vn/chua-bai-dinh-diem-du-lich-ninh-binh/d20120820081200000.htm) | 越南佛教 · Bái Đính | [拜顶寺 · 三世殿](https://baoninhbinh.org.vn/chua-bai-dinh-diem-du-lich-ninh-binh/d20120820081200000.htm) | 三世佛 | 图式创作 | 三尊并坐，各有莲座与背光。三尊的手印用创作方案区分。 |
-| [印度 · 菩提伽耶](https://whc.unesco.org/en/list/1056/) | 佛教 · 成道圣地 | [摩诃菩提寺 · 主殿](https://whc.unesco.org/en/list/1056/) | 释迦牟尼佛 | 图式创作 | 据世界遗产说明取贴金坐佛，右手越膝触地，左掌上仰。披衣配色为创作。 |
-| [印度尼西亚 · 中爪哇](https://www.indonesia.travel/id/id/destination/java/central-java/candi-mendut) | 爪哇佛教 · Candi Mendut | [门杜寺 · 主室](https://asia.si.edu/explore-art-culture/collections/collections-areas/southeast-asian/sacred-sites-in-southeast-asia/candi-mendut/) | 毗卢遮那佛 | 图式创作 | 按史密森尼的定名。中尊双足下垂踏莲，胸前转法轮印。两侧观音、金刚手仅作构图示意。 |
+| 地区 | 宗派或信仰背景 | 取材出处 | 主尊 | 造型处理 |
+|---|---|---|---|---|
+| [杭州](https://www.lingyinsi.org/detail_747.html) | 汉传佛教 · 禅宗 | [灵隐寺 · 大雄宝殿](https://www.lingyinsi.org/detail_1055_13387.html) | 释迦牟尼佛 | 灵隐寺侧前方实拍。右手拇食相接，头部下倾，膝前有层叠垂衣。另一侧按体量推定。 |
+| [杭州](https://www.lingyinsi.org/detail_747.html) | 汉传佛教 · 禅宗 | [灵隐寺 · 药师殿](https://www.lingyinsi.org/detail_57_12222.html) | 药师佛 | 三尊同框。药器、青色发髻与合拢的手臂按图重塑。侍像下身有遮挡。 |
+| [杭州](https://www.lingyinsi.org/detail_747.html) | 汉传佛教 · 禅宗 | [灵隐寺 · 天王殿](https://www.lingyinsi.org/detail_1055_13387.html) | 弥勒菩萨 | 布袋弥勒露腹笑坐。对照高举的念珠、侧肩与前倾头部。下摆在供案之后。 |
+| [北京](https://www.yonghegong.cn/2017-03/07/content_40424333.htm) | 藏传佛教 · 格鲁派 | [雍和宫 · 法轮殿](https://www.yonghegong.cn/2017-03/07/content_40424333.htm) | 宗喀巴大师 | 尖顶黄帽、胸前法印与双层莲台。青莲和背光按照片重塑。 |
+| [北京](https://www.yonghegong.cn/2017-03/07/content_40424333.htm) | 藏传佛教 · 格鲁派 | [雍和宫 · 万福阁](https://www.yonghegong.cn/node_7249378.htm) | 弥勒菩萨 | 寺方上身局部。以冠、蓝色肩饰、垂珠及斜帛定形。照片未覆盖的下身按立像补塑。 |
+| [台北](https://www.lungshan.org.tw/zh-Hant/visit) | 观音信仰 · 民间信仰 | [艋舺龙山寺 · 正殿](https://www.lungshan.org.tw/zh-Hant/about/deities/guanyin-buddha) | 观世音菩萨 | 正殿实拍。按冠、披巾、法印、经卷与火焰背光重塑，供案前另两尊小像不计入主尊。 |
+| [北京](https://www.beijing.gov.cn/renwen/rwzyd/qgzdwwbhdw/byg/202210/t20221027_2846347.html) | 道教 · 全真派 | [白云观 · 玉皇殿](https://k.sina.com.cn/article_7067701557_p1a544913500100mwzx.html#p=6) | 玉皇大帝 | 从玉皇殿门外拍摄的坐像。按深色外袍、朱色中衣、双手捧笏和垂足坐姿设计，暗部纹样为推定。 |
+| [北京](https://www.beijing.gov.cn/renwen/rwzyd/qgzdwwbhdw/byg/202210/t20221027_2846347.html) | 道教 · 全真派 | [白云观 · 三清阁](https://www.sohu.com/a/762149009_772510) | 三清尊神 | 元始天尊居中，灵宝天尊持太极图，道德天尊执扇。三尊分别取材，合组为虚拟编排。 |
+| [台南](https://taiwangods.moi.gov.tw/html/Landscape/1_0011.aspx?i=81) | 关帝信仰 | [祀典武庙 · 正殿](https://commons.wikimedia.org/wiki/File:祀典武廟正殿關帝聖像_20241008.jpg) | 关圣帝君 | 正殿实拍。肃容、长髯、笏板、朝珠和黄绿披绶。服饰下方被前景遮住。 |
+| [台北](https://www.lungshan.org.tw/zh-Hant/visit) | 观音信仰 · 民间信仰 | [艋舺龙山寺 · 天上圣母殿](https://www.lungshan.org.tw/zh-Hant/about/deities/mazu) | 天上圣母 | 实拍中，妈祖双手交叠持青玉笏，珠旒垂至额前。被遮挡的下摆与座椅为补作。 |
+| [台北](https://www.lungshan.org.tw/zh-Hant/visit) | 观音信仰 · 民间信仰 | [艋舺龙山寺 · 文昌帝君殿](https://www.lungshan.org.tw/zh-Hant/about/deities/wenchang-dijun) | 文昌帝君 | 朱冠配双穗，长髯分束垂下。肩上的金纹和蓝色云肩取自殿内实拍。 |
+| [宇治](https://www.byodoin.or.jp/ch1/faq/byodoin/) | 日本佛教 · 独立寺院 | [平等院 · 凤凰堂](https://www.byodoin.or.jp/learn/sculpture/) | 阿弥陀如来 | 凤凰堂局部、开脸、定印及侧面分图。按深褐漆金、双手定印、宽莲座和透空背光重塑。 |
+| [奈良](https://www.yakushiji.or.jp/) | 日本佛教 · 法相宗 | [药师寺 · 金堂](https://www.yakushiji.or.jp/guide/garan_kondo.html) | 药师如来 | 寺方侧前方三尊与奈良县实拍。深铜色、偏腰胁侍和长形背光，金堂方座另做。 |
+| [庆州](https://www.jokb.org/bbs/content.php?co_id=203010&tid=11) | 韩国佛教 · 曹溪宗 | [佛国寺 · 大雄殿](https://bulguksa.or.kr/bbs/content.php?co_id=palace) | 释迦牟尼佛 | 大雄殿中尊右手抬至胸前，左掌置于膝上。保留原收录范围，只作中尊。 |
+| [庆州](https://www.jokb.org/bbs/content.php?co_id=203010&tid=11) | 韩国佛教 · 曹溪宗 | [佛国寺 · 极乐殿](https://bulguksa.or.kr/bbs/content.php?co_id=treasure) | 阿弥陀如来 | 右掌靠近膝部、左掌上举，偏袒右肩，薄衣褶线。另核对侧面和手部特写。 |
+| [庆州](https://www.jokb.org/bbs/content.php?co_id=203010&tid=11) | 韩国佛教 · 曹溪宗 | [佛国寺 · 毗卢殿](https://bulguksa.or.kr/bbs/content.php?co_id=treasure) | 毗卢遮那佛 | 两手在胸前结智拳印，右手向上，左手相握。衣褶从左肩垂落。 |
+| [曼谷](https://www.watpho.com/en/architecture/detail/263) | 泰国佛教 · 上座部 | [卧佛寺 · 正殿](https://watpho.com/en/buddha/detail/198) | 释迦牟尼佛 | 正殿远景。按双掌相叠、尖顶宝伞、垂帛和多层金台构图，细部装饰为补作。 |
+| [曼谷](https://www.watpho.com/en/architecture/detail/263) | 泰国佛教 · 上座部 | [卧佛寺 · 卧佛殿](https://watpho.com/en/buddha/detail/204) | 涅槃佛 | 殿内沿长轴拍摄，辅以头部和右臂实拍。完整姿势以侧卧方向展开，足底纹饰简化。 |
+| [宁平](https://baoninhbinh.org.vn/chua-bai-dinh-diem-du-lich-ninh-binh/d20120820081200000.htm) | 越南佛教 · Bái Đính | [拜顶寺 · 法主殿](https://www.chuabaidinhninhbinh.com/tin-tuc/buc-tuong-phat-bang-dong-dat-vang-nang-100-tan-lon-nhat-chau-a-429.html) | 释迦牟尼佛 | 法主殿前景。右掌高举，左手在膝前，尖拱多层金色背光。 |
+| [宁平](https://baoninhbinh.org.vn/chua-bai-dinh-diem-du-lich-ninh-binh/d20120820081200000.htm) | 越南佛教 · Bái Đính | [拜顶寺 · 三世殿](https://chaymountainretreat.vn/blogs/xung-quanh-khu-nghi-duong/chua-bai-dinh) | 三世佛 | 三世殿合照。依外侧两尊不同手势、中央定印和三座拱形背光布置。供案遮挡了座下部分。 |
+| [菩提伽耶](https://whc.unesco.org/en/list/1056/) | 佛教 · 成道圣地 | [摩诃菩提寺 · 主殿](https://commons.wikimedia.org/wiki/File:Bodhgaya%2C_Bihar._Buddha_image_in_the_main_temple.jpg) | 释迦牟尼佛 | 取主殿金色披衣、蓝色发髻、银色放射背光。右臂下垂，双膝为大块披衣覆盖。 |
+| [中爪哇](https://www.indonesia.travel/id/id/destination/java/central-java/candi-mendut) | 爪哇佛教 · Candi Mendut | [门杜寺 · 主室](https://commons.wikimedia.org/wiki/File:Buddha_Mendut.jpg) | 毗卢遮那佛 | 三尊同室，垂足中尊胸前结印，侧龛两菩萨朝内。以馆方补充角度核对，残缺与暗部作示意。 |

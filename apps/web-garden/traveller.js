@@ -277,6 +277,15 @@ export function traveller(v, look = {}) {
   details(head, body, style, ht, hair, skin, cloth, trim, look, border, gem)
   if (style === 5) part(head, globe, '#bd2e2f', 0, 0.047, 0.413, 0.057, 0.074, 0.042)
   embroidery(body, trim, gem, style)
+  if (look.brocade) {
+    for (let i=0;i<12;i++) {
+      const angle=i*Math.PI/6
+      const accent=part(body,block,'#ffe4a5',0.289*Math.sin(angle),1.04,0.239*Math.cos(angle),0.049,0.049,0.015,true)
+      accent.rotation.order='YXZ'
+      accent.rotation.y=angle
+      accent.rotation.z=Math.PI/4
+    }
+  }
   const robe = part(
     body,
     skirtFold,

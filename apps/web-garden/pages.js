@@ -1,3 +1,4 @@
+import { offeringPages } from './offerings.js'
 import { figureFor } from './figures.js'
 import { gardens, regions, places, lines } from './guide.js'
 import { catalog, celebration, calendarDate } from './seasons.js'
@@ -92,11 +93,13 @@ export function pages({
   restore,
   net,
   refreshLights,
+  setGardenBenefits,
   locateLight,
   sound,
   local,
 }) {
   const host = window.frameElement?.wenxuan
+  const shop = host?.payments && offeringPages({gateway: host.payments, view, b, primary, safe, state, setGardenBenefits, sound})
   const siteMode = /^https?:$/.test(location.protocol)
   const list = (items) => '<div class="grid two">' + items.map(([key, title]) => b(key, title)).join('') + '</div>'
   const issue = (err) => {
@@ -150,6 +153,7 @@ export function pages({
       throw new Error(s)
     }
 
+    if (shop && k.startsWith('gift')) return shop(k,arg)
     if (k === 'library') {
       const info = siteMode ? (await call('open')).sites.find((o) => o.site === site) : null
       return open(
@@ -174,7 +178,7 @@ export function pages({
             ['circles', '同行小组'],
             ['remembrance', '追思册'],
             ['account', host ? '问玄账号' : '独立账号'],
-            ...(host ? (host.wallet ? [['wallet', '问玄钱包']] : []) : [['trial', '模拟订单']]),
+            ...(shop ? [['gift','万象心意'],['giftHistory','模拟收支']] : host ? [] : [['trial', '模拟订单']]),
             ['policy', '隐私与说明'],
           ]) +
           primary('map', '回到地图'),
@@ -606,8 +610,8 @@ export function pages({
             ['backupConfirm', '备份本机祈愿簿'],
             ['restoreConfirm', '恢复账号备份'],
             ...(host
-              ? host.wallet
-                ? [['wallet', '问玄钱包']]
+              ? shop
+                ? [['gift', '万象心意'], ['giftHistory', '模拟收支']]
                 : []
               : [
                   ['trial', '模拟订单'],
@@ -769,24 +773,6 @@ export function pages({
     if (k === 'enroll' || k === 'cancel') {
       await call(k, { id: arg, ...(k === 'enroll' ? form() : {}) })
       return dispatch('events')
-    }
-    if (k === 'wallet' && host?.wallet) {
-      const wallet = await host.wallet()
-      return open(
-        '问玄钱包',
-        note(
-          wallet.demo
-            ? '当前是问玄体验钱包'
-            : wallet.enabled
-              ? '可用余额　¥' + (wallet.available / 100).toFixed(2)
-              : '问玄钱包暂未开放',
-        ) +
-          (!wallet.demo && wallet.enabled && wallet.channels.length
-            ? '<p>平台已开通　' + safe(wallet.channels.join(' · ')) + '</p>'
-            : '') +
-          '<small>园区暂未开放付费项目，不会扣款。</small>' +
-          b('account', '返回账号'),
-      )
     }
     if (k === 'trial') {
       const orders = await call('orders')

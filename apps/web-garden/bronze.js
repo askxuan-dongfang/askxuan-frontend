@@ -54,6 +54,8 @@ export async function decodeSurface(item, buffer) {
     elements = header.getUint32(16, true),
     split = header.getUint32(20, true)
   const stride = header.getUint32(28, true)
+  const sculpted = stride === 8
+  if (sculpted !== !!item.sculpted) throw Error('造像格式不匹配')
   const v = new Uint16Array(count * stride),
     f = new Uint32Array(elements)
   await MeshoptDecoder.ready
@@ -62,6 +64,8 @@ export async function decodeSurface(item, buffer) {
   const xyz = new Float32Array(3 * count),
     detail = new Uint8Array(count)
   const color = new Uint8Array(count * 3)
+  const normals = sculpted ? new Int8Array(count * 3) : null
+  const coating = sculpted ? new Uint8Array(count * 2) : null
   const step = unitHeight(item) / 65535,
     across = item.key ? (step * header.getUint32(24, true)) / 1024 : step
   for (let i = 0; i < count; i++) {
@@ -69,10 +73,18 @@ export async function decodeSurface(item, buffer) {
     xyz[i * 3 + 1] = v[i * stride + 1] * step
     xyz[i * 3 + 2] = (v[i * stride + 2] - 32767) * across
     detail[i] = v[stride * i + 3]
-    if (stride === 6) {
+    if (stride >= 6) {
       color[3 * i] = v[i * stride + 4] & 255
       color[3 * i + 1] = v[i * stride + 4] >> 8
       color[3 * i + 2] = v[i * stride + 5] & 255
+    }
+    if (sculpted) {
+      const base = stride * i
+      normals[i * 3] = (v[base + 6] & 255) - 128
+      normals[i * 3 + 1] = (v[base + 6] >> 8) - 128
+      normals[i * 3 + 2] = (v[base + 7] & 255) - 128
+      coating[i * 2] = v[base + 3]
+      coating[i * 2 + 1] = v[base + 5] >> 8
     }
   }
   const mesh = new T.BufferGeometry()
@@ -80,14 +92,17 @@ export async function decodeSurface(item, buffer) {
   mesh.setAttribute('position', new T.BufferAttribute(xyz, 3))
   mesh.setAttribute('relief', new T.BufferAttribute(detail, 1, true))
   mesh.setAttribute('finish', new T.BufferAttribute(color, 3, true))
-  mesh.computeVertexNormals()
+  if (sculpted) {
+    mesh.setAttribute('normal', new T.BufferAttribute(normals, 3, true))
+    mesh.setAttribute('surface', new T.BufferAttribute(coating, 2, true))
+  } else mesh.computeVertexNormals()
   mesh.computeBoundingBox()
   mesh.computeBoundingSphere()
   return mesh
 }
 
 export async function getSurface(entry, quality, signal) {
-  if (window.bronzePack)
+  if (window.bronzePack?.[entry.id])
     return decodeSurface(entry, Uint8Array.from(atob(window.bronzePack[entry.id]), (c) => c.charCodeAt(0)).buffer)
   const filename = entry.id + '-' + quality + '.bin'
   const res = await fetch(new URL('./bronzes/' + filename, location.href), { signal })
@@ -100,7 +115,7 @@ export function metalFor(entry) {
   const gold = entry.metal === '金'
   const deep = entry.id === 4358 || entry.id === 1256
   return new T.ShaderMaterial({
-    defines: [767, 768, 1978].includes(entry.id) ? {} : { PIGMENT: 1, STUDY: entry.license==='study'?1:0 },
+    defines: [767, 768, 1978].includes(entry.id) ? {} : { PIGMENT: 1, STUDY: entry.license === 'study' ? 1 : 0 },
     uniforms: {
       exposure: {
         value:

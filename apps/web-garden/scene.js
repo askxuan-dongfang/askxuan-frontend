@@ -1,5 +1,5 @@
 import { altarStudy } from './temples.js'
-import { consecratedModel } from './sanctuary.js'
+import { loadAltar } from './altar-model.js'
 import { statue } from './carving.js'
 import { figureFor } from './figures.js'
 import * as T from 'three'
@@ -309,10 +309,24 @@ function altar(g, p, v) {
   const role = figureFor(v.site ?? v.style * 3 + v.index, p.id).index
   const study = altarStudy(v, p.id, role)
   const center = group(g, 0, 1.348, -0.575)
-  const form = study ? consecratedModel(study.study) : statue(role, v.style, v.index)
-  if (!study) form.scale.setScalar(1.045)
-  else if (form.geometry.boundingBox.max.y > 2) form.scale.setScalar(0.925)
-  center.add(form)
+  if (study) {
+    const pending = new AbortController()
+    center.userData.pendingAltar = pending
+    loadAltar(study.study, 'hall', pending.signal).then((mesh) => {
+      delete center.userData.pendingAltar
+      if (!mesh) return
+      if (pending.signal.aborted) {
+        mesh.geometry.dispose()
+        return
+      }
+      if (!mesh.userData.edition && mesh.geometry.boundingBox.max.y > 2) mesh.scale.setScalar(0.925)
+      center.add(mesh)
+    })
+  } else {
+    const form = statue(role, v.style, v.index)
+    form.scale.setScalar(1.045)
+    center.add(form)
+  }
   // Inlaid backboard, petal aureole and the sanctuary's pair of votive lights.
   const jade = ['#215249', '#384943', '#1b655d', '#a1371b', '#513439', '#564064', '#514339'][v.style]
   for (let i = -6; i <= 6; i++) {
@@ -1063,7 +1077,8 @@ export function courtyard(scene, v, night, low, weather = 0) {
   bellPivot.removeFromParent()
   batch(root)
   bellHome.add(bellPivot)
-  const gallery = group(root)
+  const gallery = group(root),
+    display = group(root)
   let bellStart = -Infinity
   const circles = Array.from({ length: 5 }, (_, j) => {
     const c = part(
@@ -1161,6 +1176,55 @@ export function courtyard(scene, v, night, low, weather = 0) {
     ring(silent = false) {
       bellStart = silent ? -Infinity : performance.now() / 1000
     },
+    offerings(orders) {
+      display.clear()
+      const placed = new Map()
+      for (const item of orders) {
+        if (!['offering', 'memory', 'lamp', 'incense'].includes(item.category)) continue
+        const hall = places[item.hall]
+        if (!hall) continue
+        const index = placed.get(item.hall) || 0
+        if (index >= 6) continue
+        placed.set(item.hall, index + 1)
+        const angle = Math.atan2(-hall.x, -hall.z)
+        const offset = ((index % 3) - 1) * 0.52
+        const shelf = group(
+          display,
+          hall.x + Math.sin(angle) * 2.55 + Math.cos(angle) * offset,
+          0.89 + 0.75 * Math.floor(index / 3),
+          hall.z + Math.cos(angle) * 2.55 - Math.sin(angle) * offset,
+        )
+        shelf.rotation.y = angle
+        part(shelf, post, '#8b553a', 0, -0.4, 0, 0.105, 0.8, 0.105)
+        part(shelf, disk, '#cda36b', 0, 0, 0, 0.46, 0.05, 0.46)
+        if (item.category === 'lamp') lantern(shelf, 0, 0.25, 0, 0.32, '#ffde79')
+        else if (item.category === 'memory') {
+          part(shelf, block, '#6e3327', 0, 0.29, 0, 0.26, 0.53, 0.09)
+          part(shelf, block, '#f3cd79', 0, 0.29, 0.049, 0.115, 0.39, 0.01, true)
+        } else if (item.sku === 'flowers') lotus(shelf, 0, 0.11, 0, 0.22)
+        else if (item.sku === 'fruit') {
+          for (let i = 0; i < 3; i++)
+            part(
+              shelf,
+              globe,
+              i === 2 ? '#eaa53b' : '#c54c3c',
+              Math.sin(i * 2.1) * 0.095,
+              0.12,
+              Math.cos(i * 2.1) * 0.095,
+              0.18,
+              0.18,
+              0.18,
+            )
+        } else {
+          part(shelf, post, '#80aaa4', 0, 0.095, 0, 0.24, 0.15, 0.24)
+          part(shelf, disk, '#64462f', 0, 0.17, 0, 0.2, 0.012, 0.2)
+          if (item.sku === 'incense') {
+            part(shelf, post, '#b86035', 0, 0.37, 0, 0.016, 0.43, 0.016)
+            part(shelf, globe, '#ffb151', 0, 0.59, 0, 0.04, 0.04, 0.04, true)
+          }
+        }
+      }
+    },
     lightRecords(records, selected) {
       gallery.traverse((node) => {
         if (node.isInstancedMesh) node.dispose()
@@ -1175,7 +1239,14 @@ export function courtyard(scene, v, night, low, weather = 0) {
           x = p.x + e.dx,
           z = p.z + e.dz
         if (e.spot === 7) {
-          lantern(gallery, x, e.y, z, 0.399, e.finished ? '#fff9ea' : '#ff984d')
+          lantern(
+            gallery,
+            x,
+            e.y,
+            z,
+            e.gold ? 0.56 : 0.399,
+            e.gold ? '#ffda58' : e.finished ? '#fff9ea' : '#ff984d',
+          )
           if (e.id === selected) {
             const badge = group(gallery, x, e.y, z)
             badge.rotation.y = Math.atan2(e.dx, e.dz)
@@ -1280,6 +1351,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
       rain.material.dispose()
       root.traverse((n) => {
         if (n.isInstancedMesh) n.dispose()
+        n.userData.pendingAltar?.abort()
         if (n.userData.carved) n.geometry.dispose()
         if (n.material?.map || n === motes || n === dome) {
           n.material.map?.dispose()

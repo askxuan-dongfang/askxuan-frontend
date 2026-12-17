@@ -251,7 +251,7 @@ function sound(k = 'bell') {
   const instrument = k === 'bowl' ? (local.bowl ?? 75) : (local.instrument ?? 82)
   const [freq, len] = {
     bell: [294, 3.7],
-    wood: [478, 0.19],
+    wood: ownedLook.wood ? [673, 0.76] : [478, 0.19],
     bead: [960, 0.092],
     tea: [515, 0.6],
     bowl: [349, 2.8],
@@ -331,10 +331,32 @@ function animate(pose, ms = 1300) {
   save()
   sendMove()
 }
+let ownedLook = {}, decorations = []
+function setGardenBenefits(orders) {
+  const active = orders.filter(o => o.status === 'paid' && (!o.expires || o.expires * 1000 > Date.now()))
+  const next = {}
+  for (const o of active.filter(o => o.equipped)) {
+    if (o.category === 'outfit') {
+      next.outfit = ['han','kimono','hanbok','thai','aodai','sari','kebaya'].indexOf(o.sku)+1
+      next.brocade = true
+      next.color = [4,1,5,7,3,6,2][next.outfit-1]
+    }
+    if (o.category === 'beads') next.beads = o.sku === 'rosewood' ? 3 : 4
+    if (o.category === 'wood') next.wood = 2
+  }
+  decorations = active.filter(o => o.expires && o.site === site)
+  if (JSON.stringify(ownedLook) !== JSON.stringify(next)) {
+    ownedLook = next
+    changeModel()
+    sendMove()
+  }
+  updateLights()
+  world?.offerings(decorations)
+}
 function changeModel() {
   if (!renderer) return
   avatar?.dispose()
-  avatar = traveller(region, local.look)
+  avatar = traveller(region, {...local.look,...ownedLook})
   avatar.root.scale.setScalar(0.78)
   scene.add(avatar.root)
 }
@@ -344,7 +366,10 @@ let seenLights = [],
   viewEnd = 0,
   returnAngle = 0
 function updateLights() {
-  seenLights = displayLights(site, local.history, accountLights)
+  const gold = decorations.filter(o=>o.category==='lantern').map(o=>({
+    id:o.orderNo, site:o.site, kind:'心愿', gold:true, body:o.details.caption||'金灯笼', created:o.paid*1000, expires:o.expires*1000, mine:true, from:'garden',
+  }))
+  seenLights = displayLights(site, local.history, accountLights.concat(gold))
   if (focusLight && !seenLights.some((item) => item.id === focusLight)) stop()
   world?.lightRecords(seenLights, focusLight)
 }
@@ -439,7 +464,7 @@ function net(kind) {
   }
 }
 function sendMove() {
-  if (ws?.readyState === 1) ws.send(JSON.stringify({ kind: 'move', ...me, look: local.look, alias: local.alias }))
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ kind: 'move', ...me, look: {...local.look,...ownedLook}, alias: local.alias }))
 }
 let connection = 0
 async function connect() {
@@ -623,6 +648,11 @@ function enter(n) {
   changeModel()
   count()
   refreshLights()
+  if (host?.payments && !office) {
+    const current = site
+    decorations = []
+    host.payments.list().then(result=>{ if(site===current)setGardenBenefits(result.orders) },()=>{})
+  }
   if (renderer) connect()
   else {
     $('#reading').innerHTML =
@@ -1143,6 +1173,7 @@ function frame(now) {
         ' · ' +
         figure.focus +
         '</small></div>' +
+        (host?.payments ? button('giftHall:'+chosen.id, '心意') : '') +
         button('defaultPlace:' + chosen.id, chosen.call, 'speakHere') +
         (chosen.kind === 'incense' ? button('lamp', '供灯') : button('incenseHere', '敬香')) +
         (altarStudy(region, chosen.id, figure.index)
@@ -1206,6 +1237,7 @@ function logbook() {
       button('collection', '造像鉴赏') +
       button('draw', '今日签') +
       button('myLights', '我的灯') +
+      (host?.payments ? button('giftHistory','模拟收支') + button('giftShelf','我的陈列') : '') +
       button('rename', '换个别名') +
       button('voices', '有求必应') +
       button('account', host ? '问玄账号' : '独立账号') +
@@ -1377,6 +1409,7 @@ function fit() {
       field('木鱼', 'wood', ['原木', '红木', '暖铜'], a.wood || 0) +
       '</div>' +
       '<div class="tryon">' +
+      (host?.payments ? button('gift:outfit','织锦装束') + button('giftShelf','我的陈列') : '') +
       button('random', '随机试穿') +
       button('wear', '穿这一套', 'primary') +
       '</div>',
@@ -1676,6 +1709,8 @@ function act(command) {
         info +
         '</p>' +
         primary('use:' + n, title) +
+        (host?.payments && ['lamp','bell','incense','repair'].includes(p.kind)
+          ? button('gift:'+(p.kind==='repair'?'support':p.kind), {lamp:'长明灯',bell:'祈福钟',incense:'高香',repair:'支持万象'}[p.kind]+' · 模拟') : '') +
         (p.kind === 'lamp' ? button('browse:14', '查看灯上寄语') : '') +
         (p.kind === 'tea' && others.size ? button('selectTea', '请同寺的朋友喝茶', 'row') : '') +
         (p.kind === 'tea' && stats.tea ? primary('drink', '喝一杯茶') : '') +
@@ -2119,9 +2154,11 @@ function act(command) {
   if (k === 'wish')
     return panelView(
       '祈愿',
+      (host?.payments ? primary('gift','万象心意 · 模拟体验') : '') +
       primary('voices', '有求必应　·　' + halls.length + ' 殿') +
         '<div class="grid two">' +
         [
+          ...(host?.payments ? [['gift:lantern','金灯笼'],['gift:memory','追思牌位']] : []),
           ['go:14', '点灯'],
           ['compose:lamp', '明灯寄语'],
           ['bless', '为谁祈愿'],
@@ -2161,6 +2198,7 @@ const extras = pages({
   },
   net,
   refreshLights,
+  setGardenBenefits,
   locateLight,
   sound,
   local,
@@ -2180,6 +2218,8 @@ else if (params.has('hall') && !office && halls[Number(params.get('hall'))])
   walk(halls[Number(params.get('hall'))])
 else if (params.get('view') === 'bronzes' && !office) act('collection')
 else if (initialPath === '/studio') act('studio')
+else if (host?.payments && params.get('view') === 'receipts') act('giftHistory')
+else if (host?.payments && params.get('view') === 'offerings') act('gift')
 else if (initialPath === '/reading') act('library')
 else if (params.has('shared')) act('shared:' + params.get('shared'))
 else if (params.has('go') && places.some((p) => p.kind === params.get('go')))
