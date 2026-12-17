@@ -1,3 +1,4 @@
+import { statue } from './carving.js'
 import { figureFor } from './figures.js'
 import * as T from 'three'
 import { places } from './guide.js'
@@ -40,7 +41,7 @@ function batch(root) {
   root.updateMatrixWorld(true)
   const buckets = new Map()
   root.traverse((o) => {
-    if (!o.isMesh || o.material.map || !o.material.color) return
+    if (!o.isMesh || o.userData.carved || o.material.map || !o.material.color) return
     const key = o.geometry.id + ':' + o.material.type
     if (!buckets.has(key)) buckets.set(key, [])
     buckets.get(key).push(o)
@@ -301,153 +302,93 @@ function pavilionCap(g, y, w, d, v) {
   }
 }
 function altar(g, p, v) {
-  const tone = ['#dfa350', '#dfb378', '#dca274', '#ffd385', '#d7c694', '#eba265', '#9c9588'][v.style]
-  const amber = '#ffdf95',
-    dark = '#694534'
-  const center = group(g, 0, 1.31, -0.5)
-  if (p.id === 4) {
-    for (const i of [-1, 1]) {
-      const frame = group(center, i * 0.58, 0.1, 0.07)
-      part(frame, block, '#70412e', 0, 0.26, 0.1, 0.342, 0.7, 0.13)
-      part(frame, block, '#eec475', 0, 0.26, 0.17, 0.21, 0.53, 0.024)
-    }
-  }
-  part(center, disk, '#944633', 0, 0.93, -0.99, 2.54, 0.11, 2.54, true).rotation.x = Math.PI / 2
-  for (const r of [1.6, 2.17, 2.54]) part(center, band, amber, 0, 0.98, -0.89, r, r, r, true)
-  const rays = [28, 16, 24, 32, 20, 12, 18][v.style]
-  for (let j = 0; j < rays; j++) {
-    const a = (j * Math.PI * 2) / rays
-    part(
-      center,
-      petal,
-      j % 2 ? '#e9a951' : amber,
-      Math.sin(a) * 0.95,
-      1 + Math.cos(a) * 0.95,
-      -0.86,
-      0.065,
-      0.34,
-      0.03,
-      true,
-    ).rotation.z = -a
-  }
-  for (let i = 0; i < 2; i++) {
-    part(center, post, i ? dark : tone, 0, 0.075 + i * 0.083, 0, 1.5 - i * 0.16, 0.11, 1.09)
-  }
-  for (let j = 0; j < 15; j++) {
-    const a = (j * Math.PI * 2) / 15
-    part(center, leaf, tone, Math.sin(a) * 0.62, 0.215, Math.cos(a) * 0.48, 0.34, 0.3, 0.24).rotation.y = a
-  }
+  const amber = '#ffd981',
+    lacquer = ['#89261c', '#793326', '#912f2a', '#ad3a1c', '#8b2419', '#842b25', '#805337'][v.style]
   const role = figureFor(v.style * 3 + v.index, p.id).index
-  {
-    const hands = p.id === 0 || p.id === 1
-    if ([3, 8, 9].includes(role)) {
-      for (let j = -3; j <= 3; j++)
-        part(center, post, '#e2a44a', 0.93 + j * 0.063, 0.49, 0.18, 0.058, 0.593 - Math.abs(j) * 0.067, 0.079)
-      part(center, block, '#ecce8b', 0, 0.749, 0.417, 0.74, 0.094, 0.31)
-      for (let k = 0; k < 12; k++)
-        part(
-          center,
-          bud,
-          '#633727',
-          0.232 * Math.sin(k * 0.524),
-          1.12 + 0.27 * Math.cos(k * 0.524),
-          0.288,
-          0.069,
-          0.069,
-          0.067,
-        )
-    }
-    if ([1, 2, 4, 7, 11].includes(role)) {
-      lotus(center, 0.493, 0.85, 0.35, 0.45)
-      part(center, post, '#64874a', 0.493, 0.66, 0.35, 0.03, 0.4, 0.03)
-    }
-    if (role === 5) {
-      for (const side of [-1, 1]) {
-        part(center, block, '#9c3726', side * 0.41, 1.805, 0, 0.421, 0.12, 0.14)
-        part(center, globe, dark, side * 0.113, 1.389, 0.251, 0.202, 0.052, 0.064).rotation.z = -side * 0.27
-      }
-      part(center, cone, '#643b27', 0, 1.219, 0.251, 0.25, 0.372, 0.175).rotation.x = Math.PI
-      part(center, globe, '#ffdf80', 0, 0.729, 0.487, 0.623, 0.203, 0.293, true)
-      for (let j = 0; j < 4; j++)
-        part(center, disk, '#fee177', 0.798, 0.205 + j * 0.06, 0.213, 0.34, 0.051, 0.34, true)
-    }
-    part(center, globe, tone, 0, 0.46, 0, 1.2, 0.4, 0.78)
-    part(center, skirt, tone, 0, 0.88, 0, 0.79, 0.9, 0.59)
-    for (const side of [-1, 1]) {
-      part(center, globe, tone, 0.31 * side, 0.475, 0.09, 0.63, 0.33, 0.58)
-      part(center, globe, tone, 0.343 * side, 0.99, 0, 0.322, 0.61, 0.4).rotation.z = side * 0.23
+  const center = group(g, 0, 1.348, -0.575)
+  const form = statue(role, v.style, v.index)
+  form.scale.setScalar(1.045)
+  center.add(form)
+  // Inlaid backboard, petal aureole and the sanctuary's pair of votive lights.
+  const jade = ['#215249', '#384943', '#1b655d', '#a1371b', '#513439', '#564064', '#514339'][v.style]
+  for (let i = -6; i <= 6; i++) {
+    part(g, block, i % 2 ? '#702617' : lacquer, i * 0.496, 2.14, -1.764, 0.488, 3.18, 0.095)
+    part(g, block, '#db9951', i * 0.496 - 0.244, 2.14, -1.69, 0.023, 3.2, 0.044)
+  }
+  if (role === 0 && v.style === 0) {
+    part(g, block, '#61301c', 0, 2.45, -1.59, 2.55, 2.54, 0.078)
+  } else {
+    for (const [r, c, z] of [
+      [2.42, '#e9ab57', -1.61],
+      [2.345, jade, -1.56],
+      [2.12, '#9b4421', -1.48],
+      [1.97, '#dd8435', -1.43],
+      [1.72, '#f5b449', -1.39],
+    ])
+      part(g, disk, c, 0, 2.437, z, r, 0.042, r, true).rotation.x = Math.PI / 2
+    const rays = 24 + 4 * v.index
+    for (let j = 0; j < rays; j++) {
+      const a = (j / rays) * Math.PI * 2
       part(
-        center,
-        globe,
-        amber,
-        0.205 * side,
-        hands ? 0.89 : 0.68,
-        0.265,
-        0.22,
-        hands ? 0.54 : 0.23,
-        0.29,
-      ).rotation.z = -side * 0.69
-      part(center, globe, tone, side * 0.26, 1.45, 0.004, 0.116, 0.275, 0.16)
-      part(center, globe, tone, 0.116 * side, 0.51, 0.37, 0.51, 0.16, 0.17).rotation.z = -side * 0.3
-      part(center, globe, dark, side * 0.105, 1.54, 0.249, 0.117, 0.022, 0.035).rotation.z = side * 0.13
-      part(center, globe, dark, side * 0.105, 1.595, 0.245, 0.128, 0.019, 0.024).rotation.z = side * 0.2
-      part(center, block, amber, side * 0.12, 1.18, 0.23, 0.048, 0.39, 0.048).rotation.z = -side * 0.67
+        g,
+        petal,
+        j % 2 ? '#ffe592' : amber,
+        Math.sin(a) * 0.947,
+        2.437 + Math.cos(a) * 0.947,
+        -1.321,
+        0.117,
+        0.328,
+        0.029,
+        true,
+      ).rotation.z = -a
+      part(g, bud, amber, Math.sin(a) * 1.12, 2.437 + Math.cos(a) * 1.12, -1.31, 0.043, 0.043, 0.037, true)
     }
-    part(center, post, tone, 0, 1.29, 0, 0.32, 0.29, 0.32)
-    part(center, globe, tone, 0, 1.55, 0, 0.57, 0.64, 0.55)
-    part(center, globe, tone, 0, 1.48, 0.256, 0.08, 0.112, 0.105)
-    part(center, globe, dark, 0, 1.395, 0.21, 0.097, 0.02, 0.031)
-    part(center, bud, amber, 0, 1.622, 0.275, 0.04, 0.04, 0.04, true)
-    if (v.style === 5 && p.id === 0) {
-      for (const s of [-1, 1])
-        part(center, globe, tone, s * 0.36, 1.51, 0.08, 0.416, 0.59, 0.165).rotation.z = -s * 0.42
-      for (let j = 0; j < 9; j++)
-        part(
-          center,
-          globe,
-          tone,
-          0.108 * Math.cos(j * 0.6) - 0.105,
-          1.49 - j * 0.045,
-          0.291 + j * 0.022,
-          0.169 - j * 0.01,
-          0.179,
-          0.19,
-        )
+    for (const r of [1.51, 1.727, 2.15, 2.46]) part(g, band, '#ffedac', 0, 2.437, -1.29, r, r, 0.66, true)
+    for (const r of [0.87, 1.065]) part(g, band, '#fff5bc', 0, 2.964, -1.186, r, r, 0.45, true)
+  }
+  for (const side of [-1, 1]) {
+    for (let layer = 0; layer < 4; layer++) {
+      const x = 2.36 * side,
+        y = 0.868 + 0.611 * layer
+      part(g, block, jade, x, y, -1.257, 1.156, 0.59, 0.16)
+      part(g, block, lacquer, x, y - 0.241, -1.147, 1.38, 0.095, 0.544)
+      part(g, block, amber, x, y - 0.178, -0.867, 1.35, 0.025, 0.038)
+      for (let j = -1; j <= 1; j++) {
+        part(g, post, '#bc6a29', x + j * 0.342, y - 0.108, -1.03, 0.206, 0.104, 0.206)
+        part(g, bud, '#ffe997', x + j * 0.342, y - 0.004, -1.03, 0.098, 0.17, 0.092, true)
+      }
     }
-    if ([1, 2, 5, 6, 7, 11].includes(role)) {
-      part(center, post, tone, 0, 1.767, 0, 0.66, 0.17, 0.65)
-      for (let k = -3; k < 4; k++)
-        part(
-          center,
-          petal,
-          amber,
-          k * 0.085,
-          1.875,
-          0.267 - Math.abs(k) * 0.034,
-          0.115,
-          0.545 - Math.abs(k) * 0.08,
-          0.15,
-        ).rotation.z = -0.22 * k
-    } else if (![3, 9, 10].includes(role)) {
-      const hair = v.style === 6 ? '#504940' : '#7a4930'
-      part(center, globe, hair, 0, 1.756, -0.04, 0.613, 0.372, 0.586)
-      for (let i = 0; i < 3; i++)
-        for (let k = 0; k < 13; k++) {
-          const a = (k / 13) * 6.283 + i * 0.23
-          part(
-            center,
-            bud,
-            hair,
-            Math.sin(a) * (0.26 - i * 0.03),
-            1.72 + 0.077 * i,
-            Math.cos(a) * (0.26 - i * 0.03),
-            0.117,
-            0.117,
-            0.117,
-          )
-        }
-      part(center, v.style === 3 ? stupa : globe, hair, 0, 1.954, 0, 0.251, 0.248, 0.25)
-    }
+    part(g, post, amber, side * 1.17, 3.471, 0.177, 0.022, 0.864, 0.022)
+    lantern(g, side * 1.17, 3.135, 0.177, 0.322, '#ffdc88')
+    part(g, block, '#bf863f', side * 1.33, 0.494, 1.303, 0.052, 0.014, 2.45)
+    for (let i = 0; i < 4; i++)
+      part(g, block, '#e9ac54', side * (0.43 + i * 0.279), 0.929, 0.221, 0.16, 0.16, 0.032).rotation.z =
+        Math.PI / 4
+  }
+  part(g, block, lacquer, 0, 0.494, 1.607, 2.746, 0.019, 2.19)
+  for (const x of [-1.25, -0.61, 0.61, 1.25]) part(g, block, '#ffc35f', x, 0.509, 1.607, 0.017, 0.011, 2.18)
+  for (let j = -1; j <= 1; j++)
+    part(g, band, '#f6b952', j * 1.13, 0.634, 1.4, 0.74, 0.74, 0.339).rotation.x = Math.PI / 2
+  for (const y of [0.543, 0.626, 1.116, 1.201]) part(g, block, amber, 0, y, 0.226, 3.38, 0.028, 0.046)
+  for (const j of [-1, 1]) {
+    part(g, post, amber, 0.793 * j, 1.387, 0.12, 0.304, 0.075, 0.304)
+    for (let n = 0; n < 3; n++)
+      part(
+        g,
+        bud,
+        n === 1 ? '#ef9340' : '#facc64',
+        0.793 * j + 0.093 * (n - 1),
+        1.473 + (n === 1 ? 0.069 : 0),
+        0.11,
+        0.158,
+        0.137,
+        0.151,
+      )
+  }
+  part(g, vase, '#7c4c2a', 0, 1.347, 0.105, 0.56, 0.196, 0.537)
+  for (let j = -1; j <= 1; j++) {
+    part(g, post, '#70331c', j * 0.049, 1.64, 0.105, 0.02, 0.301, 0.02)
+    part(g, bud, '#ff9353', j * 0.049, 1.798, 0.105, 0.027, 0.038, 0.028, true)
   }
   for (const side of [-1, 1]) {
     part(g, vase, v.style === 1 ? '#cfccb0' : '#44948b', 1.15 * side, 1.34, -0.52, 0.46, 0.47, 0.46)
@@ -549,7 +490,9 @@ function pavilion(root, p, v) {
       }
   if (style === 2)
     for (let i = 0; i < 18; i++)
-      part(g, block, i % 2 ? '#429c87' : '#eac064', i * 0.4 - 3.4, 3.88, 2.43, 0.23, 0.16, 0.23).rotation.z = 0.785
+      if (Math.abs(i * 0.4 - 3.4) > 1.16)
+        part(g, block, i % 2 ? '#429c87' : '#eac064', i * 0.4 - 3.4, 3.88, 2.43, 0.23, 0.16, 0.23).rotation.z =
+          0.785
   if (style === 5)
     for (let i = -3; i <= 3; i++) {
       part(g, globe, v.roof, i * 0.95, 4.45, 2.88, 0.56, 0.92, 0.68)
@@ -613,7 +556,7 @@ function pavilion(root, p, v) {
     for (let i = 0; i < 4; i++) part(g, block, gold, side * (0.4 + i * 0.8), 3.78, 2.21, 0.49, 0.18, 0.36)
   }
   part(g, block, pillar, 0, 3.98, 2.1, 7.22, 0.53, 0.45)
-  sign(g, main ? v.title : p.title, 2.26, 3.76, 2.65)
+  sign(g, p.title, p.title.length > 4 ? 2.6 : 2.08, 3.856, 2.925)
   pavilionCap(g, 4.2, 8.2, 6.4, v)
   if (main && [0, 2, 4].includes(style)) pavilionCap(g, 5.56, 5.84, 4.12, v)
   altar(g, p, v)
@@ -621,7 +564,7 @@ function pavilion(root, p, v) {
   part(g, block, gold, 0, 1.28, -0.45, 3.55, 0.13, 1.36)
 
   for (const side of [-1, 1])
-    for (const r of [0.8, 1.3]) {
+    for (const r of [1.42]) {
       part(g, post, '#dc4841', side * r, 1.59, 0.04, 0.1, 0.49, 0.1)
       part(g, globe, '#fff7ad', side * r, 1.9, 0.04, 0.1, 0.23, 0.1, true)
     }
@@ -638,7 +581,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
       ? ['#736686', '#a77381', '#796f8f', '#bc7771', '#5f7789', '#af6760', '#787990'][v.style]
       : '#f6e8d6'
   scene.background = new T.Color(sky)
-  scene.fog = new T.FogExp2(mist, night ? 0.025 : 0.021)
+  scene.fog = new T.FogExp2(mist, night ? 0.016 : 0.012)
   const dome = new T.Mesh(
     new T.SphereGeometry(96, 40, 18),
     new T.ShaderMaterial({
@@ -653,9 +596,9 @@ export function courtyard(scene, v, night, low, weather = 0) {
   )
   root.add(dome)
   const light = new T.HemisphereLight(
-    night ? '#d6dfff' : '#fff4df',
+    night ? '#e2e7ff' : '#fff4df',
     night ? '#99798f' : '#b9b1a0',
-    night ? 1.026 : 1.64,
+    night ? 1.39 : 1.86,
   )
   root.add(light)
   const sun = new T.DirectionalLight(night ? '#cbe3ff' : '#ffe1ab', night ? 1.145 : 2.06)
@@ -696,7 +639,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
       1,
       Math.cos(a) * r,
       16 + rand() * 16,
-      8 + rand() * 13,
+      3 + rand() * 5,
       18,
     )
   }
@@ -716,7 +659,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
         ? ['#918886', '#897b76', '#887974', '#998c85']
         : night
           ? ['#758093', '#838a9b', '#6b7686', '#7b8597']
-          : ['#9e9f99', '#b7b8aa', '#b3aca1', '#c4baab']
+          : ['#c9bdaa', '#cec4b5', '#d0c4b4', '#d7cdbd']
   const tracks = places.map((p) => Math.atan2(p.z, p.x))
   const courtyardRadius = [5, 4, 6, 5, 4, 6, 5][v.style]
   const ringRadius = [10, 12, 9][v.index]
@@ -748,7 +691,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
           (a) => Math.abs(Math.sin(a) * i - Math.cos(a) * j) < 1.29 && i * Math.cos(a) + j * Math.sin(a) > 0,
         )
       if (path || places.some((p) => p.id < 6 && Math.hypot(p.x - i, p.z - j) < 4.6)) {
-        part(root, block, tile[Math.floor(rand() * 4)], i, -0.067, j, 0.976, 0.12, 0.978)
+        part(root, block, tile[Math.floor(rand() * 4)], i, -0.067, j, 0.995, 0.12, 0.995)
       } else if (rand() < 0.18) {
         for (let k = 0; k < 4; k++)
           part(root, cone, '#537d55', i + rand() * 0.45, 0.06, j + rand() * 0.5, 0.09, 0.15 + rand() * 0.2, 0.09)
@@ -781,7 +724,12 @@ export function courtyard(scene, v, night, low, weather = 0) {
       return
     }
     t.scale.setScalar(scale)
-    part(t, skirt, '#603e31', 0, 1.6, 0, 0.59, 3.3, 0.59)
+    part(t, skirt, '#604130', 0.034, 1.131, 0.02, 0.394, 2.27, 0.38).rotation.z = -0.053
+    part(t, skirt, '#714532', 0.023, 2.54, 0.075, 0.32, 1.762, 0.291).rotation.z = 0.134
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.257
+      bar3(t, [0, 0.48, 0], [0.48 * Math.sin(a), 0.01, 0.45 * Math.cos(a)], 0.086, '#684636')
+    }
     if (!blossoms && [3, 5, 6].includes(v.style) && x * x + z * z > 360) {
       for (let j = 0; j < 10; j++) {
         const b = group(t, 0, 3.05, 0)
@@ -800,9 +748,9 @@ export function courtyard(scene, v, night, low, weather = 0) {
           0,
           2.55 + j * 0.98,
           0,
-          4.19 - j * 0.76,
-          3,
-          4.19 - j * 0.76,
+          3.56 - j * 0.63,
+          2.26,
+          3.56 - j * 0.63,
         )
       return
     }
@@ -830,22 +778,22 @@ export function courtyard(scene, v, night, low, weather = 0) {
       for (let j = 0; j < 4; j++)
         part(
           b,
-          oct,
+          bud,
           palette[Math.floor(rand() * 3)],
           1.1 + rand() * 1.1,
           0.85 + rand() * 0.64,
           rand() * 1.5 - 0.75,
-          1.7,
-          0.95 + rand() * 0.47,
-          1.6,
+          1.61,
+          1.18 + rand() * 0.56,
+          1.5,
         )
       if (blossoms && k % 2 === 0) lantern(b, 1.76, 0.16, 0, 0.32)
       if (!low && blossoms)
-        for (let j = 0; j < 42; j++) {
+        for (let j = 0; j < 26; j++) {
           const x = 1.1 + rand() * 1.72,
             y = 0.83 + rand() * 0.98,
             z = rand() * 1.74 - 0.87
-          part(b, leaf, palette[Math.floor(rand() * 3)], x, y, z, 0.16 + rand() * 0.36, 0.083, 0.31).rotation.z =
+          part(b, bud, palette[Math.floor(rand() * 3)], x, y, z, 0.26 + rand() * 0.44, 0.274, 0.414).rotation.z =
             rand() * 2 - 1
         }
     }
@@ -1231,6 +1179,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
       rain.material.dispose()
       root.traverse((n) => {
         if (n.isInstancedMesh) n.dispose()
+        if (n.userData.carved) n.geometry.dispose()
         if (n.material?.map || n === motes || n === dome) {
           n.material.map?.dispose()
           n.material.dispose()

@@ -1,3 +1,4 @@
+import { devoteeFace, sashKnot, embroidery } from './pilgrim.js'
 import * as T from 'three'
 import { part, shapes } from './scene.js'
 import { tones } from './guide.js'
@@ -6,17 +7,6 @@ const jewel = new T.OctahedronGeometry(0.5)
 const dot = new T.SphereGeometry(0.5, 8, 6)
 
 // Rounded, asymmetric locks and stitched trim share geometry across all people.
-const curl = new T.TorusGeometry(0.5, 0.067, 6, 18, Math.PI * 1.16)
-const eyeShell = new T.SphereGeometry(0.5, 16, 12)
-const softHead = new T.SphereGeometry(0.5, 30, 22)
-const positions = softHead.getAttribute('position')
-for (let n = 0; n < positions.count; n++) {
-  const y = positions.getY(n)
-  const taper = y < -0.2 ? 1 + (y + 0.2) * 0.38 : 1
-  positions.setX(n, positions.getX(n) * taper)
-  if (y < -0.22) positions.setY(n, -0.22 + (y + 0.22) * 0.87)
-}
-softHead.computeVertexNormals()
 const skirtFold = new T.LatheGeometry(
   [
     [0, 0.17],
@@ -156,135 +146,11 @@ function outfitAccessories(body, style, look, trim, gem, border, cloth) {
   }
   return { token, sash }
 }
-function portrait(head, style, look, hair, skin, gem, trim) {
-  const cheeks = look.cheeks ?? 1,
-    shape = look.face ?? 1
-  const express = shape === 2
-  const eyes = [],
-    brows = []
-  for (const side of [-1, 1]) {
-    const eye = new T.Group()
-    eye.position.set(side * 0.166, -0.046, 0.375)
-    eye.rotation.y = side * 0.313
-    head.add(eye)
-    eyes.push(eye)
-    part(eye, eyeShell, '#fff7df', 0, 0, 0, 0.121, 0.149, 0.061)
-    part(eye, eyeShell, '#572f24', -side * 0.003, 0.002, 0.014, 0.112, 0.144, 0.06)
-    part(eye, eyeShell, '#251a20', -side * 0.004, 0.013, 0.024, 0.098, 0.111, 0.061)
-    part(eye, dot, '#fff9ea', -0.019, 0.034, 0.056, 0.037, 0.041, 0.014, true)
-    part(eye, dot, '#d9914a', 0.014, -0.034, 0.044, 0.022, 0.02, 0.012, true)
-    const lid = part(eye, curl, '#361d24', 0, 0.008, 0.016, 0.122, 0.139, 0.139)
-    lid.rotation.z = -0.24
-    const brow = part(head, globe, hair, side * 0.168, 0.083, 0.367, 0.127, 0.026, 0.026)
-    brow.rotation.z = side * (shape === 0 ? 0.126 : -0.102)
-    brows.push(brow)
-    if (cheeks) {
-      const blush = part(head, globe, '#f29878', side * 0.255, -0.119, 0.323, 0.134, 0.062, 0.037)
-      blush.rotation.y = side * 0.51
-      if (cheeks === 2)
-        for (let i = -1; i <= 1; i++)
-          part(
-            head,
-            dot,
-            '#935536',
-            side * (0.246 + i * 0.028),
-            -0.102 + Math.abs(i) * 0.011,
-            0.348 - i * 0.02,
-            0.014,
-            0.017,
-            0.013,
-          )
-      if (cheeks === 3) {
-        part(head, jewel, trim, side * 0.273, -0.117, 0.34, 0.028, 0.082, 0.024)
-        part(head, jewel, '#ffffe1', side * 0.273, -0.117, 0.338, 0.078, 0.027, 0.022)
-      }
-    }
-    part(head, globe, skin, side * 0.409, -0.042, -0.008, 0.181, 0.201, 0.137)
-  }
-  part(head, dot, skin, 0, -0.106, 0.391, 0.049, 0.031, 0.04)
-  const smile = part(head, curl, '#7f3330', 0, -0.134, 0.381, 0.109, shape === 0 ? 0.013 : 0.073, 0.173)
-  smile.rotation.z = Math.PI * 0.922
-  if (express) {
-    part(head, globe, '#682d2a', 0, -0.151, 0.381, 0.104, 0.077, 0.021)
-    part(head, globe, '#fb9181', 0, -0.164, 0.396, 0.076, 0.039, 0.011)
-  }
-  return { eyes, brows }
-}
 const ribbon = new T.TorusGeometry(0.48, 0.032, 6, 32)
 function details(head, body, style, ht, hair, skin, cloth, trim, look, border, gem) {
   const ornate = look.ornament !== 0
-  if (ht !== 6) {
-    const streak = new T.Color(hair).lerp(new T.Color('#ba8556'), 0.079)
-    const bangs = ht === 1 ? 7 : 5
-    for (let j = 0; j < bangs; j++) {
-      const k = (j / (bangs - 1) - 0.5) * 2,
-        x = k * 0.32
-      const z = 0.312 - 0.15 * k * k
-      const strand = part(
-        head,
-        globe,
-        j % 2 ? hair : streak.getHex(),
-        x,
-        0.242 - 0.037 * Math.abs(k),
-        z,
-        ht === 1 ? 0.151 : 0.234,
-        ht === 1 ? 0.269 : 0.213 + 0.099 * Math.abs(k),
-        0.183,
-      )
-      strand.rotation.z = ht === 1 ? k * 0.29 : 0.69 + k * 0.36
-      strand.rotation.y = k * 0.55
-    }
-    if (ht === 3 || ht === 2) {
-      for (const side of [-1, 1]) {
-        const loose = part(head, globe, hair, side * 0.346, 0.064, 0.19, 0.117, 0.407, 0.161)
-        loose.rotation.z = side * 0.21
-      }
-    }
-    if (ht === 2 && style !== 4) {
-      for (let k = 0; k < 8; k++) {
-        const a = (k * Math.PI) / 4
-        const twist = part(
-          head,
-          globe,
-          k % 2 ? hair : streak.getHex(),
-          0.124 * Math.sin(a),
-          0.516,
-          -0.123 + 0.123 * Math.cos(a),
-          0.171,
-          0.322,
-          0.162,
-        )
-        twist.rotation.z = 0.26 * Math.sin(a)
-      }
-      if (ornate) {
-        part(head, globe, gem, 0.345, 0.642, -0.13, 0.094, 0.11, 0.106)
-        for (const side of [-1, 1])
-          part(head, globe, trim, -0.164 * side, 0.423, 0.077, 0.21, 0.113, 0.085).rotation.z = side * 0.281
-      }
-    }
-    if (ht === 3)
-      for (let i = 0; i < 6; i++)
-        part(
-          head,
-          globe,
-          hair,
-          0,
-          0.17 - i * 0.123,
-          -0.489 - 0.083 * Math.sin(i * 0.6),
-          0.297 - i * 0.026,
-          0.294,
-          0.211,
-        )
-    if (ht === 5)
-      for (const side of [-1, 1])
-        for (let i = 0; i < 5; i++)
-          part(head, globe, hair, side * (0.361 + i * 0.012), -0.06 - i * 0.133, 0.008, 0.184, 0.223, 0.231)
-    if (ht === 2 && style !== 4) {
-      for (let j = 0; j < 3; j++)
-        part(head, ribbon, j % 2 ? border : trim, 0, 0.427 + j * 0.033, -0.119, 0.426, 0.426, 0.56).rotation.x =
-          Math.PI / 2
-      if (ornate) part(head, post, trim, 0.043, 0.512, -0.13, 0.029, 0.669, 0.029).rotation.z = -1.18
-    }
+  if (ht === 2 && style !== 4 && ornate) {
+    part(head, ribbon, trim, 0, 0.413, -0.124, 0.375, 0.39, 0.38).rotation.x = Math.PI / 2
   }
   if (style === 4 && ornate) {
     part(head, cone, '#ecc895', 0, 0.55, 0, 1.48, 0.52, 1.48)
@@ -366,9 +232,10 @@ function details(head, body, style, ht, hair, skin, cloth, trim, look, border, g
 }
 export function traveller(v, look = {}) {
   const style = look.outfit ? look.outfit - 1 : v.style
-  const cloth = tones[look.color - 1] || v.coat
-  const skin = ['#ffddbd', '#f0c49c', '#d9a47d', '#bd845f', '#926041', '#634535'][look.skin || 0]
-  const hair = ['#39231f', '#573d33', '#8c6048', '#aa7345', '#352f45', '#985539', '#202636', '#bfbbbb'][
+  const cloth =
+    tones[look.color - 1] || ['#99c5c1', '#f2dbc1', '#e8a598', '#fff4d9', '#8bc2a0', '#cf8975', '#cfba91'][style]
+  const skin = ['#ffe3c7', '#f0c49c', '#d9a47d', '#bd845f', '#926041', '#634535'][look.skin || 0]
+  const hair = ['#50302c', '#573d33', '#8c6048', '#aa7345', '#352f45', '#985539', '#202636', '#bfbbbb'][
     look.hairColor || 0
   ]
   const trim = ['#fad28a', '#394269', '#f7bb86', '#edb449', '#efca80', '#ffd16a', '#f1bc6c'][style]
@@ -377,14 +244,13 @@ export function traveller(v, look = {}) {
   const root = new T.Group(),
     body = new T.Group()
   root.add(body)
-  const ring = part(root, band, '#ffedb1', 0, 0.03, 0, 1.18, 1.18, 0.95, true)
+  const ring = part(root, band, '#ffedb1', 0, 0.03, 0, 1.12, 1.12, 0.4, true)
   ring.rotation.x = -Math.PI / 2
   const head = new T.Group()
   body.add(head)
   head.position.y = 1.39
-  part(head, softHead, skin, 0, 0, 0, 0.902, 0.833, 0.815)
-  head.scale.setScalar(1.064)
-  const { eyes, brows } = portrait(head, style, look, hair, skin, gem, trim)
+  head.scale.setScalar(1.12)
+  const { eyes, brows } = devoteeFace(head, look, style, skin, hair, trim, gem, border)
   const { token, sash } = outfitAccessories(body, style, look, trim, gem, border, cloth)
   const legs = [],
     arms = [],
@@ -399,31 +265,9 @@ export function traveller(v, look = {}) {
     bone.quaternion.setFromUnitVectors(down, axis.normalize())
   }
   const ht = look.hair ?? 2
-  if (ht !== 6) {
-    part(head, globe, hair, 0, 0.15, -0.095, 0.989, 0.741, 0.917)
-    part(head, globe, hair, 0, 0.011, -0.218, 0.846, 0.77, 0.556)
-    part(head, globe, hair, -0.135, 0.25, 0.241, 0.63, 0.245, 0.323).rotation.z = 0.28
-  }
-  if (ht === 2 || ht === 3)
-    part(head, globe, hair, 0, ht === 2 ? 0.514 : 0.17, ht === 2 ? -0.11 : -0.43, 0.4, 0.37, 0.4)
-  if (ht === 4 || ht === 5) part(head, globe, hair, 0, -0.04, -0.32, 0.89, 0.98, 0.44)
   details(head, body, style, ht, hair, skin, cloth, trim, look, border, gem)
   if (style === 5) part(head, globe, '#bd2e2f', 0, 0.047, 0.413, 0.057, 0.074, 0.042)
-  if (look.ornament !== 0 && style < 3) {
-    for (let i = 0; i < 5; i++)
-      part(
-        head,
-        globe,
-        style === 1 ? '#ffa3b9' : style === 2 ? '#f8e3ea' : trim,
-        0.355 + 0.06 * Math.cos(i * 1.257),
-        0.185 + 0.06 * Math.sin(i * 1.257),
-        0.266,
-        0.09,
-        0.09,
-        0.09,
-      )
-    part(head, globe, trim, 0.355, 0.185, 0.302, 0.082, 0.082, 0.08)
-  }
+  embroidery(body, trim, gem, style)
   const robe = part(
     body,
     skirtFold,
@@ -462,7 +306,6 @@ export function traveller(v, look = {}) {
   )
   const laces = []
   for (const side of [-1, 1]) {
-    if (ht !== 6) part(head, globe, hair, 0.383 * side, 0.041, -0.03, 0.172, ht === 1 ? 0.63 : 0.41, 0.52)
     const leg = new T.Group()
     leg.position.set(0.148 * side, 0.43, 0)
     root.add(leg)
@@ -584,13 +427,7 @@ export function traveller(v, look = {}) {
   const hairBow = new T.Group()
   hairBow.position.set(0, 0.344, -0.403)
   head.add(hairBow)
-  if ([2, 3, 5].includes(ht) && style !== 4 && look.ornament !== 0) {
-    for (const side of [-1, 1]) {
-      part(hairBow, globe, trim, 0.112 * side, 0.013, 0, 0.278, 0.122, 0.093).rotation.z = side * 0.46
-      part(hairBow, block, border, side * 0.083, -0.174, -0.081, 0.068, 0.39, 0.055).rotation.z = side * 0.216
-      part(hairBow, dot, gem, side * 0.129, -0.374, -0.083, 0.083, 0.085, 0.068)
-    }
-  }
+  if ([2, 3, 5].includes(ht) && style !== 4 && look.ornament !== 0) sashKnot(hairBow, trim, gem, border)
   const cushion = new T.Group()
   root.add(cushion)
   part(cushion, post, border, 0, 0.067, 0, 1.095, 0.134, 0.886)
@@ -613,6 +450,9 @@ export function traveller(v, look = {}) {
     root,
     ring,
     dispose() {
+      root.traverse((o) => {
+        if (o.userData.carved) o.geometry.dispose()
+      })
       root.removeFromParent()
     },
     update(pose, t, dt, distance) {
@@ -645,7 +485,7 @@ export function traveller(v, look = {}) {
       body.rotation.x = lean * 0.75
       head.rotation.x = lean * 0.55 + Math.sin(t * 1.8) * 0.022 + (pouring ? 0.112 : 0)
       head.rotation.z = Math.sin(t * 1.32) * 0.026
-      const blink = pose === 'sit' || pose === 'bow' || look.face === 3 || t % 4.33 < 0.139
+      const blink = pose === 'sit' || pose === 'greet' || pose === 'bow' || look.face === 3 || t % 4.33 < 0.139
       for (const eye of eyes) {
         const sy = blink ? 0.095 : look.face === 0 ? 0.77 : 1
         eye.scale.y = T.MathUtils.damp(eye.scale.y, sy, 48, dt)

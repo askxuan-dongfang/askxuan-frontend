@@ -93,8 +93,27 @@ test('问玄统一身份、权限、档案、模型和同游', async (t) => {
   assert.equal((await post('ask', { hall: 0, text: '你好', character: '替换' })).text, '一路平安')
   assert.match(question.character, /青松/)
   assert.doesNotMatch(question.character, /替换|no-override/)
+  settings.platform.speech = {
+    ready: true,
+    close() {},
+    recognize: async () => '愿全家平安',
+    synthesize: async (text, role, voice) => {
+      assert.equal(role.index, 0)
+      assert.equal(voice, '49')
+      assert.equal(text, '一路平安')
+      return 'test-wav'
+    },
+  }
+  await post('setVoice', { hall: 0, enabled: true, voice: '49' }, 'manager', admin)
+  await post('setVoice', { hall: 0, enabled: true, voice: '1024' }, 'manager', admin, 400)
+  assert.equal((await post('voiceInfo', { hall: 0 })).templeVoice, true)
+  const spoken = await post('talk', { hall: 0, audio: 'test-audio', text: '不可替代语音' })
+  assert.equal(spoken.audio, 'test-wav')
+  assert.equal(question.text, '愿全家平安')
+  assert.equal(question.audio, undefined)
   await post('setVoice', { hall: 0, enabled: false }, 'manager', admin)
   await post('ask', { hall: 0, text: '你好' }, 'visitor', user, 400)
+  await post('talk', { hall: 0, audio: 'test' }, 'visitor', user, 400)
   const { pass } = await post('room')
   const ws = new WebSocket(base.replace('http', 'ws') + '/garden?site=0', ['yunxiu', pass], { origin: user })
   t.after(() => ws.terminate())

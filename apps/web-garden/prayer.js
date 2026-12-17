@@ -87,6 +87,8 @@ export function prayerDialog({ view, site }) {
       meter,
       player,
       synthesis,
+      playback,
+      source,
       lastReply
     let pending = new AbortController(),
       state = 'loading',
@@ -94,7 +96,7 @@ export function prayerDialog({ view, site }) {
       again
     let settings = { enabled: true, name: person.name, endpoints: {} }
     view(
-      '祈祷回应',
+      '有求必应',
       '<div id="prayer"><div class="avatarSeal">' +
         person.name[0] +
         '</div>' +
@@ -107,12 +109,12 @@ export function prayerDialog({ view, site }) {
         '</small></div>' +
         '<div id="voiceMode">正在准备…</div></div>' +
         '<div id="thread" role="log" aria-live="polite"></div>' +
-        '<div id="voiceMain"><button type="button" id="mic" disabled><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.55" fill="none" stroke-linecap="round"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg><span>开始说话</span></button></div>' +
+        '<div id="voiceMain"><button type="button" id="mic" disabled><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.55" fill="none" stroke-linecap="round"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg><span>说出心愿</span></button></div>' +
         '<div id="speechState" role="status"></div>' +
         '<div class="voiceFoot"><button type="button" id="keyboardMode">打字</button><button type="button" id="readAgain" disabled>重听</button><button type="button" id="silence" disabled>停止</button></div>' +
         '<div id="typing" hidden><textarea id="spoken" maxlength="800" rows="2" placeholder="也可以写下来"></textarea><button id="sendVoice" type="button" class="primary">发送</button></div>' +
         '<label id="continuous" hidden><span>连续对话</span><input id="handsfree" type="checkbox"></label>' +
-        '<div class="voiceFoot"><button type="button" id="clearTalk">清空这次对话</button><button id="useClip" type="button" hidden>用短语音提问</button><input type="file" id="clip" accept="audio/wav,audio/webm,audio/mp4,audio/mpeg" hidden></div>' +
+        '<div class="voiceFoot"><button type="button" id="clearTalk">清空这次对话</button><button id="useClip" type="button" hidden>导入短语音</button><input type="file" id="clip" accept="audio/wav,audio/webm,audio/mp4,audio/mpeg" hidden></div>' +
         '<small id="voicePrivacy"></small>',
     )
     const input = $('#spoken'),
@@ -140,7 +142,7 @@ export function prayerDialog({ view, site }) {
             ? '打断'
             : mic.classList.contains('sample')
               ? '试听示例'
-              : '开始说话'
+              : '说出心愿'
       input.disabled = send.disabled = toggle.disabled = locked || noMic || next === 'listening'
       read.disabled = !lastReply || next !== 'idle'
       stop.disabled = !['waiting', 'listening', 'thinking', 'talking'].includes(next)
@@ -155,7 +157,17 @@ export function prayerDialog({ view, site }) {
       stream?.getTracks().forEach((t) => t.stop())
       stream = null
     }
+    function unlock() {
+      if (!settings.templeVoice || !window.AudioContext) return
+      playback ??= new AudioContext()
+      if (playback.state === 'suspended') void playback.resume().catch(() => {})
+    }
     function stopAudio() {
+      if (source) {
+        source.onended = null
+        source.stop()
+        source = null
+      }
       if (synthesis) {
         synthesis.onend = synthesis.onerror = null
         window.speechSynthesis.cancel()
@@ -191,6 +203,8 @@ export function prayerDialog({ view, site }) {
     endActive = () => {
       active = false
       cancel()
+      playback?.close()
+      playback = null
       turns.length = 0
       lastReply = null
       input.value = ''
@@ -248,7 +262,20 @@ export function prayerDialog({ view, site }) {
       }
       signal.throwIfAborted()
       setState('talking', '正在回应 · 合成语音')
-      if (answer.audio) {
+      if (answer.audio && playback?.state === 'running') {
+        const wave = await playback.decodeAudioData(
+          Uint8Array.from(atob(answer.audio), (c) => c.charCodeAt(0)).buffer,
+        )
+        signal.throwIfAborted()
+        source = playback.createBufferSource()
+        source.buffer = wave
+        source.connect(playback.destination)
+        source.onended = () => {
+          source = null
+          ended()
+        }
+        source.start()
+      } else if (answer.audio) {
         player = new Audio(
           'data:' + (answer.mime === 'audio/wav' ? 'audio/wav' : 'audio/mpeg') + ';base64,' + answer.audio,
         )
@@ -272,7 +299,7 @@ export function prayerDialog({ view, site }) {
       setState('thinking', '正在回应…')
       const history = turns.slice(-8)
       let answer
-      if (settings.nativeAudio) {
+      if (settings.nativeAudio || (settings.templeVoice && audio)) {
         answer = await post('talk', { text, audio, turns: history }, signal)
       } else {
         if (audio) text = (await post('listen', { audio, format }, signal)).text.trim()
@@ -281,17 +308,19 @@ export function prayerDialog({ view, site }) {
       }
       signal.throwIfAborted()
       if (!fromVoice) input.value = ''
-      line('user', fromVoice ? '语音提问' : text)
-      if (text) turns.push({ role: 'user', content: text })
+      line('user', fromVoice ? '我的心愿 · 语音' : text)
+      if (text || answer.heard) turns.push({ role: 'user', content: text || answer.heard })
+      delete answer.heard
       if (answer.text) turns.push({ role: 'assistant', content: answer.text })
       line('assistant', answer.text || '语音回答')
       lastReply = answer
       await play(answer, signal)
     }
     async function convert(blob, signal) {
-      setState('thinking', '正在聆听你的问题…')
+      setState('thinking', '正在听你的心愿…')
       if (blob.size > 4.5 * 1024 * 1024) throw Error('请使用 45 秒以内的语音。')
-      const file = settings.offlineSTT || settings.nativeAudio ? await voiceWave(blob) : blob
+      const file =
+        settings.templeVoice || settings.offlineSTT || settings.nativeAudio ? await voiceWave(blob) : blob
       signal.throwIfAborted()
       const audio = await new Promise((resolve, reject) => {
         const reader = new FileReader()
@@ -312,7 +341,7 @@ export function prayerDialog({ view, site }) {
       clearTimeout(again)
       stopAudio()
       setState('waiting', '正在打开麦克风…')
-      if (settings.nativeAudio || settings.stt) {
+      if (settings.templeVoice || settings.nativeAudio || settings.stt) {
         if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
           throw Error('此浏览器不支持录音，可以切换到打字。')
         const captured = await navigator.mediaDevices.getUserMedia({
@@ -388,16 +417,18 @@ export function prayerDialog({ view, site }) {
       }
     }
     if (!active) return
-    const live = settings.nativeAudio || settings.chat
+    const live = settings.templeVoice || settings.nativeAudio || settings.chat
     $('#voiceName').textContent = settings.name
     $('#prayer .avatarSeal').textContent = [...settings.name][0]
     $('#voiceMode').textContent = !settings.enabled
       ? '暂未开放'
-      : settings.nativeAudio
-        ? '原生语音 · AI 生成'
-        : settings.chat
-          ? 'AI 回应 · 合成语音'
-          : '尚未接入对话服务'
+      : settings.templeVoice
+        ? '问玄 AI · 合成语音'
+        : settings.nativeAudio
+          ? '原生语音 · AI 生成'
+          : settings.chat
+            ? 'AI 回应 · 合成语音'
+            : '尚未接入对话服务'
     if (!settings.enabled) {
       $('#voiceMain').hidden = true
       return
@@ -420,20 +451,25 @@ export function prayerDialog({ view, site }) {
       }
     } else {
       $('#voicePrivacy').textContent =
-        (settings.nativeAudio
-          ? '录音直接交给 ' + settings.endpoints.audioModel + ' 回答，不另行听写。'
-          : (settings.stt
-              ? '语音由 ' + settings.endpoints.stt + ' 识别。'
-              : '语音识别可能使用浏览器提供商的服务。') +
-            '对话由 ' +
-            settings.endpoints.chat +
-            ' 处理，朗读使用 ' +
-            (settings.tts ? settings.endpoints.tts : '系统语音') +
-            '。') +
-        (window.frameElement?.wenxuan ? '使用问玄每日免费次数。园区不保存对话。' : '本站不留存录音或对话。')
+        (settings.templeVoice
+          ? '问玄将语音转为文字后交给后台模型回应。'
+          : settings.nativeAudio
+            ? '录音直接交给 ' + settings.endpoints.audioModel + ' 回答，不另行听写。'
+            : (settings.stt
+                ? '语音由 ' + settings.endpoints.stt + ' 识别。'
+                : '语音识别可能使用浏览器提供商的服务。') +
+              '对话由 ' +
+              settings.endpoints.chat +
+              ' 处理，朗读使用 ' +
+              (settings.tts ? settings.endpoints.tts : '系统语音') +
+              '。') +
+        (window.frameElement?.wenxuan ? '使用每日免费次数。寺院不保存录音或对话。' : '本站不留存录音或对话。')
       $('#continuous').hidden = false
-      $('#useClip').hidden = !(settings.stt || settings.nativeAudio)
-      $('#useClip').onclick = () => clip.click()
+      $('#useClip').hidden = !(settings.templeVoice || settings.stt || settings.nativeAudio)
+      $('#useClip').onclick = () => {
+        unlock()
+        clip.click()
+      }
       clip.onchange = (e) => {
         const file = e.target.files?.[0]
         clip.value = ''
@@ -451,6 +487,7 @@ export function prayerDialog({ view, site }) {
           cancel()
           return
         }
+        unlock()
         continuous = handsfree.checked
         run(listen)
       }
@@ -483,6 +520,7 @@ export function prayerDialog({ view, site }) {
       }
     }
     read.onclick = () => {
+      unlock()
       if (lastReply) {
         continuous = false
         run((s) => play(lastReply, s))

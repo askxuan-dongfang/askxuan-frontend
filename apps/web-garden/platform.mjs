@@ -26,7 +26,7 @@ export function platform(api, adminOrigin) {
         })
         if (response.status === 401) return { code: 40101 }
         if (response.status === 403) return { code: 40301 }
-        if (!response.ok) throw Error('问玄暂不可用')
+        if (!response.ok && !payload) throw Error('问玄暂不可用')
         return response.json()
       }
       const { data, code } = await gatewayCall('auth/access')
@@ -52,11 +52,19 @@ export function platform(api, adminOrigin) {
         async ask(input, config) {
           const role = figureFor(input.site, input.hall)
           const reply = await gatewayCall('ai/garden/reply', {
-            character: [gardens[input.site].title, role.place, config.name, role.guide, config.prompt].join('。'),
+            character: [
+              gardens[input.site].title,
+              role.place,
+              config.name,
+              role.guide,
+              config.prompt,
+              '请用口语回答，温和简明，控制在三十五字以内，不要使用符号或列表。',
+            ].join('。'),
             text: input.text,
             turns: input.turns || [],
           })
           if (reply.code === 0 && reply.data?.text) return { text: reply.data.text }
+          if (reply.code === 50321) throw new RangeError('问玄的回应服务现在繁忙，请稍后再试。')
           throw new RangeError(
             reply.code === 42901 ? '问玄可用次数已用完，请稍后再试。' : '问玄回应暂不可用，请稍后再试。',
           )

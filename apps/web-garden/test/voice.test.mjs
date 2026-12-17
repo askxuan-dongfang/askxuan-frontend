@@ -72,7 +72,7 @@ test('实际 HTTP 对接本机模拟供应商，转写、按造像对话与音�
   })
   admin({ action: 'setVoice', enabled: true, chat: 'local-5', prompt: '来自山巅', voice: 'cloud' })
   const info = await request('voiceInfo')
-  assert.equal(info.name, '守信财神')
+  assert.equal(info.name, '文财神')
   assert.equal(info.admin, null)
   assert.equal(info.tts, true)
   const stt = await request('listen', {
@@ -90,7 +90,7 @@ test('实际 HTTP 对接本机模拟供应商，转写、按造像对话与音�
     ],
   })
   assert.equal(calls[1][1].model, 'local-5')
-  assert.match(calls[1][1].messages[0].content, /守信财神.+来自山巅/)
+  assert.match(calls[1][1].messages[0].content, /文财神.+来自山巅/)
   assert.equal(calls[1][1].messages.length, 4)
   const clip = await request('speak', { text: answer.text })
   assert.equal(Buffer.from(clip.audio, 'base64').toString(), 'local-audio-protocol-test')

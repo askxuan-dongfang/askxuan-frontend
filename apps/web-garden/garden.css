@@ -157,10 +157,10 @@ header > * {
   height: 24px;
   color: #f3e2b8;
 }
-#dock [data-act='ritual'] {
+#dock [data-act='voiceNow'] {
   color: var(--gold);
 }
-#dock [data-act='ritual'] svg {
+#dock [data-act='voiceNow'] svg {
   width: 30px;
   height: 30px;
   fill: #f6cf7a3d;
@@ -699,7 +699,7 @@ body.resting :is(header, #pad, #presence, #dock, #focusAction, #cues) {
 #dock button svg {
   stroke-width: 1.45;
 }
-#dock [data-act='ritual'] svg {
+#dock [data-act='voiceNow'] svg {
   background: #fae0ab;
   color: #293e32;
   padding: 7px;
@@ -1002,7 +1002,7 @@ body.resting #placeStrip {
     width: 22px;
     height: 22px;
   }
-  #dock [data-act='ritual'] svg {
+  #dock [data-act='voiceNow'] svg {
     width: 37px;
     height: 37px;
   }
@@ -1852,4 +1852,301 @@ body.office.embedded .panelHead h1 {
 }
 body.office.embedded #content {
   padding-bottom: 40px;
+}
+#zoomTools {
+  display: flex;
+  position: fixed;
+  z-index: 4;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(130px + env(safe-area-inset-bottom));
+  border-radius: 22px;
+  flex-direction: column;
+  overflow: hidden;
+}
+#zoomTools button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 44px;
+  color: #fff2ce;
+  font: 24px/1 system-ui;
+  background: none;
+}
+#zoomTools button + button {
+  border-top: 1px solid #ffefc739;
+}
+body:is(.paper, .resting, .inspecting) :is(#zoomTools, #hallActions),
+#hallActions[hidden] {
+  display: none;
+}
+#hallActions {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  bottom: calc(104px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  border-radius: 21px;
+  padding: 10px 13px 10px 20px;
+  white-space: nowrap;
+}
+#hallActions b {
+  color: #fff2cf;
+  display: block;
+  font: 600 17px var(--serif);
+}
+#hallActions small {
+  color: #efddc2;
+  font-size: 12px;
+  display: block;
+  margin-top: 3px;
+}
+#hallActions button {
+  padding: 0 15px;
+  background: #fff8dd1a;
+  min-height: 42px;
+  border-radius: 26px;
+  color: #fff4da;
+  border: 1px solid #feefc83d;
+}
+#hallActions button.speakHere {
+  color: #572717;
+  background: linear-gradient(#ffebc2, #e9be7d);
+}
+body:not(.paper) .glass {
+  background: linear-gradient(140deg, #34231dea, #251c1ce6);
+  border: 1px solid #ffeabe4a;
+  box-shadow:
+    0 3px 14px #3818071c,
+    inset 0 0 1px #ffeabe42;
+}
+#dock [data-act='voiceNow'] svg {
+  box-shadow:
+    0 0 0 4px #493021,
+    0 0 0 5px #dbb87a;
+}
+#badge .seal svg {
+  color: #ffe8b3;
+}
+#tools button[data-act='map'],
+#tools button[data-act='self'] {
+  display: grid;
+  place-items: center;
+}
+#placeStrip {
+  background: #392a22b8;
+  color: #ffefcf;
+}
+#content .mapbuttons small {
+  display: block;
+  margin: 3px auto 0;
+  font-size: 11px;
+}
+@media (max-width: 690px) {
+  #hallActions {
+    gap: 6px;
+    max-width: calc(100% - 20px);
+    padding: 9px 11px;
+    bottom: calc(94px + env(safe-area-inset-bottom));
+  }
+  #hallActions button {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  #hallActions b {
+    font-size: 15px;
+  }
+  #hallActions small {
+    font-size: 10px;
+  }
+  #zoomTools {
+    bottom: calc(185px + env(safe-area-inset-bottom));
+    right: 10px;
+  }
+  #tools button[data-act='fit'] {
+    display: none;
+  }
+  #dock button {
+    min-width: 0;
+  }
+}
+@media (max-width: 480px) {
+  #tools button[data-act='center'] {
+    display: none;
+  }
+  #pad {
+    bottom: calc(174px + env(safe-area-inset-bottom));
+  }
+  body:not(:has(#hallActions:not([hidden]))) #pad {
+    bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Keep the image of the selected shrine in view while praying. */
+body:has(#panel[open] #prayer):not(.paper)
+  :is(
+    header,
+    #cues,
+    #zoomTools,
+    #dock,
+    #focusAction,
+    #pad,
+    #placeStrip,
+    #hallActions,
+    #others,
+    #festival,
+    #teaNotice
+  ) {
+  visibility: hidden;
+}
+body:not(.paper) #panel:has(#prayer) {
+  margin: auto max(24px, 5vw) auto auto;
+  border: 1px solid #f5e4be88;
+  max-height: 94dvh;
+  width: min(365px, 41vw);
+  border-radius: 24px;
+  background: #fffbf2;
+  box-shadow: 0 20px 60px #26160938;
+}
+body:not(.paper) #panel:has(#prayer)::backdrop {
+  backdrop-filter: none;
+  background: linear-gradient(90deg, #190d0610 0%, #1b100700 41%, #17090080 100%);
+}
+#panel:has(#prayer) .panelHead {
+  padding: 12px 18px;
+  background: #fffbf2;
+}
+#panel:has(#prayer) .panelHead h1 {
+  font-size: 21px;
+}
+#panel:has(#prayer) .panelHead button {
+  width: 36px;
+  min-height: 36px;
+  height: 36px;
+}
+#panel:has(#prayer) #content {
+  padding: 0 20px 15px;
+}
+#panel:has(#prayer) .avatarSeal {
+  display: none;
+}
+#panel:has(#prayer) #prayer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border: 0;
+  padding: 4px 0;
+}
+#prayer .speaker b {
+  letter-spacing: 1px;
+  font-size: 17px;
+}
+#panel:has(#prayer) #thread:empty,
+#panel:has(#prayer) #speechState:empty {
+  display: none;
+}
+#panel:has(#prayer) #thread {
+  max-height: 20dvh;
+}
+#content #mic {
+  background: linear-gradient(#b44e34, #8a321c);
+  border-color: #a44224;
+  box-shadow:
+    0 0 0 5px #fae4d0,
+    0 0 0 6px #ce986a;
+  min-width: 94px;
+  min-height: 94px;
+  font-size: 14px;
+}
+#content #mic.listening {
+  background: #306355;
+  box-shadow:
+    0 0 0 5px #d3e7de,
+    0 0 0 8px #57866b;
+}
+#content #mic[data-stage='thinking'] {
+  background: #785f37;
+}
+#content #speechState {
+  text-align: center;
+}
+#content #voicePrivacy {
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 8px 0 0;
+  margin: 4px 0 0;
+}
+#content #useClip {
+  font-size: 13px;
+}
+#content #clearTalk {
+  font-size: 13px;
+}
+#content .voiceFoot:has(#clearTalk) {
+  justify-content: space-between;
+}
+#panel:has(#prayer) .voiceFoot button {
+  min-height: 40px;
+}
+#content #voiceMain[hidden],
+#content #continuous[hidden],
+#content #useClip[hidden],
+#content #keyboardMode[hidden] {
+  display: none;
+}
+@media (max-width: 739px), (max-aspect-ratio: 96/100) {
+  body:not(.paper) #panel:has(#prayer) {
+    margin: auto auto max(10px, env(safe-area-inset-bottom));
+    width: min(calc(100vw - 20px), 450px);
+    max-height: 59dvh;
+  }
+  body:not(.paper) #panel:has(#prayer)::backdrop {
+    background: linear-gradient(0deg, #27150abb, transparent 68%);
+  }
+  #panel:has(#prayer) .panelHead {
+    padding: 6px 16px 3px;
+  }
+  #panel:has(#prayer) #content {
+    padding: 0 16px 12px;
+  }
+  #panel:has(#prayer) #voiceMain {
+    padding: 8px 0;
+  }
+  #panel:has(#prayer) #thread {
+    max-height: 14dvh;
+  }
+  #panel:has(#prayer) #mic {
+    min-height: 78px;
+    min-width: 78px;
+    font-size: 12px;
+    gap: 1px;
+    padding: 6px;
+  }
+  #panel:has(#prayer) #mic svg {
+    height: 25px;
+  }
+  #panel:has(#prayer) #continuous {
+    padding-block: 0;
+    margin: 0;
+  }
+  #panel:has(#prayer) #voicePrivacy {
+    padding-top: 4px;
+  }
+}
+#dock.glass,
+#tools.glass,
+#badge.glass {
+  background: #302320ed;
+}
+#tools svg {
+  color: #ffedcc;
+}
+#dock [data-act='voiceNow'] {
+  color: #ffe3b1;
+}
+#dock [data-act='voiceNow'] svg {
+  color: #793b28;
 }

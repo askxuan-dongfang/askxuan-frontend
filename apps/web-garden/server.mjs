@@ -1,3 +1,4 @@
+import { templeSpeech } from './speech.mjs'
 import { platform } from './platform.mjs'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
@@ -21,6 +22,7 @@ export function hostedSettings(env) {
     throw Error('GARDEN_PUBLIC_URL requires an HTTPS directory URL ending in /')
   const shared = platform(env.GARDEN_PLATFORM_API, env.GARDEN_ADMIN_ORIGIN)
   if (shared.adminOrigin === url.origin) throw Error('管理端需要单独的来源')
+  if (env.GARDEN_SPEECH_DIR) shared.speech = templeSpeech(env.GARDEN_SPEECH_DIR)
   return { origin: url.origin, path: url.pathname, platform: shared }
 }
 export function gardenServer(html, file = ':memory:', hosting = null) {
@@ -105,6 +107,7 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
   }, 5000)
   sweep.unref()
   server.on('close', () => {
+    hosting?.platform?.speech?.close()
     clearInterval(sweep)
     data.close()
   })
@@ -135,7 +138,7 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     let slot = 0
     while (used.has(slot)) slot++
     const spawn = { x: [0, -1.65, 1.65, -3.6, 3.6][slot % 5], z: -2 + 1.55 * Math.floor(slot / 5) }
-    const guest = { id, ...spawn, yaw: 0, pose: 'idle', look: {}, alias: '山客' + id }
+    const guest = { id, ...spawn, yaw: 0, pose: 'idle', look: {}, alias: '善友' + id }
     const visitor = { ws, guest, slot, teacup: null }
     room.set(id, visitor)
     ws.send(JSON.stringify({ kind: 'welcome', id, branch, world, spawn }))
@@ -196,7 +199,7 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
           ws.send(JSON.stringify({ kind: 'occupied' }))
           return
         }
-        if (typeof d.alias === 'string' && d.alias.trim().length <= 10) guest.alias = d.alias.trim() || '山客' + id
+        if (typeof d.alias === 'string' && d.alias.trim().length <= 10) guest.alias = d.alias.trim() || '善友' + id
         Object.assign(guest, { x: d.x, z: d.z, yaw: d.yaw, pose, look, seat })
         snapshot()
       } else if (d?.kind === 'offerTea') {

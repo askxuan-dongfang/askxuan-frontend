@@ -1,3 +1,4 @@
+import { spokenReply } from './speech.mjs'
 import { createVoices } from './voices.mjs'
 import { figureFor } from './figures.js'
 import { DatabaseSync } from 'node:sqlite'
@@ -81,7 +82,6 @@ export function community(
           'trial',
           'trialResult',
           'orders',
-          'talk',
           'listen',
           'speak',
         ].includes(action),
@@ -109,7 +109,7 @@ export function community(
           '请从问玄用户端进入',
         )
       if (action === 'room') {
-        check(active(site), '山院暂时休整')
+        check(active(site), '寺院暂时休整')
         return shared.issue(site)
       }
     }
@@ -139,9 +139,10 @@ export function community(
         const global = input.global === true
         const fields = { enabled: !!input.enabled }
         for (const key of shared
-          ? ['prompt', 'name']
+          ? ['prompt', 'name', 'voice']
           : ['audioModel', 'audioVoice', 'chat', 'stt', 'tts', 'voice', 'prompt', 'name']) {
           const value = input[key] ?? ''
+          if (shared && key === 'voice') check(/^(?:4[5-9]|5[0-2])?$/.test(value), '请选择问玄支持的音色')
           check(typeof value === 'string' && value.length <= (key === 'prompt' ? 500 : key === 'name' ? 24 : 100))
           if ((value.trim() || global) && !(key === 'name' && global)) fields[key] = value.trim()
         }
@@ -158,6 +159,11 @@ export function community(
         overrides = read(site, h)
       const config = { ...defaults, name: role.name, ...globalSettings, ...overrides }
       if (shared) {
+        if (action === 'talk') {
+          check(shared.speech?.ready, '请稍后再使用语音祈愿。')
+          check(active(site) && config.enabled, '当前殿堂暂未开放语音。')
+          return spokenReply(shared.speech, identity, input, role, config, signal)
+        }
         if (action === 'ask') {
           check(active(site) && config.enabled, '当前角色暂不开放')
           return identity.ask({ ...input, site }, config)
@@ -166,6 +172,7 @@ export function community(
           enabled: active(site) && config.enabled,
           name: config.name,
           chat: true,
+          templeVoice: !!shared.speech?.ready,
           nativeAudio: false,
           tts: false,
           stt: false,
@@ -335,7 +342,7 @@ export function community(
         site,
         kind,
         text(input.body, 300),
-        input.signed ? user.name : '匿名旅人',
+        input.signed ? user.name : '匿名香客',
         visibility,
         ts,
         ts + duration * day,
@@ -438,7 +445,7 @@ export function community(
         owner,
       )
     if (action === 'manage') {
-      check(managed, '当前账号没有此山院的管理权限')
+      check(managed, '当前账号没有此寺院的管理权限')
       return {
         feedback: list('SELECT body FROM feedback WHERE site=?', site),
         pending: list(
@@ -593,14 +600,14 @@ export function community(
           ? req.headers.origin !== hosting.origin && !(shared && req.headers.origin === shared.adminOrigin)
           : req.headers.origin && req.headers.origin !== 'http://' + req.headers.host
       )
-        return respond(403, { error: '请从山院站点访问' })
+        return respond(403, { error: '请从寺院站点访问' })
       const parts = []
       let size = 0
       const controller = new AbortController()
       res.on('close', () => controller.abort())
       for await (const chunk of req) {
         size += chunk.length
-        if (size > 6500000) return respond(413, { error: '内容过长' })
+        if (size > (shared ? 2228224 : 6500000)) return respond(413, { error: '内容过长' })
         parts.push(chunk)
       }
       try {
@@ -637,8 +644,8 @@ export function community(
         if (controller.signal.aborted) return
         if (['Error', 'TimeoutError', 'TypeError'].includes(err.name))
           return respond(502, { error: '暂未接通服务，请检查后端地址、模型和音色设置。' })
-        console.error('山院存储错误', err.code || err.name)
-        respond(500, { error: '山院服务暂不可用' })
+        console.error('寺院存储错误', err.code || err.name)
+        respond(500, { error: '寺院服务暂不可用' })
       }
     },
   }

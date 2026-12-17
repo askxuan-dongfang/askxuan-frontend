@@ -1,4 +1,4 @@
-# 云岫 · 山间游记
+# 云岫 · 云端礼佛
 
 问玄东方的 Three.js 园区与 Node.js 实时服务。人物、雕像、构件、贴身装饰、地图和界面为本项目程序绘制，未读取参考站源码、模型或账户。本地体验不依赖问玄主站、商城、问事或预约数据。
 
@@ -7,7 +7,7 @@
 使用 Node.js 24.20 或 26.9。在本目录用 `npm ci` 安装锁定依赖，`npm start` 构建页面并监听回环地址。停止后公用记录保留在 `.local/garden.sqlite`，WebSocket 位置与座位为临时状态。开发模式的首次管理员注册面向本机，不能直接暴露到互联网。
 
 - [进入栖霞院](http://127.0.0.1:5198/?site=0) · [图文版](http://127.0.0.1:5198/reading) · [管理台](http://127.0.0.1:5198/studio)
-- 首次访问管理台时，自行设置本机首位平台管理员和口令。没有预置口令。访客可以单独注册，管理员可以将某普通账号指派到一座山院。只在可信的本机环境中使用。若当前为访客账号，可从游记退出再登录。
+- 首次访问管理台时，自行设置本机首位平台管理员和口令。没有预置口令。访客可以单独注册，管理员可以将某普通账号指派到一座寺院。只在可信的本机环境中使用。若当前为访客账号，可从游记退出再登录。
 - `npm run build` 生成 `dist/index.html`。文件双击为单人演示，仅有本机寄语和设备可用的朗读，不能取代后端、模型、登录与多人功能。依赖缺失时在独立站目录运行 `npm ci`。
 - `npm test` 运行地图、雕像入口、角色动作、同房、占座、审核、分寺权限、活动、模型协议和设备端听写测试。Mac 听写未安装的环境会跳过对应测试。本机测试的账号和模拟交易写入内存或临时数据库。不要提交 `.local`、录音或用户资料。
 
@@ -16,9 +16,28 @@
 - 首页虚拟园区、旧路径 /c/quiet 和 /yunxiu/ 共用 H5 登录。/yunxiu/reading 支持图文浏览。运营中心的 /admin/marketing/garden 只对问玄平台超级管理员开放。上面的本机开发账号及模拟订单在托管版禁用。
 - 运行端包含 dist/index.html、服务端模块、platform.mjs 和 ws 依赖。指定 GARDEN_STORE、PORT、GARDEN_PUBLIC_URL（用户端 HTTPS 目录，含末尾斜线）、GARDEN_ADMIN_ORIGIN（管理端 HTTPS 来源）、GARDEN_PLATFORM_API（问玄网关来源，回环或 HTTPS）。缺项时不能以托管模式启动。
 - 用户端由 H5 接管 /yunxiu/ 和 /yunxiu/reading。反代 /yunxiu/park/ 到园区服务根目录，保留外部 Host、Origin 和 WebSocket Upgrade。管理端仅代理 /yunxiu/park/studio。两端都将 /yunxiu/api 转给园区 /api，转发 Authorization，不转发站点 Cookie。旧 /yunxiu/studio 跳转统一管理台。停用旧入口口令和初始化码。
-- 园区每次请求通过问玄 /api/v1/auth/access 复核角色和编号。实时连接使用仅限该山院、一次有效的短期入场凭证。游记按问玄身份保存。钱包只通过问玄用户端读取余额和已开通渠道，未开放园区下单、充值或收款。
-- 六殿统一使用问玄 AI 的用户端默认模型，角色名称、语气和启停按位置设置。/api/v1/ai/garden/reply 只使用免费提问额度，保留用量统计，不写入问事会话。语音输入和朗读依赖浏览器与系统服务，可能经过浏览器提供商。原生音频对话需平台具备相应能力后再开放。
+- 园区每次请求通过问玄 /api/v1/auth/access 复核角色和编号。实时连接使用仅限该寺院、一次有效的短期入场凭证。游记按问玄身份保存。钱包只通过问玄用户端读取余额和已开通渠道，未开放园区下单、充值或收款。
+- 语音祈愿跟随问玄管理台「模型与连接 → 默认用途 → 聊天」，只对已登录信众开放。以寺院和殿位设置角色语气、开关和中文音色。模型不可用时如实提示，不切换连接。上游未产生令牌而拒绝服务时，归还该次每日免费提问额度，保留每分钟请求限制。
+- 浏览器授权后，单声道 PCM 在问玄服务器听写，识别结果送到配置的聊天模型，回答再合成为声音。没有手动校稿步骤。仅保留页面本次对话的短上下文，不写入问事历史或同房广播。连续对话需访客勾选。服务端语音不可用时网页可用浏览器语音能力，界面显示实际处理方式。
 - 发布前先运行用户端、管理台、园区与 AI 服务测试。保留旧版入口、运行参数、数据库和网关配置的私有备份。不要将运行密钥、私有日志或账号文件放入源代码和浏览器包。
+
+## 托管版语音运行环境
+
+在家服独立目录安装锁定版本的 sherpa-onnx-node 2.0.4，保留对应平台的可选二进制依赖。参照 [Sherpa ONNX 的 Node 接入说明](https://github.com/k2-fsa/sherpa-onnx/tree/master/nodejs-addon-examples) 准备以下两个语音资源，核对 SHA-256 后解包到同一目录。只在服务端设置 GARDEN_SPEECH_DIR。启动子进程的服务账号需要该目录的只读和执行权限。语音工作进程不继承主服务的连接凭据。
+
+- [Zipformer 中文听写](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2) `6a71c0cc442ba85ac1455ca23e4561e2a1ef18e55269a184a649d54e9cd0524c`
+- [Kokoro 多音色朗读](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2) `72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653`
+
+园区接口请求体限制 2176 KiB，前置反代可设为 3 MiB，录音不超过 45 秒。语音工作进程通过 IPC 处理单声道 PCM 与返回的 WAV，核心对话模型仍由问玄提供。线上不提供任意文字合成或独立听写接口。音频处理故障时不要用固定祝福假装回答。
+
+## 造像和 Blender
+
+项目中 21 座虚拟寺院共 126 个殿位，使用 17 类原创造像和地区配色。按原有站点序号保留对应的访问记录和后台设置。浏览器实时渲染使用 carving.js、pilgrim.js 和 traveller.js。下面两条命令生成分地区可编辑的 Blender 文件。导出的是静态网格、顶点色与材质，网页的交互与动作仍由代码控制。
+
+```sh
+node design/pack.mjs /tmp/temples.bin
+blender --background --factory-startup --python-exit-code 1 --python design/assemble.py -- /tmp/temples.bin /tmp/yunxiu.blend
+```
 
 ## 本机开发模式的祈祷回应
 

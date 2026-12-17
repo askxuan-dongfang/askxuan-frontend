@@ -1,3 +1,4 @@
+import { distanceFor, cameraOrbit, nearLimit, farLimit } from './viewpoint.js'
 import { deviceMarker, resolveMarker, displayLights } from './lanterns.js'
 import { label, localize } from './labels.js'
 import { prayerDialog } from './prayer.js'
@@ -54,7 +55,7 @@ const local = JSON.parse(localStorage.getItem(key) || 'null') || {
   look: {},
   counts: {},
   history: [],
-  night: true,
+  night: false,
   volume: 55,
   visits: [],
   stamps: {},
@@ -79,9 +80,13 @@ const me = { x: 0, z: -2, yaw: 0, pose: 'idle' },
   others = new Map()
 const target = new T.Vector3(),
   view = new T.Vector3()
+let desiredDistance = distanceFor(innerWidth, innerHeight)
+let activeHall = null,
+  voiceHall = null
+let cameraRadius = desiredDistance
 let angle = 0,
-  dist = 11.22,
-  pitch = 0.171,
+  dist = distanceFor(innerWidth, innerHeight),
+  pitch = 0.262,
   route = [],
   dest = null,
   poseUntil = 0,
@@ -95,6 +100,9 @@ let tick = 0,
 let turns = 0,
   lastRing = null
 const glyphs = {
+  greet: 'M12 3v14M4 21l5-4 1-12Q10 3 12 3Q14 3 14 5l1 12 5 4M2 17l4-4 1-5M22 17l-4-4-1-5',
+  bow: 'M9 4a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0M5 19l1-6q2-5 6-4l6 4 3 5M9 14l-2 7h9l-1-6M2 21h20',
+  voiceNow: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0ZM5 10a7 7 0 0 0 14 0M12 17v4M9 21h6',
   library: 'M3 4c3-1 6 0 9 2 3-2 6-3 9-2v15c-4-1-6 0-9 2-3-2-6-3-9-2z M12 6v15M6 9l3 1m6 0 3-1',
   map: 'M2 5l7-3 7 3 6-3v17l-6 3-7-3-7 3z M9 2v17 M16 5v17',
   draw: 'M5 9h14l-2 13H7z M8 9L5 3 M12 9V2 M16 9l3-6 M10 15h4',
@@ -118,12 +126,13 @@ const button = (act, label, cls = '') =>
 const esc = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 function bar() {
   $('#tools').innerHTML = [
-    ['library', '图文与活动'],
+    ['map', '寺院地图'],
+    ['self', '我的祈愿'],
     ['fit', '装束'],
     ['center', '镜头归位'],
     ['sound', audio ? '静音' : '开启声音'],
     ['settings', '设置'],
-    ['help', '怎么玩'],
+    ['help', '礼佛指南'],
   ]
     .map(
       ([k, label]) =>
@@ -140,8 +149,20 @@ function bar() {
     .join('')
   localize($('#tools'), local.lang)
   const words = menuLanguages[local.lang || 0]
-  $('#dock').innerHTML = ['map', 'draw', 'ritual', 'wish', 'self']
-    .map((k, i) => button(k, icon(k) + words[i + 1]))
+  $('#dock').innerHTML = ['greet', 'bow', 'voiceNow', 'wish', 'ritual']
+    .map((k, i) =>
+      button(
+        k,
+        icon(k) +
+          [
+            label('合掌', local.lang),
+            label('礼拜', local.lang),
+            local.lang > 1 ? label('有求必应', local.lang) : local.lang === 1 ? '語音祈願' : '语音祈愿',
+            words[4],
+            words[3],
+          ][i],
+      ),
+    )
     .join('')
 }
 function toast(text) {
@@ -174,8 +195,8 @@ function stop() {
 function panelView(title, html) {
   stop()
   panel.querySelector('h1').textContent = title
-  panel.classList.toggle('atlas', title === '山院图录')
-  panel.classList.toggle('wardrobe', title === '旅人装束')
+  panel.classList.toggle('atlas', title === '选择寺院')
+  panel.classList.toggle('wardrobe', title === '我的形象')
   panel.classList.remove('printing')
   content.innerHTML = html
   localize(panel, local.lang)
@@ -209,13 +230,12 @@ function clock() {
     hour12: false,
   })
   $('#here').textContent =
-    region.city +
-    '  ' +
+    '线上礼佛  ' +
     time +
     (local.weather === 1 ? '  雨' : local.weather === 2 ? '  雪' : local.night ? '  夜' : '  晴')
 }
 function count() {
-  $('#presence').textContent = offline ? '单人游览' : branch + ' 号庭 · ' + (others.size + 1) + ' 人'
+  $('#presence').textContent = offline ? '独自礼佛' : '第 ' + branch + ' 席 · ' + (others.size + 1) + ' 人'
 }
 let audio = null,
   wind = null
@@ -309,6 +329,7 @@ function changeModel() {
   if (!renderer) return
   avatar?.dispose()
   avatar = traveller(region, local.look)
+  avatar.root.scale.setScalar(0.78)
   scene.add(avatar.root)
 }
 let seenLights = [],
@@ -358,7 +379,7 @@ async function locateLight(id, where = site) {
 function lightList(spot) {
   const rows = seenLights.filter((e) => e.spot === spot)
   panelView(
-    spot === 7 ? '花愿树 · 心愿灯' : '灯台 · 寄语',
+    spot === 7 ? '祈愿树 · 心愿灯' : '灯台 · 寄语',
     primary(spot === 7 ? 'write' : 'compose:lamp', spot === 7 ? '挂一盏心愿灯' : '写明灯寄语') +
       (rows.length
         ? rows
@@ -385,7 +406,7 @@ function lightList(spot) {
                 '</div>',
             )
             .join('')
-        : '<small>在这里留下一盏灯，日后可以从游记找回。</small>') +
+        : '<small>在这里留下一盏灯，日后可以从祈愿簿找回。</small>') +
       button('wall', '查看心愿墙'),
   )
 }
@@ -504,6 +525,7 @@ async function connect() {
           const figure = traveller(region, p.look)
           figure.ring.visible = false
           figure.root.position.set(p.x, 0, p.z)
+          figure.root.scale.setScalar(0.78)
           scene.add(figure.root)
           const tag = document.createElement('span')
           tag.className = 'visitorName'
@@ -512,7 +534,7 @@ async function connect() {
           others.set(p.id, other)
         }
         other.p = p
-        other.tag.textContent = p.alias || '山客'
+        other.tag.textContent = p.alias || '善友'
       }
       count()
     }
@@ -536,7 +558,7 @@ async function connect() {
     others.clear()
     count()
     if (event.code === 4004) {
-      toast('山院暂时休整，请切换院落')
+      toast('寺院暂时休整，请切换院落')
       siteList()
       return
     }
@@ -548,6 +570,7 @@ async function connect() {
 function enter(n) {
   stop()
   $('#teaNotice').hidden = true
+  $('#hallActions').hidden = true
   ws?.close()
   ws = null
   for (const o of others.values()) {
@@ -573,14 +596,15 @@ function enter(n) {
   host?.changeSite?.(location.search)
   Object.assign(me, { x: 0, z: -2, yaw: 0, pose: 'idle' })
   angle = 0
-  pitch = 0.171
-  dist = 11.22
+  pitch = 0.262
+  dist = desiredDistance = cameraRadius = distanceFor(innerWidth, innerHeight)
+  activeHall = null
   turns = 0
   lastRing = null
   $('#name').textContent = region.title
-  $('#seal').textContent = region.theme
+  $('#seal').textContent = region.country + ' · ' + region.city
   document.documentElement.style.setProperty('--accent', region.gold)
-  document.title = region.title + ' · 云岫山间游记'
+  document.title = region.title + ' · 问玄东方 · 云端礼佛'
   $('#cues').innerHTML = places.map((p) => button('go:' + p.id, label(p.title, local.lang))).join('')
   clock()
   refreshWorld()
@@ -598,9 +622,9 @@ function enter(n) {
       ' · ' +
       region.theme +
       '</p><div class="grid two">' +
-      button('voices', '祈祷回应') +
-      button('library', '山间书房') +
-      button('gardens', '选择山院') +
+      button('voices', '有求必应') +
+      button('library', '祈福堂') +
+      button('gardens', '选择寺院') +
       button('three', '进入 3D') +
       (office ? button('studio', '打开工作台') : '') +
       '</div>'
@@ -661,7 +685,8 @@ function walk(p) {
   me.pose = local.carry ? 'tile' : 'idle'
   route = pathTo(me, nearPoint(p))
   dest = p
-  if (p.id < 6 && route.length) {
+  if (p.id < 6) {
+    if (desiredDistance > 18) desiredDistance = distanceFor(innerWidth, innerHeight)
     const k = 1 - 1.63 / Math.hypot(p.x, p.z)
     route.push({ x: p.x * k, z: p.z * k })
   }
@@ -671,7 +696,7 @@ function walk(p) {
   }
 }
 function zoom(d) {
-  dist = T.MathUtils.clamp(d, 3.45, 12.5)
+  desiredDistance = T.MathUtils.clamp(d, nearLimit, farLimit)
 }
 function pinch() {
   const [a, b] = drag.values()
@@ -699,7 +724,7 @@ canvas.onpointermove = (e) => {
   a.d += Math.abs(x) + Math.abs(y)
   if (drag.size === 2) {
     const s = pinch()
-    zoom(dist + (span - s) * 0.022)
+    if (s > 0 && span > 0) zoom((desiredDistance * span) / s)
     span = s
     return
   }
@@ -716,7 +741,11 @@ canvas.onpointerup = (e) => {
   ray.setFromCamera(new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera)
   for (const hall of halls) {
     const pivot = new T.Vector3(hall.x * 0.965, 2.63, hall.z * 0.965)
-    if (ray.ray.intersectsSphere(new T.Sphere(pivot, 1.03)) && camera.position.distanceTo(pivot) < 29) {
+    if (
+      ray.ray.intersectsSphere(new T.Sphere(pivot, 1.03)) &&
+      camera.position.distanceTo(pivot) < 30 &&
+      dist < 21
+    ) {
       act('prayer:' + hall.id)
       return
     }
@@ -736,7 +765,7 @@ canvas.onpointerup = (e) => {
 canvas.onpointercancel = (e) => drag.delete(e.pointerId)
 canvas.onwheel = (e) => {
   e.preventDefault()
-  zoom(dist + e.deltaY * 0.008)
+  zoom(desiredDistance * Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.029 : 0.0014)))
 }
 const dirs = { arrowup: 'w', arrowleft: 'a', arrowdown: 's', arrowright: 'd', a: 'a', d: 'd', s: 's', w: 'w' }
 window.addEventListener('keydown', (e) => {
@@ -796,8 +825,8 @@ function frame(now) {
   ) {
     lastTouch = Date.now()
     panelView(
-      '山间小憩',
-      '<p>歇一会儿，或继续在院中走走。</p>' + primary('close', '回到山院') + button('meditate', '安静坐一会儿'),
+      '静坐片刻',
+      '<p>歇一会儿，或继续在院中走走。</p>' + primary('close', '回到寺院') + button('meditate', '安静坐一会儿'),
     )
   }
   const dt = Math.min((now - last) / 1000, 0.05)
@@ -881,7 +910,7 @@ function frame(now) {
       '</p><small>还会亮 ' +
       remaining +
       ' 天</small><div>' +
-      button('halt', '回到山院', 'primary') +
+      button('halt', '回到寺院', 'primary') +
       '</div>'
     sound('bowl')
   }
@@ -891,7 +920,12 @@ function frame(now) {
     me.yaw = Math.atan2(p.x - me.x, p.z - me.z)
     if (p.kind !== 'tower') {
       angle = me.yaw + Math.PI
-      act('place:' + p.id)
+      if (p.id < 6) {
+        stamp(p)
+        pitch = 0.262
+        desiredDistance = distanceFor(innerWidth, innerHeight)
+        me.yaw = Math.atan2(p.x, p.z)
+      } else act('place:' + p.id)
     } else toast('沿塔外侧绕行，顺时针走三圈')
   }
   const tower = places[10],
@@ -926,6 +960,8 @@ function frame(now) {
   }
   const elevation = hallFloor(me.x, me.z) + (me.seat != null ? 0.112 : 0)
   avatar.root.position.set(me.x, elevation, me.z)
+  const bodyScale = 0.78 - 0.095 * T.MathUtils.smoothstep(elevation, 0.01, 0.5)
+  avatar.root.scale.setScalar(bodyScale)
   avatar.root.rotation.y +=
     Math.atan2(Math.sin(me.yaw - avatar.root.rotation.y), Math.cos(me.yaw - avatar.root.rotation.y)) *
     Math.min(1, dt * 14)
@@ -947,15 +983,20 @@ function frame(now) {
       local.still ? 0 : Math.hypot(figure.root.position.x - beforeX, figure.root.position.z - beforeZ),
     )
   }
-  target.lerp(view.set(me.x, 2.25 + elevation * 0.13, me.z), Math.min(1, dt * 13))
-  view.set(Math.sin(angle) * Math.cos(pitch), Math.sin(pitch), Math.cos(angle) * Math.cos(pitch))
-  let radius = T.MathUtils.lerp(dist, Math.min(dist, 4.65), elevation / 0.51)
+  dist = local.still ? desiredDistance : T.MathUtils.damp(dist, desiredDistance, 19, dt)
+  const orbit = cameraOrbit(dist, pitch, elevation)
+  target.lerp(view.set(me.x, orbit.targetHeight, me.z), local.still ? 1 : Math.min(1, dt * 15))
+  const slope = orbit.incline
+  view.set(Math.sin(angle) * Math.cos(slope), Math.sin(slope), Math.cos(angle) * Math.cos(slope))
+  let radius = orbit.radius
   camRay.set(target, view)
   for (const h of halls) {
     const box = new T.Box3(new T.Vector3(h.x - 3.4, 0, h.z - 3.4), new T.Vector3(h.x + 3.4, 5.5, h.z + 3.4))
     if (!box.containsPoint(target) && camRay.intersectBox(box, screenPos))
       radius = Math.min(radius, Math.max(2.45, target.distanceTo(screenPos) - 0.48))
   }
+  cameraRadius = local.still ? radius : T.MathUtils.damp(cameraRadius, radius, 15, dt)
+  radius = Math.min(cameraRadius, radius + (radius === orbit.radius ? 0.85 : 0))
   if (viewEnd > now && focusLight) {
     const selected = seenLights.find((l) => l.id === focusLight)
     const p = places[selected.spot]
@@ -966,7 +1007,45 @@ function frame(now) {
     target.y -= selected.spot === 7 ? 0.424 : 0.29
     camera.position.add(view)
   } else camera.position.copy(target).addScaledVector(view, radius)
+  const prayerOpen = voiceHall && panel.open && $('#prayer')
+  if (prayerOpen) {
+    const p = voiceHall,
+      size = p.id === 0 ? 1.14 : 0.87
+    const r = Math.hypot(p.x, p.z),
+      nx = -p.x / r,
+      nz = -p.z / r
+    const narrow = innerWidth < 740 || innerWidth / innerHeight < 0.96
+    const offset = narrow ? 0 : Math.min(1.14, ((innerWidth * 0.04 + 177) * 3.136) / innerHeight)
+    const altarDistance = narrow ? 4.46 : 4.12
+    target.set(
+      p.x + size * (nx * -0.57 + nz * offset),
+      size * (narrow ? 1.344 : 2.351),
+      p.z + size * (nz * -0.57 - nx * offset),
+    )
+    camera.position.set(
+      p.x + size * (nx * altarDistance + nz * offset),
+      size * (narrow ? 2.33 : 2.745),
+      p.z + size * (nz * altarDistance - nx * offset),
+    )
+    avatar.root.visible = false
+    for (const { figure } of others.values()) figure.root.visible = false
+  } else if (voiceHall) {
+    voiceHall = null
+    avatar.root.visible = !viewEnd
+  }
   camera.lookAt(target)
+  const overview = T.MathUtils.smoothstep(dist, 18, 36)
+  const lens = prayerOpen
+    ? innerWidth < 740 || innerWidth / innerHeight < 0.96
+      ? 55
+      : 37
+    : innerWidth < 600
+      ? 54 + 14 * overview
+      : 43 + 6 * overview
+  if (Math.abs(camera.fov - lens) > 0.02) {
+    camera.fov = lens
+    camera.updateProjectionMatrix()
+  }
   camera.updateMatrixWorld()
   for (const { figure, tag } of others.values()) {
     screenPos.copy(figure.root.position)
@@ -1009,25 +1088,46 @@ function frame(now) {
       !local.hideMarkers &&
       screenPos.z < 1 &&
       screenPos.z > 0 &&
-      (distP < 10 || (p.id < 6 && distP < 15)) &&
+      (p.id < 6 ? distP < (dist > 22 ? 34 : 14) : distP < 6.3) &&
       left > 48 &&
       left < innerWidth - 48 &&
       top > 110 &&
       top < innerHeight - 132 &&
       distP > 2.5 &&
       !panel.open &&
-      (p.id !== 0 || distP < 9)
+      (p.id !== 0 || distP < 9 || dist > 24)
     el.style.display = visible ? '' : 'none'
     if (visible) {
       el.style.left = left + 'px'
       el.style.top = top + 'px'
     }
   }
-  if (route.length) showAction((dest ? '前往' + dest.title : '行走中') + ' · 停下', 'halt')
+  const chosen = closest && closest.id < 6 && min < 1.23 && !route.length ? closest : null
+  if (activeHall !== chosen) {
+    activeHall = chosen
+    const strip = $('#hallActions')
+    if (chosen) {
+      const figure = figureFor(site, chosen.id)
+      strip.innerHTML =
+        '<div><b>' +
+        chosen.title +
+        '</b><small>' +
+        figure.name +
+        ' · ' +
+        figure.focus +
+        '</small></div>' +
+        button('defaultPlace:' + chosen.id, chosen.call, 'speakHere') +
+        (chosen.kind === 'incense' ? button('lamp', '供灯') : button('incenseHere', '敬香')) +
+        button('meditate', '静坐')
+    }
+    strip.hidden = !chosen
+  }
+  if (activeHall) showAction('', '')
+  else if (route.length) showAction((dest ? '前往' + dest.title : '行走中') + ' · 停下', 'halt')
   else if (closest && min < 1.83) showAction(closest.title + ' · ' + closest.call, 'place:' + closest.id)
   else showAction('', '')
   updateTimer()
-  if (!panel.open || now - lastPanelPaint > 200) {
+  if (!panel.open || now - lastPanelPaint > 125) {
     renderer.render(scene, camera)
     lastPanelPaint = now
   }
@@ -1052,10 +1152,12 @@ function map() {
   panelView(
     region.title + ' · 地图',
     wayfinder(region, me, seen) +
-      '<div class="keyline"><small>印记 ' +
-      seen.length +
-      ' / 15</small><small>选地点自动前往</small></div><div class="grid mapbuttons">' +
-      places.map((p) => button('go:' + p.id, p.title, seen.includes(p.id) ? 'selected' : '')).join('') +
+      '<div class="keyline"><small>选择殿堂，前往礼佛</small></div><div class="grid mapbuttons">' +
+      places
+        .map((p) =>
+          button('go:' + p.id, p.title + (p.id < 6 ? '<small>' + figureFor(site, p.id).name + '</small>' : '')),
+        )
+        .join('') +
       '</div>',
   )
 }
@@ -1065,24 +1167,22 @@ function today() {
 }
 function logbook() {
   panelView(
-    '我的游记',
-    landscape(site) +
-      '<h2>' +
+    '我的祈愿簿',
+    '<h2>' +
       esc(local.alias) +
-      '</h2><p>走过 ' +
-      local.visits.length +
-      ' 座山院　·　本院 ' +
-      (local.stamps[site]?.length || 0) +
-      ' / 15 处</p><div class="grid">' +
+      '</h2><p>' +
+      region.title +
+      '</p><div class="grid">' +
+      button('draw', '今日签') +
       button('myLights', '我的灯') +
       button('rename', '换个别名') +
-      button('voices', '祈祷回应') +
+      button('voices', '有求必应') +
       button('account', host ? '问玄账号' : '独立账号') +
-      button('library', '山间书房') +
+      button('library', '祈福堂') +
       button('wall', '心愿墙') +
       button('fit', '更换造型') +
       button('calendar', '节日日历') +
-      button('share', '邀请同游') +
+      button('share', '邀友祈福') +
       button('book', '文化手记') +
       button('memory', '追思') +
       button('settings', '设置') +
@@ -1152,7 +1252,7 @@ function previewLook() {
     back.position.set(-3, 3, -2)
     backdrop.add(back)
     studio = { shot, eye, backdrop, angle: 0 }
-    shot.domElement.setAttribute('aria-label', '拖动旋转旅人')
+    shot.domElement.setAttribute('aria-label', '拖动旋转香客')
     shot.domElement.onpointerdown = (e) => shot.domElement.setPointerCapture(e.pointerId)
     shot.domElement.onpointermove = (e) => {
       if (!shot.domElement.hasPointerCapture(e.pointerId)) return
@@ -1177,12 +1277,12 @@ function previewLook() {
 }
 const sets = [
   [
-    '入山',
+    '礼佛',
     '#367968',
     { outfit: 0, color: 0, hair: 2, hairColor: 0, face: 1, cheeks: 1, bag: 1, ornament: 1, beads: 2 },
   ],
   [
-    '拾花',
+    '供花',
     '#b66b82',
     { outfit: 0, color: 5, hair: 5, hairColor: 1, face: 2, cheeks: 2, bag: 2, ornament: 1, beads: 3 },
   ],
@@ -1201,7 +1301,7 @@ function fit() {
   const a = local.look
   if (studio) studio.angle = 0
   panelView(
-    '旅人装束',
+    '我的形象',
     '<div id="mirror">' +
       (renderer ? button('portrait', '留影', 'snap') + button('turn', '看背面', 'turn') : '') +
       '</div>' +
@@ -1217,7 +1317,7 @@ function fit() {
       '</div>' +
       '<div class="looks" data-look="0">' +
       field('衣装', 'outfit', outfits, a.outfit || 0) +
-      field('衣色', 'color', ['随院配色', '松石', '晴蓝', '朱红', '秋黄', '紫藤', '墨青', '米白'], a.color || 0) +
+      field('衣色', 'color', ['随寺配色', '松石', '晴蓝', '朱红', '秋黄', '紫藤', '墨青', '米白'], a.color || 0) +
       field('行囊', 'bag', ['轻装', '卷轴包', '采花篓'], a.bag ?? 1) +
       field('手串', 'beads', ['不戴', '檀木', '翡翠', '紫檀', '黑曜'], a.beads || 0) +
       '</div>' +
@@ -1260,7 +1360,7 @@ function fitValues() {
 }
 let occupancy = {}
 function siteList() {
-  panelView('山院图录', directory(site, occupancy, local.stamps))
+  panelView('选择寺院', directory(site, occupancy, local.stamps))
 }
 function primary(k, text) {
   return button(k, text, 'primary')
@@ -1288,14 +1388,28 @@ function act(command) {
     n = Number(val)
   const close = () => panel.close()
 
+  if (k === 'zoomOut' || k === 'zoomIn') {
+    zoom(desiredDistance * (k === 'zoomOut' ? 1.32 : 1 / 1.32))
+    return
+  }
+  if (k === 'incenseHere') {
+    close()
+    animate('incense', 2450)
+    net('incense')
+    sound('bowl')
+    return
+  }
+  if (k === 'voiceNow') return act('prayer:' + (activeHall?.id ?? 0))
   if (k === 'prayer') {
+    voiceHall = halls[n]
     return prayer.open(n)
   }
   if (k === 'voices') {
+    prayer.dismiss?.()
     panelView(
-      '祈祷回应',
+      '有求必应',
       landscape(site) +
-        '<small>选择山院中的一位虚拟陪伴角色。模型回答与声音均由 AI 生成，未接通时展示固定示例。</small>' +
+        '<small>选择殿堂，说出心愿。回应由问玄 AI 生成。</small>' +
         halls
           .map((p) => {
             const f = figureFor(site, p.id)
@@ -1331,7 +1445,7 @@ function act(command) {
     return panelView(
       '今日一愿',
       recent
-        ? '<div class="note">' + esc(recent.text) + '</div>' + primary('self', '查看游记')
+        ? '<div class="note">' + esc(recent.text) + '</div>' + primary('self', '查看祈愿簿')
         : '<p>今天想为谁留一盏灯？</p><div class="grid">' +
             ['自己', '父母', '子女', '伴侣', '朋友', '家人']
               .map((label, i) => button('daily:' + i, label))
@@ -1343,7 +1457,7 @@ function act(command) {
     const whom = ['自己', '父母', '子女', '伴侣', '朋友', '家人'][n]
     return panelView(
       '留给' + whom,
-      '<textarea rows="3" maxlength="60" placeholder="愿平安常伴"></textarea><small>只保存在本机游记。灯光在本机山院保留一天。</small>' +
+      '<textarea rows="3" maxlength="60" placeholder="愿平安常伴"></textarea><small>只保存在本机祈愿簿。灯光在本机寺院保留一天。</small>' +
         primary('dailySave:' + n, '点亮今日灯'),
     )
   }
@@ -1355,7 +1469,7 @@ function act(command) {
     updateLights()
     close()
     sound('bowl')
-    toast('心愿已留在今天的游记里')
+    toast('心愿已留在今天的祈愿簿里')
     return
   }
   if (k === 'counter') {
@@ -1393,7 +1507,7 @@ function act(command) {
       remember('完成 ' + local.practice + ' 声木鱼练习')
       panelView(
         '本轮完成',
-        '<div class="note">静下来的这段时间已记入游记。</div>' +
+        '<div class="note">静下来的这段时间已记入祈愿簿。</div>' +
           primary('write', '写下心愿') +
           button('zero', '再来一轮'),
       )
@@ -1424,7 +1538,7 @@ function act(command) {
         '<h2>' +
         region.title +
         '</h2><div class="grid two">' +
-        button('browse:7', '花愿树') +
+        button('browse:7', '祈愿树') +
         button('browse:14', '明灯寄语') +
         '</div>' +
         button('mine', '账号记录'),
@@ -1447,10 +1561,10 @@ function act(command) {
           p.id +
           '">' +
           esc(f.name) +
-          '</h2><small>虚拟陪伴角色 · ' +
+          '</h2><small>祈愿 · ' +
           f.focus +
           '</small>' +
-          primary('prayer:' + p.id, '祈祷回应　·　语音或文字') +
+          primary('prayer:' + p.id, '有求必应　·　语音或文字') +
           '<div class="grid two">' +
           button('defaultPlace:' + p.id, p.call) +
           button('meditate', '坐下静心') +
@@ -1466,7 +1580,7 @@ function act(command) {
     const options = {
       lamp: ['灯台已有 ' + stats.lights + ' 盏灯。', '点亮一盏'],
       incense: ['停步，合掌，礼敬此刻。', '敬香'],
-      bell: ['钟声在同庭旅人之间传递。', '敲响晚钟'],
+      bell: ['钟声在同寺香客之间传递。', '敲响晚钟'],
       tea: ['茶桌有 ' + stats.tea + ' 杯待领的茶。', '为下一位煮茶'],
       tile: ['带一片瓦去共建雨廊。', local.carry ? '前往雨廊' : '拾取瓦片'],
       repair: ['大家已添 ' + stats.tiles + ' 片瓦。', local.carry ? '放下瓦片' : '去陶坊取瓦'],
@@ -1479,7 +1593,7 @@ function act(command) {
         '</p>' +
         primary('use:' + n, title) +
         (p.kind === 'lamp' ? button('browse:14', '查看灯上寄语') : '') +
-        (p.kind === 'tea' && others.size ? button('selectTea', '请同庭的朋友喝茶', 'row') : '') +
+        (p.kind === 'tea' && others.size ? button('selectTea', '请同寺的朋友喝茶', 'row') : '') +
         (p.kind === 'tea' && stats.tea ? primary('drink', '喝一杯茶') : '') +
         (p.id < 6 ? button('meditate', '静坐') : ''),
     )
@@ -1488,8 +1602,8 @@ function act(command) {
     return panelView(
       '请同伴喝茶',
       [...others.values()]
-        .map(({ p }) => button('offerTea:' + p.id, esc(p.alias) + '<small>旅人 ' + p.id + '</small>', 'row'))
-        .join('') || '<p>这座庭院暂时只有你。</p>',
+        .map(({ p }) => button('offerTea:' + p.id, esc(p.alias) + '<small>香客 ' + p.id + '</small>', 'row'))
+        .join('') || '<p>这座寺院暂时只有你。</p>',
     )
   }
   if (k === 'inviteTea')
@@ -1558,11 +1672,11 @@ function act(command) {
         card +
         '" alt="' +
         region.title +
-        '旅人留影"><div class="grid two">' +
+        '香客留影"><div class="grid two">' +
         button('retake', '继续试穿') +
         '<a download="' +
         region.title +
-        '-旅人留影.png" href="' +
+        '-香客留影.png" href="' +
         card +
         '">保存图片</a></div></section>',
     )
@@ -1616,17 +1730,18 @@ function act(command) {
     close()
     return
   }
+  if (k === 'lamp') return act('place:14')
   if (k === 'center') {
     close()
-    angle = 0
-    pitch = 0.171
-    dist = 11.22
+    angle = activeHall ? Math.atan2(-activeHall.x, -activeHall.z) : 0
+    pitch = 0.262
+    desiredDistance = distanceFor(innerWidth, innerHeight)
     return
   }
   if (k === 'sound') return toggleAudio()
   if (k === 'settings')
     return panelView(
-      '游览设置',
+      '礼佛设置',
       field(
         '菜单语言',
         'lang',
@@ -1640,7 +1755,7 @@ function act(command) {
         '"></label>' +
         '<details><summary>分组音量</summary>' +
         [
-          ['music', '山间旋律', 35],
+          ['music', '梵音', 35],
           ['breeze', '风声', 32],
           ['bowl', '钵声', 75],
           ['instrument', '钟与器物', 82],
@@ -1699,8 +1814,8 @@ function act(command) {
   }
   if (k === 'about' || k === 'help')
     return panelView(
-      '云岫 · 山间游记',
-      '<p>一座可以与朋友漫步的虚构庭院。</p><div class="note">点地面前往，拖动画面环顾。用滚轮或双指改变远近。<br><br>按住方向盘，或使用方向键和 WASD。打开地图可以直接寻路。</div><p>找陶坊拿一片瓦，和同伴修好雨廊。走近灯台或钟亭，可以点灯、敲钟。</p><small>原创虚构场景。本机游记仅在浏览器保存，账号记录可在我的游记中查看。声音默认关闭。</small>' +
+      '问玄东方 · 云端礼佛',
+      '<p>在佛前合掌，为自己或牵挂的人祈福。</p><div class="note">点殿堂或在寺院地图中选择去处。轻触造像，可以说出心愿，听问玄 AI 回应。</div><p>拖动环顾，滚轮或双指缩放。可用方向键或左下方的方向盘行走。</p><small>线上寺院为原创虚拟场景，不代表实体寺院。AI 回应仅供陪伴。</small>' +
         primary('map', '打开地图'),
     )
   if (k === 'self') return logbook()
@@ -1722,16 +1837,16 @@ function act(command) {
   }
   if (k === 'share')
     return panelView(
-      '邀朋友同游',
+      '邀友祈福',
       '<p>' +
         region.title +
         ' · ' +
         region.city +
         '</p><div class="note">' +
         esc(inviteUrl()) +
-        '</div><small>将山院地址发给有访问权限的朋友即可同游。链接不含个人记录。</small>' +
+        '</div><small>将寺院地址发给有访问权限的朋友即可同游。链接不含个人记录。</small>' +
         primary('copy', '复制地址') +
-        '<h2>山间寄语</h2><textarea rows="2" maxlength="40" placeholder="邀请语只写入图片"></textarea>' +
+        '<h2>祈福寄语</h2><textarea rows="2" maxlength="40" placeholder="邀请语只写入图片"></textarea>' +
         primary('card', '保存园景卡片'),
     )
   if (k === 'copy') {
@@ -1756,7 +1871,7 @@ function act(command) {
         '</div><p>' +
         [
           '交领、长衫与束带，青色檐瓦映着暖色灯火。',
-          '木构与深檐环抱庭院，宽袖收在一道深色腰带之上。',
+          '木构与深檐环抱寺院，宽袖收在一道深色腰带之上。',
           '彩色檐下与衣裙明暗相衬，看看腰线上的系带。',
           '层檐上挑，金边披肩在日光里转动。',
           '红柱与斜襟，走到树旁看斗笠落下的影子。',
@@ -1764,7 +1879,7 @@ function act(command) {
           '灰色叠塔与纹样围裙，让人想起层层山坡。',
         ][region.style] +
         '</p>' +
-        primary('gardens', '去另一座山院'),
+        primary('gardens', '去另一座寺院'),
     )
   if (k === 'card') {
     if (!renderer) {
@@ -1784,15 +1899,19 @@ function act(command) {
     ctx.font = '600 52px "Songti SC",serif'
     ctx.fillText(region.title, 64, 912)
     ctx.font = '36px "Songti SC",serif'
-    const note = content.querySelector('textarea').value.trim() || '今天，一起在山间喝一杯茶。'
+    const note = content.querySelector('textarea').value.trim() || '愿你所念皆安，所行皆顺。'
     const chars = [...note]
     for (let i = 0; i < chars.length; i += 20)
       ctx.fillText(chars.slice(i, i + 20).join(''), 64, 993 + (56 * i) / 20, 790)
     ctx.fillStyle = '#77623b'
     ctx.font = '26px system-ui'
-    ctx.fillText('云岫山间游记   /   ' + region.city + '    ' + new Date().toLocaleDateString('zh-CN'), 64, 1130)
+    ctx.fillText(
+      '问玄东方 · 云端礼佛   /   ' + region.city + '    ' + new Date().toLocaleDateString('zh-CN'),
+      64,
+      1130,
+    )
     const a = document.createElement('a')
-    a.download = region.title + '-山间寄语.png'
+    a.download = region.title + '-祈福寄语.png'
     a.href = pic.toDataURL()
     a.click()
     return
@@ -1811,9 +1930,9 @@ function act(command) {
         line[1] +
         '</p>' +
         primary('go:' + line[2], '循签前往') +
-        button('saveSlip', '收入游记') +
+        button('saveSlip', '收入祈愿簿') +
         button('oracle', '摇签与掷筊') +
-        '<small>山间小提示，每天更新，不预测结果。</small>',
+        '<small>静心一语，每天更新，不预测结果。</small>',
     )
   }
   if (k === 'ritual')
@@ -1821,6 +1940,9 @@ function act(command) {
       '静心',
       '<div class="grid">' +
         [
+          ['draw', '今日签'],
+          ['library', '祈福堂'],
+          ['voices', '选择礼佛对象'],
           ['greet', '合掌'],
           ['bow', '礼拜'],
           ['wave', '招手'],
@@ -1855,6 +1977,10 @@ function act(command) {
       )
     }
     close()
+    if (k === 'bow' || k === 'greet') {
+      const p = activeHall || places[0]
+      me.yaw = Math.atan2(p.x - me.x, p.z - me.z)
+    }
     animate(k, k === 'wave' ? 2100 : 1850)
     return
   }
@@ -1908,7 +2034,7 @@ function act(command) {
   if (k === 'wish')
     return panelView(
       '祈愿',
-      primary('voices', '祈祷回应　·　六殿') +
+      primary('voices', '有求必应　·　六殿') +
         '<div class="grid two">' +
         [
           ['go:14', '点灯'],

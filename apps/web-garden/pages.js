@@ -30,11 +30,11 @@ const reveal = { private: '仅本人', pending: '待审核', hidden: '已下架'
 const guideTexts = [
   ['入院', '沿地面浅色石板行走，抬头找正殿。门前的铜灯会为新来的人照亮入口。', 'go:0'],
   ['敬香', '在香阁前停下来，等一缕烟从手边升起。这里记录的是一次数字体验。', 'go:1'],
-  ['点灯', '前往殿堂或庭院灯台。灯光由同院旅人共见，灯上的寄语可以自己保留。', 'go:14'],
+  ['点灯', '前往殿堂或寺院灯台。灯光由同院香客共见，灯上的寄语可以自己保留。', 'go:14'],
   ['献花', '为在意的人选一枝花。写在花笺上的话，可以只留给自己。', 'bless'],
   ['写愿', '写一件今天可以做的事，给它留一点时间。自己保存的心愿也可以标记还愿。', 'write'],
   ['追思', '在远方留一个位置。写下称呼和想说的话，生卒年份与纪念日可以不填。', 'memory'],
-  ['同游', '同一间庭院可看见同伴，满员会分庭。相隔再远，大家添的瓦都留在同一处雨廊。', 'share'],
+  ['同游', '同一间寺院可看见同伴，满员会分庭。相隔再远，大家添的瓦都留在同一处雨廊。', 'share'],
   ['陪伴', '给还没遇见的朋友留一杯茶。茶亭也会告诉你是否有同伴留下的茶。', 'go:9'],
   ['呼吸', '坐下后松开手指，按屏幕上的呼吸节奏停一会儿。结束后可查看本次时间。', 'meditate'],
   ['节律', '慢慢敲击，一次只数一下。选择一个适合今天的目标，记得让手腕休息。', 'counter'],
@@ -78,7 +78,7 @@ export async function api(action, site, data = {}) {
     body: JSON.stringify({ ...data, site, action }),
   })
   const result = await res.json()
-  if (!res.ok) throw Error(result.error || '请重新打开山院服务')
+  if (!res.ok) throw Error(result.error || '请重新打开寺院服务')
   return result
 }
 export function pages({
@@ -100,7 +100,7 @@ export function pages({
   const siteMode = /^https?:$/.test(location.protocol)
   const list = (items) => '<div class="grid two">' + items.map(([key, title]) => b(key, title)).join('') + '</div>'
   const issue = (err) => {
-    if (!$('#panel').open) view('山院提示', '')
+    if (!$('#panel').open) view('寺院提示', '')
     const host = $('#content')
     let msg = $('#formIssue')
     if (!msg) {
@@ -109,7 +109,7 @@ export function pages({
       msg.setAttribute('role', 'alert')
       host.append(msg)
     }
-    msg.textContent = err.message || '山院服务暂时不可用'
+    msg.textContent = err.message || '寺院服务暂时不可用'
     msg.scrollIntoView({ block: 'nearest' })
   }
   let draft = { goal: 0, target: 0, flower: 0, text: '' },
@@ -153,7 +153,7 @@ export function pages({
     if (k === 'library') {
       const info = siteMode ? (await call('open')).sites.find((o) => o.site === site) : null
       return open(
-        '山间书房',
+        '祈福堂',
         landscape(site) +
           '<h2>' +
           region.title +
@@ -170,7 +170,7 @@ export function pages({
             ['oracle', '摇签与掷筊'],
             ['calendar', '节令日历'],
             ['reader', '游园指南'],
-            ['events', '山院活动'],
+            ['events', '寺院活动'],
             ['circles', '同行小组'],
             ['remembrance', '追思册'],
             ['account', host ? '问玄账号' : '独立账号'],
@@ -185,12 +185,12 @@ export function pages({
         '隐私与说明',
         note(
           host
-            ? '云岫是问玄东方的虚构山院。仅供文化体验，园区暂未开放收款。'
-            : '云岫展示虚构山院。内容是文化体验，不承诺现实效果。所有数字商品均为本机模拟，不会扣款。',
+            ? '这里是问玄东方的线上寺院。仅供文化体验，园区暂未开放收款。'
+            : '云岫展示虚拟寺院。内容是文化体验，不承诺现实效果。所有数字商品均为本机模拟，不会扣款。',
         ) +
-          '<p>本机游记与偏好保存在当前浏览器。账号记录需登录后查看。只有自己主动提交至心愿墙的内容才进入审核，持链接可见的分享可随时撤回。</p><p>请勿填写真实身份证明、财务信息或私人病历。公开墙可举报，登录后可撤回、删除个人记录及导出本机游记。</p>' +
+          '<p>本机祈愿簿与偏好保存在当前浏览器。账号记录需登录后查看。只有自己主动提交至心愿墙的内容才进入审核，持链接可见的分享可随时撤回。</p><p>请勿填写真实身份证明、财务信息或私人病历。公开墙可举报，登录后可撤回、删除个人记录及导出本机祈愿簿。</p>' +
           list([
-            ['export', '导出本机游记'],
+            ['export', '导出本机祈愿簿'],
             ['mine', '管理账号记录'],
             ['feedback', '意见反馈'],
             ['library', '返回书房'],
@@ -219,14 +219,14 @@ export function pages({
             .join('\r\n')
       }
       const a = document.createElement('a')
-      a.download = csv ? '山院名册.csv' : '云岫游记.json'
+      a.download = csv ? '寺院名册.csv' : '云岫祈愿簿.json'
       a.href = URL.createObjectURL(new Blob([data], { type: csv ? 'text/csv;charset=utf-8' : 'application/json' }))
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
       return
     }
     if (k === 'feedback')
-      return open('意见反馈', asForm(box('note', '写给山院管理员', 200) + primary('sendFeedback', '提交反馈')))
+      return open('意见反馈', asForm(box('note', '写给寺院管理员', 200) + primary('sendFeedback', '提交反馈')))
     if (k === 'sendFeedback') {
       const body = form().note.trim()
       if (!body) return error('请先填写内容')
@@ -234,7 +234,7 @@ export function pages({
       else remember('意见反馈 · ' + body)
       return open(
         '已记录',
-        note(siteMode ? '已送到山院工作台。' : '意见保存在本机游记中。') + b('library', '回书房'),
+        note(siteMode ? '已送到寺院工作台。' : '意见保存在本机祈愿簿中。') + b('library', '回书房'),
       )
     }
     if (k === 'spaces' || k === 'reader') {
@@ -382,7 +382,7 @@ export function pages({
             ['events', '活动报名'],
             ['meditate', '静坐'],
             ['today', '今日一愿'],
-            ['library', '山间书房'],
+            ['library', '祈福堂'],
           ]),
       )
     }
@@ -402,7 +402,7 @@ export function pages({
                 field('anniversary', '纪念日', 'type="date"')
               : '') +
               box('body', isM ? '想留给你的话' : '写下一句话', max, draft.text) +
-              '<label>保存范围<select name="visibility"><option value="device">本机游记</option>' +
+              '<label>保存范围<select name="visibility"><option value="device">本机祈愿簿</option>' +
               (siteMode
                 ? '<option value="private">账号私密</option><option value="link">持链接可见</option><option value="pending">申请公开</option>'
                 : '') +
@@ -410,7 +410,7 @@ export function pages({
               (siteMode ? '<label>对外显示账号昵称<input type="checkbox" name="signed"></label>' : '') +
               primary('post:' + (isM ? 'mem' : isR ? 'ritual' : arg === 'lamp' ? 'lamp' : 'wish'), '保存' + item),
           ) +
-          '<small>本机游记在同一浏览器可见。账号分享需要先登录。公开内容仅在通过审核后展示。</small>' +
+          '<small>本机祈愿簿在同一浏览器可见。账号分享需要先登录。公开内容仅在通过审核后展示。</small>' +
           list([
             ['mine', '我的账号记录'],
             ['wall', '心愿墙'],
@@ -447,11 +447,11 @@ export function pages({
       sound('bowl')
       return open(
         '已保存',
-        note(f.visibility === 'device' ? '保存在本机游记。' : reveal[f.visibility]) +
+        note(f.visibility === 'device' ? '保存在本机祈愿簿。' : reveal[f.visibility]) +
           (f.visibility === 'link' ? primary('sharePost:' + result.id, '查看分享链接') : '') +
           (kind !== '追思' ? primary('locate:' + recordID, '去看我的灯') : '') +
           b(result ? 'mine' : 'self', '查看记录') +
-          b('close', '回山院'),
+          b('close', '回寺院'),
       )
     }
     if (!siteMode)
@@ -459,8 +459,8 @@ export function pages({
         '本机多人服务',
         readOnly +
           list([
-            ['self', '本机游记'],
-            ['map', '回山院'],
+            ['self', '本机祈愿簿'],
+            ['map', '回寺院'],
             ['bless', '写一份祝福'],
             ['policy', '隐私说明'],
           ]),
@@ -492,7 +492,7 @@ export function pages({
     }
     if (k === 'copyPost') {
       await navigator.clipboard.writeText($('#publicLink').value)
-      return open('链接已复制', b('close', '回山院'))
+      return open('链接已复制', b('close', '回寺院'))
     }
     if (k === 'signout') {
       await call('signout')
@@ -506,7 +506,7 @@ export function pages({
       if (officeReturn === 'studio' && user.scope == null)
         return open(
           '访客账号',
-          note('该账号未分配管理权限。请先由平台管理员指定所属山院。') +
+          note('该账号未分配管理权限。请先由平台管理员指定所属寺院。') +
             b('account', '查看账号') +
             b('signout', '退出账号'),
         )
@@ -515,7 +515,7 @@ export function pages({
     if (k === 'auth' || k === 'enrollLogin' || k === 'studioInit') {
       const mode = k === 'studioInit' ? 'setup' : k === 'enrollLogin' ? 'signup' : 'signin'
       return open(
-        mode === 'setup' ? '设置首位山院管理员' : mode === 'signup' ? '注册独立账号' : '独立站登录',
+        mode === 'setup' ? '设置首位寺院管理员' : mode === 'signup' ? '注册独立账号' : '独立站登录',
         asForm(
           field('name', '账号名', 'maxlength="24" autocomplete="username"') +
             field(
@@ -525,9 +525,9 @@ export function pages({
                 (mode === 'signin' ? 'current-password' : 'new-password') +
                 '" placeholder="至少 8 个字符"',
             ) +
-            primary(mode, mode === 'setup' ? '创建山院管理员' : mode === 'signin' ? '登录' : '注册'),
+            primary(mode, mode === 'setup' ? '创建寺院管理员' : mode === 'signin' ? '登录' : '注册'),
         ) +
-          '<small>仅用于本山院，不要使用其他服务的口令。</small>' +
+          '<small>仅用于本寺院，不要使用其他服务的口令。</small>' +
           (mode === 'setup' || officeReturn === 'studio'
             ? ''
             : b(mode === 'signin' ? 'enrollLogin' : 'auth', mode === 'signin' ? '创建独立账号' : '已有账号')),
@@ -537,7 +537,7 @@ export function pages({
       const info = await call('open')
       const enrollments = info.user ? await call('enrolled') : []
       return open(
-        '山院活动',
+        '寺院活动',
         landscape(site) +
           '<h2>' +
           region.title +
@@ -557,7 +557,7 @@ export function pages({
                   ),
                 )
                 .join('')
-            : note('当前山院没有开放的活动。')) +
+            : note('当前寺院没有开放的活动。')) +
           '<h2>我的报名</h2>' +
           (info.user
             ? enrollments
@@ -594,7 +594,7 @@ export function pages({
           '<strong>' +
             safe(user.name) +
             '</strong><small>' +
-            (admin ? '平台管理员' : user.scope != null ? gardens[user.scope].title + ' · 寺务人员' : '山院访客') +
+            (admin ? '平台管理员' : user.scope != null ? gardens[user.scope].title + ' · 寺务人员' : '寺院访客') +
             '</small>',
         ) +
           list([
@@ -602,7 +602,7 @@ export function pages({
             ['family', '常用姓名'],
             ['events', '活动报名'],
             ['circles', '同行小组'],
-            ['backupConfirm', '备份本机游记'],
+            ['backupConfirm', '备份本机祈愿簿'],
             ['restoreConfirm', '恢复账号备份'],
             ...(host
               ? host.wallet
@@ -615,8 +615,8 @@ export function pages({
           ]) +
           (user.scope != null ? primary('studio', '进入工作台') : '') +
           (host
-            ? '<small>随问玄登录和退出。本机游记按账号分别保存。</small>'
-            : '<small>退出账号不会清除本机游记。</small>'),
+            ? '<small>随问玄登录和退出。本机祈愿簿按账号分别保存。</small>'
+            : '<small>退出账号不会清除本机祈愿簿。</small>'),
       )
     }
     if (k === 'backupConfirm' || k === 'restoreConfirm') {
@@ -624,8 +624,8 @@ export function pages({
         '确认操作',
         note(
           k === 'backupConfirm'
-            ? '把本机游记、计数与装束保存到当前账号，会覆盖该账号之前的备份。'
-            : '用当前账号的备份覆盖本机游记、计数和装束。同浏览器使用者可以看见。',
+            ? '把本机祈愿簿、计数与装束保存到当前账号，会覆盖该账号之前的备份。'
+            : '用当前账号的备份覆盖本机祈愿簿、计数和装束。同浏览器使用者可以看见。',
         ) +
           primary(k === 'backupConfirm' ? 'backup' : 'restore', '确认') +
           b('account', '取消'),
@@ -847,7 +847,7 @@ export function pages({
       const modes = {
         closed: '已关闭',
         native: '原生语音',
-        text: host ? '问玄模型' : '文字模型配语音',
+        text: host ? '问玄语音' : '文字模型配语音',
         none: '未配置',
       }
       const configured = setup.filter((i) => ['native', 'text'].includes(i.mode)).length
@@ -920,13 +920,13 @@ export function pages({
         )
       const defaults = data.admin.defaults
       return open(
-        global ? (host ? '统一回应风格' : '统一模型设置') : '祈祷回应 · ' + gardens[scope].title,
+        global ? (host ? '统一回应风格' : '统一模型设置') : '有求必应 · ' + gardens[scope].title,
         (changing ? note('已保存设置。新对话将使用最新配置。') : '') +
           (global
             ? ''
             : b('voiceBoard', '‹ 六殿回应') + '<h2>' + figure.place + ' · ' + safe(data.name) + '</h2>') +
           (host
-            ? '<small>使用问玄用户端默认模型，浏览器负责听写与朗读。</small>'
+            ? '<small>模型跟随「模型与连接」里的默认聊天设置。</small>'
             : '<small>原生语音优先，收发声音。文字模型模式由后台做听写和朗读。</small>') +
           asForm(
             '<label>开放回应<input name="enabled" type="checkbox" ' +
@@ -951,6 +951,34 @@ export function pages({
                   ) +
                   f('voice', '音色标识', global ? '供应商音色编号' : defaults.voice || '按角色选择') +
                   '<small>系统听写或朗读可填 macos。Mac 音色可选 tingting、meijia、elder、reed、sandy、eddy。</small>') +
+              (host
+                ? '<label>回应音色<select name="voice">' +
+                  [
+                    '随角色',
+                    '温和女声',
+                    '清亮女声',
+                    '柔和女声',
+                    '沉静女声',
+                    '沉稳男声',
+                    '清朗男声',
+                    '温和男声',
+                    '浑厚男声',
+                  ]
+                    .map((label, i) => {
+                      const value = i ? String(44 + i) : ''
+                      return (
+                        '<option value="' +
+                        value +
+                        '" ' +
+                        ((cfg.voice || '') === value ? 'selected' : '') +
+                        '>' +
+                        label +
+                        '</option>'
+                      )
+                    })
+                    .join('') +
+                  '</select></label>'
+                : '') +
               box('prompt', '角色语气与回应风格，最多 500 字', 500, cfg.prompt || '') +
               (host
                 ? ''
@@ -1025,22 +1053,22 @@ export function pages({
               .join('') +
             '</select></label>'
           : '') +
-          (admin ? primary('voiceBoard', '祈祷回应与模型') : '') +
-          '<p>山院灯数 ' +
+          (admin ? primary('voiceBoard', '有求必应与模型') : '') +
+          '<p>寺院灯数 ' +
           world.lights +
           ' · 瓦片 ' +
           world.tiles +
           ' · 留茶 ' +
           world.tea +
           '</p>' +
-          '<details open><summary>山院主页</summary>' +
+          '<details open><summary>寺院主页</summary>' +
           asForm(
             box('intro', '介绍 · 300 字以内', 300, current?.intro) +
               box('notice', '公告 · 120 字以内', 120, current?.notice) +
               '<label>开放入园<input type="checkbox" name="enabled" ' +
               (current?.enabled === 0 ? '' : 'checked') +
               '></label>' +
-              primary('siteInfo', '保存山院资料'),
+              primary('siteInfo', '保存寺院资料'),
           ) +
           '</details>' +
           '<details><summary>活动与名额 · ' +
@@ -1090,9 +1118,9 @@ export function pages({
           '</details>' +
           (admin && !host
             ? '<details><summary>人员分工</summary><div id="operator">' +
-              field('person', '山院账号') +
+              field('person', '寺院账号') +
               list([
-                ['appoint', '指派本院'],
+                ['appoint', '指派本寺'],
                 ['appoint:revoke', '取消权限'],
               ]) +
               '</div></details><details><summary>平台模拟流水 · ' +
@@ -1112,7 +1140,7 @@ export function pages({
           (host
             ? ''
             : list([
-                ['site:' + scope, '查看山院'],
+                ['site:' + scope, '查看寺院'],
                 ['account', '个人账号'],
               ])),
       )
