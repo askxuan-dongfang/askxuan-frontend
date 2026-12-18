@@ -2,10 +2,10 @@ import {test,expect,type Page} from '@playwright/test';
 import {emptyCreatorWallet} from '../fixtures/creator-wallet';
 
 // AI reports share the cashier, and must never fall back to points or mock payment.
-async function aiReportWallet(page:Page,options:{available?:number;demo?:boolean;disabled?:boolean;disabledAtCheckout?:boolean;failure?:number}={}) {
+async function aiReportWallet(page:Page,options:{question?:string;available?:number;demo?:boolean;disabled?:boolean;disabledAtCheckout?:boolean;failure?:number}={}) {
  await page.addInitScript(()=>{localStorage.setItem('h5_token','report-wallet-fixture');localStorage.setItem('h5-auth',JSON.stringify({state:{token:'report-wallet-fixture',role:'customer',userId:91001},version:0}));});
  const state={paid:false,quotes:0,payments:[] as any[],pointsCalls:0};
- const report={id:801,reportNo:'AR-WALLET-801',skillCode:'bazi',title:'八字命理',version:'1',question:'',chapters:['完整分析'],priceCents:1990,status:'ready',summary:'余额解锁前可阅读摘要',createdAt:'2026-10-26'};
+ const report={id:801,reportNo:'AR-WALLET-801',skillCode:'bazi',title:'八字命理',version:'1',question:options.question || '',chapters:['完整分析'],priceCents:1990,status:'ready',summary:'余额解锁前可阅读摘要',createdAt:'2026-10-26'};
  await page.route('**/api/v1/**',async route=>{
   const path=new URL(route.request().url()).pathname;let data:any={list:[],total:0};
   if(path.includes('/points')||path.endsWith('/payments/ai-report'))state.pointsCalls++;
@@ -177,3 +177,31 @@ test('master wallet has no real withdrawal action and labels simulated history',
 test('guest wallet redirects before sending protected request',async({page})=>{
  let requests=0;await page.route('**/api/v1/**',async route=>{if(route.request().url().includes('/payments/wallet'))requests++;await route.fulfill({json:{code:0,data:{}}})});await page.goto('/c/wallet');await expect(page).toHaveURL(/\/c\/login\?redirect=/);expect(requests).toBe(0);
 });
+
+for (const width of [320, 390, 1366]) {
+  test('report reading keeps the question and summary first at ' + width, async ({page}) => {
+    await page.setViewportSize({width, height:840});
+    const state = await aiReportWallet(page, {question:'明年工作有什么变化？'});
+    const title = page.locator('.reading-header h1');
+    const question = page.locator('.reading-question');
+    const summary = page.locator('.ai-summary-card');
+    const info = page.locator('.reading-info');
+    await expect(title).toHaveText('八字命理');
+    await expect(title).toHaveCSS('font-family', /AskXuan Serif/);
+    await expect(question).toHaveText('明年工作有什么变化？');
+    await expect(summary.getByRole('heading')).toHaveText('解读摘要');
+    await expect(summary.locator('p')).toHaveCSS('font-size','16px');
+    await expect(page.locator('.reading-header')).not.toContainText('AR-WALLET-801');
+    await expect(page.locator('.ai-unlock .ai-price strong')).toHaveCSS('font-size','20px');
+    const q = (await question.boundingBox())!;
+    const s = (await summary.boundingBox())!;
+    if (width < 900) expect(q.y + q.height).toBeLessThanOrEqual(s.y + 1);
+    else expect(q.x + q.width).toBeLessThanOrEqual(s.x + 1);
+    await expect(info.locator('dd').first()).not.toBeVisible();
+    await info.locator('summary').click();
+    await expect(info.locator('dd').first()).toHaveText('AR-WALLET-801');
+    await expect(info.locator('dd').first()).toBeVisible();
+    expect(await page.locator('.ai-report-workspace').evaluate(el=>el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+    expect(state.payments).toHaveLength(0);
+  });
+}

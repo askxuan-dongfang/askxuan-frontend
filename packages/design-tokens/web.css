@@ -131,3 +131,14 @@
 }
 @keyframes wx-enter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
 @keyframes wx-selection { from { transform:scaleX(.35); opacity:.5 } to { transform:scaleX(1); opacity:1 } }
+
+/* Common reading and editing surfaces, including dialogs teleported to body. */
+@media screen {
+  :root {
+    --wx-page-tint:linear-gradient(112deg,rgba(var(--wx-jade-rgb),.10),rgba(var(--wx-gold-rgb),.055) 78%,transparent);
+    --wx-section-gap:clamp(20px,3vw,32px);
+    --wx-control-height:44px;
+    --wx-field-edge:color-mix(in srgb,var(--wx-jade) 18%,transparent);
+    --wx-focus-ring:0 0 0 3px rgba(var(--wx-jade-rgb),.15);
+  }
+}
