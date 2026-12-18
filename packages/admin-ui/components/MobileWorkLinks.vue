@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkspaceMark from './WorkspaceMark.vue'
 import type { Component } from 'vue'
 
 defineProps<{
@@ -14,7 +15,7 @@ defineProps<{
     <div class="work-links__list" :class="{ 'is-compact': compact }">
       <RouterLink v-for="(item, index) in items" :key="item.path" :to="item.path" class="work-links__row">
         <span v-if="item.group" class="work-links__group">{{ item.group !== items[index-1]?.group ? $t(item.group) : '' }}</span>
-        <el-icon v-else :size="18" aria-hidden="true"><component :is="item.icon" /></el-icon>
+        <WorkspaceMark v-else :section="typeof item.icon === 'string' ? item.icon : (item.icon.name || '')" />
         <span>{{ $t(item.label) }}</span>
         <strong v-if="item.value !== undefined" class="work-links__value">{{ item.value }}</strong>
       </RouterLink>

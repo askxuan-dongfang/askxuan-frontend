@@ -36,7 +36,7 @@ defineProps<{ title: string; subtitle?: string }>()
   overflow-wrap: anywhere;
   margin: 0;
   color: var(--color-text-primary, var(--text-dark, #2a1e1a));
-  font: var(--type-admin);
+  font: var(--wx-page, var(--type-admin));
   letter-spacing: 0;
 }
 .aui-page-header__subtitle {
@@ -51,7 +51,7 @@ defineProps<{ title: string; subtitle?: string }>()
   justify-content: flex-end;
   gap: var(--admin-action-gap);
   flex-wrap: wrap;
-  flex-shrink: 0;
+  flex-shrink: 1;
   max-width: 100%;
 }
 @media (max-width: 767px) {

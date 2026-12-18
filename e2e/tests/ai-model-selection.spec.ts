@@ -256,3 +256,36 @@ test('topic example is a read-only report and does not start a model request',as
  await page.getByRole('button',{name:'发送',exact:true}).click();
  await expect.poll(()=>state.sent.length).toBe(1);expect(state.sent[0].question).toBe('补充我的实际情况');
 });
+
+for (const theme of ['light', 'dark']) test('AI library keeps mobile title, tabs and dock in ' + theme, async ({page}) => {
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(theme=>localStorage.setItem('askxuan-theme',theme),theme);
+ const state=await setup(page);
+ await page.route('**/api/v1/ai/charts**',r=>r.fulfill({json:{code:0,data:[]}}));
+ await page.goto('/c/ai');
+ const nav=page.getByRole('navigation',{name:'AI 问事导航'});
+ const tabs=nav.getByRole('link');
+ await expect(tabs).toHaveCount(4);
+ let reference;
+ for(const index of [0,1,2,3,0]){
+   if(index||reference) await tabs.nth(index).click();
+   await expect(tabs.nth(index)).toHaveAttribute('aria-current','page');
+   await expect(page.locator('.mobile-title h1')).toHaveText('问玄');
+   await expect(page.locator('.h5-bottom-nav a[aria-current=page]')).toHaveAttribute('href','/c/ai');
+   await expect(page.locator('.h5-bottom-nav')).toBeVisible();
+   await page.evaluate(async () => {
+     await document.fonts.ready;
+     await Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getTiming().iterations===1 && Number(a.effect?.getTiming().duration)<500).map(a=>a.finished));
+   });
+   const shape=await nav.evaluate(el=>{
+     const selected=el.querySelector('[aria-current=page]')!;
+     const style=getComputedStyle(selected);
+     return {lefts:[...el.children].map(a=>Math.round(a.getBoundingClientRect().left)),top:Math.round(el.getBoundingClientRect().top),
+       height:el.clientHeight,ink:style.color,face:style.fontFamily,size:style.fontSize,
+       background:getComputedStyle(el).backgroundColor};
+   });
+   if(reference)expect(shape).toEqual(reference);
+   else reference=shape;
+ }
+ expect(state.sent).toHaveLength(0);
+});
