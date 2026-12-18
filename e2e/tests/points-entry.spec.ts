@@ -201,7 +201,7 @@ async function assertHomeLayout(page: Page, language: string) {
       }),
     };
   });
-  expect(layout.ids).toEqual(['home-intents-title', 'home-diy-title', 'home-popular-title', 'home-points-title']);
+  expect(layout.ids).toEqual(['home-intents-title', 'home-diy-title', 'home-points-title', 'home-popular-title']);
   expect(layout.bannerBottom).toBeLessThanOrEqual(layout.coreTop);
   for (const bounds of layout.bounds) {
     expect(Math.abs(bounds.left - layout.left)).toBeLessThan(1);
@@ -411,8 +411,8 @@ for (const width of [442, 1280]) test(`homepage keeps one plaza link above four 
     expect(entry.y - (wishes.y + wishes.height)).toBeLessThan(32);
     expect(title.x).toBeCloseTo(diyTitle.x, 0);
     expect(works.y).toBeGreaterThanOrEqual(entry.y + entry.height - 1);
-    expect(temples.y).toBeGreaterThanOrEqual(works.y + works.height - 1);
-    expect(points.y).toBeGreaterThanOrEqual(temples.y + temples.height - 1);
+    expect(points.y).toBeGreaterThanOrEqual(works.y + works.height - 1);
+    expect(temples.y).toBeGreaterThanOrEqual(points.y + points.height - 1);
     await designsRail.hover();
     await page.mouse.wheel(240, 0);
     await expect.poll(() => designsRail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
