@@ -15,7 +15,7 @@ import { addCapability, changeCapability, capabilityKind } from './agentCapabili
 import HarnessRunResult from './HarnessRunResult.vue'
 import PlatformCapabilities from './PlatformCapabilities.vue'
 import { feedbackLabels, monitorTabs, pendingSections, settingTabs, studioTabs, testingTabs, topicInputs } from './studio'
-import type { AgentIssue } from '@/api/agentOperations'
+import type { AgentIssue, InputField } from '@/api/agentOperations'
 import StudioTabs from './StudioTabs.vue'
 import AgentCenterHome from './AgentCenterHome.vue'
 import CompareAnswers from './CompareAnswers.vue'
@@ -181,7 +181,7 @@ watch(tab, (value, previous) => {
 const debug = reactive({ kind: 'classic', skillCode: '', question: '请根据这份测试资料，说明可以提供哪些有依据的参考。' })
 const inputValues = reactive<Record<string, string>>({}), run = ref<DebugRun>(), debugBusy = ref(false), pollError = ref('')
 const debugJSON = ref<string>()
-const lastTrial = ref<{ origin:string; revision:number; config:string; kind:string; image?:string; id: string; skillCode: string; question: string; inputs: Record<string, unknown> }>()
+const lastTrial = ref<{ supplements:InputField[]; origin:string; revision:number; config:string; kind:string; image?:string; id: string; skillCode: string; question: string; inputs: Record<string, unknown> }>()
 const debugJSONInputs = computed<Record<string, unknown> | undefined>(() => {
   if (debugJSON.value === undefined) return
   try {
@@ -190,14 +190,21 @@ const debugJSONInputs = computed<Record<string, unknown> | undefined>(() => {
   } catch { /* incomplete JSON while editing */ }
 })
 const debugInfo = computed(() => workspace.value?.catalog.find(s => s.code === debug.skillCode))
-const clarificationFields = computed(() => {
+const sameQuestion = computed(() => {
   const trial = lastTrial.value
-  if (debug.kind !== 'harness' || !trial || trial.id !== run.value?.id || trial.skillCode !== debug.skillCode || trial.question !== debug.question.trim()) return []
-  return run.value?.clarificationFields ?? []
+  return debug.kind === 'harness' && trial && trial.id === run.value?.id &&
+    trial.skillCode === debug.skillCode && trial.question === debug.question.trim()
+})
+const clarificationFields = computed(() => sameQuestion.value ? run.value?.clarificationFields ?? [] : [])
+// A completed follow-up no longer returns the clarification schema. Keep the submitted fields
+// visible for re-tests, validation and comparison with the last trial.
+const supplementFields = computed(() => {
+  const earlier = sameQuestion.value ? lastTrial.value?.supplements ?? [] : []
+  return [...new Map([...earlier, ...clarificationFields.value].map(field => [field.key, field])).values()]
 })
 const debugAllFields = computed(() => {
   const fields = report.value && form.value && workspace.value ? topicInputs(workspace.value, form.value, debug.skillCode) : debugInfo.value?.inputSchema.fields ?? []
-  return [...new Map([...fields, ...clarificationFields.value].map(field => [field.key, field])).values()]
+  return [...new Map([...fields, ...supplementFields.value].map(field => [field.key, field])).values()]
 })
 const debugFields = computed(() => debugAllFields.value.filter(field => !field.visibleWhen || inputValues[field.visibleWhen.key] === field.visibleWhen.value))
 const canUseInputForm = computed(() => {
@@ -299,7 +306,7 @@ async function startDebug() {
   try {
     const image = report.value && debug.skillCode === 'face_palm' ? photo.value : undefined
     const request = { revision: workspace.value.revision, ...debug, question, inputs: data, image }
-    const snapshot = { ...request, config: JSON.stringify(form.value), origin: tab.value }
+    const snapshot = { ...request, supplements: supplementFields.value, config: JSON.stringify(form.value), origin: tab.value }
     run.value = await api.start({...request, preview: draftNeedsSave.value ? copyConfig() : undefined})
     online.value = undefined
     lastTrial.value = { ...snapshot, id: run.value.id }

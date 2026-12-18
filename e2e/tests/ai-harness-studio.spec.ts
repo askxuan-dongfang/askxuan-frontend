@@ -57,6 +57,8 @@ test('Harness shows clarification fields, observed retrieval and a reusable eval
   await expect(page.getByText('请参考测试文献[资料1]。', { exact: true })).toBeVisible()
   expect(posts[1]).toMatchObject({ revision: 3, kind: 'harness', skillCode: 'general', question, inputs: { birthDate: '1990-01-02' } })
 
+  await expect(page.getByLabel('出生日期', { exact: true })).toHaveValue('1990-01-02')
+  await expect(page.getByText('配置或试答资料已变更，下方仍是上次结果。')).toHaveCount(0)
   await page.getByRole('tab', { name: '执行轨迹 · 1', exact: true }).click()
   await expect(page.getByText('312 ms', { exact: true })).toBeVisible()
   await expect(page.getByText('32768', { exact: true })).toBeVisible()
