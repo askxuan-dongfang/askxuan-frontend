@@ -121,7 +121,18 @@
   html .el-table td.el-table__cell .cell { font:var(--type-cell); font-variant-numeric:var(--wx-numeric); }
   html .el-table .el-button.is-link { min-height:30px; }
   html .ax-admin-shell :is(.el-select__selected-item,.el-pagination__total,.el-pagination__jump,.el-tag__content,.catalog-overview small,.catalog-view-switch .ax-desktop-only span) { font:var(--wx-note); }
-  html .ax-admin-shell .catalog-overview strong { font:var(--type-metric); font-variant-numeric:var(--wx-numeric); }
+  /* Detail tables, form help and workspace summaries share the same scale as lists. */
+  html .ax-admin-shell .ax-admin-main :is(.el-descriptions__cell,.el-form-item__content,.el-range-separator,.el-checkbox__label,.el-switch__label,.el-switch__label > span,.el-input__count,.el-input__count-inner,.el-alert__title,.el-alert__description,.el-upload-dragger,.editor-help,.affiliation-hint,.affiliation-scope-note,.confirm-copy,.text-sm,.category-navigation-preview p,dl dt,dl dd) { font:var(--wx-note); }
+  html .ax-admin-shell .el-descriptions .el-descriptions__label { font-weight:600; }
+  html .ax-admin-shell :is(.el-avatar,.el-alert .el-alert__title,.el-alert .el-alert__description) { font-size:var(--wx-small); }
+  html .ax-admin-shell .ax-admin-main :is(.work-links__row span,.ops-advanced summary,.studio-topic-names,.price,.growth-ops label) { font:var(--wx-body); }
+  html .ax-admin-shell .ax-admin-main :is(.ops-card h3,.studio-panel h3,.studio-value) { font:var(--wx-control); }
+  html .ax-admin-shell .ax-admin-main :is(.studio-header,.ops-page-head) h1 { font:var(--wx-admin-page); }
+  html body :is(.login__panel .identity-form,.login-page .identity-form,.work-application form) label { font:var(--wx-body); }
+  #app .work-application header h1 { font:var(--wx-admin-page); }
+  html body .work-application .provider-affiliation :is(.affiliation-choices legend,.affiliation-belief span) { font:var(--wx-body); }
+  html body :is(.login__panel .identity-form,.login-page .identity-form,.work-application form) :is(small,.affiliation-hint) { font:var(--wx-note); }
+  html .ax-admin-shell :is(.catalog-overview,.journey-stats) strong { font:var(--type-metric); font-variant-numeric:var(--wx-numeric); }
   html .el-pagination :is(button,.el-pager li) { font-size:var(--wx-small); font-variant-numeric:var(--wx-numeric); }
   html .el-pagination.is-background .el-pager li.is-active { color:var(--wx-on-action); background-color:var(--wx-action); }
   html .el-tabs:not(.el-tabs--card,.el-tabs--border-card) .el-tabs__item { font:var(--wx-label); color:var(--wx-secondary); height:46px; }
