@@ -176,3 +176,35 @@
   html .ax-admin-main .work-links__list.is-compact .work-links__row { gap:8px; min-width:0; }
   html .ax-admin-main .work-links__list.is-compact .work-links__row > span { min-width:0; }
 }
+
+/* The growth screens own native controls instead of Element Plus widgets. */
+@media screen {
+  html .ax-admin-main > .growth-ops {
+    padding:var(--admin-page-padding); gap:var(--admin-section-gap);
+    min-width:0; grid-template-columns:minmax(0,1fr);
+  }
+  html .ax-admin-main .growth-ops > header { padding-bottom:16px; border-bottom:1px solid var(--wx-rule); }
+  html .ax-admin-main .growth-ops > header h1 { font:var(--wx-page); color:var(--wx-ink); }
+  html .ax-admin-main .growth-ops > header p { margin:6px 0 0; font:var(--wx-note); }
+  html .ax-admin-main .growth-ops button { min-height:var(--admin-control-height); border-radius:var(--wx-corner); font:var(--wx-label); }
+  html .ax-admin-main .growth-ops > header button { flex:none; white-space:nowrap; color:var(--wx-jade); background:var(--wx-active-bg); }
+  html .ax-admin-main .growth-ops > nav {
+    display:flex; min-width:0; flex-wrap:nowrap; gap:20px; overflow-x:auto;
+    background:none; padding:0; border-bottom:1px solid var(--wx-rule); scrollbar-width:thin;
+  }
+  html .ax-admin-main .growth-ops > nav button {
+    flex:none; padding:0; background:none; color:var(--wx-secondary);
+    border:0; border-radius:0; min-height:46px;
+  }
+  html .ax-admin-main .growth-ops > nav button[aria-current=page] { color:var(--wx-gold); font-weight:600; box-shadow:inset 0 -2px var(--wx-gold); }
+  html .ax-admin-main .growth-ops section { padding:var(--admin-card-padding); background:var(--wx-surface); border:1px solid var(--wx-rule); border-radius:var(--wx-corner); }
+  html .ax-admin-main .growth-ops h2 { font:500 18px/1.5 var(--font-serif); }
+  html .ax-admin-main .growth-ops :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+    background:var(--wx-field); color:var(--wx-ink); border:1px solid var(--wx-rule);
+    min-height:var(--admin-control-height); border-radius:var(--wx-corner); max-width:100%; min-width:0;
+  }
+}
+@media screen and (max-width:767px) {
+  html .ax-admin-main .growth-ops section { padding-inline:0; border:0; border-top:1px solid var(--wx-rule); border-radius:0; background:none; }
+  html .ax-admin-main .growth-ops > nav { scrollbar-width:none; }
+}
