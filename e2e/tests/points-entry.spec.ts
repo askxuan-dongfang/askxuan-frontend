@@ -876,7 +876,7 @@ test('popular temples and masters each have a swipeable rail',async({page})=>{
   await setup(page);
   await page.setViewportSize({width:390,height:844});
   for(const kind of ['temples','masters']){
-    const list=Array.from({length:4},(_,i)=>({id:String(i+1),name:'寺院'+i,dharmaName:'师傅'+i,regionName:'杭州',serviceTags:[],specialties:[]}));
+    const list=Array.from({length:4},(_,i)=>({id:String(i+1),name:'寺院'+i,dharmaName:'师傅'+i,regionName:'杭州',rating:0,serviceTags:[],specialties:[]}));
     await page.route('**/api/v1/'+kind+'?**',route=>route.fulfill({json:{code:0,data:{list,total:4}}}));
   }
   await page.goto('/c');
