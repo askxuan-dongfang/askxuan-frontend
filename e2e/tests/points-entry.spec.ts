@@ -2,9 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 
 type SessionFixture = { token?: string | null; userId?: number | null; role?: string; language?: string; theme?: string };
 const pointModes = [
-  { tab: 'mall', label: '商城', traditionalLabel: '商城', detail: '积分商城', traditionalDetail: '積分商城' },
-  { tab: 'wheel', label: '转盘', traditionalLabel: '轉盤', detail: '积分转盘', traditionalDetail: '積分轉盤' },
-  { tab: 'pool', label: '乐购', traditionalLabel: '樂購', detail: '奖池', traditionalDetail: '獎池' },
+  { tab: 'mall', label: '积分商城', traditionalLabel: '積分商城', detail: '积分商城', traditionalDetail: '積分商城' },
+  { tab: 'wheel', label: '积分转盘', traditionalLabel: '積分轉盤', detail: '积分转盘', traditionalDetail: '積分轉盤' },
+  { tab: 'pool', label: '积分奖池', traditionalLabel: '積分獎池', detail: '积分奖池', traditionalDetail: '積分獎池' },
 ] as const;
 type PointTab = typeof pointModes[number]['tab'];
 const pointsEntry = (page: Page, tab: PointTab = 'wheel') => page.locator(`.home-points-card[href="/c/points?tab=${tab}"]`);
@@ -66,7 +66,19 @@ async function login(page: Page) {
 async function assertDiyEntry(page: Page) {
   const diy = page.locator('.home-diy-section');
   await expect(diy.locator('.home-diy-entry')).toHaveAttribute('href', '/c/diy/editor');
-  await expect(diy.locator('.home-plaza-shortcut, .home-plaza-title')).toHaveAttribute('href', '/c/diy?tab=plaza');
+  await expect(diy.locator('.home-plaza-shortcut')).toHaveAttribute('href', '/c/diy?tab=plaza');
+  const actions = diy.locator('.home-diy-row a');
+  await expect(actions).toHaveCount(2);
+  await expect(diy.locator('.home-diy-reward')).toBeVisible();
+  await expect(diy.locator('a.home-diy-reward, a .home-diy-reward, button.home-diy-reward')).toHaveCount(0);
+  await expect(diy.locator('a .home-diy-emblem')).toHaveCount(0);
+  const targets = await actions.evaluateAll(nodes => nodes.map(a => a.getBoundingClientRect().toJSON()));
+  for (const [i, box] of targets.entries()) {
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    for (const other of targets.slice(i + 1)) {
+      expect(Math.max(box.x - other.right, other.x - box.right, box.y - other.bottom, other.y - box.bottom)).toBeGreaterThanOrEqual(8);
+    }
+  }
   await expect(diy.locator('.home-diy-navigation, a[href="/c/diy?tab=mine"]')).toHaveCount(0);
 }
 
@@ -153,9 +165,9 @@ async function assertHomeLayout(page: Page, language: string) {
 
   const diy = page.locator('.home-diy-entry');
   await expect(diy.locator('.home-diy-entry-title')).toContainText(traditional ? '開始設計' : '开始设计');
-  await expect(page.locator('.home-diy-heading .home-diy-reward')).toHaveText(traditional ? '創作返利' : '创作返利');
+  await expect(page.locator('.home-diy-row .home-diy-reward')).toHaveText(traditional ? '創作返利' : '创作返利');
   await expect(diy.locator('.home-diy-description')).toHaveCount(0);
-  const art = diy.locator('img.home-diy-emblem');
+  const art = page.locator('.home-diy-row > img.home-diy-emblem');
   await expect.poll(() => art.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   const action = (await diy.locator('.home-diy-entry-title').boundingBox())!;
   expect(action.x + action.width).toBeLessThanOrEqual((await art.boundingBox())!.x);
@@ -189,7 +201,7 @@ async function assertHomeLayout(page: Page, language: string) {
       }),
     };
   });
-  expect(layout.ids).toEqual(['home-intents-title', 'home-diy-title', 'home-popular-title', 'home-points-title']);
+  expect(layout.ids).toEqual(['home-intents-title', 'home-diy-title', 'home-points-title', 'home-popular-title']);
   expect(layout.bannerBottom).toBeLessThanOrEqual(layout.coreTop);
   for (const bounds of layout.bounds) {
     expect(Math.abs(bounds.left - layout.left)).toBeLessThan(1);
@@ -235,8 +247,10 @@ async function assertHomeLayout(page: Page, language: string) {
     const rect = (await item.boundingBox())!;
     expect(rect.height).toBeGreaterThanOrEqual(44);
     expect(rect.width).toBeGreaterThanOrEqual(44);
-    expect(rect.x).toBeGreaterThan(pointsTitle.x + pointsTitle.width);
-    expect(rect.y + rect.height / 2).toBeCloseTo(pointsTitle.y + pointsTitle.height / 2, 0);
+    expect(rect.y).toBeGreaterThanOrEqual(pointsTitle.y + pointsTitle.height);
+    const art = item.locator('svg.points-art');
+    await expect(art).toBeVisible();
+    expect((await art.boundingBox())!.width).toBeGreaterThanOrEqual(44);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 }
@@ -341,7 +355,7 @@ function designFixture(id: number, status = 'public') {
     beads: Array.from({ length: 18 }, (_, position) => ({ position, materialId: 1, materialName: '紫檀', spec: '10mm', unitPrice: 1, subtype: 'main_bead', diameterMm: 10, colorHex: '694834', materialType: 'wood', textureKey: 'wood_grain', shape: 'round' })) }) };
 }
 
-for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four public designs at ${width}px`, async ({ page }) => {
+for (const width of [442, 1280]) test(`homepage keeps one plaza link above four public designs at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 442 ? 667 : 900 });
   await setup(page);
   const list = [designFixture(9000, 'private'), ...[9001, 9002, 9003, 9004, 9005].map(id => designFixture(id)), designFixture(9006, 'withdrawn')];
@@ -364,7 +378,7 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
     const rect = (await design.boundingBox())!;
     expect(rect.width).toBeCloseTo(104, 0);
   }
-  const plaza = page.locator('.home-plaza-row').getByRole('link', { name: '设计广场', exact: true });
+  const plaza = page.locator('.home-diy-row').getByRole('link', { name: '设计广场', exact: true });
   await expect(plaza).toHaveAttribute('href', '/c/diy?tab=plaza');
   await expect(designsRail.locator(':scope > *')).toHaveCount(4);
   await assertDiyEntry(page);
@@ -377,19 +391,19 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
   for (const top of rail.tops) expect(top).toBeCloseTo(rail.tops[0], 0);
   expect(rail.gap).toBeCloseTo(12, 0);
   const diyTitle = (await page.locator('#home-diy-title').boundingBox())!;
-  const entry = (await page.locator('.home-diy-entry').boundingBox())!;
+  const entry = (await page.locator('.home-diy-row').boundingBox())!;
   const title = (await plaza.boundingBox())!;
   const works = (await designsRail.boundingBox())!;
   const wishes = (await page.locator('.home-intents-section').boundingBox())!;
   const points = (await page.locator('.home-points-section').boundingBox())!;
   const pointsGrid = (await page.locator('.home-points-grid').boundingBox())!;
   const pointsTitle = (await page.locator('#home-points-title').boundingBox())!;
-  expect(pointsGrid.x).toBeGreaterThan(pointsTitle.x + pointsTitle.width);
-  expect(pointsGrid.height).toBeGreaterThanOrEqual(44);
-  expect(pointsTitle.y + pointsTitle.height / 2).toBeCloseTo(pointsGrid.y + pointsGrid.height / 2, 0);
-  expect(works.x).toBeGreaterThanOrEqual(title.x + title.width);
+  expect(pointsGrid.x).toBeCloseTo(pointsTitle.x,0);
+  expect(pointsGrid.height).toBeGreaterThanOrEqual(80);
+  expect(pointsGrid.y).toBeGreaterThanOrEqual(pointsTitle.y+pointsTitle.height);
+  expect(works.x).toBeCloseTo(entry.x, 0);
   expect(works.x + works.width).toBeCloseTo(entry.x + entry.width, 0);
-  expect(title.y + title.height / 2).toBeCloseTo(works.y + works.height / 2, 0);
+  expect(title.y + title.height).toBeLessThanOrEqual(works.y + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   if (width === 442) {
     const temples = (await page.locator('.home-popular').boundingBox())!;
@@ -397,8 +411,8 @@ for (const width of [442, 1280]) test(`homepage keeps the plaza link beside four
     expect(entry.y - (wishes.y + wishes.height)).toBeLessThan(32);
     expect(title.x).toBeCloseTo(diyTitle.x, 0);
     expect(works.y).toBeGreaterThanOrEqual(entry.y + entry.height - 1);
-    expect(temples.y).toBeGreaterThanOrEqual(works.y + works.height - 1);
-    expect(points.y).toBeGreaterThanOrEqual(temples.y + temples.height - 1);
+    expect(points.y).toBeGreaterThanOrEqual(works.y + works.height - 1);
+    expect(temples.y).toBeGreaterThanOrEqual(points.y + points.height - 1);
     await designsRail.hover();
     await page.mouse.wheel(240, 0);
     await expect.poll(() => designsRail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
@@ -797,4 +811,99 @@ test('home only resumes the signed-in customer and gives pending receipts priori
   await page.reload();
   await expect(task).toHaveAttribute('href','/c/diy/editor?sample=99026');
   await expect(task).not.toContainText('private-');
+});
+
+for (const width of [320, 470, 1280]) {
+  test(`points have one records entrance and compact expandable rows at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await setup(page, { token: 'local-only' });
+    const entries = [4, -2, 8].map((delta, i) => ({
+      id: i + 1, kind: delta > 0 ? 'earn' : 'redeem', delta, balanceAfter: [14, 10, 12][i],
+      createdAt: '2026-12-14T21:54:00+08:00', referenceNo: 'WX-RECORD-' + i,
+    }));
+    await page.route('**/api/v1/points/ledger**', r => r.fulfill({ json: { code: 0, data: entries } }));
+    await page.goto('/c/points?tab=wheel');
+    const account = page.locator('.points-account-card');
+    await expect(account.getByRole('link')).toHaveCount(1);
+    const history = account.getByRole('link', { name: '积分记录', exact: true });
+    await expect(history).toHaveAttribute('href', '/c/points?tab=ledger');
+    await page.getByRole('link', { name: '去积分商城', exact: true }).click();
+    await expect(page.getByRole('tab', { name: '积分商城' })).toHaveAttribute('aria-selected', 'true');
+    await history.click();
+    const tabs = page.getByRole('tablist', { name: '记录类型' });
+    await expect(tabs.getByRole('tab')).toHaveCount(5);
+    expect(await tabs.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+    const lines = page.locator('.points-ledger-item');
+    await expect(lines).toHaveCount(3);
+    await expect(lines.locator('.points-entry-amount strong')).toHaveText(['+4', '-2', '+8']);
+    const first = lines.first();
+    const head = first.locator('summary');
+    expect((await head.innerText()).match(/\+/g)).toHaveLength(1);
+    const height = (await first.boundingBox())!.height;
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(height).toBeLessThanOrEqual(84);
+    await expect(first.locator('code')).toBeHidden();
+    await head.press('Enter');
+    await expect(first.locator('code')).toHaveText('WX-RECORD-0');
+    await expect(first.locator('code')).toBeVisible();
+    await head.press('Enter');
+    await expect(first.locator('code')).toBeHidden();
+    await tabs.getByRole('tab', { name: '兑换记录' }).click();
+    await expect(page).toHaveURL(/tab=orders/);
+    await page.getByRole('button', { name: '返回', exact: true }).click();
+    await expect(page.getByRole('tab', { name: '积分商城' })).toHaveAttribute('aria-selected', 'true');
+  });
+}
+
+test('DIY artwork, benefits and gaps are not links', async ({page}) => {
+  await setup(page, { token:'local-only' });
+  await page.setViewportSize({ width:390, height:844 });
+  await page.goto('/c');
+  const row=page.locator('.home-diy-row');
+  await row.scrollIntoViewIfNeeded();
+  for(const selector of ['img.home-diy-emblem','.home-diy-reward']) {
+    const rect=(await row.locator(selector).boundingBox())!;
+    await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
+    await expect(page).toHaveURL(/\/c$/);
+  }
+  const plaza=(await row.locator('.home-plaza-shortcut').boundingBox())!;
+  const edit=(await row.locator('.home-diy-entry').boundingBox())!;
+  await page.mouse.click(plaza.x+plaza.width/2,(plaza.y+edit.y+edit.height)/2);
+  await expect(page).toHaveURL(/\/c$/);
+});
+
+test('popular temples and masters each have a swipeable rail',async({page})=>{
+  await setup(page);
+  await page.setViewportSize({width:390,height:844});
+  for(const kind of ['temples','masters']){
+    const list=Array.from({length:4},(_,i)=>({id:String(i+1),name:'寺院'+i,dharmaName:'师傅'+i,regionName:'杭州',rating:0,serviceTags:[],specialties:[]}));
+    await page.route('**/api/v1/'+kind+'?**',route=>route.fulfill({json:{code:0,data:{list,total:4}}}));
+  }
+  await page.goto('/c');
+  const area=page.locator('.home-popular');
+  for(const kind of ['temples','masters']){
+    await area.getByRole('button',{name:kind==='temples'?'热门寺院':'热门师傅'}).click();
+    const rail=area.locator('.popular-strip');
+    await expect(rail.locator('a')).toHaveCount(4);
+    await expect(rail.locator('a').first()).toHaveAttribute('href','/c/'+kind+'/1');
+    expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth&&el.scrollLeft===0)).toBeTruthy();
+    await rail.hover();
+    await page.mouse.wheel(240,0);
+    await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  }
+});
+
+test('customer profile surfaces the receipt stage before opening orders',async({page})=>{
+  await setup(page,{token:'local-only'});
+  await page.setViewportSize({width:390,height:844});
+  const list=['in_progress','pending_receipt'].map((status,id)=>({status,id:String(id+1),templeName:'灵隐寺',serviceName:'祈福'}));
+  await page.route('**/api/v1/bookings/journeys**',r=>r.fulfill({json:{code:0,data:{list,total:2,counts:{active:1,receipt:1,complete:0}}}}));
+  await page.goto('/c/profile');
+  await expect(page.locator('.profile-overview .mobile-title')).toHaveCount(0);
+  const progress=page.locator('.profile-progress');
+  await expect(progress.locator('.profile-progress-latest b')).toHaveText('待确认回执');
+  await expect(progress.locator('[aria-current=step]')).toHaveText('核对回执');
+  await expect(progress.locator('.profile-progress-latest')).toHaveAttribute('href','/c/service-progress/2');
+  await expect(progress.locator('.profile-progress-counts')).toContainText('待我确认 1');
+  await expect(page.getByRole('button',{name:'外观与语言'})).toBeVisible();
 });

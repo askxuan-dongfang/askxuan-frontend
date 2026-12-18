@@ -74,14 +74,14 @@ for(const width of [320,390,768,1280])test(`points hub three modes and repeat sp
   await r.fulfill({json:{code:0,data}});
  });
  await page.goto('http://127.0.0.1:5386/c/points');
- for(const name of ['积分转盘','积分商城','奖池'])await expect(page.getByRole('tab',{name,exact:true})).toBeVisible();
+ for(const name of ['积分商城','积分转盘','积分奖池'])await expect(page.getByRole('tab',{name,exact:true})).toBeVisible();
  await expect(page.locator('[data-slot-index]')).toHaveCount(10);
  await page.getByRole('button',{name:'10 积分转一次',exact:true}).click();await page.getByRole('button',{name:'确认扣除 10 积分'}).click();
  const result=page.getByRole('dialog',{name:'参与结果'});await expect(result).toContainText('恭喜中奖');
  await result.getByRole('button',{name:'再转一次 · 10 积分'}).click();await page.getByRole('button',{name:'确认扣除 10 积分'}).click();
  await expect(result).toContainText('恭喜中奖');await result.getByRole('button',{name:'关闭',exact:true}).click();
  expect(keys).toHaveLength(2);expect(keys[0]).not.toBe(keys[1]);await expect(page.locator('.points-account-value')).toHaveText('5');await expect(page.getByRole('button',{name:'积分不足',exact:true})).toBeDisabled();
- await page.getByRole('link',{name:'抽奖记录',exact:true}).click();await expect(page.locator('.reward-entry-row')).toHaveCount(2);
+ await page.getByRole('link',{name:'积分记录',exact:true}).click();await page.getByRole('tab',{name:'抽奖记录',exact:true}).click();await expect(page.locator('.reward-entry-row')).toHaveCount(2);
  await page.getByRole('button',{name:'返回',exact:true}).click();await expect(page.getByRole('tab',{name:'积分转盘',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
