@@ -171,7 +171,7 @@ for (const width of [320, 390, 768])
     await filter.click();
     await expect(drawer).toBeVisible();
     await expect(drawer.getByRole('button',{name:'日常佩戴'})).toBeVisible();
-    // The root reserves a stable gutter when the browser uses non-overlay scrollbars.
+    // The filter drawer fills the unobstructed viewport while the root is locked.
     await expect.poll(() => drawer.evaluate(el =>
       Math.abs(document.documentElement.clientWidth - el.getBoundingClientRect().right)
     )).toBeLessThan(1);
@@ -181,6 +181,7 @@ for (const width of [320, 390, 768])
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
     await expect(filter).toBeFocused();
+    await expect(page.locator('html')).toHaveCSS('scrollbar-gutter','stable');
     await expect(page.locator(".store-picture-fallback").first()).toBeVisible();
     expect(
       await page.evaluate(

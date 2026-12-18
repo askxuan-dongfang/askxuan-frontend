@@ -272,6 +272,11 @@ test('desktop search, promotions and 3D link share one home without a second ven
   await setup(page);
   await page.goto('/c');
   await expect(page.locator('.web-top nav a')).toHaveCount(7);
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await page.locator('.web-top nav a[href="/c"]').hover();
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  const mainHeight = (await page.locator('.web-nav').boundingBox())!.height;
+  expect(mainHeight).toBeLessThanOrEqual(80);
   await expect(page.locator('.wanxiang-link')).toHaveCount(1);
   await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
   await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('target', '_blank');
@@ -280,6 +285,7 @@ test('desktop search, promotions and 3D link share one home without a second ven
   await expect(page.locator('.cover-controls')).toHaveCount(0);
   await page.locator('.web-top nav a[href="/c/ai"]').hover();
   await expect(page.locator('.web-secondary a[href="/c/ai/reports"]')).toBeVisible();
+  expect((await page.locator('.web-nav').boundingBox())!.height).toBe(mainHeight);
   await page.locator('.lookup-tabs button').last().click();
   const input = page.locator('.lookup-area input');
   await expect(input).toHaveAttribute('placeholder', '输入师傅名、擅长或地区');
@@ -943,4 +949,31 @@ test('a guest draft has one resume action inside the atelier and never replaces 
   await expect(resume).toContainText('继续设计手串');
   await expect(resume).toContainText('22 颗');
   await expect(page.locator('.diy-plaza a[href="/c/diy/editor"]')).toHaveCount(1);
+});
+
+test('desktop submenus are transient, keyboard accessible and close after selection',async({page})=>{
+  await setup(page,{token:'local-only'});
+  await page.setViewportSize({width:1366,height:870});
+  await page.goto('/c/ai');
+  const ask=page.locator('.web-top a[href="/c/ai"]');
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await ask.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.web-secondary a').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await expect(ask).toBeFocused();
+  await ask.hover();
+  await page.locator('.web-secondary a[href="/c/ai?view=chat"]').click();
+  await expect(page).toHaveURL(/view=chat/);
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await expect(page.locator('.web-top a[href="/c/ai"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.ai-desktop-history')).toBeVisible();
+  const composer=await page.locator('.ai-composer').boundingBox();
+  const history=await page.locator('.ai-desktop-history').boundingBox();
+  expect(history!.x+history!.width).toBeLessThanOrEqual(composer!.x+1);
+  await page.locator('.web-top a[href="/c/shop"]').hover();
+  await expect(page.locator('.web-secondary a[href="/c/shop/cart"]')).toBeVisible();
+  await page.mouse.move(5,550);
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
 });

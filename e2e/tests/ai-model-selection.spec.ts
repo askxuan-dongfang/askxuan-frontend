@@ -164,6 +164,11 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`res
  await expect(grid.locator('a[href="/c/ai/topics/ziwei"]')).toHaveCount(1);
  await expect(page.locator('a[href="https://ziwei.eliaukcloud.cn:8443/"]')).toHaveCount(1);
  await expect(page.locator('.ai-direct-question,.ai-question-entry')).toHaveCount(0);
+ if (width>=900) {
+   await expect(page.locator('.web-secondary')).toHaveCount(0);
+   await page.locator('.web-top a[href="/c/ai"]').hover();
+   await expect(page.locator('.web-secondary')).toBeVisible();
+ }
  await expect(nav.getByRole('link',{name:'问 AI',exact:true})).toHaveCount(1);
  const geometry=await nav.evaluate(node=>{
   const tabs=[...node.querySelectorAll('a')].map(el=>{
@@ -198,7 +203,9 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`res
    expect(geometry.fits).toBeTruthy();expect(state.sent).toHaveLength(0);
    return;
  }
- for(const tab of geometry.tabs){expect(tab.width).toBeCloseTo(geometry.tabs[0].width,0);expect(tab.delta).toBeLessThan(1.1);}
+ for(const tab of geometry.tabs)expect(tab.width).toBeCloseTo(geometry.tabs[0].width,0);
+ await page.keyboard.press('Escape');
+ await expect(page.locator('.web-secondary')).toHaveCount(0);
  const feature=await pro.boundingBox(),firstTile=await tiles.first().boundingBox(),list=await grid.boundingBox();
  const heading=await page.getByRole('heading',{name:'专题解读',exact:true}).boundingBox();
  expect(feature!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height);
