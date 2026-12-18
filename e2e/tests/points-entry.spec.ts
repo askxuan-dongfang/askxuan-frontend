@@ -540,7 +540,12 @@ for (const outcome of [0, 871, 'failed'] as const) {
       await expect(page.locator('.points-account-value')).toHaveText(String(outcome));
       await expect(page.getByRole('alert')).toHaveCount(0);
     }
-    await expect(page.locator('.points-account-card')).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 253, 248)' : 'rgb(42, 30, 26)');
+    // The balance sits on the page surface, with the same paper and ink as other subpages.
+    const account = page.locator('.points-account-card');
+    await expect(account).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(page.locator('.h5-screen')).toHaveCSS('background-color', theme === 'light' ? 'rgb(248, 246, 239)' : 'rgb(21, 30, 32)');
+    await expect(account.locator('.points-account-value')).toHaveCSS('color', theme === 'light' ? 'rgb(33, 105, 88)' : 'rgb(133, 210, 188)');
+    await expect(account.locator('img.wx-symbol')).toHaveAttribute('src','/brand/cinnabar-v1/icons/coin.svg');
   });
 }
 
