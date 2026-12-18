@@ -294,6 +294,14 @@ for (const theme of ['light', 'dark']) test('AI tabs start at the top with a sta
    expect(shape.top).toBe(0);
    expect(shape.size).toBe('16px');
    expect(shape.face).toContain('sans-serif');
+   if(index===0) {
+     await expect(page.locator('.ask-topics-title h2')).toHaveCSS('font-family', /AskXuan Serif/);
+     await expect(page.locator('.quick-plates h2')).toHaveCSS('font-family', /AskXuan Serif/);
+   }
+   if(index===2) {
+     await expect(page.locator('.chart-space-head h2')).toHaveCSS('font-family', /AskXuan Serif/);
+     await expect(page.getByRole('button',{name:'新建命盘',exact:true})).toHaveCSS('font-family', /sans-serif/);
+   }
    await expect(page.locator('.h5-main')).toHaveCSS('font-size','16px');
    expect(shape.height).toBeGreaterThanOrEqual(44);
    if(reference)expect(shape).toEqual(reference);

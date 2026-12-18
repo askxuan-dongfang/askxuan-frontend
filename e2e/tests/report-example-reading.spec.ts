@@ -15,6 +15,8 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await expect(reader.locator('.sample-prose p').first()).toHaveCSS('font-size','16px');
     await expect(reader.locator('.sample-report-lead')).toHaveCSS('font-size','16px');
     await expect(reader.locator('.sample-prose h2').first()).toHaveCSS('font-size','20px');
+    await expect(reader.locator('.sample-prose h2').first()).toHaveCSS('font-family', /AskXuan Serif/);
+    await expect(reader.locator('.sample-prose p').first()).toHaveCSS('font-family', /sans-serif/);
     await expect(reader.locator('.pillars small').first()).toHaveCSS('font-size','13px');
     await expect(reader.locator('.sample-provenance').first()).toHaveCSS('font-size','13px');
 

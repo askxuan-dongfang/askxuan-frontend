@@ -114,6 +114,8 @@ for (const directory of ['temples', 'masters'] as const) {
     await page.goto(`/c/${directory}`);
     const cards = page.locator('.directory-results a.card-press');
     await expect(cards).toHaveCount(125);
+    const name = directory === 'temples' ? '.temple-card-name' : '.master-card-name';
+    await expect(cards.first().locator(name)).toHaveCSS('font-family', /AskXuan Serif/);
     expect(calls.some(url => url.pathname.endsWith(`/${directory}`) && url.searchParams.get('page') === '7')).toBe(true);
     await page.getByRole('button', { name: '搜索', exact: true }).click();
     const search = page.getByRole('searchbox');

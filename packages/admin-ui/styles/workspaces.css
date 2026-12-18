@@ -96,7 +96,7 @@
   html .work-links .work-links__row { min-height:48px; }
   html :is(.el-dialog,.el-drawer,.el-message-box) { --el-dialog-padding-primary:22px; background:var(--wx-surface); color:var(--wx-ink); }
   html :is(.el-dialog,.el-message-box) { border-radius:14px; border:1px solid var(--wx-edge); }
-  html :is(.el-dialog__title,.el-message-box__title,.el-drawer__title) { font:var(--wx-admin-section); color:var(--wx-ink); }
+  html :is(.el-dialog__title,.el-message-box__title,.el-drawer__title) { font:var(--wx-control); color:var(--wx-ink); }
   html :is(.el-dialog__header,.el-drawer__header) { border-block-end:1px solid var(--wx-rule); }
   html :is(.el-dialog__footer,.el-drawer__footer) { border-block-start:1px solid var(--wx-rule); padding-top:16px; }
   html :is(.el-dialog__headerbtn,.el-drawer__close-btn,.el-message-box__headerbtn) { color:var(--wx-secondary); }
@@ -126,7 +126,8 @@
   html .ax-admin-shell .el-descriptions .el-descriptions__label { font-weight:600; }
   html .ax-admin-shell :is(.el-avatar,.el-alert .el-alert__title,.el-alert .el-alert__description) { font-size:var(--wx-small); }
   html .ax-admin-shell .ax-admin-main :is(.work-links__row span,.ops-advanced summary,.studio-topic-names,.price,.growth-ops label) { font:var(--wx-body); }
-  html .ax-admin-shell .ax-admin-main :is(.ops-card h3,.studio-panel h3,.studio-value) { font:var(--wx-control); }
+  html .ax-admin-shell .ax-admin-main .studio-value { font:var(--wx-control); }
+  html .ax-admin-shell .ax-admin-main :is(.ops-card h3,.studio-panel h3,.mobile-task-card__head strong) { font:var(--wx-name); }
   html .ax-admin-shell .ax-admin-main :is(.studio-header,.ops-page-head) h1 { font:var(--wx-admin-page); }
   html body :is(.login__panel .identity-form,.login-page .identity-form,.work-application form) label { font:var(--wx-body); }
   #app .work-application header h1 { font:var(--wx-admin-page); }

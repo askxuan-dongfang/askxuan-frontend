@@ -156,6 +156,9 @@ for (const width of [320, 390, 768])
     expect(first!.y).toBeCloseTo(second!.y,0);
     expect(second!.x).toBeGreaterThanOrEqual(first!.x+first!.width);
     await expect(page.locator('.market-storefront h1')).toHaveText('商城');
+    await expect(page.locator('.market-storefront h1')).toHaveCSS('font-family', /AskXuan Serif/);
+    await expect(page.locator('.store-product-copy h3').first()).toHaveCSS('font-family', /AskXuan Serif/);
+    await expect(page.locator('.store-product-price strong').first()).toHaveCSS('font-family', /AskXuan Inter/);
     await page.getByRole('button',{name:'筛选商品'}).click();
     await expect(page.getByRole('combobox',{name:'商品排序'})).toBeVisible();
     await page.getByRole('button',{name:'筛选商品'}).click();
