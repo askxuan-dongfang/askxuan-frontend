@@ -27,20 +27,59 @@
     --wx-row:56px;
     --wx-gutter:clamp(16px,5.38vw,32px);
     --wx-corner:9px;
-    /* Scheme A. Canonical text roles are generated from tokens.json; these
-       aliases and mobile sizes only affect browser surfaces. */
-    --wx-label:var(--type-label);
-    --wx-control:var(--type-action);
-    --wx-heading:var(--type-section);
-    --wx-page:var(--type-page);
-    --wx-body:var(--type-body);
-    --wx-note:var(--type-meta);
-    --wx-admin-page:var(--type-admin);
-    --wx-admin-section:600 1.125rem/1.625rem var(--font-sans);
-    --wx-tabs:500 .9375rem/1.5rem var(--font-sans);
-    --wx-field-text:400 1rem/1.5rem var(--font-sans);
-    --wx-brand:600 1.25rem/1.75rem var(--font-serif);
-    --wx-compact-page:500 1.375rem/2rem var(--font-serif);
+    /* Three screen sizes. Only the page title grows on desktop.
+       The underlying cross-platform roles still apply to print. */
+    --wx-small:.8125rem;
+    --wx-medium:1rem;
+    --wx-large:1.25rem;
+    --wx-page-size:var(--wx-large);
+    --wx-note:400 var(--wx-small)/1.25rem var(--font-sans);
+    --wx-body:400 var(--wx-medium)/1.5rem var(--font-sans);
+    --wx-control:600 var(--wx-medium)/1.5rem var(--font-sans);
+    --wx-heading:600 var(--wx-large)/1.75rem var(--font-sans);
+    --wx-page:600 var(--wx-page-size)/1.4 var(--font-sans);
+    --wx-brand:600 var(--wx-large)/1.75rem var(--font-serif);
+    --wx-label:var(--wx-note);
+    --wx-tabs:var(--wx-body);
+    --wx-field-text:var(--wx-body);
+    --wx-admin-page:var(--wx-page);
+    --wx-admin-section:var(--wx-control);
+    --wx-compact-page:var(--wx-heading);
+
+    /* Components that consume the shared roles use the same screen scale. */
+    --type-size-micro:var(--wx-small);
+    --type-size-caption:var(--wx-small);
+    --type-size-label:var(--wx-small);
+    --type-size-body:var(--wx-medium);
+    --type-size-control:var(--wx-medium);
+    --type-size-reading:var(--wx-medium);
+    --type-size-nav:var(--wx-medium);
+    --type-size-card:var(--wx-medium);
+    --type-size-section:var(--wx-large);
+    --type-size-page:var(--wx-page-size);
+    --type-size-hero:var(--wx-page-size);
+    --type-size-display:var(--wx-page-size);
+    --type-size-metric:var(--wx-large);
+    --type-size-large-metric:var(--wx-large);
+    --type-hero:600 var(--wx-page-size)/1.4 var(--font-serif);
+    --type-page:var(--wx-page);
+    --type-section:var(--wx-heading);
+    --type-nav:var(--wx-control);
+    --type-item:var(--wx-control);
+    --type-report:400 var(--wx-medium)/1.75rem var(--font-sans);
+    --type-chat:var(--type-report);
+    --type-body:var(--wx-body);
+    --type-action:var(--wx-control);
+    --type-label:var(--wx-label);
+    --type-detail:var(--wx-note);
+    --type-meta:var(--wx-note);
+    --type-tab:var(--wx-note);
+    --type-total:var(--wx-heading);
+    --type-figure:var(--wx-control);
+    --type-metric:var(--wx-heading);
+    --type-admin:var(--wx-admin-page);
+    --type-cell:var(--wx-note);
+    --type-column:600 var(--wx-small)/1.25rem var(--font-sans);
     --wx-fast:150ms;
     --wx-step:235ms;
     --wx-curve:cubic-bezier(.36,0,.2,1);
@@ -75,11 +114,11 @@
   :where(button,select,textarea,input) { font-family:var(--font-sans); }
   :where(strong,b,time,output,td) { font-variant-numeric:var(--wx-numeric); }
 }
-@media screen and (max-width:899px) {
-  html:root { --wx-page:var(--wx-compact-page); --wx-admin-page:600 1.25rem/1.75rem var(--font-sans); }
+@media screen and (min-width:900px) {
+  html:root { --wx-page-size:1.5rem; }
 }
 @media screen and (max-width:359px) {
-  html:root { --wx-tabs:var(--type-label); }
+  html:root { --wx-tabs:var(--wx-note); }
 }
 @media screen and (prefers-reduced-motion:reduce) {
   html:root { --wx-fast:0ms; --wx-step:0ms; }

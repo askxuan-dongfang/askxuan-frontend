@@ -292,6 +292,9 @@ for (const theme of ['light', 'dark']) test('AI tabs start at the top with a sta
        background:getComputedStyle(el).backgroundColor};
    });
    expect(shape.top).toBe(0);
+   expect(shape.size).toBe('16px');
+   expect(shape.face).toContain('sans-serif');
+   await expect(page.locator('.h5-main')).toHaveCSS('font-size','16px');
    expect(shape.height).toBeGreaterThanOrEqual(44);
    if(reference)expect(shape).toEqual(reference);
    else reference=shape;

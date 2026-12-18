@@ -33,7 +33,12 @@
     --admin-control-height:38px;
     --el-border-radius-base:var(--wx-corner);
     --el-border-radius-small:6px;
-    --el-font-size-base:.875rem;
+    --el-font-size-base:var(--wx-small);
+    --el-font-size-extra-small:var(--wx-small);
+    --el-font-size-small:var(--wx-small);
+    --el-font-size-medium:var(--wx-medium);
+    --el-font-size-large:var(--wx-large);
+    --el-font-size-extra-large:var(--wx-large);
     --el-font-family:var(--font-sans);
     --el-component-size-small:32px;
     --el-component-size-large:44px;
@@ -43,6 +48,8 @@
     --el-transition-duration-fast:var(--wx-fast);
   }
   html .ax-admin-shell { font:var(--wx-body); }
+  html .ax-admin-shell :is(.el-form-item__label,.el-input__inner,.el-textarea__inner) { font:var(--wx-body); }
+  html .ax-admin-shell .el-table :is(.cell .el-button,.cell .el-tag) { font:var(--wx-note); }
   html .ax-admin-shell .ax-admin-sidebar { background:var(--wx-bar); border-right:1px solid var(--wx-rule); }
   html .ax-admin-sidebar .ax-admin-logo { background:transparent; border-bottom:1px solid var(--wx-rule); }
   html .ax-admin-logo .ax-admin-logo__title { font:var(--wx-brand); color:var(--wx-ink); letter-spacing:.04em; }
@@ -71,7 +78,7 @@
   html .ax-admin-main :is(.aui-page-header,.page-header) { row-gap:12px; padding-bottom:16px; border-bottom:1px solid var(--wx-rule); }
   html .ax-admin-main :is(.aui-page-header__title,.page-header h1,.page-title) { color:var(--wx-ink); font:var(--wx-admin-page); letter-spacing:.025em; }
   html .ax-admin-main :is(.aui-page-header__subtitle,.page-subtitle,.field-help,.ops-hint,.muted) { color:var(--wx-secondary); font:var(--wx-note); }
-  html .ax-admin-main :is(.temple-section-title,.operations-overview__heading,.section-title,.el-card__header h2,.work-links h2) {
+  html .ax-admin-shell .ax-admin-main :is(.temple-section-title,.operations-overview__heading,.section-title,h2) {
     font:var(--wx-admin-section); letter-spacing:.02em; color:var(--wx-ink);
   }
   html .ax-admin-main :is(.df-card,.dfx-card,.chart-card,.ops-card,.el-card,.aui-stat-card) {
