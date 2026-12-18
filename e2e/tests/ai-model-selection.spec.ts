@@ -157,7 +157,7 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`res
  const grid=page.getByRole('region',{name:'专题报告'}).locator('.ai-topic-grid');
  const tiles=grid.locator('a[href^="/c/ai/topics/"]');
  await expect(tiles).toHaveCount(12);
- const pro=grid.locator(':scope > :first-child');
+ const pro=grid.getByRole('link',{name:'紫微斗数 Pro',exact:true});
  await expect(pro).toHaveAttribute('href','https://ziwei.eliaukcloud.cn:8443/');
  await expect(pro).toHaveAccessibleName('紫微斗数 Pro');
  await expect(pro).toHaveAccessibleDescription('排盘、合盘与 AI 解读');
@@ -190,6 +190,9 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`res
    const chartLinks=grid.locator('.quick-plates .plate-links a');
    await expect(chartLinks).toHaveCount(5);
    expect((await chartLinks.first().boundingBox())!.y).toBeGreaterThanOrEqual(geometry.last);
+   await expect(grid.locator('.quick-plates a[href^="https:"]')).toHaveCount(1);
+   await expect(chartLinks.locator('img')).toHaveCount(5);
+   await expect(page.getByRole('link',{name:'查看命盘',exact:true})).toHaveCount(0);
    await pro.scrollIntoViewIfNeeded();
    await expect(pro).toBeInViewport();
    expect(geometry.fits).toBeTruthy();expect(state.sent).toHaveLength(0);
@@ -257,7 +260,7 @@ test('topic example is a read-only report and does not start a model request',as
  await expect.poll(()=>state.sent.length).toBe(1);expect(state.sent[0].question).toBe('补充我的实际情况');
 });
 
-for (const theme of ['light', 'dark']) test('AI library keeps mobile title, tabs and dock in ' + theme, async ({page}) => {
+for (const theme of ['light', 'dark']) test('AI tabs start at the top with a stable dock and local actions in ' + theme, async ({page}) => {
  await page.setViewportSize({width:390,height:844});
  await page.addInitScript(theme=>localStorage.setItem('askxuan-theme',theme),theme);
  const state=await setup(page);
@@ -270,7 +273,11 @@ for (const theme of ['light', 'dark']) test('AI library keeps mobile title, tabs
  for(const index of [0,1,2,3,0]){
    if(index||reference) await tabs.nth(index).click();
    await expect(tabs.nth(index)).toHaveAttribute('aria-current','page');
-   await expect(page.locator('.mobile-title h1')).toHaveText('问玄');
+   await expect(page.locator('.ai-page > .mobile-title')).toHaveCount(0);
+   await expect(page.getByRole('button',{name:'历史问事',exact:true})).toHaveCount(index===1?1:0);
+   await expect(page.getByRole('button',{name:'新建问事',exact:true})).toHaveCount(index===1?1:0);
+   await expect(page.getByRole('link',{name:'新建问事',exact:true})).toHaveCount(0);
+   await expect(page.getByRole('button',{name:'新建命盘',exact:true})).toHaveCount(index===2?1:0);
    await expect(page.locator('.h5-bottom-nav a[aria-current=page]')).toHaveAttribute('href','/c/ai');
    await expect(page.locator('.h5-bottom-nav')).toBeVisible();
    await page.evaluate(async () => {
@@ -284,8 +291,48 @@ for (const theme of ['light', 'dark']) test('AI library keeps mobile title, tabs
        height:el.clientHeight,ink:style.color,face:style.fontFamily,size:style.fontSize,
        background:getComputedStyle(el).backgroundColor};
    });
+   expect(shape.top).toBe(0);
+   expect(shape.size).toBe('16px');
+   expect(shape.face).toContain('sans-serif');
+   await expect(page.locator('.h5-main')).toHaveCSS('font-size','16px');
+   expect(shape.height).toBeGreaterThanOrEqual(44);
    if(reference)expect(shape).toEqual(reference);
    else reference=shape;
  }
+ expect(state.sent).toHaveLength(0);
+});
+
+test('mobile saved charts keep search and creation separate',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const state=await setup(page);
+ const skills=['bazi','ziwei','tarot','liuyao'].map((code,i)=>({code,name:['八字排盘','紫微斗数','塔罗','六爻'][i],inputSchema:{fields:[]}}));
+ await page.route('**/api/v1/ai/skills**',r=>r.fulfill({json:{code:0,data:{list:skills}}}));
+ const rows=skills.map(({code,name},i)=>({id:i+1,skill:code,title:name,origin:'direct',createdAt:'2026-12-17T18:30:00+08:00'}));
+ await page.route('**/api/v1/ai/charts**',r=>r.fulfill({json:{code:0,data:rows}}));
+ await page.goto('/c/ai/charts');
+ await expect(page.locator('.chart-row')).toHaveCount(4);
+ await expect(page.locator('.chart-space > .plate-links')).toHaveCount(0);
+ const search=page.getByRole('searchbox',{name:'搜索命盘'});
+ await expect(search).toBeHidden();
+ await page.getByRole('button',{name:'搜索与筛选',exact:true}).click();
+ await search.fill('塔罗');
+ await expect(page.locator('.chart-row')).toHaveCount(1);
+ await expect(page.locator('.chart-row')).toContainText('2026/12/17 18:30');
+ await search.fill('2026/12/17');
+ await page.getByLabel('筛选盘面').selectOption('bazi');
+ await expect(page.locator('.chart-row').first()).toContainText('八字排盘');
+ await page.getByRole('button',{name:'收起搜索',exact:true}).click();
+ await expect(search).toBeHidden();
+ await expect(page.locator('.chart-row')).toHaveCount(4);
+ const start=page.getByRole('button',{name:'新建命盘',exact:true});
+ await start.click();
+ const picker=page.getByRole('dialog',{name:'新建命盘',exact:true});
+ await expect(picker.getByRole('link',{name:'塔罗',exact:true})).toHaveAttribute('href','/c/ai/charts/tarot');
+ await expect(picker.getByRole('link',{name:'小六壬',exact:true})).toHaveCount(0);
+ await picker.getByRole('button',{name:'八字排盘',exact:true}).click();
+ await expect(page.getByRole('button',{name:'排盘并保存'})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(picker).toBeHidden();
+ await expect(start).toBeFocused();
  expect(state.sent).toHaveLength(0);
 });

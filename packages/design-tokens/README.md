@@ -12,13 +12,13 @@
 - `dist/web/`：基础 CSS 变量及 Tailwind 数据，由 `scripts/gen-web-tokens.js` 生成。
 - `dist/ios/`、`dist/mp/`：基础生成示例；不代表当前原生 App 或小程序已有全部接入。
 
-浅色使用米白、松绿与暖金，深色使用深棕、朱砂与暖金。方案 A 以 AskXuan Serif 500 排文化标题，保留 600 品牌字标。中文正文、导航、工作台用平台黑体。Web 的西文和数字用 Inter，金额与时间启用等宽数字。完整品牌图形由[packages/brand](../brand/README.md)负责，不能用字体令牌替代 Logo 资产。
+[网页字体与字号规范](web-typography.md)统一用户、师傅、寺院、平台和商城管理的屏幕排版。手机使用 20、16、13 三档，电脑页标题放至 24。中文界面用系统黑体，品牌与文化主标题保留宋体，西文和数字用 Inter。网页屏幕样式由 [web.css](web.css) 统一。完整品牌图形见 [packages/brand](../brand/README.md)。
 
-## 文字角色
+## 跨端基础角色
 
-`tokens.json` 的 `typeRoles` 是 19 个文字角色的基准。Web 以 16 px 为基准转换为 rem，分别引用 `font: var(--type-chat)` 和 `letter-spacing: var(--tracking-chat)`。文化标题用 hero、page、section，导航和操作用 nav、action，咨询与报告用 chat、report。日期、价格和订单合计用 detail、figure、total。管理端用 admin、column、cell、metric，空数据和数字零分开呈现。
+`tokens.json` 中的 19 个角色描述用途。下表为跨端生成基准。网页通过 `web.css` 将这些角色归并到上方的字号规范，具体屏幕值见[网页排版](web-typography.md)。
 
-首页保留标识和运营推荐。多条每 5 秒切换，用户悬停、聚焦或开启减少动态效果时暂停自动切换。心愿标题位于横滑列表上方。手串作品和结算预览保留透明背景。浅色关键说明用 #52665D，深色实底主操作用 #A64830。
+首页保留标识和运营推荐。多条每 5 秒切换，用户悬停、聚焦或开启减少动态效果时暂停自动切换。心愿标题位于横滑列表上方。手串作品和结算预览保留透明背景。网页说明色和主操作色分别引用 `--wx-secondary` 和 `--wx-action`。
 
 | CSS 变量 | 用途 | 字号 / 行高 (px) | 字重 | iOS 参考 |
 | --- | --- | --- | --- | --- |
