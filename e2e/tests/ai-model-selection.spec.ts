@@ -351,3 +351,33 @@ test('mobile saved charts keep search and creation separate',async({page})=>{
  await expect(start).toBeFocused();
  expect(state.sent).toHaveLength(0);
 });
+
+test('desktop submenus are transient, keyboard accessible and close after selection',async({page})=>{
+  const state=await setup(page);
+  await page.setViewportSize({width:1366,height:870});
+  await page.goto('/c/ai');
+  const ask=page.locator('.web-top a[href="/c/ai"]');
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await ask.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.web-secondary a').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await expect(ask).toBeFocused();
+  await ask.hover();
+  await page.locator('.web-secondary a[href="/c/ai?view=chat"]').click();
+  await expect(page).toHaveURL(/view=chat/);
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await expect(page.locator('.web-top a[href="/c/ai"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.ai-desktop-history')).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'输入问题',exact:true})).toBeVisible();
+  await expect.poll(()=>state.calls.some(path=>path.endsWith('/ai/sessions'))).toBeTruthy();
+  const composer=await page.locator('.ai-composer').boundingBox();
+  const history=await page.locator('.ai-desktop-history').boundingBox();
+  expect(history!.x+history!.width).toBeLessThanOrEqual(composer!.x+1);
+  await page.locator('.web-top a[href="/c/shop"]').hover();
+  await expect(page.locator('.web-secondary a[href="/c/shop/cart"]')).toBeVisible();
+  await page.mouse.move(5,550);
+  expect(state.sent).toHaveLength(0);
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+});
