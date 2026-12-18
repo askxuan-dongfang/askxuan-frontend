@@ -112,7 +112,7 @@ export function offeringPages({
         ? actions(
             (wearable(item)
               ? b((item.equipped ? 'giftRemove:' : 'giftEquip:') + item.orderNo, item.equipped ? '卸下' : '使用')
-              : item.expires
+              : item.expires && gardens[item.site].chapels
                 ? b('giftScene:' + item.orderNo, '查看陈列')
                 : '') + b('giftReturn:' + item.orderNo, '模拟退款'),
           )
@@ -185,12 +185,14 @@ export function offeringPages({
       if (key === 'giftScene') {
         if (!selected || selected.status !== 'paid' || (selected.expires && selected.expires * 1000 <= Date.now()))
           throw Error('陈列已结束')
+        if (!gardens[selected.site].chapels) throw Error('原院落已关闭，仍可查看订单记录')
         return visitOffering(selected)
       }
       if (key === 'giftHistory') {
         const confirmation = notice.startsWith('模拟支付成功') && selected?.status === 'paid'
         const visitLabel =
           confirmation &&
+          gardens[selected.site].chapels &&
           {
             lamp: '到殿前看长明灯',
             offering: '去供桌看供品',

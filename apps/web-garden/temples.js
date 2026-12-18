@@ -378,3 +378,14 @@ export const regionalHalls = Array.from({ length: 7 }, (_, region) =>
     .filter((r) => r.style === region)
     .flatMap((r) => r.chapels.map((c, hall) => ({ ...c, site: r.site, hall, id: c.study, region }))),
 )
+
+// A temple can have halls in two rooms, e.g. Longshan in Taipei.
+export const regionalTemples = regionalHalls.map((entries) =>
+  references
+    .map(({ title, city }) => ({
+      title,
+      city,
+      halls: entries.filter((e) => e.reference === title && e.city === city),
+    }))
+    .filter((temple) => temple.halls.length),
+)

@@ -351,23 +351,9 @@ body:not(.paper):has(#hallActions:not([hidden])) #toast {
   text-align: right;
   line-height: 1.2;
 }
-#panel.devotion .chapel-list + details {
+#panel.devotion #content .chapel-list h3 small {
   color: var(--rite-soft);
-  border-color: var(--rite-border);
-}
-#panel.devotion .directory {
-  grid-template-columns: 1fr;
-  margin-top: 10px;
-}
-#panel.devotion .terrace {
-  background: #ffffff07;
-  border: 1px solid var(--rite-border);
-}
-#panel.devotion #content .terrace * {
-  color: var(--rite-text);
-}
-#panel.devotion #content .terrace h3 {
-  font-weight: 500;
+  font: 13px system-ui, sans-serif;
 }
 #panel.devotion #content .park-settings label {
   color: var(--rite-text);
