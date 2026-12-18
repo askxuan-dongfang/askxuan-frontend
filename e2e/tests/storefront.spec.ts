@@ -171,9 +171,13 @@ for (const width of [320, 390, 768])
     await filter.click();
     await expect(drawer).toBeVisible();
     await expect(drawer.getByRole('button',{name:'日常佩戴'})).toBeVisible();
-    await expect.poll(async()=>Math.abs((await drawer.evaluate(el=>el.getBoundingClientRect().right))-width)).toBeLessThan(1);
+    // The root reserves a stable gutter when the browser uses non-overlay scrollbars.
+    await expect.poll(() => drawer.evaluate(el =>
+      Math.abs(document.documentElement.clientWidth - el.getBoundingClientRect().right)
+    )).toBeLessThan(1);
     const bounds = (await drawer.boundingBox())!;
     expect(bounds.x).toBeGreaterThan(0);
+    expect(await drawer.evaluate(el=>el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
     await expect(filter).toBeFocused();
