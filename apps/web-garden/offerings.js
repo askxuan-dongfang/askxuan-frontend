@@ -1,3 +1,5 @@
+import { exhibits } from './exhibits.js'
+import { validCatalog, liveOrders } from './courtyard-feed.js'
 import { offeringForm } from './rites.js'
 import { gardens, layouts, hallCount } from './guide.js'
 
@@ -13,14 +15,15 @@ const groups = [
   ['wood', '铜木鱼', '常驻音色'],
   ['support', '随喜供养', '平台运营'],
 ]
-const money = (value) => '模拟 ¥' + (value / 100).toFixed(2)
+const money = (value, mode) =>
+  (mode === 'mock' ? '模拟 ' : mode === 'stripe_test' ? '测试 ' : '') + '¥' + (value / 100).toFixed(2)
 const wearable = (item) => ['outfit', 'beads', 'wood'].includes(item.category)
 const date = (seconds) => new Date(seconds * 1000).toLocaleString('zh-CN', { hour12: false })
 const states = {
   pending: '待确认',
-  paid: '模拟成功',
-  refunded: '已模拟退款',
-  failed: '模拟失败',
+  paid: '已支付',
+  refunded: '已退款',
+  failed: '支付失败',
   cancelled: '已取消',
   expired: '已到期',
 }
@@ -48,10 +51,14 @@ export function offeringPages({
   safe,
   state,
   setGardenBenefits,
+  refreshDisplays = async () => [],
+  announce = () => {},
   visitOffering,
   sound,
   alias,
 }) {
+  const registry = exhibits({ b, primary, view, safe, gateway, visitOffering, sound })
+  let mode = 'mock'
   let busy = false,
     draft,
     hall = 0
@@ -75,11 +82,13 @@ export function offeringPages({
           ? '我的造型'
           : gardens[item.site].title + ' · ' + destination
     const details = item.details
+    const current = (item.mode ?? 'mock') === mode
+    const mock = (item.mode ?? 'mock') === 'mock'
     return (
       '<article class="gift-receipt"><div class="gift-heading">' +
       entry(item.category === 'offering' ? item.sku : item.category, item.title, location) +
       '</div><b>' +
-      money(item.amountCents) +
+      money(item.amountCents, item.mode ?? 'mock') +
       ' · ' +
       states[item.status] +
       '</b>' +
@@ -101,20 +110,21 @@ export function offeringPages({
       date(item.paid || item.created) +
       (item.status === 'paid' && item.expires ? '<br>有效至 ' + date(item.expires) : '') +
       '</small>' +
-      (item.status === 'pending'
+      (current ? registry.controls(item) : '<small>其他渠道的历史记录</small>') +
+      (current && item.status === 'pending'
         ? actions(
-            primary('giftPay:' + item.orderNo, '继续模拟支付') +
+            primary('giftPay:' + item.orderNo, mock ? '继续模拟支付' : '继续支付') +
               b('giftCancel:' + item.orderNo, '取消订单') +
-              b('giftFail:' + item.orderNo, '模拟失败'),
+              (mock ? b('giftFail:' + item.orderNo, '模拟失败') : ''),
           )
         : '') +
-      (item.status === 'paid'
+      (current && item.status === 'paid'
         ? actions(
             (wearable(item)
               ? b((item.equipped ? 'giftRemove:' : 'giftEquip:') + item.orderNo, item.equipped ? '卸下' : '使用')
               : item.expires && gardens[item.site].chapels
                 ? b('giftScene:' + item.orderNo, '查看陈列')
-                : '') + b('giftReturn:' + item.orderNo, '模拟退款'),
+                : '') + (mock ? b('giftReturn:' + item.orderNo, '模拟退款') : ''),
           )
         : '') +
       '</article>'
@@ -122,8 +132,9 @@ export function offeringPages({
   }
   async function reload() {
     const result = await gateway.list()
-    if (result.channel !== 'mock' || result.currency !== 'CNY') throw Error('万象模拟收支暂未开放')
-    setGardenBenefits(result.orders, result.products)
+    if (!validCatalog(result)) throw Error('万象收支暂不可用')
+    mode = result.mode ?? 'mock'
+    setGardenBenefits(result.orders, result.products, mode)
     return result
   }
   return async function show(key, arg) {
@@ -138,12 +149,16 @@ export function offeringPages({
       }
       if (hall >= hallCount(site)) hall = 0
       let notice = ''
+      let completed = key === 'giftReceipt'
+      if (completed) key = 'giftHistory'
+      if (key === 'giftVisit' || key === 'giftIncense') return await registry.visit(arg, key === 'giftIncense')
       if (key === 'giftSubmit') {
         const form = document.querySelector('#gift-form')
         if (!form?.reportValidity() || !draft || draft.site !== site) return
         const values = Object.fromEntries(new FormData(form))
         const { sku = arg, anonymous, hall: chosen, ...details } = values
         if (anonymous) details.by = alias()
+        if (details.remind) details.remind = true
         const payload = { sku, site, hall: Number(chosen ?? draft.hall), details }
         if (draft.body !== JSON.stringify(payload)) {
           draft.body = JSON.stringify(payload)
@@ -158,7 +173,10 @@ export function offeringPages({
           notice = e.message || '可在记录中继续支付'
           return null
         })
-        if (paid?.status === 'success' && paid.channel === 'mock') notice = '模拟支付成功 · 未扣款'
+        if (paid?.status === 'success') {
+          completed = true
+          notice = paid.channel === 'mock' ? '模拟支付成功 · 未扣款' : '已确认支付'
+        }
         key = 'giftHistory'
       }
       const command = {
@@ -167,6 +185,11 @@ export function offeringPages({
         giftRefund: 'refund',
         giftEquip: 'equip',
         giftRemove: 'remove',
+        giftHide: 'hide',
+        giftPublish: 'publish',
+        giftByLink: 'link',
+        giftRemind: 'remind',
+        giftSilence: 'silence',
       }[key]
       if (command) {
         await gateway.update(arg, command)
@@ -176,20 +199,49 @@ export function offeringPages({
           refund: '模拟退款已完成',
           equip: '已使用',
           remove: '已卸下',
+          hide: '已经撤回，仅本人可见',
+          publish: '已在本寺展示',
+          link: '仅受邀亲友可见',
+          remind: '纪念日前三天将显示站内提醒',
+          silence: '已关闭提醒',
         }[command]
         key = 'giftHistory'
       }
       const { products, orders } = await reload()
       if (state().site !== site) return
       const selected = orders.find((o) => o.orderNo === arg)
+      const owned = liveOrders(orders, mode)
+      if (selected && (completed || command) && ['paid', 'refunded'].includes(selected.status)) {
+        announce(selected)
+        await refreshDisplays().catch(() => {
+          notice = (notice ? notice + ' · ' : '') + '同游陈列稍后同步'
+        })
+      }
+      if (key === 'giftScope' || key === 'giftLink') {
+        if (!owned.includes(selected)) throw Error('该记录无法分享')
+        return key === 'giftLink' ? registry.invite(selected) : registry.settings(selected)
+      }
+      if (['giftMemorial', 'giftRegistry', 'giftDisplay'].includes(key)) {
+        const visible = await refreshDisplays()
+        if (site !== state().site) return
+        if (key === 'giftDisplay')
+          return registry.locate(
+            visible.find((item) => item.id === arg),
+            owned,
+          )
+        const category = key === 'giftMemorial' ? 'memory' : 'lamp'
+        const canBuy = products.some((p) => p.category === category)
+        const render = key === 'giftMemorial' ? registry.memorial : registry.registry
+        return render(site, Number(arg), owned, visible, canBuy)
+      }
       if (key === 'giftScene') {
-        if (!selected || selected.status !== 'paid' || (selected.expires && selected.expires * 1000 <= Date.now()))
-          throw Error('陈列已结束')
+        if (!owned.includes(selected)) throw Error('陈列已结束')
         if (!gardens[selected.site].chapels) throw Error('原院落已关闭，仍可查看订单记录')
         return visitOffering(selected)
       }
       if (key === 'giftHistory') {
-        const confirmation = notice.startsWith('模拟支付成功') && selected?.status === 'paid'
+        if (completed && !owned.includes(selected)) notice = '付款结果请以订单状态为准'
+        const confirmation = completed && owned.includes(selected)
         const visitLabel =
           confirmation &&
           gardens[selected.site].chapels &&
@@ -201,49 +253,30 @@ export function offeringPages({
             incense: '到香炉前看高香',
             bell: '去钟亭',
           }[selected.category]
-        if (confirmation && selected.category === 'bell') sound('bell')
+        if (confirmation && selected.category === 'bell' && selected.visibility !== 'public') sound('bell')
         const sorted = selected ? [selected, ...orders.filter((x) => x !== selected)] : orders
         return view(
-          '万象 · 模拟收支',
+          mode === 'mock' ? '万象 · 模拟收支' : '万象 · 供奉记录',
           (notice ? '<p class="note" role="status">' + safe(notice) + '</p>' : '') +
             (visitLabel ? actions(primary('giftScene:' + selected.orderNo, visitLabel)) : '') +
             actions(b('gift', '选择心意') + b('giftShelf', '我的陈列')) +
             (sorted.map(line).join('') || '<p>还没有万象订单。</p>'),
         )
       }
-      if (key === 'giftReturn' && selected?.status === 'paid') {
+      if (key === 'giftReturn' && mode === 'mock' && selected?.status === 'paid') {
         return view(
           '确认模拟退款',
           '<div class="note">' +
             safe(selected.title) +
             ' · ' +
-            money(selected.amountCents) +
+            money(selected.amountCents, mode) +
             '</div><p>整单退回模拟金额，关联陈列和装束会同时撤下。</p>' +
             actions(primary('giftRefund:' + arg, '确认模拟退款') + b('giftHistory', '返回记录')),
         )
       }
       if (key === 'giftShelf') {
-        const items = orders.filter((o) => o.status === 'paid' && (wearable(o) || (o.site === site && o.expires)))
+        const items = owned.filter((o) => wearable(o) || (o.site === site && o.expires))
         return view('我的陈列', actions(back()) + (items.map(line).join('') || '<p>此处暂无有效陈列。</p>'))
-      }
-      if (key === 'giftRegistry') {
-        const lamps = orders.filter(
-          (o) =>
-            o.status === 'paid' &&
-            o.site === site &&
-            o.hall === Number(arg) &&
-            o.category === 'lamp' &&
-            o.expires * 1000 > Date.now(),
-        )
-        return view(
-          '护持名录',
-          '<div class="rite-register"><p>' +
-            layouts[site][Number(arg)].title +
-            ' · 我的长明灯</p>' +
-            (lamps.map(line).join('') || '<p>这座殿里暂无你的长明灯。</p>') +
-            b('giftPick:lamp.' + arg, '点一盏长明灯') +
-            '</div>',
-        )
       }
       if (key === 'giftChoose' || key === 'giftPick') {
         const isDirect = key === 'giftPick'
@@ -263,6 +296,8 @@ export function offeringPages({
           safe,
           initial: item.sku,
           alias: alias(),
+          mode,
+          sharing: !!gateway.hall,
           selectHall: !isDirect && ['lamp', 'offering', 'memory'].includes(item.category),
         })
         view(prompt.title, prompt.body)
@@ -273,6 +308,19 @@ export function offeringPages({
           const selected = choices.find((p) => p.sku === form.elements.sku.value)
           form.querySelector('[data-total]').textContent = '¥' + (selected.amountCents / 100).toFixed(2)
           if (form.elements.anonymous) form.elements.by.disabled = form.elements.anonymous.checked
+          if (form.elements.remind) {
+            form.elements.remind.disabled = !form.elements.died.value
+            if (form.elements.remind.disabled) form.elements.remind.checked = false
+          }
+          if (form.elements.visibility)
+            form.querySelector('[data-scope]').textContent = {
+              private: '内容仅本人可见。',
+              link: '受邀亲友登录后可查看题名和留言、敬香。生卒日期不公开。',
+              public:
+                item.category === 'memory'
+                  ? '本寺访客可查看名字、署名和留言并上香。生卒日期不公开。'
+                  : '本寺访客可见署名、供奉内容和回向。',
+            }[form.elements.visibility.value]
         }
         return
       }
@@ -297,7 +345,7 @@ export function offeringPages({
                     ? owned.status === 'paid'
                       ? '已拥有 · 查看记录'
                       : '继续待付订单'
-                    : money(p.amountCents) + term,
+                    : money(p.amountCents, mode) + term,
                 ),
                 'gift-choice',
               )
@@ -315,12 +363,19 @@ export function offeringPages({
         section?.[1] || '万象心意',
         '<p class="gift-context">' +
           safe(region.title) +
-          ' · 全程模拟，平台自收。日常祈愿仍免费。</p>' +
+          (mode === 'mock'
+            ? ' · 模拟体验，不会扣款。'
+            : mode === 'stripe_test'
+              ? ' · Stripe 测试模式。'
+              : ' · 问玄平台收款。') +
+          '日常祈愿免费。</p>' +
           '<div class="gift-list">' +
           choices.join('') +
           '</div>' +
           actions(
-            (section ? b('gift', '全部项目') : '') + b('giftHistory', '模拟收支') + b('giftShelf', '我的陈列'),
+            (section ? b('gift', '全部项目') : '') +
+              b('giftHistory', mode === 'mock' ? '模拟收支' : '供奉记录') +
+              b('giftShelf', '我的陈列'),
           ),
       )
     } finally {

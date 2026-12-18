@@ -7,7 +7,12 @@ import { deviceMarker, resolveMarker, displayLights } from './lanterns.js'
 import { label, localize } from './labels.js'
 import { prayerDialog } from './prayer.js'
 import { figureFor } from './figures.js'
-import { pages, api } from './pages.js'
+import { pages, api, enterSeat } from './pages.js'
+import { validCatalog, liveOrders, presentation, nextMemorial, bellListener } from './courtyard-feed.js'
+import { colors, paidLook } from './devotion.js'
+import { drawSlipCard, slipAction } from './slips.js'
+import { chantPlayer } from './listening.js'
+import { practiceJournal } from './journey.js'
 import { celebration } from './seasons.js'
 import { landscape, wayfinder, makePortrait } from './illustrations.js'
 import * as T from 'three'
@@ -35,6 +40,7 @@ const $ = (s) => document.querySelector(s),
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(48, 1, 0.12, 145)
 const host = window.frameElement?.wenxuan
+const guest = host?.guest === true
 const params = new URLSearchParams(location.search)
 const base = new URL('./', location.href)
 const entryRoute = location.pathname.slice(base.pathname.length)
@@ -110,6 +116,8 @@ let tick = 0,
 let turns = 0,
   lastRing = null
 const glyphs = {
+  listen:
+    'M2 14v-3a10 10 0 0 1 20 0v3M2 14a2 2 0 0 1 2-2h2v8H4a2 2 0 0 1-2-2zM22 14a2 2 0 0 0-2-2h-2v8h2a2 2 0 0 0 2-2zM10 10v4m4-6v8',
   gift: 'M3 11l3-3 6 3 6-3 3 3-3 7H6zM12 11V3m-3 3 3-3 3 3M9 21h6',
   locale: 'M2 12a10 10 0 1 0 20 0 10 10 0 0 0-20 0M2 12h20M12 2c-6 5-6 15 0 20M12 2c6 5 6 15 0 20',
   wood: 'M4 15q0-7 8-7t8 7q0 5-8 5t-8-5zM8 17l8-3M14 7l5-5M17 4l2 2',
@@ -145,6 +153,10 @@ const esc = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt
 const compact = matchMedia('(max-width: 760px), (max-height: 520px) and (pointer: coarse)')
 let practising = false
 function bar() {
+  document.documentElement.lang = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'vi', 'th', 'hi', 'id', 'ms', 'tl'][
+    local.lang || 0
+  ]
+  $('#objectCredit').textContent = label('观像', local.lang)
   const tools = [
     ...(!compact.matches
       ? [
@@ -152,7 +164,8 @@ function bar() {
           ['locale', '语言'],
         ]
       : []),
-    ['voiceNow', '语音祈愿'],
+    ['listen', '聆听诵经'],
+    ...(guest ? [['login', '登录问玄']] : [['voiceNow', '语音祈愿']]),
     ['sound', audio ? '静音' : '开启声音'],
     ['settings', '设置'],
     ...(!compact.matches
@@ -169,7 +182,7 @@ function bar() {
         '" title="' +
         t +
         '">' +
-        icon(k === 'sound' && !audio ? 'mute' : k) +
+        (k === 'login' ? '登录' : icon(k === 'sound' && !audio ? 'mute' : k)) +
         '</button>',
     )
     .join('')
@@ -269,30 +282,44 @@ function showAction(text, act) {
     el.innerHTML = act ? button(act, text) : ''
   }
 }
+let forecast
+function sceneConditions() {
+  if ((local.weather ?? 3) === 3 && forecast) return forecast
+  return { night: local.night, weather: local.weather === 1 || local.weather === 2 ? local.weather : 0 }
+}
 function clock() {
   const now = new Date()
+  const schedule = chant.schedule()
   const festival = celebration(region.zone, now)
   const daily = $('#festival')
-  if (festival.live || festival.counting || festival.newyear) {
+  if (schedule.active && !chant.isPlaying()) {
     daily.hidden = false
-    daily.dataset.act = festival.live ? 'meditate' : 'go:6'
-    daily.textContent = festival.live
-      ? '节日共坐'
-      : festival.newyear
-        ? '新年 · 108 响'
-        : '岁末合鸣 ' + (stats.rings || 0) + ' / 108'
+    daily.dataset.act = 'listen'
+    daily.textContent = schedule.occasion + ' · 聆听'
+  } else if (festival.counting || festival.newyear) {
+    daily.hidden = false
+    daily.dataset.act = 'go:6'
+    daily.textContent = festival.newyear ? '新年 · 108 响' : '岁末合鸣 ' + (stats.rings || 0) + ' / 108'
   } else daily.hidden = true
+  world?.festival(schedule.festival)
   const time = now.toLocaleTimeString('zh-CN', {
     timeZone: region.zone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
   })
+  const city = region.chapels?.[0].city ?? region.country
+  const sky = (local.weather ?? 3) === 3 ? forecast : null
+  const manual = local.weather === 1 ? '雨' : local.weather === 2 ? '雪' : local.night ? '夜' : '晴'
+  const short = innerWidth < 380
   $('#here').textContent =
-    region.country +
-    '  ·  ' +
+    city +
+    ' · ' +
     time +
-    (local.weather === 1 ? '  雨' : local.weather === 2 ? '  雪' : local.night ? '  夜' : '  晴')
+    (sky ? ' ' + sky.temperature + '°' + (short ? '' : sky.label) : short ? '' : ' ' + manual)
+  $('#here').title = sky
+    ? city + ' ' + sky.temperature + '°C ' + sky.label + ' · Open-Meteo'
+    : city + ' · 模拟天气'
 }
 function count() {
   $('#presence').classList.toggle('offline', offline)
@@ -306,7 +333,7 @@ function sound(k = 'bell') {
   const instrument = k === 'bowl' ? (local.bowl ?? 75) : (local.instrument ?? 82)
   const [freq, len] = {
     bell: [294, 3.7],
-    wood: ownedLook.wood ? [673, 0.76] : [478, 0.19],
+    wood: earnedLook.wood ? [370, 0.34] : ownedLook.wood ? [673, 0.76] : [478, 0.19],
     bead: [960, 0.092],
     tea: [515, 0.6],
     bowl: [349, 2.8],
@@ -326,6 +353,7 @@ function sound(k = 'bell') {
 }
 function toggleAudio() {
   if (audio) {
+    chant.stop()
     audio.close()
     audio = null
     clearInterval(wind)
@@ -388,35 +416,92 @@ function animate(pose, ms = 1300) {
   save()
   sendMove()
 }
-let ownedLook = {},
-  decorations = []
-function setGardenBenefits(orders, products) {
-  if (products) offeringProducts = products
-  const active = orders.filter((o) => o.status === 'paid' && (!o.expires || o.expires * 1000 > Date.now()))
-  const next = {}
-  for (const o of active.filter((o) => o.equipped)) {
-    if (o.category === 'outfit') {
-      next.outfit = ['han', 'kimono', 'hanbok', 'thai', 'aodai', 'sari', 'kebaya'].indexOf(o.sku) + 1
-      next.brocade = true
-      next.color = [4, 1, 5, 7, 3, 6, 2][next.outfit - 1]
-    }
-    if (o.category === 'beads') next.beads = o.sku === 'rosewood' ? 3 : 4
-    if (o.category === 'wood') next.wood = 2
-  }
-  decorations = active.filter((o) => o.expires && o.site === site)
+let earnedLook = {},
+  ownedLook = {},
+  decorations = [],
+  privateItems = [],
+  sharedItems = [],
+  listenForBells = bellListener(),
+  reminders = []
+let catalogMode = 'mock',
+  galleryRevision = 0
+function updateDisplays() {
+  const next = [...privateItems, ...sharedItems].filter((item) => item.expires * 1000 > Date.now())
+  if (
+    next.length === decorations.length &&
+    next.every((item, i) => item.orderNo === decorations[i].orderNo && item.expires === decorations[i].expires)
+  )
+    return
+  decorations = next
   quickCount = -1
+  updateLights()
+  world?.offerings(decorations)
+}
+function setGardenBenefits(orders, products, mode = 'mock') {
+  catalogMode = mode
+  if (products) offeringProducts = products
+  const active = liveOrders(orders, mode)
+  const next = paidLook(active)
+  privateItems = active.filter((o) => o.expires && o.site === site)
+  reminders = active
+    .filter((o) => o.reminders)
+    .map((item) => ({ item, date: nextMemorial(item) }))
+    .filter((x) => x.date && x.date.remaining <= 3)
+  for (const { item, date } of reminders) {
+    const stamp = date.date + '-' + date.remaining
+    if ((local.reminded ??= {})[item.orderNo] !== stamp) {
+      toast(date.remaining ? '三日内有纪念日 · 在我的祈愿簿查看' : '今日有一份追思 · 在我的祈愿簿查看')
+      local.reminded[item.orderNo] = stamp
+      save()
+    }
+  }
   if (JSON.stringify(ownedLook) !== JSON.stringify(next)) {
     ownedLook = next
     changeModel()
     sendMove()
   }
-  updateLights()
-  world?.offerings(decorations)
+  updateDisplays()
+}
+async function refreshDisplays() {
+  if (!host?.payments?.hall || office) return []
+  const ticket = ++galleryRevision
+  const data = await host.payments.hall(site)
+  if (ticket !== galleryRevision) return data.displays
+  sharedItems = data.displays.filter((item) => !item.mine && item.expires).map(presentation)
+  updateDisplays()
+  for (const bell of listenForBells(data)) {
+    world?.ring(local.still)
+    sound('bell')
+    toast(
+      '祈福钟 · ' + (bell.details.by || '一位善友') + (bell.details.caption ? ' · ' + bell.details.caption : ''),
+    )
+  }
+  return data.displays
+}
+function syncDisplays() {
+  if (!host?.payments?.hall || office || document.hidden) return
+  const origin = site
+  refreshDisplays().catch(() => {
+    if (origin === site) {
+      sharedItems = []
+      updateDisplays()
+    }
+  })
+}
+function refreshOwn() {
+  if (office || !host?.payments || document.hidden) return
+  const origin = site
+  host.payments.list().then(
+    (result) => {
+      if (origin === site && validCatalog(result)) setGardenBenefits(result.orders, result.products, result.mode)
+    },
+    () => {},
+  )
 }
 function changeModel() {
   if (!renderer) return
   avatar?.dispose()
-  avatar = traveller(region, { ...local.look, ...ownedLook })
+  avatar = traveller(region, { ...local.look, ...ownedLook, ...earnedLook })
   avatar.root.scale.setScalar(0.78)
   scene.add(avatar.root)
 }
@@ -436,7 +521,8 @@ function updateLights() {
       body: o.details.caption || '金灯笼',
       created: o.paid * 1000,
       expires: o.expires * 1000,
-      mine: true,
+      mine: !o.shared,
+      signature: o.details.by || '善友',
       from: 'garden',
     }))
   seenLights = displayLights(site, local.history, accountLights.concat(gold))
@@ -449,7 +535,7 @@ function refreshLights() {
     accountLights = []
     updateLights()
   }
-  if (location.protocol === 'file:' || office) return
+  if (location.protocol === 'file:' || office || guest) return
   const request = api('lights', site)
   requestLights = request
   return request.then(
@@ -457,6 +543,11 @@ function refreshLights() {
       if (requestLights !== request) return
       accountLights = rows
       updateLights()
+      const list = content.querySelector('[data-tree-list]')
+      if (panel.open && list) {
+        list.innerHTML = wishList()
+        localize(list, local.lang)
+      }
     },
     () => {
       if (requestLights === request) {
@@ -477,11 +568,65 @@ async function locateLight(id, where = site) {
   focusLight = id
   world.lightRecords(seenLights, focusLight)
 }
+function wishList() {
+  const rows = seenLights.filter((e) => e.spot === 7)
+  return (
+    rows
+      .map((item) => {
+        const shade = item.gold ? '#ffd668' : item.finished ? '#fff6de' : colors[item.color ?? 0]?.[1] || '#ef8b63'
+        const label = item.gold ? '金灯笼' : item.finished ? '还愿白莲' : colors[item.color ?? 0]?.[0] + '灯'
+        let actions = renderer ? button('locate:' + item.id, '寻灯') : ''
+        if (item.mine && !item.finished && !item.gold)
+          actions += button(
+            item.from === 'device'
+              ? 'done:' + local.history.findIndex((x) => x.marker?.id === item.id)
+              : 'resolve:' + item.id,
+            '还愿',
+          )
+        if (!item.mine && !item.gold)
+          actions +=
+            (item.blessed ? '<small>已随喜</small>' : button('blessLight:' + item.id, '随喜')) +
+            button('report:' + item.id, '举报')
+        if (item.status === 'link' || item.status === 'public') actions += button('sharePost:' + item.id, '分享')
+        if (item.status === 'room' && item.mine) actions += button('withdraw:' + item.id, '撤回')
+        return (
+          '<article class="wish-note"><div class="wish-caption"><i style="--shade:' +
+          shade +
+          '"></i>' +
+          label +
+          '<small>' +
+          (item.mine ? '我的灯' : esc(item.signature || '善友')) +
+          ' · 至 ' +
+          new Date(item.expires).toLocaleDateString('zh-CN') +
+          '</small></div>' +
+          '<p>' +
+          esc(item.body) +
+          '</p>' +
+          (item.gratitude ? '<p>还愿 · ' + esc(item.gratitude) + '</p>' : '') +
+          '<div class="wish-buttons">' +
+          (item.blessings ? '<small>' + item.blessings + ' 人随喜</small>' : '') +
+          actions +
+          '</div></article>'
+        )
+      })
+      .join('') || '<p class="empty-tree">还没有愿灯。可以为自己或想念的人挂一盏。</p>'
+  )
+}
 function lightList(spot) {
+  if (spot === 7)
+    return panelView(
+      '许愿树',
+      '<div class="rite-register wish-tree">' +
+        primary('lightWish', '挂一盏许愿灯') +
+        '<div data-tree-list>' +
+        wishList() +
+        '</div></div>',
+    )
+
   const rows = seenLights.filter((e) => e.spot === spot)
   panelView(
-    spot === 7 ? '祈愿树 · 心愿灯' : '灯台 · 寄语',
-    primary(spot === 7 ? 'write' : 'compose:lamp', spot === 7 ? '挂一盏心愿灯' : '写明灯寄语') +
+    '灯台 · 寄语',
+    primary('compose:lamp', '写明灯寄语') +
       (rows.length
         ? rows
             .map(
@@ -496,14 +641,6 @@ function lightList(spot) {
                 esc(item.body) +
                 '</p>' +
                 (renderer ? button('locate:' + item.id, '看这盏灯') : '') +
-                (spot === 7 && item.mine && !item.finished
-                  ? button(
-                      item.from === 'device'
-                        ? 'done:' + local.history.findIndex((x) => x.marker?.id === item.id)
-                        : 'resolve:' + item.id,
-                      '还愿',
-                    )
-                  : '') +
                 '</div>',
             )
             .join('')
@@ -514,7 +651,9 @@ function lightList(spot) {
 function refreshWorld() {
   if (!renderer) return
   world?.dispose()
-  world = courtyard(scene, region, local.night, local.low, local.weather)
+  const sky = sceneConditions()
+  world = courtyard(scene, region, sky.night, local.low, sky.weather)
+  world.festival(chant.schedule().festival)
   world.incense(incenseCount, false)
   world.offerings(decorations)
   updateLights()
@@ -526,6 +665,8 @@ function refreshRites() {
   world?.items(stats.lights, stats.tiles, stats.wishes?.length || 0, stats.hallLamps)
 }
 function net(kind, hall) {
+  if (guest) return
+  journal.record(kind)
   if (ws?.readyState === 1) ws.send(JSON.stringify({ kind, hall }))
   else {
     if (kind === 'tea') stats.tea++
@@ -552,7 +693,9 @@ let connection = 0
 // A page retained for Back/Forward navigation must not keep a duplicate visitor in the room.
 window.addEventListener('pagehide', () => {
   connection++
+  journal.flush()?.catch(() => {})
   const previous = ws
+  enterSeat()
   ws = undefined
   previous?.close()
 })
@@ -566,7 +709,7 @@ async function connect() {
   const url = new URL('garden?site=' + site, base).href.replace(/^http/, 'ws')
   let socket
   if (host) {
-    const result = await api('room', site).catch(() => null)
+    const result = await api(guest ? 'tour' : 'room', site, { dressed: !!host.payments }).catch(() => null)
     if (connection !== current) return
     if (!result) {
       toast('暂时无法加入同游，正在重连')
@@ -582,6 +725,17 @@ async function connect() {
     if (socket !== ws) return
     const packet = JSON.parse(e.data)
     if (packet.kind === 'refreshLights') refreshLights()
+    if (packet.kind === 'refreshOffering') {
+      syncDisplays()
+      if (privateItems.length) refreshOwn()
+    }
+    if (packet.kind === 'weather') {
+      const old = sceneConditions()
+      forecast = packet.info
+      const sky = sceneConditions()
+      if (old.weather !== sky.weather || old.night !== sky.night) refreshWorld()
+      clock()
+    }
     if (packet.kind === 'midnight') {
       sound('bell')
       toast('新年好 · 第 108 声钟响')
@@ -594,6 +748,15 @@ async function connect() {
       if (myId === undefined && me.x === 0 && me.z === -2) Object.assign(me, packet.spawn)
       myId = packet.id
       branch = packet.branch
+      chant.synchronize(packet.now)
+      clock()
+      enterSeat(packet.seatKey)
+      if (packet.seatKey) {
+        refreshLights()
+        const select = content.querySelector('.lamp-shades')?.form?.elements.visibility
+        if (select && !select.querySelector('[value="room"]'))
+          select.add(new Option('本分房可见 · 仅登录访客', 'room'), 1)
+      }
       offline = false
       sendMove()
       count()
@@ -689,6 +852,8 @@ async function connect() {
     if (ws !== socket) return
     $('#teaNotice').hidden = true
     offline = true
+    enterSeat()
+    if (host && !guest) refreshLights()
     for (const other of others.values()) {
       other.tag.remove()
       other.figure.dispose()
@@ -706,11 +871,13 @@ async function connect() {
   }
 }
 function enter(id) {
+  chant.stop()
   const n = office && gardens[id] ? id : visitorSite(id)
   stop()
   $('#teaNotice').hidden = true
   $('#hallActions').hidden = true
   ws?.close()
+  enterSeat()
   ws = null
   for (const o of others.values()) {
     o.tag.remove()
@@ -726,6 +893,7 @@ function enter(id) {
   viewEnd = 0
   selectLayout(site)
   region = gardens[n]
+  forecast = undefined
   local.site = n
   local.carry = false
   if (!local.visits.includes(site)) local.visits.push(site)
@@ -741,6 +909,10 @@ function enter(id) {
   activeHall = null
   quickPlace = null
   quickCount = -1
+  galleryRevision++
+  listenForBells = bellListener()
+  privateItems = []
+  sharedItems = []
   decorations = []
   incenseCount = 0
   turns = 0
@@ -748,7 +920,7 @@ function enter(id) {
   $('#name').textContent = region.title
   $('#objectCredit').hidden = !renderer
   $('#objectCredit').dataset.act = 'sanctuary'
-  $('#objectCredit').textContent = '观像'
+  $('#objectCredit').textContent = label('观像', local.lang)
   $('#objectCredit').title = '观像 · ' + halls.length + ' 殿'
   $('#seal').textContent = region.title
   document.documentElement.style.setProperty('--accent', region.gold)
@@ -765,10 +937,11 @@ function enter(id) {
     const current = site
     decorations = []
     offeringProducts = []
+    syncDisplays()
     host.payments.list().then(
       (result) => {
-        if (site !== current || result.channel !== 'mock' || result.currency !== 'CNY') return
-        setGardenBenefits(result.orders, result.products)
+        if (site !== current || !validCatalog(result)) return
+        setGardenBenefits(result.orders, result.products, result.mode)
         const menu = content.querySelector('.rite-menu')
         if (panel.open && menu?.querySelector('[data-act=unavailable]')) {
           const fresh = document.createElement('template')
@@ -793,7 +966,8 @@ function enter(id) {
       '</p><div class="grid two">' +
       button('wish', '祈愿') +
       button('voices', '有求必应') +
-      button('library', '祈福堂') +
+      button('listen', '聆听诵经') +
+      (guest ? button('login', '登录问玄') : button('self', '我的')) +
       button('gardens', '选择殿堂') +
       button('three', '进入 3D') +
       (office ? button('studio', '打开工作台') : '') +
@@ -911,6 +1085,31 @@ canvas.onpointerup = (e) => {
   if (!a || a.d > 6) return
   const ray = new T.Raycaster()
   ray.setFromCamera(new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera)
+  if (decorations.length) {
+    const target = world.pickOffering(ray)
+    const gift = target && decorations.find((o) => o.orderNo === target)
+    if (gift) {
+      const place = places[gift.category === 'incense' ? 15 : gift.hall]
+      if (Math.hypot(me.x - place.x, me.z - place.z) > 5) return walk(place)
+      const caption = gift.details.caption
+      const person = gift.details.name || gift.details.by
+      return panelView(
+        gift.title,
+        '<div class="rite-register"><small>' +
+          esc(place.title) +
+          '</small>' +
+          (person ? '<h2>' + esc(person) + '</h2>' : '') +
+          (caption ? '<p>' + esc(caption) + '</p>' : '') +
+          '<small>至 ' +
+          new Date(gift.expires * 1000).toLocaleDateString('zh-CN') +
+          '</small>' +
+          (gift.shared && gift.category === 'memory' ? primary('giftVisit:' + gift.id, '瞻念与上香') : '') +
+          (gift.shared ? '' : button('giftHistory:' + gift.orderNo, '我的记录')) +
+          button('close', '回到殿前') +
+          '</div>',
+      )
+    }
+  }
   for (const hall of halls) {
     const pivot = new T.Vector3(hall.x * 0.965, 2.63, hall.z * 0.965)
     if (
@@ -1120,6 +1319,7 @@ function frame(now) {
       title +
       '</h2><p>' +
       esc(sel.body) +
+      (sel.gratitude ? '<br>还愿 · ' + esc(sel.gratitude) : '') +
       '</p><small>还会亮 ' +
       remaining +
       ' 天</small><div>' +
@@ -1474,11 +1674,23 @@ function logbook(review = false) {
           .map(([k, t]) => '<div><strong>' + (local.counts[k] || 0) + '</strong><small>' + t + '</small></div>')
           .join('') +
         '</div>' +
+        reminders
+          .map(({ item, date }) =>
+            button(
+              'giftHistory:' + item.orderNo,
+              (date.remaining ? '还有 ' + date.remaining + ' 天' : '今日') +
+                ' · ' +
+                esc(item.details.name) +
+                ' 纪念日',
+              'row',
+            ),
+          )
+          .join('') +
         group('祈愿与记录', [
           ['myLights', '我的灯'],
           ...(host?.payments
             ? [
-                ['giftHistory', '模拟收支'],
+                ['giftHistory', '供奉记录'],
                 ['giftShelf', '我的陈列'],
                 ['gift', '万象心意'],
               ]
@@ -1717,7 +1929,7 @@ function primary(k, text) {
   return button(k, text, 'primary')
 }
 function labelPeople() {
-  if (location.protocol === 'file:') return
+  if (location.protocol === 'file:' || guest) return
   const origin = site
   const labels = [...content.querySelectorAll('[data-person]')]
   api('personas', origin)
@@ -1734,10 +1946,94 @@ function labelPeople() {
 function inviteUrl() {
   return host ? location.origin + '/yunxiu/?site=' + site : location.href
 }
+let returnAfterLogin = ''
+function visitorPrompt(key) {
+  const destination = new URLSearchParams({ site: String(site) })
+  if (!renderer) destination.set('light', '1')
+  if (params.has('shared')) destination.set('shared', params.get('shared'))
+  else if (params.has('tablet')) destination.set('tablet', params.get('tablet'))
+  else if (['receipts', 'offerings'].includes(params.get('view'))) {
+    destination.set('view', params.get('view'))
+    if (params.has('order')) destination.set('order', params.get('order'))
+  } else if (['self', 'account', 'mine'].includes(key)) destination.set('view', 'self')
+  else if (['voiceNow', 'prayer', 'voices'].includes(key)) {
+    destination.set('view', 'voices')
+  } else if (activeHall) destination.set('hall', String(activeHall.id))
+  else if (
+    ['wish', 'use', 'lightHall', 'lightWish', 'unavailable', 'memorial', 'expandRite', 'lamp'].includes(key)
+  )
+    destination.set('view', 'wish')
+  returnAfterLogin = destination.toString()
+  return panelView(
+    '登录问玄',
+    '<div class="rite-register visitor-invite"><p>现在可以游览、观像、合掌和礼拜。登录后可以点灯、写愿和参加共修。</p>' +
+      primary('signIn', '登录后回来') +
+      button('close', '继续游览') +
+      '</div>',
+  )
+}
+const touringActions = new Set([
+  'login',
+  'close',
+  'halt',
+  'gardens',
+  'area',
+  'attend',
+  'study',
+  'sanctuary',
+  'collection',
+  'three',
+  'paper',
+  'map',
+  'go',
+  'place',
+  'salute',
+  'greet',
+  'bow',
+  'practice',
+  'wish',
+  'sound',
+  'settings',
+  'apply',
+  'locale',
+  'switchLanguage',
+  'center',
+  'about',
+  'help',
+  'zoomOut',
+  'zoomIn',
+  'draw',
+  'saveSlip',
+  'book',
+  'ritual',
+  'dailyShare',
+  'slipSave',
+  'slipShare',
+  'copyInvitation',
+  'copy',
+  'listen',
+  'listenNow',
+  'stopChant',
+  'card',
+  'share',
+])
 function act(command) {
   const [k, val] = command.split(':'),
     n = Number(val)
   const close = () => panel.close()
+  if (guest) {
+    if (k === 'signIn') return host.signIn(returnAfterLogin)
+    if (k === 'login')
+      return host.signIn(
+        new URLSearchParams({ site: String(site), ...(!renderer ? { light: '1' } : {}) }).toString(),
+      )
+    if (!touringActions.has(k)) return visitorPrompt(k)
+  }
+  if (k === 'groupVisit') {
+    close()
+    if (site !== n) enter(n)
+    return act('ritual')
+  }
   if (k === 'area') return showRegion(n)
   if (k === 'attend') return attend(regionalHalls.flat().find((entry) => entry.study === val))
   if (k === 'sanctuary' || k === 'study') {
@@ -1789,6 +2085,7 @@ function act(command) {
     const { p } = other
     me.yaw = Math.atan2(p.x - me.x, p.z - me.z)
     other.replyUntil = 0
+    journal.record('greet')
     animate('greet', 1630)
     return
   }
@@ -1816,6 +2113,7 @@ function act(command) {
     return
   }
   if (k === 'memorial') {
+    if (host?.payments) return extras('giftMemorial:' + n)
     const listed = decorations.filter((o) => o.category === 'memory' && o.hall === n)
     return panelView(
       '追思堂',
@@ -1830,33 +2128,19 @@ function act(command) {
         '<small>模拟牌位仅本人可见。</small></div>',
     )
   }
-  if (k === 'recite') {
-    const folk = site === 22
-    const verses = folk
-      ? ['愿身心安稳', '愿言语和善', '愿亲友平安', '愿众生离苦']
-      : ['观自在菩萨', '行深般若波罗蜜多时', '照见五蕴皆空', '度一切苦厄']
-    panelView(
-      folk ? '共诵' : '诵经',
-      '<div class="rite-register"><h2>' +
-        halls[n].title +
-        (folk ? ' · 祈愿文' : ' · 心经节选') +
-        '</h2><p class="chant-text"></p><small>随节拍默诵，开启声音可听见钵声。</small>' +
-        primary('close', '结束共诵') +
-        '</div>',
-    )
-    const node = content.querySelector('.chant-text')
-    const tickVerse = () => {
-      if (!panel.open || !node.isConnected) return
-      const line = verses[Math.floor(Date.now() / 4000) % verses.length]
-      node.textContent = line
-      sound('bowl')
-      setTimeout(tickVerse, 4000 - (Date.now() % 4000))
-    }
-    tickVerse()
-    return
+  if (k === 'recite' || k === 'listen') return chant.open(k === 'recite' ? halls[n].title : '')
+  if (k === 'listenNow') {
+    chant.play()
+    return clock()
+  }
+  if (k === 'stopChant') {
+    chant.stop()
+    close()
+    return clock()
   }
   if (k === 'voiceNow') return act('prayer:' + (activeHall?.id ?? 0))
   if (k === 'prayer') {
+    chant.stop()
     voiceHall = halls[n]
     return prayer.open(n)
   }
@@ -1953,6 +2237,7 @@ function act(command) {
     return act('counter')
   }
   if (k === 'beat') {
+    journal.record('wood')
     animate('wood', 420)
     sound('wood')
     local.practice = (local.practice || 0) + 1
@@ -2032,8 +2317,8 @@ function act(command) {
       return labelPeople()
     }
     if (p.kind === 'incense') return act('go:15')
-    if (p.kind === 'home') return logbook()
-    if (p.kind === 'wish') return lightList(7)
+    if (p.kind === 'home') return act('self')
+    if (p.kind === 'wish') return guest ? visitorPrompt('lightWish') : lightList(7)
     if (p.kind === 'tower') return toast('沿塔外侧顺时针绕行三圈')
     if (p.kind === 'draw' || p.kind === 'book' || p.kind === 'memory') return act(p.kind)
     if (['sit', 'pond'].includes(p.kind)) return act('meditate')
@@ -2060,7 +2345,8 @@ function act(command) {
                 censer: 'giftPick:incense.0',
                 repair: 'giftPick:support.0',
               }[p.kind],
-              { lamp: '长明灯', bell: '祈福钟', censer: '上高香', repair: '随喜供养' }[p.kind] + ' · 模拟',
+              { lamp: '长明灯', bell: '祈福钟', censer: '上高香', repair: '随喜供养' }[p.kind] +
+                (catalogMode === 'mock' ? ' · 模拟' : ''),
             )
           : '') +
         (p.kind === 'lamp' ? button('browse:14', '查看灯上寄语') : '') +
@@ -2222,7 +2508,16 @@ function act(command) {
           local.lang || 0,
         ) +
         '<small>菜单与常用操作可切换语言，正文及工作台主要为中文。</small>' +
-        field('模拟天气', 'weather', ['晴', '雨', '雪'], local.weather || 0) +
+        field('天气', 'weather', ['晴', '雨', '雪', '跟随当地'], local.weather ?? 3) +
+        (forecast
+          ? '<small>' +
+            forecast.city +
+            ' ' +
+            forecast.temperature +
+            '℃ ' +
+            forecast.label +
+            ' · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>'
+          : '<small>未收到当地气象时，使用园区画面。无需定位。</small>') +
         '<label>声音强度<input id="vol" type="range" value="' +
         local.volume +
         '"></label>' +
@@ -2231,6 +2526,7 @@ function act(command) {
           ['music', '梵音', 35],
           ['breeze', '风声', 32],
           ['bowl', '钵声', 75],
+          ['chantVolume', '诵读', 75],
           ['instrument', '钟与器物', 82],
         ]
           .map(
@@ -2274,7 +2570,8 @@ function act(command) {
     )
   if (k === 'apply') {
     local.volume = Number($('#vol').value)
-    for (const key of ['music', 'breeze', 'bowl', 'instrument']) local[key] = Number($('#' + key).value)
+    for (const key of ['music', 'breeze', 'bowl', 'instrument', 'chantVolume'])
+      local[key] = Number($('#' + key).value)
     local.lang = Number(content.querySelector('[name=lang]').value)
     for (const [i, el] of [...$('#cues').children].entries())
       if (!places[i].hidden) el.textContent = label(places[i].title, local.lang)
@@ -2294,16 +2591,35 @@ function act(command) {
       '<p>在佛前合掌，为自己或牵挂的人祈福。</p><div class="note">点殿堂或在寺院地图中选择去处。靠近后轻触造像，可以说出心愿，听问玄 AI 回应。</div><p>拖动环顾，滚轮或双指缩放。可用方向键或左下方的方向盘行走。</p><small>线上寺院为原创虚拟场景，不代表实体寺院。AI 回应仅供陪伴。</small>' +
         primary('map', '打开地图'),
     )
-  if (k === 'self' || k === 'review') return logbook(k === 'review')
-  if (k === 'retreat') return extras('circles')
+  if (k === 'self' || k === 'recordList') return logbook(k === 'recordList')
+  if (k === 'review' || k === 'wearReward') {
+    const task = k === 'review' ? journal.sync() : journal.wear(n)
+    const previous = panel.querySelector('h1').textContent
+    return task.then(
+      () => {
+        if (panel.open && panel.querySelector('h1').textContent === previous) panelView('修行回顾', journal.view())
+      },
+      () => toast('未能同步修行记录，请稍后重试'),
+    )
+  }
+  if (k === 'retreat') {
+    const work = journal.flush()
+    return work
+      ? work.then(
+          () => extras('circles'),
+          () => toast('修行暂未同步，请稍后重试'),
+        )
+      : extras('circles')
+  }
   if (k === 'remove') {
     local.history.splice(n, 1)
     updateLights()
     save()
     return logbook(true)
   }
-  if (k === 'done') {
+  if (k === 'finishHere') {
     const item = local.history[n]
+    if (item.marker) item.marker.gratitude = content.querySelector('[name=gratitude]').value.trim()
     item.text = item.text.replace(/^心愿/, '已还愿')
     if (item.marker?.kind === '心愿') resolveMarker(item.marker)
     save()
@@ -2325,6 +2641,15 @@ function act(command) {
         '<h2>祈福寄语</h2><textarea rows="2" maxlength="40" placeholder="邀请语只写入图片"></textarea>' +
         primary('card', '保存园景卡片'),
     )
+  if (k === 'copyInvitation') {
+    const field = $('#invitation')
+    field.select()
+    if (!navigator.clipboard) return toast('已选中，请复制链接')
+    return navigator.clipboard.writeText(field.value).then(
+      () => toast('已复制邀请链接'),
+      () => toast('已选中，请复制链接'),
+    )
+  }
   if (k === 'copy') {
     navigator.clipboard.writeText(inviteUrl()).then(
       () => {
@@ -2392,14 +2717,49 @@ function act(command) {
     a.click()
     return
   }
+  if (k === 'dailyShare') {
+    const index = lines[n] ? n : today() % lines.length
+    const card = drawSlipCard(index, region.title)
+    card.id = 'dailyCard'
+    const href =
+      location.protocol === 'file:'
+        ? ''
+        : new URL((host ? '/yunxiu/' : './') + '?site=' + site + '&slip=' + index, location.href).href
+    panelView(
+      '分享日签',
+      '<div class="daily-slip"><div id="postcard"></div><div class="gift-nav">' +
+        button('slipSave', '保存图片') +
+        (href ? button('copyInvitation', '复制链接') : '') +
+        (href && navigator.share ? button('slipShare:' + index, '分享') : '') +
+        '</div>' +
+        (href ? '<textarea id="invitation" rows="2" readonly>' + esc(href) + '</textarea>' : '') +
+        '</div>',
+    )
+    $('#postcard').append(card)
+    return
+  }
+  if (k === 'slipSave') {
+    const file = document.createElement('a')
+    file.href = $('#dailyCard').toDataURL('image/png')
+    file.download = '问玄东方-日签.png'
+    file.click()
+    return
+  }
+  if (k === 'slipShare')
+    return navigator
+      .share({ title: '问玄东方 · 日签', text: lines[n][0], url: $('#invitation').value })
+      .catch((e) => {
+        if (e.name !== 'AbortError') toast('可复制链接分享')
+      })
   if (k === 'saveSlip') {
-    remember('日签 · ' + lines[today() % lines.length][0])
-    return logbook()
+    remember('日签 · ' + lines[lines[n] ? n : today() % lines.length][0])
+    return guest ? toast('已存入本机') : logbook()
   }
   if (k === 'draw') {
-    const line = lines[today() % lines.length]
+    const index = lines[n] ? n : today() % lines.length
+    const line = lines[index]
     return panelView(
-      '今日一签',
+      val === undefined ? '今日一签' : '一签相赠',
       '<div class="daily-slip"><div class="slip-verse">' +
         icon('draw') +
         '<blockquote>' +
@@ -2407,11 +2767,13 @@ function act(command) {
         '</blockquote></div><p>' +
         line[1] +
         '</p>' +
-        primary('go:' + line[2], '循签前往') +
+        primary(slipAction(index, places), '循签前往') +
         '<div class="rite-grid">' +
-        button('saveSlip', '收入祈愿簿') +
-        button('oracle', '摇签与掷筊') +
-        '</div><small>静心一语，每天更新，不预测结果。</small></div>',
+        button('saveSlip:' + index, '收入祈愿簿') +
+        button('dailyShare:' + index, '分享日签') +
+        '</div>' +
+        (guest ? '' : button('oracle', '摇签与掷筊')) +
+        '<small>静心一语，每天更新。</small></div>',
     )
   }
   if (k === 'ritual')
@@ -2440,6 +2802,7 @@ function act(command) {
         ' 颗</small>',
     )
   if (['greet', 'bow', 'wood', 'bead', 'wave'].includes(k)) {
+    journal.record(k)
     if (k === 'wood' || k === 'bead') {
       animate(k, 400)
       sound(k)
@@ -2500,6 +2863,7 @@ function act(command) {
     return
   }
   if (k === 'stop') {
+    if (calmSince && Date.now() - calmSince >= 3000) journal.record('sit')
     remember('静坐 ' + Math.floor((Date.now() - calmSince) / 1000) + ' 秒')
     calmSince = 0
     me.seat = null
@@ -2515,6 +2879,31 @@ function act(command) {
     return panelView('祈愿', wishMenu(halls, host?.payments ? offeringProducts : null, activeHall?.id ?? 0))
   return extras(command)
 }
+const journal = practiceJournal({
+  local,
+  save,
+  remote: !!host && !guest && location.protocol !== 'file:' && !office,
+  api,
+  current: () => ({ site, zone: (region ?? gardens[firstRegion]).zone }),
+  changed(gear) {
+    earnedLook = gear
+    changeModel()
+    sendMove()
+  },
+  button,
+  toast,
+})
+const chant = chantPlayer({
+  location: () => ({ site, zone: region.zone }),
+  api,
+  online: !!host && !guest && !office && location.protocol !== 'file:',
+  audio: () => audio,
+  enableAudio: toggleAudio,
+  volume: () => (local.volume * (local.chantVolume ?? 75)) / 10000,
+  view: panelView,
+  button,
+  record: journal.record,
+})
 const prayer = prayerDialog({ view: panelView, site: () => site })
 const extras = pages({
   view: panelView,
@@ -2534,6 +2923,13 @@ const extras = pages({
   net,
   refreshLights,
   setGardenBenefits,
+  wishList,
+  recordPractice: journal.record,
+  refreshDisplays,
+  announce(item) {
+    if (location.protocol !== 'file:')
+      api('refreshOffering', site, { orderNo: item.orderNo }).catch(() => toast('记录已更新，同游陈列稍后刷新'))
+  },
   visitOffering(item) {
     if (panel.open) panel.close()
     if (item.site !== site) enter(item.site)
@@ -2572,8 +2968,14 @@ bar()
 resize()
 const initialPath = '/' + entryRoute
 enter(requestedSite)
+if (!office && !guest) journal.sync().catch(() => {})
 if (office && host) panel.addEventListener('cancel', (event) => event.preventDefault())
 if (params.get('view') === 'wish' && !office) act('wish')
+else if (params.has('slip') && !office && lines[Number(params.get('slip'))])
+  act('draw:' + Number(params.get('slip')))
+else if (params.get('view') === 'listen' && !office) act('listen')
+else if (params.get('view') === 'self' && !office) act('self')
+else if (params.get('view') === 'voices' && !office) act('voices')
 else if (params.get('view') === 'halls' && !office && renderer) {
   const chosen = regionalHalls[region.style].find(
     (entry) => entry.site === site && entry.study === params.get('study'),
@@ -2583,12 +2985,26 @@ else if (params.get('view') === 'halls' && !office && renderer) {
   walk(halls[Number(params.get('hall'))])
 else if (['history', 'bronzes'].includes(params.get('view')) && !office) act('collection')
 else if (initialPath === '/studio') act('studio')
-else if (host?.payments && params.get('view') === 'receipts') act('giftHistory')
-else if (host?.payments && params.get('view') === 'offerings') act('gift')
-else if (initialPath === '/reading') act('library')
+else if (!office && params.has('tablet')) act('giftVisit:' + params.get('tablet'))
+else if (!office && params.get('view') === 'receipts')
+  act(params.has('order') ? 'giftReceipt:' + params.get('order') : 'giftHistory')
+else if (!office && params.get('view') === 'offerings') act('gift')
 else if (params.has('shared')) act('shared:' + params.get('shared'))
+else if (initialPath === '/reading' && !guest) act('library')
 else if (params.has('go') && site === requestedSite && places.some((p) => p.kind === params.get('go')))
   walk(places.find((p) => p.kind === params.get('go')))
+if (!office && renderer)
+  setInterval(() => {
+    if (!document.hidden && ws?.readyState === 1) ws.send(JSON.stringify({ kind: 'weather' }))
+  }, 15 * 60000)
+if (host?.payments?.hall && !office) {
+  setInterval(syncDisplays, 30000)
+  document.addEventListener('visibilitychange', syncDisplays)
+  document.addEventListener('visibilitychange', refreshOwn)
+  setInterval(() => {
+    if (privateItems.length || reminders.length || Object.keys(ownedLook).length) refreshOwn()
+  }, 60000)
+}
 setInterval(() => {
   if (decorations.some((o) => o.expires * 1000 <= Date.now())) {
     decorations = decorations.filter((o) => o.expires * 1000 > Date.now())

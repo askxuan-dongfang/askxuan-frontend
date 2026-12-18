@@ -251,7 +251,9 @@ function details(head, body, style, ht, hair, skin, cloth, trim, look, border, g
 export function traveller(v, look = {}) {
   const style = look.outfit ? look.outfit - 1 : v.style
   const cloth =
-    tones[look.color - 1] || ['#a4d6cb', '#f2dbc1', '#e8a598', '#fff4d9', '#8bc2a0', '#cf8975', '#cfba91'][style]
+    ['', '#334563', '#a53325'][look.robe] ||
+    tones[look.color - 1] ||
+    ['#a4d6cb', '#f2dbc1', '#e8a598', '#fff4d9', '#8bc2a0', '#cf8975', '#cfba91'][style]
   const skin = ['#ffe3c7', '#f0c49c', '#d9a47d', '#bd845f', '#926041', '#634535'][look.skin || 0]
   const hair = ['#3c2929', '#573d33', '#8c6048', '#aa7345', '#352f45', '#985539', '#202636', '#bfbbbb'][
     look.hairColor || 0
@@ -313,7 +315,7 @@ export function traveller(v, look = {}) {
   const robe = part(
     body,
     skirtFold,
-    style === 3 && !look.color ? '#fff3dc' : cloth,
+    style === 3 && !look.color && !look.robe ? '#fff3dc' : cloth,
     0,
     0.011,
     0,
@@ -321,6 +323,15 @@ export function traveller(v, look = {}) {
     0.936,
     0.77,
   )
+  if (look.robe) {
+    const thread = look.robe === 2 ? '#efb550' : '#a7b5cb'
+    for (const side of [-1, 1]) {
+      const edge = part(body, block, thread, 0.09 * side, 0.91, 0.265, 0.032, 0.435, 0.035)
+      edge.rotation.z = side * -0.59
+    }
+    for (let j = 0; j < (look.robe === 2 ? 4 : 2); j++)
+      part(body, post, thread, 0, 0.275 + 0.074 * j, 0, 0.76 - 0.033 * j, 0.024, 0.585 - 0.02 * j)
+  }
   if (style === 2) part(body, skirt, '#efe6d6', 0, 0.93, 0, 0.645, 0.274, 0.5)
   if (style === 6)
     for (let i = 0; i < 4; i++)
@@ -392,12 +403,23 @@ export function traveller(v, look = {}) {
   }
   if (style === 3 || style === 5)
     part(body, block, trim, 0.018, 0.85, 0.25, 0.14, 0.738, 0.057).rotation.z = -0.883
+  const beadColor = [
+    '#5c4230',
+    '#855229',
+    '#368578',
+    '#612b25',
+    '#362328',
+    '#84233b',
+    '#aa5530',
+    '#dfc58d',
+    '#433025',
+  ][look.beads || 0]
   if (look.beads)
     for (let j = 0; j < 9; j++)
       part(
         wrists[1],
         globe,
-        ['', '#855229', '#368578', '#612b25', '#362328'][look.beads],
+        look.beads >= 5 && j % 3 === 0 ? '#f7ca72' : beadColor,
         0.09 * Math.cos(j * 0.698),
         0.055,
         0.09 * Math.sin(j * 0.698),
@@ -440,7 +462,7 @@ export function traveller(v, look = {}) {
   const fish = part(
     body,
     globe,
-    ['#a56137', '#662d21', '#a6814b'][look.wood || 0],
+    ['#a56137', '#662d21', '#a6814b', '#d99a48', '#822f23'][look.wood || 0],
     0,
     0.804,
     0.492,
@@ -457,7 +479,7 @@ export function traveller(v, look = {}) {
     part(
       prayer,
       dot,
-      ['#5c4230', '#855229', '#368578', '#612b25', '#362328'][look.beads || 0],
+      look.beads >= 5 && j % 7 === 0 ? '#fbd179' : beadColor,
       Math.sin(a) * 0.174,
       0.823 + 0.19 * Math.cos(a),
       0.483,

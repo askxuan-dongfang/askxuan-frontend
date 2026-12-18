@@ -1,3 +1,5 @@
+import { cityWeather } from './weather.mjs'
+import { randomBytes } from 'node:crypto'
 import { templeSpeech } from './speech.mjs'
 import { platform } from './platform.mjs'
 import { createServer } from 'node:http'
@@ -23,19 +25,29 @@ export function hostedSettings(env) {
   const shared = platform(env.GARDEN_PLATFORM_API, env.GARDEN_ADMIN_ORIGIN)
   if (shared.adminOrigin === url.origin) throw Error('管理端需要单独的来源')
   if (env.GARDEN_SPEECH_DIR) shared.speech = templeSpeech(env.GARDEN_SPEECH_DIR)
-  return { origin: url.origin, path: url.pathname, platform: shared }
+  return {
+    origin: url.origin,
+    path: url.pathname,
+    platform: shared,
+    weather: env.GARDEN_CITY_WEATHER === 'open-meteo' ? cityWeather() : null,
+  }
 }
 export function gardenServer(html, file = ':memory:', hosting = null) {
   const rooms = new Map(),
     worlds = new Map()
+  const seats = new Map()
   const data = community(
     file,
     undefined,
     undefined,
-    (site) => {
-      for (const [name, room] of rooms) if (name.startsWith(site + '-')) send(room, { kind: 'refreshLights' })
+    (site, event = { kind: 'refreshLights' }) => {
+      for (const [name, room] of rooms) if (name.startsWith(site + '-')) send(room, event)
     },
     hosting,
+    (user, site, key) => {
+      const seat = seats.get(key)
+      if (seat && seat.user === user && seat.site === site) return seat
+    },
   )
   const liveWorld = (key) => {
     if (!worlds.has(key)) worlds.set(key, data.loadWorld(key))
@@ -154,10 +166,49 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     while (used.has(slot)) slot++
     const spawn = { x: [0, -1.65, 1.65, -3.6, 3.6][slot % 5], z: -2 + 1.55 * Math.floor(slot / 5) }
     const guest = { id, ...spawn, yaw: 0, pose: 'idle', look: {}, alias: '善友' + id }
-    const visitor = { ws, guest, slot, teacup: null }
+    const ticket = req.gardenTicket
+    const touring = ticket?.user === null
+    const seatKey = ticket?.user ? randomBytes(18).toString('hex') : undefined
+    let extra = ticket?.look ?? {}
+    let baseLook = {}
+    const visitor = { ws, guest, slot, teacup: null, touring }
     room.set(id, visitor)
-    ws.send(JSON.stringify({ kind: 'welcome', id, branch, world, spawn, incense: room.incense || 0 }))
+    ws.send(
+      JSON.stringify({
+        kind: 'welcome',
+        id,
+        branch,
+        world,
+        spawn,
+        incense: room.incense || 0,
+        seatKey,
+        now: Date.now(),
+      }),
+    )
+    const city = gardens[key].chapels?.[0].city
+    function tellWeather() {
+      if (!hosting?.weather || !city) return
+      hosting.weather(city).then((info) => {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ kind: 'weather', info, now: Date.now() }))
+      })
+    }
+    tellWeather()
     const snapshot = () => send(room, { kind: 'room', people: [...room.values()].map((p) => p.guest) })
+    let purchased = {}
+    if (seatKey) {
+      purchased = ticket.purchased ?? {}
+      seats.set(seatKey, {
+        user: ticket.user,
+        site: key,
+        branch,
+        dress(items, gear) {
+          if (items) purchased = items
+          extra = { ...purchased, ...gear }
+          guest.look = { ...baseLook, ...extra }
+          snapshot()
+        },
+      })
+    }
     snapshot()
     attendance()
     ws.on('message', (buf) => {
@@ -167,6 +218,11 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
       } catch {
         return
       }
+      if (d?.kind === 'weather') {
+        tellWeather()
+        return
+      }
+      if (touring && (d?.kind !== 'move' || !['walk', 'greet', 'bow', 'idle'].includes(d.pose))) return
       if (d?.kind === 'move' && [d.x, d.z, d.yaw].every(Number.isFinite) && walkable(d.x, d.z, layouts[key])) {
         const pose = [
           'idle',
@@ -215,13 +271,16 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
           ws.send(JSON.stringify({ kind: 'occupied' }))
           return
         }
-        if (typeof d.alias === 'string' && d.alias.trim().length <= 10) guest.alias = d.alias.trim() || '善友' + id
-        Object.assign(guest, { x: d.x, z: d.z, yaw: d.yaw, pose, look, seat })
+        if (!touring && typeof d.alias === 'string' && d.alias.trim().length <= 10)
+          guest.alias = d.alias.trim() || '善友' + id
+        baseLook = look
+        Object.assign(guest, { x: d.x, z: d.z, yaw: d.yaw, pose, look: { ...look, ...extra }, seat })
         snapshot()
       } else if (d?.kind === 'offerTea') {
         const other = room.get(d.to)
         if (
           !other ||
+          other.touring ||
           other === visitor ||
           other.teacup ||
           Math.hypot(guest.x - layouts[key][9].x, guest.z - layouts[key][9].z) > 3.35
@@ -289,6 +348,7 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
       for (const [n, r] of rooms) if (n.startsWith(key + '-')) send(r, { kind: 'world', world })
     }
     ws.on('close', () => {
+      if (seatKey) seats.delete(seatKey)
       room.delete(id)
       if (visitor.teacup) setAside()
       if (!room.size) rooms.delete(name)

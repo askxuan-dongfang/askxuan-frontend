@@ -15,14 +15,33 @@ const translations = [
   'Peta|Hari ini|Tenang|Doa|Diari|Jawapan doa|Cakap|Hantar|Dengar lagi|Henti|Baca|Padam perbualan|Akaun|Pakaian|Kalendar|Jemput|Kumpulan|Dinding doa|Doa|Nota|Taman|Tetapan|Tetapan|Bahasa|Guna|Pakaian|Panduan|Kamera|Tutup|Undur|Kembali|Pelita|Dupa|Loceng|Meditasi|Hormat|Salam|Kayu|Tasbih|Keliling|Kenangan|Teh|Bina|Pelita|Doa hari ini|Pustaka',
   'Mapa|Ngayon|Tahan|Hiling|Tala|Tugon sa dasal|Magsalita|Ipadala|Ulitin|Itigil|Basahin|Burahin ang usapan|Account|Damit|Kalendaryo|Imbitahan|Pangkat|Mga hiling|Dasal|Sulat|Mga hardin|Ayos|Ayos|Wika|Gamitin|Damit|Gabay|Kamera|Isara|Balik|Balik|Ilaw|Insenso|Kampana|Meditasyon|Yuko|Saludo|Kahoy|Kuwintas|Ikot|Alaala|Tsaa|Bumuo|Ilaw|Hiling|Aklatan',
 ].map((line) => line.split('|'))
+const rituals = [
+  '抽签|修行|我的|免费|供奉|选一座殿|挂许愿灯|许愿树|上香|香炉|钟亭|追思堂|长明灯|供奉供品|金灯笼|上高香|祈福钟|护持名录|选择殿堂|观像|聆听诵经|修行回顾|共修小组|随喜供养|登录后回来|继续游览|为谁祈愿|还愿|随喜|查看陈列|分享日签|我的灯|语音祈愿|打坐|诵经|我的祈愿簿|供奉记录|开始聆听|结束聆听',
+  '抽籤|修行|我的|免費|供奉|選一座殿|掛許願燈|許願樹|上香|香爐|鐘亭|追思堂|長明燈|供奉供品|金燈籠|上高香|祈福鐘|護持名錄|選擇殿堂|觀像|聆聽誦經|修行回顧|共修小組|隨喜供養|登入後回來|繼續遊覽|為誰祈願|還願|隨喜|查看陳列|分享日籤|我的燈|語音祈願|打坐|誦經|我的祈願簿|供奉記錄|開始聆聽|結束聆聽',
+  'Draw|Practice|Me|Free|Offerings|Choose a hall|Wish lantern|Wishing tree|Incense|Censer|Bell tower|Memorials|Votive lamp|Make an offering|Gold lantern|Long incense|Blessing bell|Supporters|Choose a hall|Statues|Listen to chants|Practice history|Practice group|Support us|Sign in and return|Keep exploring|Pray for someone|Give thanks|Rejoice|View in scene|Share this verse|My lights|Voice prayer|Meditate|Chant|My journal|Offerings|Listen|Stop listening',
+  'おみくじ|修行|記録|無料|お供え|お堂を選ぶ|願いの灯|願いの木|お香|香炉|鐘楼|追悼堂|常夜灯|お供え物|金の灯籠|長香|祈願の鐘|支援者名簿|お堂を選ぶ|拝観|読経を聴く|修行の記録|共修会|運営を支援|ログインして戻る|見学を続ける|誰かのために祈る|お礼参り|随喜|お堂で見る|今日の言葉を共有|私の灯|音声で祈る|坐禅|読経|私の祈願帳|お供えの記録|聴く|停止',
+  '제비|수행|내 정보|무료|공양|전각 선택|소원등|소원 나무|분향|향로|종각|추모관|장명등|공양 올리기|금빛 등|긴 향|기원종|후원 명단|전각 선택|존상 보기|독경 듣기|수행 기록|공동 수행|후원|로그인 후 돌아오기|계속 둘러보기|다른 이를 위한 기원|감사 기도|수희|공양 보기|오늘의 글 공유|내 등|음성 기도|좌선|독경|내 기원록|공양 기록|듣기|듣기 종료',
+  'Xin xăm|Tu tập|Tôi|Miễn phí|Cúng dường|Chọn điện|Treo đèn|Cây ước nguyện|Thắp hương|Lư hương|Gác chuông|Tưởng niệm|Đèn trường minh|Lễ vật|Đèn vàng|Hương dài|Chuông cầu an|Người hộ trì|Chọn điện|Ngắm tượng|Nghe tụng kinh|Lịch sử tu tập|Nhóm cộng tu|Ủng hộ|Đăng nhập và trở lại|Tiếp tục tham quan|Cầu cho ai|Tạ nguyện|Tùy hỷ|Xem lễ vật|Chia sẻ lời hay|Đèn của tôi|Cầu nguyện bằng giọng nói|Tọa thiền|Tụng kinh|Sổ nguyện|Lịch sử cúng dường|Nghe|Dừng nghe',
+  'เสี่ยงเซียมซี|ปฏิบัติ|ของฉัน|ฟรี|บูชา|เลือกวิหาร|แขวนโคม|ต้นไม้อธิษฐาน|จุดธูป|กระถางธูป|หอระฆัง|รำลึก|ตะเกียงบูชา|ถวายของ|โคมทอง|ธูปยาว|ระฆังขอพร|ผู้สนับสนุน|เลือกวิหาร|ชมองค์พระ|ฟังสวดมนต์|ประวัติการปฏิบัติ|กลุ่มปฏิบัติ|สนับสนุน|เข้าสู่ระบบแล้วกลับมา|ชมต่อ|ขอพรให้ผู้อื่น|ขอบคุณ|อนุโมทนา|ดูของถวาย|แชร์ข้อคิด|โคมของฉัน|อธิษฐานด้วยเสียง|นั่งสมาธิ|สวดมนต์|สมุดอธิษฐาน|รายการถวาย|เริ่มฟัง|หยุดฟัง',
+  'संदेश|साधना|मैं|निःशुल्क|अर्पण|कक्ष चुनें|मन्नत का दीप|कामना वृक्ष|धूप|धूपदान|घंटाघर|स्मृति कक्ष|अखंड दीप|भेंट चढ़ाएँ|स्वर्ण दीप|दीर्घ धूप|प्रार्थना घंटी|सहयोगी|कक्ष चुनें|दर्शन|पाठ सुनें|साधना का लेखा|साधना समूह|सहयोग करें|लॉग इन करके लौटें|भ्रमण जारी रखें|किसके लिए|आभार|अनुमोदना|भेंट देखें|संदेश साझा करें|मेरे दीप|बोलकर प्रार्थना|ध्यान|पाठ|प्रार्थना पुस्तिका|अर्पण का लेखा|सुनें|रोकें',
+  'Pesan|Latihan|Saya|Gratis|Persembahan|Pilih aula|Lentera doa|Pohon harapan|Dupa|Pedupaan|Menara lonceng|Peringatan|Pelita abadi|Beri persembahan|Lentera emas|Dupa panjang|Lonceng doa|Pendukung|Pilih aula|Arca|Dengarkan doa|Riwayat latihan|Grup latihan|Dukung kami|Masuk dan kembali|Lanjutkan kunjungan|Doa untuk|Bersyukur|Bersukacita|Lihat|Bagikan pesan|Pelita saya|Doa suara|Meditasi|Baca doa|Catatan doa|Riwayat persembahan|Dengarkan|Berhenti',
+  'Pesanan|Amalan|Saya|Percuma|Persembahan|Pilih dewan|Tanglung doa|Pokok hajat|Colok|Bekas colok|Menara loceng|Peringatan|Pelita abadi|Beri persembahan|Tanglung emas|Colok panjang|Loceng doa|Penyokong|Pilih dewan|Arca|Dengar bacaan|Sejarah amalan|Kumpulan amalan|Sokong kami|Log masuk dan kembali|Teruskan lawatan|Doa untuk|Bersyukur|Bersukacita|Lihat|Kongsi pesanan|Pelita saya|Doa suara|Meditasi|Bacaan|Catatan doa|Rekod persembahan|Dengar|Berhenti',
+  'Bunot|Gawain|Ako|Libre|Handog|Pumili ng bulwagan|Parol ng hiling|Puno ng hiling|Insenso|Lalagyan|Kampanaryo|Alaala|Ilaw ng panata|Maghandog|Gintong parol|Mahabang insenso|Kampana ng dasal|Tagasuporta|Pumili ng bulwagan|Mga rebulto|Makinig sa dasal|Tala ng gawain|Pangkat|Suportahan kami|Mag-login at bumalik|Magpatuloy|Ipagdasal|Magpasalamat|Makigalak|Tingnan|Ibahagi|Aking ilaw|Dasal sa boses|Magnilay|Pagbigkas|Aking tala|Mga handog|Makinig|Itigil',
+].map((line) => line.split('|'))
 export function label(str, lang) {
   if (!lang) return str
+  const item = rituals[0].indexOf(str)
+  if (item !== -1) return rituals[lang]?.[item] ?? str
   const i = keys.indexOf(str)
   return translations[lang - 1]?.[i] || translations[1][i] || str
 }
 export function localize(root, lang) {
   if (!lang) return
-  for (const control of root.querySelectorAll('button,label,h1,h2,#mic span')) {
+  for (const control of root.querySelectorAll(
+    'button,label,h1,h2,#mic span,.rite-cell>small,.book-actions span,summary',
+  )) {
+    if (control.matches('.prayer-book>h2:first-child,.memorial-visit h2,.tablet h2,.note h2,[data-person]'))
+      continue
     for (const node of control.childNodes) {
       if (node.nodeType !== 3 || !node.textContent.trim()) continue
       const previous = node.textContent.trim()
