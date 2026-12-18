@@ -147,3 +147,32 @@
   html .el-sub-menu.is-opened > .el-sub-menu__title .ax-work-mark img { transform:translateY(-1px); }
   html .el-button:not(.is-disabled,:disabled):active { transform:scale(.98); }
 }
+
+/* Links outside Element Plus share the same current-state rules as el-tabs. */
+@media screen {
+  html .ax-admin-main .connections-workspace .connection-tabs, html .ax-admin-main .journey-filters {
+    display:flex; align-items:stretch; flex-wrap:nowrap; gap:22px; overflow-x:auto; max-width:100%;
+    margin:0 0 18px; padding:0; background:none; border-bottom:1px solid var(--wx-rule); scrollbar-width:none;
+  }
+  html .ax-admin-main .connections-workspace .connection-tabs a, html .ax-admin-main .journey-filters button {
+    display:inline-flex; align-items:center; flex:none; min-height:46px; position:relative;
+    font:var(--wx-label); color:var(--wx-secondary); padding:0; background:none; border:0; border-radius:0;
+  }
+  html .ax-admin-main .connections-workspace .connection-tabs a.router-link-active,
+  html .ax-admin-main .journey-filters button[aria-pressed=true] { font-weight:600; color:var(--wx-gold); }
+  html .ax-admin-main :is(.connection-tabs .router-link-active,.journey-filters button[aria-pressed=true])::after {
+    content:''; position:absolute; width:100%; bottom:0; left:0; height:2px; background:var(--wx-gold);
+  }
+  html .ax-admin-main .work-links__row .ax-work-mark.el-icon {
+    display:inline-flex; width:22px; height:22px; margin:0; justify-content:center; align-items:center;
+  }
+  html .ax-admin-main .work-links__row .ax-work-mark img { width:22px; height:22px; }
+  html :is(.login__brand,.login-brand) :is(.login__title,.login-title) { font:600 23px/1.4 var(--font-serif); color:var(--wx-ink); }
+  html :is(.login .identity-form,.login-page .identity-form) :is(input,select) { color:var(--wx-ink); background:var(--wx-field); padding-inline:12px; }
+  html :is(.login .identity-form,.login-page .identity-form) .identity-primary { color:var(--wx-on-action); background:var(--wx-action); }
+}
+@media screen and (max-width:767px) {
+  html body :is(.login .login__panel,.login-page .login-card) { background:none; box-shadow:none; border:0; padding:0; width:100%; max-width:430px; }
+  html .ax-admin-main .work-links__list.is-compact .work-links__row { gap:8px; min-width:0; }
+  html .ax-admin-main .work-links__list.is-compact .work-links__row > span { min-width:0; }
+}
