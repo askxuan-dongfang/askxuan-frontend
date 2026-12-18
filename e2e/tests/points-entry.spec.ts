@@ -798,3 +798,45 @@ test('home only resumes the signed-in customer and gives pending receipts priori
   await expect(task).toHaveAttribute('href','/c/diy/editor?sample=99026');
   await expect(task).not.toContainText('private-');
 });
+
+for (const width of [320, 470, 1280]) {
+  test(`points have one records entrance and compact expandable rows at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await setup(page, { token: 'local-only' });
+    const entries = [4, -2, 8].map((delta, i) => ({
+      id: i + 1, kind: delta > 0 ? 'earn' : 'redeem', delta, balanceAfter: [14, 10, 12][i],
+      createdAt: '2026-12-14T21:54:00+08:00', referenceNo: 'WX-RECORD-' + i,
+    }));
+    await page.route('**/api/v1/points/ledger**', r => r.fulfill({ json: { code: 0, data: entries } }));
+    await page.goto('/c/points?tab=wheel');
+    const account = page.locator('.points-account-card');
+    await expect(account.getByRole('link')).toHaveCount(1);
+    const history = account.getByRole('link', { name: '积分记录', exact: true });
+    await expect(history).toHaveAttribute('href', '/c/points?tab=ledger');
+    await page.getByRole('link', { name: '去积分商城', exact: true }).click();
+    await expect(page.getByRole('tab', { name: '积分商城' })).toHaveAttribute('aria-selected', 'true');
+    await history.click();
+    const tabs = page.getByRole('tablist', { name: '记录类型' });
+    await expect(tabs.getByRole('tab')).toHaveCount(5);
+    expect(await tabs.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+    const lines = page.locator('.points-ledger-item');
+    await expect(lines).toHaveCount(3);
+    await expect(lines.locator('.points-entry-amount strong')).toHaveText(['+4', '-2', '+8']);
+    const first = lines.first();
+    const head = first.locator('summary');
+    expect((await head.innerText()).match(/\+/g)).toHaveLength(1);
+    const height = (await first.boundingBox())!.height;
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(height).toBeLessThanOrEqual(84);
+    await expect(first.locator('code')).toBeHidden();
+    await head.press('Enter');
+    await expect(first.locator('code')).toHaveText('WX-RECORD-0');
+    await expect(first.locator('code')).toBeVisible();
+    await head.press('Enter');
+    await expect(first.locator('code')).toBeHidden();
+    await tabs.getByRole('tab', { name: '兑换记录' }).click();
+    await expect(page).toHaveURL(/tab=orders/);
+    await page.getByRole('button', { name: '返回', exact: true }).click();
+    await expect(page.getByRole('tab', { name: '积分商城' })).toHaveAttribute('aria-selected', 'true');
+  });
+}
