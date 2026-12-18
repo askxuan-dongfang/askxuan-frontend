@@ -1,0 +1,74 @@
+/* Browser surfaces, shared by personal and operations workspaces.
+   The native type ramp and the print palette are separate. */
+@media screen {
+  html:root {
+    --wx-paper:#151e20;
+    --wx-surface:#1c292a;
+    --wx-field:#243537;
+    --wx-raised:#2a3e3f;
+    --wx-bar:#162122;
+    --wx-ink:#f6efdf;
+    --wx-secondary:#bac7c2;
+    --wx-muted:#9daea9;
+    --wx-rule:#f6e6c024;
+    --wx-hairline:#f6e6c015;
+    --wx-gold:#edc686;
+    --wx-jade:#85d2bc;
+    --wx-action:#86d1bc;
+    --wx-on-action:#12332c;
+    --wx-alert:#ff9d81;
+    --wx-wash:#173e3b;
+    --wx-paper-rgb:21,30,32;
+    --wx-surface-rgb:28,41,42;
+    --wx-jade-rgb:133,210,188;
+    --wx-gold-rgb:237,198,134;
+    --wx-numeric:tabular-nums lining-nums;
+    --wx-hit:44px;
+    --wx-row:56px;
+    --wx-gutter:clamp(16px,5.38vw,32px);
+    --wx-corner:9px;
+    --wx-label:500 14px/1.5 var(--font-sans);
+    --wx-control:550 15px/1.4 var(--font-sans);
+    --wx-heading:500 20px/1.4 var(--font-serif);
+    --wx-page:550 clamp(22px,2vw,27px)/1.4 var(--font-serif);
+    --wx-body:400 16px/1.65 var(--font-sans);
+    --wx-note:400 13px/1.6 var(--font-sans);
+    --wx-fast:150ms;
+    --wx-step:235ms;
+    --wx-curve:cubic-bezier(.36,0,.2,1);
+    --wx-active-bg:rgba(var(--wx-jade-rgb),.10);
+    --wx-focus:2px solid var(--wx-jade);
+    --wx-edge:color-mix(in srgb,var(--wx-ink) 22%,transparent);
+  }
+  html:root[data-theme=light] {
+    --wx-paper:#f8f6ef;
+    --wx-surface:#fffcf6;
+    --wx-field:#e9eee7;
+    --wx-raised:#f0ede4;
+    --wx-bar:#faf8f1;
+    --wx-ink:#1b3935;
+    --wx-secondary:#526961;
+    --wx-muted:#5a6b65;
+    --wx-rule:#28342a28;
+    --wx-hairline:#28342a17;
+    --wx-gold:#835f2b;
+    --wx-jade:#216958;
+    --wx-action:#235e50;
+    --wx-on-action:#fffdf8;
+    --wx-alert:#a33827;
+    --wx-wash:#dfebdd;
+    --wx-paper-rgb:248,246,239;
+    --wx-surface-rgb:255,252,246;
+    --wx-jade-rgb:33,105,88;
+    --wx-gold-rgb:131,95,43;
+  }
+  :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible { outline:var(--wx-focus); outline-offset:2px; }
+  :where(button,a,summary,[role=tab]) { -webkit-tap-highlight-color:rgba(var(--wx-jade-rgb),.12); touch-action:manipulation; }
+  :where(button,select,textarea,input) { font-family:var(--font-sans); }
+  :where(strong,b,time,output,td) { font-variant-numeric:var(--wx-numeric); }
+}
+@media screen and (prefers-reduced-motion:reduce) {
+  html:root { --wx-fast:0ms; --wx-step:0ms; }
+}
+@keyframes wx-enter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+@keyframes wx-selection { from { transform:scaleX(.35); opacity:.5 } to { transform:scaleX(1); opacity:1 } }

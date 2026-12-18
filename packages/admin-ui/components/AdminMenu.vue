@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, type Component } from 'vue'
+import WorkspaceMark from './WorkspaceMark.vue'
 import { translate } from '../../localization/language'
 
 interface MenuItem { path: string; title: string; pending?: boolean; menuSection?: string }
@@ -35,7 +36,8 @@ const navigation = computed(() => props.groups.map(group => {
     }
     children.push(item)
   }
-  return { ...group, entries }
+  const section = group.id || (typeof group.icon === 'string' ? group.icon : '')
+  return { ...group, entries, section }
 }))
 watch(() => props.open, open => { if (!open) search.value = '' })
 </script>
@@ -45,8 +47,8 @@ watch(() => props.open, open => { if (!open) search.value = '' })
     <el-input v-model="search" clearable :placeholder='$t("关键词")' :aria-label='$t("关键词")' />
   </div>
   <el-menu :default-active="active" :collapse="collapsed && !mobile" :collapse-transition="false"
-    background-color="transparent" :text-color="mobile ? 'var(--admin-text-secondary)' : '#C5B097'"
-    :active-text-color="mobile ? 'var(--admin-text)' : '#F5E0D6'" router unique-opened class="ax-admin-menu"
+    background-color="transparent" text-color="var(--admin-sidebar-text)"
+    active-text-color="var(--admin-sidebar-title)" router unique-opened class="ax-admin-menu"
     @select="(path: string) => emit('select', path)">
     <template v-if="term">
       <el-menu-item v-for="item in matches" :key="item.path" :index="item.path"
@@ -56,11 +58,11 @@ watch(() => props.open, open => { if (!open) search.value = '' })
     <template v-else>
       <template v-for="group in navigation" :key="group.id || group.title">
         <el-menu-item v-if="group.direct" :index="group.children[0].path" :aria-current="active === group.children[0].path ? 'page' : undefined">
-          <el-icon><component :is="group.icon" /></el-icon>
+          <WorkspaceMark :section="group.section" />
           <template #title>{{ $t(group.title) }}</template>
         </el-menu-item>
-        <el-sub-menu v-else :index="group.id || group.title">
-          <template #title><el-icon><component :is="group.icon" /></el-icon><span>{{ $t(group.title) }}</span></template>
+        <el-sub-menu v-else :index="group.id || group.title" :class="{ 'is-current-group': group.children.some(item => item.path === active) }">
+          <template #title><WorkspaceMark :section="group.section" /><span>{{ $t(group.title) }}</span></template>
           <template v-for="entry in group.entries" :key="'children' in entry ? entry.title : entry.path">
             <el-sub-menu v-if="'children' in entry" :index="`${group.id || group.title}/${entry.title}`">
               <template #title>{{ $t(entry.title) }}</template>

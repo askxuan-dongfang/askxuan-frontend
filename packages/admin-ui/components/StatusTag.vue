@@ -39,7 +39,7 @@ function resolvedTone(): StatusTone {
 </script>
 
 <template>
-  <el-tag :type="resolvedTone()" :effect="effect" size="small" class="aui-status-tag" round>
+  <el-tag :type="resolvedTone()" :effect="effect" size="small" class="aui-status-tag">
     {{ $t(resolvedLabel()) }}
   </el-tag>
 </template>
@@ -47,8 +47,19 @@ function resolvedTone(): StatusTone {
 <style scoped>
 .aui-status-tag {
   max-width: 100%;
-  border-width: 1px;
+  border: 0;
+  padding: 0;
+  gap: 5px;
+  background: transparent;
   font-weight: var(--type-weight-semibold);
   white-space: nowrap;
+}
+.aui-status-tag::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 </style>

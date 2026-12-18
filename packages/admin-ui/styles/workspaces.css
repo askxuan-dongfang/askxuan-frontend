@@ -1,0 +1,220 @@
+/* Role menus, worklists, record detail and edit surfaces. Preserve the
+   established drawer breakpoints, table scroll containers and overlay geometry. */
+@media screen {
+  html:root[data-theme] {
+    --admin-transition:var(--wx-step) var(--wx-curve);
+    --color-bg-primary:var(--wx-paper);
+    --color-bg-secondary:var(--wx-surface);
+    --color-bg-primary-rgb:var(--wx-paper-rgb);
+    --color-bg-secondary-rgb:var(--wx-surface-rgb);
+    --color-bg-tertiary:var(--wx-field);
+    --color-bg-elevated:var(--wx-raised);
+    --color-text-primary:var(--wx-ink);
+    --color-text-secondary:var(--wx-secondary);
+    --color-text-tertiary:var(--wx-muted);
+    --color-text-on-brand:var(--wx-on-action);
+    --color-brand:var(--wx-action);
+    --color-brand-light:color-mix(in srgb,var(--wx-action) 90%,var(--wx-ink));
+    --color-brand-rgb:var(--wx-jade-rgb);
+    --color-accent:var(--wx-gold);
+    --color-accent-rgb:var(--wx-gold-rgb);
+    --color-border-divider:var(--wx-hairline);
+    --color-border-default:var(--wx-rule);
+    --color-border-strong:var(--wx-edge);
+    --admin-sidebar:var(--wx-bar);
+    --admin-sidebar-elevated:var(--wx-bar);
+    --admin-sidebar-text:var(--wx-secondary);
+    --admin-sidebar-title:var(--wx-ink);
+    --admin-sidebar-muted:var(--wx-muted);
+    --admin-sidebar-active:var(--wx-active-bg);
+    --admin-shadow-sm:none;
+    --admin-shadow-md:0 8px 32px rgba(var(--admin-shadow-rgb),.09);
+    --admin-section-gap:22px;
+    --admin-control-height:38px;
+    --el-border-radius-base:var(--wx-corner);
+    --el-border-radius-small:6px;
+    --el-font-size-base:14px;
+    --el-component-size-small:32px;
+    --el-component-size-large:44px;
+    --el-menu-item-height:46px;
+    --el-menu-sub-item-height:42px;
+    --el-transition-duration:var(--wx-step);
+    --el-transition-duration-fast:var(--wx-fast);
+  }
+  html .ax-admin-shell .ax-admin-sidebar { background:var(--wx-bar); border-right:1px solid var(--wx-rule); }
+  html .ax-admin-sidebar .ax-admin-logo { background:transparent; border-bottom:1px solid var(--wx-rule); }
+  html .ax-admin-logo .ax-admin-logo__title { font:600 19px/1.35 var(--font-serif); color:var(--wx-ink); letter-spacing:.04em; }
+  html .ax-admin-logo .ax-admin-logo__subtitle, html .ax-admin-sidebar .ax-admin-version { color:var(--wx-muted); }
+  html .ax-admin-shell .ax-admin-header { background:var(--wx-paper); border-bottom:1px solid var(--wx-rule); box-shadow:none; }
+  html .ax-admin-header__eyebrow { color:var(--wx-secondary); font:var(--wx-label); }
+  html .ax-admin-header__eyebrow a { color:var(--wx-jade); }
+  html .ax-admin-menu { padding:12px 10px 20px; }
+  html .ax-admin-menu :is(.el-menu-item,.el-sub-menu__title) {
+    color:var(--wx-secondary); border-radius:7px; margin:2px 0;
+    font:var(--wx-label); transition:color var(--admin-transition),background-color var(--admin-transition);
+  }
+  html .ax-admin-menu :is(.is-current-group > .el-sub-menu__title,.el-menu-item.is-active) {
+    color:var(--wx-jade) !important; font-weight:600;
+  }
+  html .ax-admin-menu .el-menu-item.is-active { box-shadow:inset 3px 0 var(--wx-jade); }
+  html .ax-admin-menu .el-menu--inline { background:none; }
+  html .ax-admin-menu .el-menu--inline .el-menu-item { min-width:0; height:42px; }
+  html .ax-admin-menu .el-menu--inline .el-sub-menu__title { color:var(--wx-gold); font-size:13px; font-weight:600; }
+  html .ax-admin-menu .el-menu--inline .el-menu--inline .el-menu-item { font-size:13px; }
+  html .ax-work-mark.el-icon { width:24px; height:24px; flex:none; margin-right:10px; }
+  html .ax-work-mark img { width:24px; height:24px; object-fit:contain; }
+  html .ax-admin-menu .el-menu-item:focus-visible, html .ax-admin-menu .el-sub-menu__title:focus-visible { outline:var(--wx-focus); outline-offset:-2px; }
+  html .ax-admin-menu .el-sub-menu__icon-arrow { transition:transform var(--admin-transition); }
+  html .ax-admin-main :is(.df-page,.dfx-page,.page-wrap,.temple-workspace,.operations-overview) { color:var(--wx-ink); min-width:0; }
+  html .ax-admin-main :is(.aui-page-header,.page-header) { row-gap:12px; padding-bottom:16px; border-bottom:1px solid var(--wx-rule); }
+  html .ax-admin-main :is(.aui-page-header__title,.page-header h1,.page-title) { color:var(--wx-ink); font:var(--wx-page); letter-spacing:.025em; }
+  html .ax-admin-main :is(.aui-page-header__subtitle,.page-subtitle,.field-help,.ops-hint,.muted) { color:var(--wx-secondary); font:var(--wx-note); }
+  html .ax-admin-main :is(.temple-section-title,.operations-overview__heading,.section-title,.el-card__header h2,.work-links h2) {
+    font:500 18px/1.5 var(--font-serif); letter-spacing:.02em; color:var(--wx-ink);
+  }
+  html .ax-admin-main :is(.df-card,.dfx-card,.chart-card,.ops-card,.el-card,.aui-stat-card) {
+    border:1px solid var(--wx-rule); border-radius:var(--wx-corner); background:var(--wx-surface); box-shadow:none;
+  }
+  html .ax-admin-main :is(.filter-bar,.filter-card,.search-bar,.df-filter-bar,.table-wrap,.table-card,.desktop-table,.temple-register) {
+    background:transparent; border:0; box-shadow:none; padding-inline:0; min-width:0;
+  }
+  html .ax-admin-main :is(.filter-bar,.filter-card,.search-bar,.df-filter-bar) { padding-block:4px 16px; gap:10px; }
+  html .ax-admin-main :is(.aui-stat-card,.stat-card) { border-inline:none; border-top:0; border-bottom:1px solid var(--wx-rule); border-radius:0; background:none; box-shadow:none; }
+  html .ax-admin-main .aui-stat-card__icon { border-radius:50%; background:color-mix(in srgb,var(--stat-tone) 11%,transparent); }
+  html .ax-admin-main :is(.aui-stat-card__value,.stat-value,.el-statistic__number,.price) { font-variant-numeric:tabular-nums; color:var(--wx-jade); }
+  html .ax-admin-main :is(.temple-queue-heading,.operations-overview__lead,.temple-overview) { border-color:var(--wx-rule); }
+  html .ax-admin-main :is(.temple-record,.work-links__row,.profile-item,.order-item) { border-color:var(--wx-hairline); color:var(--wx-ink); }
+  html .work-links .work-links__row { min-height:48px; }
+  html :is(.el-dialog,.el-drawer,.el-message-box) { --el-dialog-padding-primary:22px; background:var(--wx-surface); color:var(--wx-ink); }
+  html :is(.el-dialog,.el-message-box) { border-radius:14px; border:1px solid var(--wx-edge); }
+  html :is(.el-dialog__title,.el-message-box__title,.el-drawer__title) { font:var(--wx-heading); color:var(--wx-ink); }
+  html :is(.el-dialog__header,.el-drawer__header) { border-block-end:1px solid var(--wx-rule); }
+  html :is(.el-dialog__footer,.el-drawer__footer) { border-block-start:1px solid var(--wx-rule); padding-top:16px; }
+  html :is(.el-dialog__headerbtn,.el-drawer__close-btn,.el-message-box__headerbtn) { color:var(--wx-secondary); }
+  html :is(.el-input__wrapper,.el-textarea__inner,.el-select__wrapper,.el-input-number,.el-date-editor.el-input__wrapper) {
+    --el-input-bg-color:var(--wx-field); --el-fill-color-blank:var(--wx-field);
+    background-color:var(--wx-field); border-radius:var(--wx-corner);
+  }
+  html :is(.el-input__wrapper,.el-textarea__inner,.el-select__wrapper):not(.is-focus):not(.is-focused):not(:focus-within):not(.is-error *) { box-shadow:inset 0 0 0 1px var(--wx-hairline); }
+  html .el-form-item__label { color:var(--wx-secondary); font-weight:500; }
+  html .el-button { font:var(--wx-label); border-radius:var(--wx-corner); transition:color var(--admin-transition),background-color var(--admin-transition),border-color var(--admin-transition); }
+  html .el-button--primary:not(.is-plain,.is-text,.is-link) {
+    --el-button-bg-color:var(--wx-action); --el-button-border-color:var(--wx-action);
+    --el-button-hover-text-color:var(--wx-on-action); --el-button-text-color:var(--wx-on-action);
+    color:var(--wx-on-action); font-weight:600; box-shadow:none;
+  }
+  html .el-button.is-link, html .el-button.is-text { border-radius:5px; }
+  html .el-table { --el-table-bg-color:var(--wx-surface); --el-table-tr-bg-color:var(--wx-surface);
+    --el-table-border-color:var(--wx-rule); --el-table-header-bg-color:var(--wx-field);
+    --el-table-header-text-color:var(--wx-secondary); --el-table-row-hover-bg-color:var(--wx-active-bg); }
+  html .el-table :is(th,td).el-table__cell { padding-block:11px; }
+  html .el-table th.el-table__cell .cell { font:600 13px/1.5 var(--font-sans); letter-spacing:.015em; }
+  html .el-table td.el-table__cell .cell { line-height:1.65; font-size:14px; font-variant-numeric:var(--wx-numeric); }
+  html .el-table .el-button.is-link { min-height:30px; }
+  html .el-pagination :is(button,.el-pager li) { font-variant-numeric:var(--wx-numeric); }
+  html .el-pagination.is-background .el-pager li.is-active { color:var(--wx-on-action); background-color:var(--wx-action); }
+  html .el-tabs:not(.el-tabs--card,.el-tabs--border-card) .el-tabs__item { font:var(--wx-label); color:var(--wx-secondary); height:46px; }
+  html .el-tabs:not(.el-tabs--card,.el-tabs--border-card) .el-tabs__item.is-active { color:var(--wx-gold); font-weight:600; }
+  html .el-tabs__active-bar { background:var(--wx-gold); }
+  html .el-tabs__nav-wrap::after { height:1px; background-color:var(--wx-rule); }
+  html :is(.login,.login-page) { background:var(--wx-paper); color:var(--wx-ink); }
+  html :is(.login__bg,.login-bg) { background:linear-gradient(160deg,var(--wx-wash),var(--wx-paper) 58%); }
+  html :is(.login__orb,.login__grid) { display:none; }
+  html :is(.login .login__panel,.login-page .login-card) { border:0; border-radius:12px; background:var(--wx-surface); box-shadow:var(--admin-shadow-md); }
+  html .identity-form :is(input,select) { background:var(--wx-field); color:var(--wx-ink); min-height:44px; border:1px solid var(--wx-rule); border-radius:var(--wx-corner); }
+  html .identity-form .identity-primary { min-height:46px; background:var(--wx-action); color:var(--wx-on-action); border-radius:var(--wx-corner); }
+}
+@media screen and (max-width:991px) {
+  html:root[data-theme] { --admin-control-height:44px; --el-component-size-small:40px; --admin-page-padding:var(--wx-gutter); --admin-section-gap:18px; }
+  html .ax-admin-shell .ax-admin-main .aui-page-header__actions { gap:8px; }
+  html .ax-admin-shell .ax-admin-main .aui-page-header__actions .el-button { min-height:44px; margin:0; }
+  html .ax-admin-menu .el-menu--inline .el-menu-item { min-height:44px; height:auto; padding-block:10px; }
+  html .ax-admin-main :is(.mobile-task-card,.mobile-task-empty) { margin:0; padding:16px 0; border:none; border-bottom:1px solid var(--wx-rule); border-radius:0; background:none; box-shadow:none; }
+  html .ax-admin-main .mobile-task-list { gap:0; }
+  html .mobile-task-card__head { gap:10px; align-items:baseline; }
+  html .mobile-task-card__meta { padding-block:4px; color:var(--wx-secondary); font:var(--wx-note); }
+  html .mobile-task-card__foot { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:flex-end; }
+  html .mobile-task-card__foot .el-button { min-height:40px; margin-left:0; }
+  html .el-dialog { --el-dialog-padding-primary:16px; }
+  html :is(.el-dialog__headerbtn,.el-drawer__close-btn) { min-width:40px; min-height:40px; }
+  html .el-form-item :is(input,textarea) { font-size:16px; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  html .ax-admin-menu .el-menu--inline .is-active,
+  html .ax-admin-main .aui-page-header__main,
+  html .mobile-task-list .mobile-task-card:first-of-type { animation:wx-enter var(--wx-step) var(--wx-curve); }
+  html .ax-work-mark img { transition:transform var(--wx-fast) var(--wx-curve); }
+  html .el-sub-menu.is-opened > .el-sub-menu__title .ax-work-mark img { transform:translateY(-1px); }
+  html .el-button:not(.is-disabled,:disabled):active { transform:scale(.98); }
+}
+
+/* Links outside Element Plus share the same current-state rules as el-tabs. */
+@media screen {
+  html .ax-admin-main .connections-workspace .connection-tabs, html .ax-admin-main .journey-filters {
+    display:flex; align-items:stretch; flex-wrap:nowrap; gap:22px; overflow-x:auto; max-width:100%;
+    margin:0 0 18px; padding:0; background:none; border-bottom:1px solid var(--wx-rule); scrollbar-width:none;
+  }
+  html .ax-admin-main .connections-workspace .connection-tabs a, html .ax-admin-main .journey-filters button {
+    display:inline-flex; align-items:center; flex:none; min-height:46px; position:relative;
+    font:var(--wx-label); color:var(--wx-secondary); padding:0; background:none; border:0; border-radius:0;
+  }
+  html .ax-admin-main .connections-workspace .connection-tabs a.router-link-active,
+  html .ax-admin-main .journey-filters button[aria-pressed=true] { font-weight:600; color:var(--wx-gold); }
+  html .ax-admin-main :is(.connection-tabs .router-link-active,.journey-filters button[aria-pressed=true])::after {
+    content:''; position:absolute; width:100%; bottom:0; left:0; height:2px; background:var(--wx-gold);
+  }
+  html .ax-admin-main .work-links__row .ax-work-mark.el-icon {
+    display:inline-flex; width:22px; height:22px; margin:0; justify-content:center; align-items:center;
+  }
+  html .ax-admin-main .work-links__row .ax-work-mark img { width:22px; height:22px; }
+  html :is(.login__brand,.login-brand) :is(.login__title,.login-title) { font:600 23px/1.4 var(--font-serif); color:var(--wx-ink); }
+  html :is(.login .identity-form,.login-page .identity-form) :is(input,select) { color:var(--wx-ink); background:var(--wx-field); padding-inline:12px; }
+  html :is(.login .identity-form,.login-page .identity-form) .identity-primary { color:var(--wx-on-action); background:var(--wx-action); }
+}
+@media screen and (max-width:767px) {
+  html body :is(.login .login__panel,.login-page .login-card) { background:none; box-shadow:none; border:0; padding:0; width:100%; max-width:430px; }
+  html .ax-admin-main .work-links__list.is-compact .work-links__row { gap:8px; min-width:0; }
+  html .ax-admin-main .work-links__list.is-compact .work-links__row > span { min-width:0; }
+}
+
+/* The growth screens own native controls instead of Element Plus widgets. */
+@media screen {
+  html .ax-admin-main > .growth-ops {
+    padding:var(--admin-page-padding); gap:var(--admin-section-gap);
+    min-width:0; grid-template-columns:minmax(0,1fr);
+  }
+  html .ax-admin-main .growth-ops > header { padding-bottom:16px; border-bottom:1px solid var(--wx-rule); }
+  html .ax-admin-main .growth-ops > header h1 { font:var(--wx-page); color:var(--wx-ink); }
+  html .ax-admin-main .growth-ops > header p { margin:6px 0 0; font:var(--wx-note); }
+  html .ax-admin-main .growth-ops button { min-height:var(--admin-control-height); border-radius:var(--wx-corner); font:var(--wx-label); }
+  html .ax-admin-main .growth-ops > header button { flex:none; white-space:nowrap; color:var(--wx-jade); background:var(--wx-active-bg); }
+  html .ax-admin-main .growth-ops > nav {
+    display:flex; min-width:0; flex-wrap:nowrap; gap:20px; overflow-x:auto;
+    background:none; padding:0; border-bottom:1px solid var(--wx-rule); scrollbar-width:thin;
+  }
+  html .ax-admin-main .growth-ops > nav button {
+    flex:none; padding:0; background:none; color:var(--wx-secondary);
+    border:0; border-radius:0; min-height:46px;
+  }
+  html .ax-admin-main .growth-ops > nav button[aria-current=page] { color:var(--wx-gold); font-weight:600; box-shadow:inset 0 -2px var(--wx-gold); }
+  html .ax-admin-main .growth-ops section { padding:var(--admin-card-padding); background:var(--wx-surface); border:1px solid var(--wx-rule); border-radius:var(--wx-corner); }
+  html .ax-admin-main .growth-ops h2 { font:500 18px/1.5 var(--font-serif); }
+  html .ax-admin-main .growth-ops :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+    background:var(--wx-field); color:var(--wx-ink); border:1px solid var(--wx-rule);
+    min-height:var(--admin-control-height); border-radius:var(--wx-corner); max-width:100%; min-width:0;
+  }
+}
+@media screen and (max-width:767px) {
+  html .ax-admin-main .growth-ops section { padding-inline:0; border:0; border-top:1px solid var(--wx-rule); border-radius:0; background:none; }
+  html .ax-admin-main .growth-ops > nav { scrollbar-width:none; }
+}
+
+@media screen and (max-width:991px) {
+  html .ax-admin-main :is(.ops-heading-actions,.subject-heading,.detail-info__row,.el-descriptions__cell) .el-button:is(.is-link,.is-text),
+  html .ax-admin-main :is(.aui-page-header__actions > a,.ops-field-link,.note > a) {
+    display:inline-flex; align-items:center; justify-content:center; min-height:var(--wx-hit);
+    font:var(--wx-label); padding-inline:6px; border-radius:6px; text-decoration-thickness:1px;
+  }
+  html .ax-admin-main :is(.aui-page-header__actions > a,.ops-field-link,.note > a) { color:var(--wx-jade); }
+  html .ax-admin-main .ops-heading-actions { flex-wrap:wrap; }
+}
