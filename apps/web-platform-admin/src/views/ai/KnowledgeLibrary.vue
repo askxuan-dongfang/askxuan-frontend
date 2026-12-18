@@ -329,7 +329,7 @@ onUnmounted(() => clearInterval(timer))
     <aside class="knowledge-sidebar">
       <div class="sidebar-heading">
         <div>
-          <h2>{{ $t('知识库') }}</h2>
+          <h2>{{ $t('知识库列表') }}</h2>
           <span class="engine-version">{{ engine }} {{ version }}</span>
         </div>
         <el-button :type="base ? undefined : 'primary'" :icon="Plus" :disabled="busy" @click="editBase()">

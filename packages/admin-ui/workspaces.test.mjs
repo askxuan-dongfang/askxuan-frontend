@@ -23,8 +23,12 @@ test('task workspaces preserve existing targets and separate operations, finance
  assert.deepEqual(adminWorkspaces.map(g=>g.title),['工作台','机构与人员','服务与履约','商城与 DIY','审核与治理','财务中心','运营中心','AI 开发中心','基础标准','系统与权限'])
  const ai=adminWorkspaces.find(g=>g.title==='AI 开发中心')
  assert.ok(!ai.direct)
- assert.deepEqual(ai.children.filter(i=>!i.menuSection).map(i=>i.path),['/ai','/ai/topics'])
- assert.deepEqual([...new Set(ai.children.map(i=>i.menuSection).filter(Boolean))],['助手配置','调试与记录','资源'])
+ assert.deepEqual(ai.children.map(i=>i.path),['/ai','/ai/tools','/ai/topics','/ai/knowledge','/ai/debug','/ai/runs','/ai/connections/models'])
+ assert.deepEqual(ai.children.map(i=>i.title),['智能体工作台','技能与工具','专题报告','知识库','测试与评测','运行监控','系统设置'])
+ for (const entry of agentCenterSections) {
+  assert.ok(ai.children.some(i=>i.path===activeWorkspacePath(entry.path)),entry.path)
+  assert.deepEqual(router.resolve(entry.path).meta.roles,['platform_super'])
+ }
  const targets=adminWorkspaces.flatMap(group=>group.children.filter(item=>!item.pending).map(item=>item.path))
  assert.equal(new Set(targets).size,targets.length)
  for(const path of targets)assert.equal(router.resolve(path).matched.at(-1)?.path,path,`Missing route ${path}`)
@@ -44,7 +48,7 @@ test('task workspaces preserve existing targets and separate operations, finance
  assert.equal(workspaceForPath('/ai/context').title,'AI 开发中心')
 })
 test('hidden details and AI pages retain their workspace breadcrumbs',()=>{
- for(const [path,list]of [['/settings/accounts/12','/settings/account'],['/master/create','/master/list'],['/master/detail/m1','/master/list'],['/temple/detail/t1','/temple/list'],['/user/detail/u1','/user/list'],['/commerce/materials/edit/m1','/commerce/materials'],['/commerce/diy-orders/d1','/commerce/diy-orders'],['/ai/agent/','/ai/agent'],['/ai/connections/legacy','/ai/connections/models'],['/ai/report-pricing/','/ai/report-pricing']]){
+ for(const [path,list]of [['/settings/accounts/12','/settings/account'],['/master/create','/master/list'],['/master/detail/m1','/master/list'],['/temple/detail/t1','/temple/list'],['/user/detail/u1','/user/list'],['/commerce/materials/edit/m1','/commerce/materials'],['/commerce/diy-orders/d1','/commerce/diy-orders'],['/ai/agent/','/ai'],['/ai/context','/ai'],['/ai/evaluations','/ai/debug'],['/ai/comparison','/ai/debug'],['/ai/feedback','/ai/debug'],['/ai/errors','/ai/runs'],['/ai/safety','/ai/connections/models'],['/ai/connections/legacy','/ai/connections/models'],['/ai/report-pricing/','/ai/report-pricing']]){
   assert.equal(activeWorkspacePath(path),list);assert.ok(workspaceForPath(path))
  }
 })
@@ -88,7 +92,7 @@ test('each leaf page retains its own title after the shell title is removed',()=
   assert.equal(title,true,route.path+' must have a page title')
   pages++
  }
- assert.equal(pages,76)
+ assert.equal(pages,82)
  assert.equal(router.resolve('/marketing/garden').meta.superOnly,true)
  assert.deepEqual(router.resolve('/marketing/garden').meta.roles,['platform_super'])
  assert.deepEqual(router.resolve('/ai/connections/quota').meta.roles,['platform_super'])

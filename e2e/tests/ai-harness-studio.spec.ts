@@ -57,6 +57,8 @@ test('Harness shows clarification fields, observed retrieval and a reusable eval
   await expect(page.getByText('请参考测试文献[资料1]。', { exact: true })).toBeVisible()
   expect(posts[1]).toMatchObject({ revision: 3, kind: 'harness', skillCode: 'general', question, inputs: { birthDate: '1990-01-02' } })
 
+  await expect(page.getByLabel('出生日期', { exact: true })).toHaveValue('1990-01-02')
+  await expect(page.getByText('配置或试答资料已变更，下方仍是上次结果。')).toHaveCount(0)
   await page.getByRole('tab', { name: '执行轨迹 · 1', exact: true }).click()
   await expect(page.getByText('312 ms', { exact: true })).toBeVisible()
   await expect(page.getByText('32768', { exact: true })).toBeVisible()
@@ -70,7 +72,7 @@ test('Harness shows clarification fields, observed retrieval and a reusable eval
   await expect(page.getByRole('textbox', { name: '评测问题', exact: true })).toHaveValue(question)
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByText('待添加正常回答用例 · 八字', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '运行评测集', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '运行评测集', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: '在调试台打开', exact: true }).click()
   await expect(page).toHaveURL(/\/ai\/debug$/)
   await expect(page.getByRole('textbox', { name: '测试问题', exact: true })).toHaveValue(question)
@@ -178,7 +180,7 @@ async function capabilityFixture(page: Page, source: 'empty' | 'inherited' | 'le
 async function openAppointmentCapability(page: Page) {
   await page.goto('/ai/tools')
   await page.getByRole('tab', { name: '平台业务能力', exact: true }).click()
-  await expect(page.getByRole('region', { name: '调试预览', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '实时试答', exact: true })).toHaveCount(1)
   await page.getByRole('button', { name: appointmentCapability.name, exact: true }).click()
   await expect(page.getByRole('heading', { name: appointmentCapability.name, exact: true })).toBeVisible()
 }
@@ -207,9 +209,9 @@ test('registers a platform capability, previews a verified appointment and keeps
   expect(calls.saved[0]).toMatchObject({ revision: 3, config: { platformCapabilities: [{ code: 'temple_service', enabled: true, guidance: appointmentGuidance }] } })
 
   await example.click()
-  await expect(page).toHaveURL(/\/ai\/debug$/)
+  await expect(page).toHaveURL(/\/ai\/tools$/)
   await expect(page.getByRole('textbox', { name: '测试问题', exact: true })).toHaveValue(appointmentExample)
-  await page.getByRole('button', { name: '开始调试', exact: true }).click()
+  await page.getByRole('button', { name: '开始试答', exact: true }).click()
   const resultTab = page.getByRole('tab', { name: /^推荐结果/ })
   await expect(resultTab).toHaveAttribute('aria-selected', 'true')
   const results = page.getByRole('list', { name: '推荐结果', exact: true })
@@ -227,7 +229,7 @@ test('registers a platform capability, previews a verified appointment and keeps
   await enabled.press('Enter')
   await expect(enabled).not.toBeChecked()
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByRole('button', { name: '保存', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled()
   expect(calls.saved[1]).toMatchObject({ revision: 4, config: { platformCapabilities: [{ code: 'temple_service', enabled: false, guidance: appointmentGuidance }] } })
 
   await page.goto('/ai/releases')
@@ -244,7 +246,7 @@ test('first registration with inherited defaults keeps all seven existing capabi
   await page.getByRole('button', { name: '登记能力', exact: true }).click()
   await page.getByRole('textbox', { name: '用途说明', exact: true }).fill(appointmentGuidance)
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByRole('button', { name: '保存', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled()
   expect(calls.saved[0].config.platformCapabilities).toEqual(platformCatalog.map(({ code }) => ({
     code, enabled: true, ...(code === appointmentCapability.code && { guidance: appointmentGuidance }),
   })))
@@ -262,7 +264,7 @@ test('legacy workspace can use existing tools and saves without inventing platfo
   await page.goto('/ai/agent')
   await page.getByLabel('智能体名称', { exact: true }).fill('仍可使用旧后端')
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByRole('link', { name: '进入单次调试', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled()
   expect(calls.saved[0].config.name).toBe('仍可使用旧后端')
   expect(calls.saved[0].config).not.toHaveProperty('platformCapabilities')
   expect(calls.unknownWrites).toEqual([])

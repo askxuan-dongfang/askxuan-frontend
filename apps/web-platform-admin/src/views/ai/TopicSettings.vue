@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type { AgentConfig, InputField, ReportTopic, SkillInfo } from '@/api/agentOperations'
 
 const props = defineProps<{
@@ -9,7 +9,7 @@ const props = defineProps<{
   knowledgeBases: { id: string; name: string; enabled: boolean }[]
   busy: boolean
 }>()
-const selected = ref('')
+const selected = defineModel<string>('selected', {default: ''})
 const topic = computed(() => props.topics.find(item => item.code === selected.value) ?? props.topics[0])
 const policy = computed(() => props.config.topics?.find(item => item.code === topic.value?.code))
 const skills = computed(() => props.catalog.filter(info =>
@@ -78,6 +78,7 @@ function addField() {
         </el-form-item>
         <el-button v-if="policy" text @click="reset">{{ $t("恢复专题默认") }}</el-button>
         <el-button v-else type="primary" plain :disabled="!canEdit" @click="customize">{{ $t("自定义专题") }}</el-button>
+        <RouterLink class="topic-link" to="/ai/report-pricing">{{ $t('报告定价') }}</RouterLink>
       </div>
       <p v-if="!canEdit" class="topic-hint">{{ $t("请先在「技能与工具」中启用该专题和它的基础工具。") }}</p>
       <template v-if="policy">
@@ -137,6 +138,7 @@ function addField() {
 </template>
 
 <style scoped>
+.topic-link{font-size:13px;color:var(--el-color-primary);line-height:32px}
 .topic-heading { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 20px }
 .topic-heading .el-form-item { width: min(100%, 320px); margin: 0 }
 .topic-scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0 20px }

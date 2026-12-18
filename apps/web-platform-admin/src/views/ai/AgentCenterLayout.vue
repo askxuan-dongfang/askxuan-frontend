@@ -11,7 +11,7 @@ provide(agentDraftDirtyKey, draftDirty)
 onBeforeRouteLeave(async () => {
   if (!draftDirty.value) return true
   try {
-    await ElMessageBox.confirm(uiText('当前配置尚未保存，离开后将丢弃修改。'), uiText('离开智能体管理'), {
+    await ElMessageBox.confirm(uiText('当前配置尚未保存，离开后将丢弃修改。'), uiText('离开 AI 开发中心'), {
       confirmButtonText: uiText('离开'), cancelButtonText: uiText('继续编辑'),
     })
     return true
@@ -22,7 +22,7 @@ onBeforeRouteLeave(async () => {
 </script>
 
 <template>
-  <section class="agent-center" :aria-label='$t("问事智能体")'>
+  <section class="agent-center" :aria-label='$t("问玄智能体")'>
     <RouterView v-slot="{ Component }">
       <KeepAlive include="AgentOperationsView">
         <component :is="Component" />
