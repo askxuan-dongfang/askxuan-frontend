@@ -130,7 +130,7 @@
   html .ax-admin-shell .ax-admin-main :is(.studio-header,.ops-page-head) h1 { font:var(--wx-admin-page); }
   html body :is(.login__panel .identity-form,.login-page .identity-form,.work-application form) label { font:var(--wx-body); }
   #app .work-application header h1 { font:var(--wx-admin-page); }
-  html body .work-application .provider-affiliation :is(.affiliation-choices legend,.affiliation-belief span) { font:var(--wx-body); }
+  html body :is(.work-application,.ax-admin-main) .provider-affiliation :is(.affiliation-choices legend,.affiliation-belief span) { font:var(--wx-body); }
   html body :is(.login__panel .identity-form,.login-page .identity-form,.work-application form) :is(small,.affiliation-hint) { font:var(--wx-note); }
   html .ax-admin-shell :is(.catalog-overview,.journey-stats) strong { font:var(--type-metric); font-variant-numeric:var(--wx-numeric); }
   html .el-pagination :is(button,.el-pager li) { font-size:var(--wx-small); font-variant-numeric:var(--wx-numeric); }
