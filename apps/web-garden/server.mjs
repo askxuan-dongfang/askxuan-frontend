@@ -42,7 +42,9 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     const w = worlds.get(key)
     const time = Date.now()
     w.lamps = (w.lamps || []).filter((exp) => exp > time)
-    w.lights = w.lamps.length
+    // Existing lamps belong to the common stand. Only new hall lamps carry a destination.
+    w.hallLamps = (w.hallLamps || []).filter((lamp) => lamp.expires > time)
+    w.lights = w.lamps.length + w.hallLamps.length
     w.wishes = (w.wishes || []).filter((exp) => exp > time)
     return w
   }
@@ -154,7 +156,7 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     const guest = { id, ...spawn, yaw: 0, pose: 'idle', look: {}, alias: '善友' + id }
     const visitor = { ws, guest, slot, teacup: null }
     room.set(id, visitor)
-    ws.send(JSON.stringify({ kind: 'welcome', id, branch, world, spawn }))
+    ws.send(JSON.stringify({ kind: 'welcome', id, branch, world, spawn, incense: room.incense || 0 }))
     const snapshot = () => send(room, { kind: 'room', people: [...room.values()].map((p) => p.guest) })
     snapshot()
     attendance()
@@ -253,7 +255,14 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
           ws.send(JSON.stringify({ kind: 'received' }))
         }
         if (d.kind === 'tile') world.tiles++
-        if (d.kind === 'lamp') world.lamps.push(Date.now() + 86400000)
+        if (d.kind === 'lamp') {
+          const expires = Date.now() + 86400000
+          if (d.hall == null) world.lamps.push(expires)
+          else if (Number.isInteger(d.hall) && d.hall >= 0 && d.hall < hallCount(key))
+            world.hallLamps.push({ hall: d.hall, expires })
+          else return
+        }
+        if (d.kind === 'incense') room.incense = (room.incense || 0) + 1
         if (d.kind === 'wish') world.wishes.push(Date.now() + 14 * 86400000)
         if (d.kind === 'bell') {
           const season = celebration(gardens[key].zone)
@@ -265,7 +274,8 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
             world.rings = Math.min(107, world.rings + 1)
           }
         }
-        if (['bell', 'incense', 'wish'].includes(d.kind)) send(room, { kind: d.kind, id })
+        if (['bell', 'incense', 'wish'].includes(d.kind))
+          send(room, { kind: d.kind, id, incense: d.kind === 'incense' ? room.incense : undefined })
         if (d.kind !== 'incense') {
           liveWorld(key)
           data.saveWorld(key, world)

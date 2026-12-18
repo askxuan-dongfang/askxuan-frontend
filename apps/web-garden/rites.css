@@ -1,0 +1,678 @@
+/* Warm lacquer and brass are scoped to the prayer and dedication sheets. */
+#panel.devotion {
+  --rite-border: #f4d69938;
+  --rite-soft: #cfc6b4;
+  --rite-text: #fff8e8;
+  --rite-accent: #f3d18c;
+  width: min(404px, calc(100vw - 38px));
+  max-height: calc(100dvh - 52px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  background: linear-gradient(152deg, #2c2826, #191b21 71%);
+  border: 1px solid #f2d7a532;
+  border-radius: 21px;
+  color: var(--rite-text);
+  color-scheme: dark;
+  box-shadow: 0 16px 58px #100c0963;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#panel.devotion::backdrop {
+  background: #15110f73;
+  backdrop-filter: blur(5px);
+}
+#panel.devotion .panelHead {
+  padding: 21px 22px 12px;
+  background: linear-gradient(125deg, #2b2725, #232225);
+  box-shadow: none;
+}
+#panel.devotion .panelHead h1 {
+  font: 500 25px/1.32 var(--serif);
+  letter-spacing: 0.045em;
+}
+#panel.devotion .panelHead h1:before {
+  display: none;
+}
+#panel.devotion .panelHead button {
+  display: grid;
+  place-content: center;
+  color: #ede5d7c9;
+  border: 0;
+  background: #ffffff12;
+  font: 21px/1 system-ui;
+  min-width: 34px;
+  min-height: 34px;
+  position: relative;
+}
+#panel.devotion .panelHead button:after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+#panel.devotion #content {
+  padding: 0 22px 23px;
+  color: var(--rite-text);
+  overflow-wrap: anywhere;
+}
+#panel.devotion #content p {
+  font: 14px/1.55 system-ui;
+  margin: 2px 0 17px;
+  color: var(--rite-soft);
+}
+#panel.devotion #content h2 {
+  font: 500 17px/1.33 var(--serif);
+  letter-spacing: 0.04em;
+  color: var(--rite-accent);
+  margin: 6px 0 1px;
+}
+#panel.devotion #content small {
+  margin: 2px 0 0;
+  color: var(--rite-soft);
+  font: 12px/1.41 system-ui;
+  letter-spacing: 0;
+}
+#panel.devotion #content button:not(.primary) {
+  color: var(--rite-text);
+  background: #ffffff09;
+  border: 1px solid var(--rite-border);
+  border-radius: 14px;
+}
+#panel.devotion .rite-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#panel.devotion #content button.rite-cell {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  min-height: 63px;
+  padding: 9px 14px;
+  font: 500 16px/1.32 var(--serif);
+  letter-spacing: 0.035em;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+#panel.devotion .rite-expand:has(button[aria-expanded='true']) {
+  grid-column: 1/-1;
+}
+#panel.devotion .rite-options:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 8px 0 2px;
+}
+#panel.devotion #content button.rite-chip {
+  min-height: 36px;
+  padding: 7px 14px;
+  font: 13px/1.46 var(--serif);
+  border-radius: 22px;
+}
+#panel.devotion #content .rite-chip[aria-current='true'],
+#panel.devotion #content button.rite-cell[aria-expanded='true'] {
+  border-color: #f7cf8f80;
+}
+#panel.devotion #content button:hover {
+  border-color: #efc982b5;
+}
+#panel.devotion #content form {
+  display: block;
+  margin: 0;
+}
+#panel.devotion #content .rite-form label {
+  display: block;
+  color: var(--rite-soft);
+  font: 14px/1.5 system-ui;
+  margin: 13px 0 0;
+}
+#panel.devotion fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+#panel.devotion fieldset legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#panel.devotion #content label.rite-price {
+  display: block;
+  position: relative;
+  margin: 0 0 7px;
+  cursor: pointer;
+}
+#panel.devotion #content .rite-price span {
+  display: block;
+  border-radius: 14px;
+  padding: 10px 14px;
+  min-height: 63px;
+  color: var(--rite-text);
+  background: #07080b5e;
+  border: 1px solid var(--rite-border);
+  font: 16px/1.42 var(--serif);
+}
+#panel.devotion #content .rite-price small {
+  color: var(--rite-accent);
+  font: 13px/1.38 system-ui;
+}
+#panel.devotion #content .rite-price input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+#panel.devotion #content .rite-price input:checked + span {
+  border-color: #ddae59;
+  background: #c38e441f;
+}
+#panel.devotion #content .rite-price input:focus-visible + span {
+  outline: 2px solid #f5d78f;
+  outline-offset: 2px;
+}
+#panel.devotion #content :is(input:not([type='radio'], [type='checkbox']), textarea, select) {
+  background: #0e1015c9;
+  color: var(--rite-text);
+  width: 100%;
+  border-radius: 13px;
+  border: 1px solid var(--rite-border);
+  font: 15px/1.4 system-ui;
+  margin: 5px 0 0;
+  padding: 11px 12px;
+  min-height: 49px;
+  max-width: 100%;
+}
+#panel.devotion #content textarea {
+  height: 60px;
+  display: block;
+  resize: vertical;
+}
+#panel.devotion #content input:disabled {
+  opacity: 0.7;
+}
+#panel.devotion #content input[type='checkbox'],
+#panel.devotion #content input[type='radio'] {
+  accent-color: #eac076;
+}
+#panel.devotion #content .rite-form .anon,
+#panel.devotion #content .rite-form .who label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  margin: 7px 0 0;
+}
+#panel.devotion #content .rite-form .anon input {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+#panel.devotion .rite-submit {
+  display: flex;
+  justify-content: flex-end;
+  margin: 12px 0;
+}
+#panel.devotion #content button.primary,
+#hallActions button.speakHere {
+  background: linear-gradient(160deg, #ffe6ac, #d5a55c);
+  color: #362313;
+  border: none;
+  box-shadow: 0 4px 20px #edb35322;
+}
+#panel.devotion #content button.primary {
+  min-height: 42px;
+  width: auto;
+  border-radius: 28px;
+  font: 600 14px/1.3 system-ui;
+  margin: 0;
+  padding: 11px 17px;
+  white-space: normal;
+}
+#panel.devotion #content .rite-fine {
+  font-size: 12px;
+  text-align: center;
+}
+#panel.devotion :is(.who, .date-pair) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#panel.devotion :is(.date-pair, .who) label {
+  min-width: 0;
+}
+#panel.devotion #content .who input {
+  margin: 0;
+  min-height: 19px;
+  min-width: 19px;
+  width: 19px;
+}
+#panel.devotion .rite-register {
+  display: grid;
+  gap: 10px;
+}
+#panel.devotion .rite-register .gift-heading {
+  color: #fce7bf;
+}
+#panel.devotion #content .rite-register .chant-text {
+  font: 23px/2 var(--serif);
+  color: var(--rite-text);
+  text-align: center;
+  margin: 15px auto;
+}
+#panel.devotion #content .note {
+  background: #4b3326;
+  color: #ffe5b3;
+}
+#tools button[data-act='giftPick:support.0'] svg {
+  color: #ffda94;
+}
+#tools button[data-act='voiceNow'] svg {
+  color: #ffdaa0;
+}
+#dock,
+#dailyActions {
+  gap: 0;
+}
+#dock button,
+#dailyActions button {
+  position: relative;
+}
+#dock sup,
+#dailyActions sup {
+  position: absolute;
+  top: 5px;
+  right: 13%;
+  max-width: 5em;
+  color: #f0c780;
+  font: 10px/1.2 system-ui;
+}
+#dailyActions[hidden],
+body:is(.resting, .inspecting, .office) #dailyActions,
+body:has(#panel[open]) #dailyActions {
+  display: none;
+}
+#dailyActions {
+  position: fixed;
+  bottom: calc(85px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(95%, 380px);
+  padding: 5px;
+  z-index: 10;
+}
+#dailyActions button {
+  flex: 1;
+  flex-direction: column;
+  font-size: 12px;
+  gap: 4px;
+  min-height: 52px;
+}
+#hallActions.glass {
+  border-radius: 18px;
+  background: #211d1aee;
+  bottom: calc(104px + env(safe-area-inset-bottom));
+  padding: 10px 15px;
+  gap: 8px;
+  max-width: calc(100vw - 28px);
+  overflow: auto;
+}
+#hallActions .rite-location {
+  margin-right: 7px;
+  flex: none;
+}
+#hallActions button {
+  flex: none;
+  font-size: 14px;
+  border-radius: 32px;
+  background: #ffffff0b;
+  color: #fffaec;
+  padding: 0 16px;
+}
+#hallActions button.fee {
+  color: #ffdc92;
+}
+#hallActions small {
+  color: #efe0cc;
+}
+body:has(#dailyActions:not([hidden])) #hallActions {
+  bottom: calc(154px + env(safe-area-inset-bottom));
+}
+@media (min-width: 761px) {
+  #dock.glass {
+    padding: 5px 9px;
+    border-radius: 22px;
+  }
+  #dock button {
+    min-width: 72px;
+  }
+  #tools button {
+    display: grid;
+    place-items: center;
+  }
+}
+@media (min-width: 761px) and (max-width: 915px) {
+  #objectCredit {
+    top: calc(var(--top) + 104px);
+  }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  body:has(#hallActions:not([hidden])) :is(#pad, #zoomTools) {
+    bottom: calc(183px + env(safe-area-inset-bottom));
+  }
+  #hallActions button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 760px), (max-height: 520px) and (pointer: coarse) {
+  body:not(.paper) #dock.glass {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    padding: 4px 2px calc(6px + env(safe-area-inset-bottom));
+    bottom: 0;
+    border-radius: 0;
+    border-width: 1px 0 0;
+    min-height: 73px;
+  }
+  #dock.glass button {
+    min-width: 0;
+    width: 100%;
+    height: 60px;
+    gap: 5px;
+    letter-spacing: 0.01em;
+    font-size: 12px;
+  }
+  #dock.glass button svg {
+    width: 21px;
+    height: 21px;
+  }
+  #dock.glass button[data-act='practice'] svg {
+    width: 38px;
+    height: 38px;
+    padding: 8px;
+    border-radius: 50%;
+    color: #301e0e;
+    background: linear-gradient(145deg, #ffebbb, #ddae5d);
+    margin-top: -6px;
+    box-shadow: 0 0 18px #eabb5844;
+  }
+  #dock.glass button[data-act='practice'] {
+    color: #ffdc98;
+  }
+  #dock span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  body:not(.paper) #hallActions.glass {
+    right: 10px;
+    left: auto;
+    transform: none;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 182px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    backdrop-filter: none;
+    scrollbar-width: none;
+    overflow-y: auto;
+    max-width: min(48vw, 190px);
+  }
+  #hallActions.glass button {
+    width: 105px;
+    min-height: 43px;
+    padding: 0 10px;
+    background: #1d1a19da;
+    backdrop-filter: blur(10px);
+  }
+  #hallActions.glass button.speakHere {
+    background: linear-gradient(160deg, #ffe6ac, #d5a55c);
+  }
+  #hallActions .rite-location {
+    text-align: right;
+    padding-right: 3px;
+    margin-right: 0;
+    text-shadow:
+      0 1px 3px #120e07,
+      0 0 10px #110e09;
+  }
+  #hallActions .rite-location b {
+    font-size: 17px;
+  }
+  #hallActions .rite-location small {
+    font-size: 11px;
+    color: #fff5df;
+    white-space: normal;
+    max-width: 143px;
+  }
+  body:has(#hallActions:not([hidden])) #zoomTools {
+    top: calc(120px + var(--top));
+    bottom: auto;
+    left: var(--side);
+    right: auto;
+  }
+  body:has(#hallActions:not([hidden])) #pad {
+    bottom: calc(100px + env(safe-area-inset-bottom));
+    transform: scale(0.87);
+    transform-origin: bottom left;
+  }
+  body:has(#dailyActions:not([hidden])) #hallActions.glass {
+    bottom: calc(155px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 246px);
+  }
+  body:has(#dailyActions:not([hidden])) #pad {
+    bottom: calc(161px + env(safe-area-inset-bottom));
+  }
+  #tools button[data-act='voiceNow'],
+  #tools button[data-act='settings'],
+  #tools button[data-act='sound'] {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+  }
+  #panel.devotion {
+    width: min(388px, calc(100vw - 38px));
+  }
+  @media (max-height: 520px) {
+    body:not(.paper) #hallActions.glass {
+      gap: 5px;
+      scrollbar-width: thin;
+    }
+    #objectCredit {
+      top: calc(var(--top) + 61px);
+      bottom: auto;
+      left: var(--side);
+      right: auto;
+    }
+    body:has(#hallActions:not([hidden])) #zoomTools {
+      top: auto;
+      left: calc(131px + var(--side));
+      bottom: calc(100px + env(safe-area-inset-bottom));
+    }
+    body:has(#dailyActions:not([hidden])):has(#hallActions:not([hidden])) #zoomTools {
+      bottom: calc(161px + env(safe-area-inset-bottom));
+    }
+  }
+}
+@media (max-width: 360px), (max-height: 690px) {
+  #panel.devotion .panelHead {
+    padding: 13px 16px 8px;
+  }
+  #panel.devotion #content {
+    padding: 0 16px 14px;
+  }
+  #panel.devotion #content button.rite-cell {
+    min-height: 51px;
+    font-size: 15px;
+    padding: 7px 10px;
+  }
+  #panel.devotion #content .rite-grid {
+    gap: 6px;
+  }
+  #panel.devotion #content p {
+    font-size: 13px;
+    margin-bottom: 9px;
+  }
+  #panel.devotion #content h2 {
+    font-size: 16px;
+  }
+  #hallActions.glass button {
+    min-height: 38px;
+  }
+}
+body.resting #dock.glass,
+body.inspecting #dock.glass {
+  display: none;
+}
+
+#panel.devotion #content .rite-form .anon,
+#panel.devotion #content .rite-form .who label {
+  justify-content: flex-start;
+}
+#panel.devotion #content .rite-form label input[type='checkbox'] {
+  margin: 0;
+}
+#panel.devotion #content .rite-form input:focus-visible,
+#panel.devotion #content .rite-form textarea:focus-visible {
+  outline: 2px solid #f0cb89;
+}
+
+@media (max-height: 705px) {
+  #panel.devotion #content .rite-form label {
+    margin-top: 7px;
+  }
+  #panel.devotion #content label.rite-price {
+    margin: 0 0 6px;
+  }
+  #panel.devotion #content .rite-price span {
+    padding: 6px 12px;
+    min-height: 52px;
+    font-size: 15px;
+  }
+  #panel.devotion #content .rite-form :is(input:not([type='radio'], [type='checkbox']), textarea, select) {
+    min-height: 41px;
+    margin: 3px 0 0;
+    padding: 8px 10px;
+    font-size: 16px;
+  }
+  #panel.devotion #content .rite-form textarea {
+    height: 43px;
+  }
+  #panel.devotion #content .rite-form .anon {
+    margin: 3px 0 0;
+  }
+  #panel.devotion .rite-submit {
+    margin: 5px 0 8px;
+  }
+}
+#panel.devotion .gift-list {
+  grid-template-columns: 1fr 1fr;
+}
+#panel.devotion #content .gift-list button {
+  min-width: 0;
+  font-size: 14px;
+}
+#panel.devotion .gift-nav button {
+  font-size: 14px;
+}
+#panel.devotion .gift-receipt b {
+  font-weight: 500;
+  color: var(--rite-accent);
+}
+#panel.devotion .gift-receipt small {
+  line-height: 1.65;
+}
+@media (max-width: 375px) {
+  #panel.devotion .gift-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+#panel.devotion #content .support-options {
+  display: grid;
+  gap: 8px;
+}
+#panel.devotion #content .support-options button {
+  background: #090a104a;
+}
+#panel.devotion #content .support-options button:hover {
+  border-color: var(--rite-accent);
+}
+#panel.devotion #content .support-options small {
+  color: var(--rite-accent);
+}
+#panel.devotion .practice-counts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+#panel.devotion .practice-counts strong {
+  font: 500 21px var(--serif);
+  color: var(--rite-accent);
+  overflow-wrap: anywhere;
+}
+#panel.devotion .prayer-book details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--rite-border);
+}
+#panel.devotion .prayer-book summary {
+  padding: 15px 0;
+  cursor: pointer;
+  font: 16px var(--serif);
+}
+#panel.devotion .prayer-book details .rite-grid {
+  margin-bottom: 12px;
+}
+#panel.devotion #content .prayer-book button {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 8px 12px;
+}
+#panel.devotion .book-actions {
+  border-top: 1px solid var(--rite-border);
+  padding-top: 18px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+}
+#panel.devotion #content .book-actions button {
+  border-radius: 22px;
+  white-space: nowrap;
+}
+#panel.devotion .book-actions button:nth-child(2) {
+  justify-self: center;
+}
+#panel.devotion .book-actions button:nth-child(1),
+#panel.devotion .book-actions button:nth-child(4) {
+  justify-self: start;
+}
+#panel.devotion .book-actions button:nth-child(5) {
+  grid-column: 3;
+}
+#panel.devotion #content .book-actions button:nth-child(5) {
+  color: var(--rite-accent);
+}
+#panel.devotion .prayer-book .note button {
+  margin: 6px 4px 0 0;
+}
+@media (max-width: 350px) {
+  #panel.devotion #content .book-actions button {
+    font-size: 13px;
+    padding: 7px 9px;
+  }
+}

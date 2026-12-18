@@ -138,6 +138,7 @@ const blueprint = [
   ['共建雨廊', 11, 13, 'repair', '添瓦'],
   ['山门', 0, 11, 'home', '查看心愿'],
   ['灯台', 0, -6, 'lamp', '点灯'],
+  ['香炉', 0, -9, 'censer', '上香'],
 ].map(([title, x, z, kind, call], id) => ({ title, x, z, kind, call, id }))
 export const motifs = [
   ['松鹤', '竹溪', '桂月'],
@@ -306,6 +307,7 @@ export function layoutFor(v) {
     [10, 13],
     [0, 11],
     [1.95, -5.8],
+    [0, -9],
   ]
   return blueprint.map((p, id) => {
     let [x, z] = coords[id]

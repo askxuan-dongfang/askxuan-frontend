@@ -979,7 +979,8 @@ export function courtyard(scene, v, night, low, weather = 0) {
   const wish = places[7],
     pool = places[8],
     tower = places[10],
-    lamp = places[14]
+    lamp = places[14],
+    burner = places[15]
   tree(wish.x, wish.z, 1, true)
   for (let i = 0; i < 26; i++) {
     const a = i * 2.4,
@@ -1075,6 +1076,32 @@ export function courtyard(scene, v, night, low, weather = 0) {
   }
   const bellHome = bellPivot.parent
   bellPivot.removeFromParent()
+  // Bronze censer on the processional path. The sticks and smoke share the same origin.
+  const vessel = group(root, burner.x, 0, burner.z)
+  part(vessel, block, '#aa967b', 0, 0.105, 0, 1.88, 0.21, 1.58)
+  part(vessel, block, '#dbc9a3', 0, 0.244, 0, 1.69, 0.08, 1.45)
+  for (let j = 0; j < 3; j++) {
+    const a = (j * Math.PI * 2) / 3
+    part(vessel, post, '#684535', 0.38 * Math.sin(a), 0.556, 0.38 * Math.cos(a), 0.142, 0.58, 0.142)
+  }
+  part(vessel, globe, '#684735', 0, 1.002, 0, 1.48, 0.768, 1.48)
+  part(vessel, disk, '#86603b', 0, 1.149, 0, 1.56, 0.319, 1.56)
+  for (const [y, r] of [
+    [0.812, 1.265],
+    [1.012, 1.598],
+    [1.239, 1.711],
+    [1.328, 1.707],
+  ])
+    part(vessel, band, '#cea85b', 0, y, 0, r, r, 1.12).rotation.x = Math.PI / 2
+  part(vessel, disk, '#d1b796', 0, 1.318, 0, 1.532, 0.018, 1.532)
+  for (const sign of [-1, 1]) {
+    part(vessel, band, '#91683d', sign * 0.91, 1.212, 0, 0.49, 0.61, 1.42)
+    part(vessel, post, '#cca76a', sign * 0.784, 1.091, 0, 0.103, 0.282, 0.103).rotation.z = Math.PI / 2
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6
+    part(vessel, oct, '#ddb85f', 0.781 * Math.sin(a), 1.119, 0.781 * Math.cos(a), 0.074, 0.117, 0.074)
+  }
   batch(root)
   bellHome.add(bellPivot)
   const gallery = group(root),
@@ -1162,9 +1189,19 @@ export function courtyard(scene, v, night, low, weather = 0) {
   )
   if (weather) root.add(rain)
   let previous = 0
-  const incenseHall = places[1].hidden ? places[0] : places[1]
-  const smoke = group(root, incenseHall.x * 0.867, 0.8, incenseHall.z * 0.867)
-  for (let i = 0; i < 3; i++) part(smoke, post, '#84512d', (i - 1) * 0.069, 0.2, 0, 0.022, 0.49, 0.022)
+  const smoke = group(root, burner.x, 1.53, burner.z)
+  const sticks = group(root, burner.x, 1.318, burner.z)
+  const incenseSticks = Array.from({ length: 18 }, (_, i) => {
+    const angle = i * 2.4,
+      radius = 0.088 * Math.sqrt(i)
+    const stick = group(sticks, radius * Math.sin(angle), 0, radius * Math.cos(angle))
+    stick.rotation.z = Math.sin(angle) * 0.088
+    const h = 0.61 + 0.082 * Math.sin(i * 1.34)
+    part(stick, post, '#a83e25', 0, h / 2, 0, 0.023, h, 0.023)
+    part(stick, globe, '#ff982c', 0, h, 0, 0.043, 0.061, 0.043, true)
+    stick.visible = false
+    return stick
+  })
   const vapor = new T.MeshBasicMaterial({ color: '#ffeed4', transparent: true, opacity: 0.19, depthWrite: false })
   const wisps = Array.from({ length: 21 }, () => {
     const puff = new T.Mesh(globe, vapor)
@@ -1179,8 +1216,17 @@ export function courtyard(scene, v, night, low, weather = 0) {
     offerings(orders) {
       display.clear()
       const placed = new Map()
+      let incenseIndex = 0
       for (const item of orders) {
-        if (!['offering', 'memory', 'lamp', 'incense'].includes(item.category)) continue
+        if (item.category === 'incense') {
+          const a = incenseIndex++ * 2.4
+          const stem = group(display, burner.x + 0.51 * Math.sin(a), 1.32, burner.z + 0.51 * Math.cos(a))
+          part(stem, post, '#ab3620', 0, 0.529, 0, 0.048, 1.058, 0.048)
+          for (const height of [0.25, 0.79, 0.93]) part(stem, post, '#f8cd65', 0, height, 0, 0.052, 0.049, 0.052)
+          part(stem, globe, '#ffac3b', 0, 1.06, 0, 0.062, 0.092, 0.062, true)
+          continue
+        }
+        if (!['offering', 'memory', 'lamp'].includes(item.category)) continue
         const hall = places[item.hall]
         if (!hall) continue
         const index = placed.get(item.hall) || 0
@@ -1218,10 +1264,6 @@ export function courtyard(scene, v, night, low, weather = 0) {
         } else {
           part(shelf, post, '#80aaa4', 0, 0.095, 0, 0.24, 0.15, 0.24)
           part(shelf, disk, '#64462f', 0, 0.17, 0, 0.2, 0.012, 0.2)
-          if (item.sku === 'incense') {
-            part(shelf, post, '#b86035', 0, 0.37, 0, 0.016, 0.43, 0.016)
-            part(shelf, globe, '#ffb151', 0, 0.59, 0, 0.04, 0.04, 0.04, true)
-          }
         }
       }
     },
@@ -1286,8 +1328,9 @@ export function courtyard(scene, v, night, low, weather = 0) {
       }
       batch(gallery)
     },
-    incense() {
-      smokeUntil = performance.now() + 14000
+    incense(count, light = true) {
+      incenseSticks.forEach((stick, i) => (stick.visible = i < count))
+      if (light) smokeUntil = performance.now() + 14000
     },
     update(t) {
       const bellAge = performance.now() / 1000 - bellStart
@@ -1320,7 +1363,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
       motes.rotation.y = t * 0.014
       motes.position.y = 0.31 * Math.sin(t * 0.78)
     },
-    items(n, tiles, wishes = 0) {
+    items(n, tiles, wishes = 0, hallLamps = []) {
       lights.clear()
       progress.clear()
       for (let i = 0; i < Math.min(16, wishes); i++) {
@@ -1334,7 +1377,25 @@ export function courtyard(scene, v, night, low, weather = 0) {
           '#ffe18d',
         )
       }
-      for (let i = 0; i < Math.min(24, n); i++) {
+      const counts = new Map()
+      for (const lamp of hallLamps) {
+        const p = places[lamp.hall]
+        const j = counts.get(p.id) || 0
+        if (j >= 18) continue
+        counts.set(p.id, j + 1)
+        const theta = Math.atan2(-p.x, -p.z),
+          scale = p.id === 0 ? 1.14 : 0.87
+        const x = (j % 2 === 0 ? 1 : -1) * (2.06 + 0.34 * (Math.floor(j / 2) % 3)) * scale,
+          z = -0.82 * scale
+        lotus(
+          lights,
+          p.x + Math.cos(theta) * x + Math.sin(theta) * z,
+          (1.1 + 0.612 * Math.floor(j / 6)) * scale,
+          p.z - Math.sin(theta) * x + Math.cos(theta) * z,
+          0.274 * scale,
+        )
+      }
+      for (let i = 0; i < Math.min(24, n - hallLamps.length); i++) {
         const a = i * 2.4,
           r = 0.89 + (i % 3) * 0.27
         lotus(lights, lamp.x + Math.sin(a) * r, 0.14, lamp.z + Math.cos(a) * r, 0.25)

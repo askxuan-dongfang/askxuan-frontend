@@ -30,8 +30,8 @@ const box = (key, placeholder, limit = 300, value = '') =>
 const reveal = { private: '仅本人', pending: '待审核', hidden: '已下架', public: '已公开', link: '持链接可见' }
 const guideTexts = [
   ['入院', '沿地面浅色石板行走，抬头找正殿。门前的铜灯会为新来的人照亮入口。', 'go:0'],
-  ['敬香', '在香阁前停下来，等一缕烟从手边升起。这里记录的是一次数字体验。', 'go:1'],
-  ['点灯', '前往殿堂或寺院灯台。灯光由同院香客共见，灯上的寄语可以自己保留。', 'go:14'],
+  ['上香', '走到院中香炉，选上香，再看一缕清烟升起。', 'go:15'],
+  ['点灯', '在祈愿中选一座殿，灯光会保留一天。', 'wish'],
   ['献花', '为在意的人选一枝花。写在花笺上的话，可以只留给自己。', 'bless'],
   ['写愿', '写一件今天可以做的事，给它留一点时间。自己保存的心愿也可以标记还愿。', 'write'],
   ['追思', '在远方留一个位置。写下称呼和想说的话，生卒年份与纪念日可以不填。', 'memory'],
@@ -99,7 +99,19 @@ export function pages({
   local,
 }) {
   const host = window.frameElement?.wenxuan
-  const shop = host?.payments && offeringPages({gateway: host.payments, view, b, primary, safe, state, setGardenBenefits, sound})
+  const shop =
+    host?.payments &&
+    offeringPages({
+      gateway: host.payments,
+      view,
+      b,
+      primary,
+      safe,
+      state,
+      setGardenBenefits,
+      sound,
+      alias: () => local.alias,
+    })
   const siteMode = /^https?:$/.test(location.protocol)
   const list = (items) => '<div class="grid two">' + items.map(([key, title]) => b(key, title)).join('') + '</div>'
   const issue = (err) => {
@@ -153,7 +165,7 @@ export function pages({
       throw new Error(s)
     }
 
-    if (shop && k.startsWith('gift')) return shop(k,arg)
+    if (shop && k.startsWith('gift')) return shop(k, arg)
     if (k === 'library') {
       const info = siteMode ? (await call('open')).sites.find((o) => o.site === site) : null
       return open(
@@ -168,6 +180,7 @@ export function pages({
           '</p>' +
           (info?.notice ? note(safe(info.notice)) : '') +
           list([
+            ['wish', '祈愿'],
             ['bless', '为谁祈愿'],
             ['spaces', '十二处小景'],
             ['wall', '心愿墙'],
@@ -178,7 +191,14 @@ export function pages({
             ['circles', '同行小组'],
             ['remembrance', '追思册'],
             ['account', host ? '问玄账号' : '独立账号'],
-            ...(shop ? [['gift','万象心意'],['giftHistory','模拟收支']] : host ? [] : [['trial', '模拟订单']]),
+            ...(shop
+              ? [
+                  ['gift', '万象心意'],
+                  ['giftHistory', '模拟收支'],
+                ]
+              : host
+                ? []
+                : [['trial', '模拟订单']]),
             ['policy', '隐私与说明'],
           ]) +
           primary('map', '回到地图'),
@@ -253,7 +273,7 @@ export function pages({
           list(
             guideTexts.map(([title], i) => [
               'chapter:' + i,
-              reading ? title : places[[0, 1, 14, 8, 7, 4, 13, 9, 5, 2, 12, 10][i]].title,
+              reading ? title : places[[0, 15, 14, 8, 7, 4, 13, 9, 5, 2, 12, 10][i]].title || title,
             ]),
           ) +
           b('library', '返回书房'),
@@ -392,6 +412,26 @@ export function pages({
       )
     }
 
+    if (k === 'lightWish') {
+      const choices = siteMode
+        ? '<option value="private">账号私密</option><option value="link">持链接可见</option><option value="pending">申请公开</option>'
+        : ''
+      open(
+        '挂一盏许愿灯',
+        asForm(
+          '<div class="rite-form"><label>写下心愿<textarea name="body" maxlength="60" rows="3" placeholder="愿家人平安" required></textarea></label><small data-count>0 / 60 · 保留 14 天</small><label>为谁祈愿（选填）<input name="forWhom" maxlength="24"></label><label>保存范围<select name="visibility"><option value="device">仅保存在本机</option>' +
+            choices +
+            '</select></label><div class="rite-submit">' +
+            primary('post:wishLight', '挂上许愿灯') +
+            '</div></div>',
+        ),
+      )
+      const msg = $('#content textarea')
+      msg.oninput = () => {
+        $('#content [data-count]').textContent = msg.value.length + ' / 60 · 保留 14 天'
+      }
+      return
+    }
     if (k === 'compose' || k === 'memory' || k === 'write' || k === 'remembrance') {
       const isM = k === 'memory' || k === 'remembrance'
       const isR = arg === 'ritual'
@@ -433,6 +473,7 @@ export function pages({
       }
       if (arg === 'ritual')
         body = '给' + targets[draft.target] + '的' + happy[draft.flower] + ' · ' + goals[draft.goal] + ' · ' + body
+      if (arg === 'wishLight' && f.forWhom.trim()) body = '为' + f.forWhom.trim() + '祈愿 · ' + body
       let result
       if (f.visibility === 'device') {
         remember(kind + ' · ' + body, kind === '追思' ? null : kind)
@@ -611,7 +652,10 @@ export function pages({
             ['restoreConfirm', '恢复账号备份'],
             ...(host
               ? shop
-                ? [['gift', '万象心意'], ['giftHistory', '模拟收支']]
+                ? [
+                    ['gift', '万象心意'],
+                    ['giftHistory', '模拟收支'],
+                  ]
                 : []
               : [
                   ['trial', '模拟订单'],
