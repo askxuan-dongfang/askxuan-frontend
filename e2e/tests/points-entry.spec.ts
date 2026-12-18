@@ -901,7 +901,8 @@ test('customer profile surfaces the receipt stage before opening orders',async({
   await page.goto('/c/profile');
   await expect(page.locator('.profile-overview .mobile-title')).toHaveCount(0);
   const progress=page.locator('.profile-progress');
-  await expect(progress.locator('[aria-current=step]')).toHaveText('待确认回执');
+  await expect(progress.locator('.profile-progress-latest b')).toHaveText('待确认回执');
+  await expect(progress.locator('[aria-current=step]')).toHaveText('核对回执');
   await expect(progress.locator('.profile-progress-latest')).toHaveAttribute('href','/c/service-progress/2');
   await expect(progress.locator('.profile-progress-counts')).toContainText('待我确认 1');
   await expect(page.getByRole('button',{name:'外观与语言'})).toBeVisible();
