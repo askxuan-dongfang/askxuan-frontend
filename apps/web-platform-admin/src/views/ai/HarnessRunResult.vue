@@ -37,12 +37,14 @@ const offset = (start: string, end: string) => {
   <el-alert v-if="error" :title="$t(error)" type="error" :closable="false" />
   <p v-if="!run" class="run-empty">{{ $t('运行一次，在这里查看回答和执行轨迹。') }}</p>
   <template v-else>
-    <p class="run-meta">{{ $t('修订 r') }}{{ run.revision }} · {{ $t(engine) }} · {{ run.model }}<span v-if="run.latencyMs != null"> · {{ (run.latencyMs / 1000).toFixed(2) }} s</span></p>
+    <p class="run-meta"><span v-if="run.source">{{ $t(run.source === 'preview' ? '本次修改' : run.source === 'live' ? '线上对照' : '已保存配置') }} · </span>{{ $t('修订 r') }}{{ run.revision }} · {{ $t(engine) }} · {{ run.model }}<span v-if="run.latencyMs != null"> · {{ (run.latencyMs / 1000).toFixed(2) }} s</span></p>
     <el-alert v-if="run.error" :title="$t(run.error)" type="error" :closable="false" />
     <el-tabs v-model="resultTab" class="run-tabs">
       <el-tab-pane :label="$t('回答')" name="answer">
+        <p v-if="run.summary" class="run-summary">{{ run.summary }}</p>
+        <p v-if="run.chartTitles?.length" class="run-meta">{{ $t('计算图表') }} · {{run.chartTitles.join('、')}}</p>
         <p v-if="run.clarification" class="run-clarification">{{ run.clarification }}</p>
-        <pre v-else-if="run.result" class="run-answer">{{ run.result }}</pre>
+        <pre v-else-if="run.result" :aria-busy="run.status==='running'" class="run-answer">{{ run.result }}</pre>
         <p v-else class="run-empty">{{ $t(run.status === 'running' ? '执行中，可查看实时轨迹。' : '暂无回答') }}</p>
       </el-tab-pane>
       <el-tab-pane v-if="run.kind === 'harness'" :label="`${$t('推荐结果')} · ${recommendations.length}`" name="recommendations">

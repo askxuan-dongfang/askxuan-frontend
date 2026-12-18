@@ -2,21 +2,30 @@ export interface WorkspaceItem { path: string; title: string; pending?: boolean;
 export interface AdminWorkspace { title: string; icon: string; children: WorkspaceItem[]; direct?: boolean }
 
 export const agentCenterSections = [
-  { path: '/ai/topics', title: '专题配置', section: 'topics' },
-  { path: '/ai/agent', title: '职责与模型', section: 'config', menuSection: '助手配置' },
-  { path: '/ai/tools', title: '技能与工具', section: 'skills', menuSection: '助手配置' },
-  { path: '/ai/context', title: '知识与上下文', section: 'context', menuSection: '助手配置' },
-  { path: '/ai/debug', title: '单次调试', section: 'debug', menuSection: '调试与记录' },
-  { path: '/ai/evaluations', title: '质量评测', section: 'evaluation', menuSection: '调试与记录' },
-  { path: '/ai/releases', title: '配置历史', section: 'versions', menuSection: '调试与记录' },
-  { path: '/ai/runs', title: '运行监控', section: 'runs', menuSection: '调试与记录' },
+  { path: '/ai/agent', title: '人设与模型', section: 'config' },
+  { path: '/ai/dialogue', title: '对话策略', section: 'dialogue' },
+  { path: '/ai/context', title: '知识与记忆', section: 'context' },
+  { path: '/ai/tools', title: '技能与工具', section: 'skills' },
+  { path: '/ai/topics', title: '专题报告', section: 'topics' },
+  { path: '/ai/debug', title: '单次试答', section: 'debug' },
+  { path: '/ai/evaluations', title: '批量评测', section: 'evaluation' },
+  { path: '/ai/comparison', title: '效果对比', section: 'comparison' },
+  { path: '/ai/feedback', title: '问题反馈', section: 'feedback' },
+  { path: '/ai/runs', title: '对话与工具', section: 'runs' },
+  { path: '/ai/errors', title: '异常分析', section: 'errors' },
+  { path: '/ai/consumption', title: '用量与成本', section: 'consumption' },
+  { path: '/ai/safety', title: '安全与内容限制', section: 'safety' },
+  { path: '/ai/releases', title: '配置历史', section: 'versions' },
 ] satisfies (WorkspaceItem & { section: string })[]
 
 const aiWorkspaceItems: WorkspaceItem[] = [
-  { path: '/ai', title: '问事助手' },
-  ...agentCenterSections,
-  { path: '/ai/knowledge', title: '知识引擎', menuSection: '资源' },
-  { path: '/ai/connections/models', title: '模型与连接', menuSection: '资源' },
+  { path: '/ai', title: '智能体工作台' },
+  { path: '/ai/tools', title: '技能与工具' },
+  { path: '/ai/topics', title: '专题报告' },
+  { path: '/ai/knowledge', title: '知识库' },
+  { path: '/ai/debug', title: '测试与评测' },
+  { path: '/ai/runs', title: '运行监控' },
+  { path: '/ai/connections/models', title: '系统设置' },
 ]
 
 // Paths and permissions belong to the existing router. A pending item creates no route.
@@ -76,7 +85,9 @@ export function activeWorkspacePath(path: string): string {
   if (path.startsWith('/ai/')) {
     const normalized = path.replace(/\/$/, '')
     if (normalized === '/ai/report-pricing') return normalized
-    if (normalized === '/ai/connections' || normalized.startsWith('/ai/connections/')) return '/ai/connections/models'
+    if (['/ai/evaluations', '/ai/comparison', '/ai/feedback'].includes(normalized)) return '/ai/debug'
+    if (['/ai/errors', '/ai/consumption'].includes(normalized)) return '/ai/runs'
+    if (['/ai/connections', '/ai/releases', '/ai/safety'].includes(normalized) || normalized.startsWith('/ai/connections/')) return '/ai/connections/models'
     return aiWorkspaceItems.some(item => item.path === normalized) ? normalized : '/ai'
   }
   if (path.startsWith('/temple/detail/')) return '/temple/list'

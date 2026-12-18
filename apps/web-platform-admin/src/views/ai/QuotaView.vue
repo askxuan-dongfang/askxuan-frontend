@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineProps<{readOnly?:boolean}>()
 import {computed, onMounted, ref, onUnmounted} from 'vue'
 import {ElMessage} from '@/i18n'
 import {t} from '../../../../../packages/localization/language'
@@ -50,7 +51,7 @@ onUnmounted(()=>window.clearInterval(timer))
 
 <template>
 <div class="quota" v-loading="busy">
-  <div class="quota-bar"><h2>{{ $t('问答额度与预算') }}</h2>
+  <div class="quota-bar"><h2>{{ $t(readOnly ? '用量与成本' : '问答额度与预算') }}</h2>
     <el-button :disabled="busy||dirty" @click="update()">{{ $t('刷新') }}</el-button>
   </div>
   <el-alert v-if="failed" type="error" :closable="false" :title="$t('请求未完成，请重试或刷新以核对当前设置')" />
@@ -66,7 +67,7 @@ onUnmounted(()=>window.clearInterval(timer))
       <div><span>{{ $t('已记录请求') }}</span><b>{{ totals.attempts.toLocaleString() }}</b><small>{{ $t('含报告、重试与图片识别') }}</small></div>
       <div><span>Token</span><b>{{ totals.tokens.toLocaleString() }}</b><small>{{ $t('未返回用量') }} {{ totals.missing }}</small></div>
     </div>
-    <section>
+    <section v-if="!readOnly">
       <div class="quota-bar"><h3>{{ $t('使用规则') }}</h3>
         <div><el-button :disabled="!dirty||busy" @click="draft={...view.policy}">{{ $t('重置') }}</el-button>
         <el-button type="primary" :disabled="!dirty||busy" @click="update('policy')">{{ $t('保存规则') }}</el-button></div></div>

@@ -5,7 +5,7 @@ import KnowledgeLibrary from './KnowledgeLibrary.vue'
 
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("知识引擎")' />
+    <PageHeader :title='$t("知识库")' />
     <KnowledgeLibrary />
   </div>
 </template>
