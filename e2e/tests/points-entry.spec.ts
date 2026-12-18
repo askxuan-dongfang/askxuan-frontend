@@ -215,7 +215,8 @@ async function assertHomeLayout(page: Page, language: string) {
   await expect(page.locator('.wanxiang-link')).toHaveAttribute('target', '_blank');
   for (const surface of layout.surfaces) expect(surface).toEqual({ left: '0px', right: '0px' });
   for (const entry of await wishes.all()) expect(await entry.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
-  await expect(wishHeading).toHaveCSS('font-weight', '500');
+  await expect(wishHeading).toHaveCSS('font-weight', '600');
+  await expect(wishHeading).toHaveCSS('font-family', /sans-serif/);
   await expect(wishHeading).toHaveCSS('font-size', '20px');
   await expect(page.locator('.h5-shell-brand .serif')).toHaveCSS('font-weight', '600');
   await expect(page.locator('.home-promotions-indicators')).toHaveCount(0);
