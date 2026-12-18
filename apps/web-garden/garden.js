@@ -1,5 +1,5 @@
 import { wishMenu, hallBar, priceLabel, memorialHall } from './rites.js'
-import { altarStudy, firstRegion, regionalHalls } from './temples.js'
+import { altarStudy, firstRegion, regionalHalls, regionalTemples } from './temples.js'
 import { openMuseum } from './museum-view.js'
 import { historyVolumes } from './history-volumes.js'
 import { distanceFor, cameraOrbit, courtyardLens, nearLimit, farLimit } from './viewpoint.js'
@@ -9,12 +9,12 @@ import { prayerDialog } from './prayer.js'
 import { figureFor } from './figures.js'
 import { pages, api } from './pages.js'
 import { celebration } from './seasons.js'
-import { landscape, directory, wayfinder, makePortrait } from './illustrations.js'
+import { landscape, wayfinder, makePortrait } from './illustrations.js'
 import * as T from 'three'
 import {
   gardens,
   selectLayout,
-  regions,
+  visitorSite,
   places,
   outfits,
   lines,
@@ -70,8 +70,8 @@ const nickname = () =>
   ['松风', '烟岚', '映月', '晴川', '听澜', '见山', '清和', '素心'][Math.floor(Math.random() * 8)] +
   String(10 + Math.floor(Math.random() * 90))
 local.alias ||= nickname()
-let site = Number(params.get('site') ?? local.site ?? firstRegion)
-if (!gardens[site]) site = firstRegion
+const requestedSite = Number(params.get('site') ?? local.site ?? firstRegion)
+let site
 let world,
   avatar,
   region,
@@ -581,7 +581,6 @@ async function connect() {
   socket.onmessage = (e) => {
     if (socket !== ws) return
     const packet = JSON.parse(e.data)
-    if (packet.kind === 'occupancy') occupancy = packet.counts
     if (packet.kind === 'refreshLights') refreshLights()
     if (packet.kind === 'midnight') {
       sound('bell')
@@ -706,7 +705,8 @@ async function connect() {
     }, 3200)
   }
 }
-function enter(n) {
+function enter(id) {
+  const n = office && gardens[id] ? id : visitorSite(id)
   stop()
   $('#teaNotice').hidden = true
   $('#hallActions').hidden = true
@@ -1530,7 +1530,7 @@ function logbook(review = false) {
                 '</small>' +
                 esc(e.text) +
                 ' ' +
-                (e.marker && e.marker.expires > Date.now()
+                (gardens[e.site].chapels && e.marker?.expires > Date.now()
                   ? button('locate:' + e.marker.id + ':' + e.site, '看这盏灯')
                   : '') +
                 button('remove:' + i, '删除') +
@@ -1684,39 +1684,29 @@ content.addEventListener('change', () => {
 function fitValues() {
   return Object.fromEntries([...content.querySelectorAll('select')].map((s) => [s.name, Number(s.value)]))
 }
-let occupancy = {}
 function siteList() {
   showRegion(region.style)
 }
 function showRegion(style) {
-  const entries = regionalHalls[style]
-  panelView(
-    '选择殿堂',
-    '<div class="chapel-tabs">' +
-      regionalHalls
-        .map((_, i) => button('area:' + i, gardens[i * 3].country, i === style ? 'selected' : ''))
-        .join('') +
-      '</div>' +
-      '<div class="chapel-list">' +
-      entries
-        .map(
-          (e, i) =>
-            (entries[i - 1]?.site !== e.site ? '<h3>' + gardens[e.site].title + '</h3>' : '') +
-            '<div>' +
-            button(
-              'attend:' + e.study,
-              e.title + '<small>' + e.name + '</small>',
-              e.site === site && activeHall?.id === e.hall ? 'current' : '',
-            ) +
-            (renderer ? button('study:' + e.study, '观像') : '') +
-            '</div>',
-        )
-        .join('') +
-      '</div>' +
-      '<details><summary>原有虚拟院落</summary>' +
-      directory(site, occupancy, local.stamps) +
-      '</details>',
-  )
+  const tabs = regionalHalls
+    .map(([first], i) => button('area:' + i, gardens[first.site].country, i === style ? 'selected' : ''))
+    .join('')
+  const hallRow = (entry) =>
+    '<div>' +
+    button(
+      'attend:' + entry.study,
+      entry.title + '<small>' + entry.name + '</small>',
+      entry.site === site && activeHall?.id === entry.hall ? 'current' : '',
+    ) +
+    (renderer ? button('study:' + entry.study, '观像') : '') +
+    '</div>'
+  const list = regionalTemples[style]
+    .map(
+      ({ title, city, halls }) =>
+        '<h3>' + title + '<small>' + city + '</small></h3>' + halls.map(hallRow).join(''),
+    )
+    .join('')
+  panelView('选择殿堂', '<div class="chapel-tabs">' + tabs + '</div><div class="chapel-list">' + list + '</div>')
 }
 function attend(entry) {
   if (panel.open) panel.close()
@@ -2318,7 +2308,7 @@ function act(command) {
     if (item.marker?.kind === '心愿') resolveMarker(item.marker)
     save()
     updateLights()
-    if (item.marker?.kind === '心愿') return locateLight(item.marker.id, item.site)
+    if (gardens[item.site].chapels && item.marker?.kind === '心愿') return locateLight(item.marker.id, item.site)
     return logbook(true)
   }
   if (k === 'share')
@@ -2581,7 +2571,7 @@ document.addEventListener('click', (e) => {
 bar()
 resize()
 const initialPath = '/' + entryRoute
-enter(site)
+enter(requestedSite)
 if (office && host) panel.addEventListener('cancel', (event) => event.preventDefault())
 if (params.get('view') === 'wish' && !office) act('wish')
 else if (params.get('view') === 'halls' && !office && renderer) {
@@ -2589,7 +2579,7 @@ else if (params.get('view') === 'halls' && !office && renderer) {
     (entry) => entry.site === site && entry.study === params.get('study'),
   )
   act(chosen ? 'study:' + chosen.study : 'sanctuary')
-} else if (params.has('hall') && !office && halls[Number(params.get('hall'))])
+} else if (params.has('hall') && !office && site === requestedSite && halls[Number(params.get('hall'))])
   walk(halls[Number(params.get('hall'))])
 else if (['history', 'bronzes'].includes(params.get('view')) && !office) act('collection')
 else if (initialPath === '/studio') act('studio')
@@ -2597,7 +2587,7 @@ else if (host?.payments && params.get('view') === 'receipts') act('giftHistory')
 else if (host?.payments && params.get('view') === 'offerings') act('gift')
 else if (initialPath === '/reading') act('library')
 else if (params.has('shared')) act('shared:' + params.get('shared'))
-else if (params.has('go') && places.some((p) => p.kind === params.get('go')))
+else if (params.has('go') && site === requestedSite && places.some((p) => p.kind === params.get('go')))
   walk(places.find((p) => p.kind === params.get('go')))
 setInterval(() => {
   if (decorations.some((o) => o.expires * 1000 <= Date.now())) {

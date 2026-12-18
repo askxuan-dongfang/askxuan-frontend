@@ -1,4 +1,4 @@
-import { prayerRooms } from './temples.js'
+import { firstRegion, prayerRooms, regionalHalls } from './temples.js'
 export const menuLanguages = [
   ['简体中文', '地图', '今日签', '静心', '祈愿', '祈愿簿'],
   ['繁體中文', '地圖', '今日籤', '靜心', '祈願', '遊記'],
@@ -121,6 +121,13 @@ for (const temple of prayerRooms) {
   const g = gardens[temple.style * 3 + temple.index]
   gardens[temple.site] = { ...g, ...temple, city: '虚拟祈福', theme: '虚拟祈福' }
 }
+// Resolve old visitor links by region without changing the IDs on saved records.
+export function visitorSite(id) {
+  const garden = gardens[id]
+  if (!garden) return firstRegion
+  return garden.chapels ? id : regionalHalls[garden.style][0].site
+}
+
 export const hallCount = (site) => gardens[site].chapels?.length ?? 6
 const blueprint = [
   ['长明殿', 0, -13, 'lamp', '点灯'],

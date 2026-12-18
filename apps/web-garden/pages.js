@@ -1,6 +1,6 @@
 import { offeringPages } from './offerings.js'
 import { figureFor } from './figures.js'
-import { gardens, regions, places, lines } from './guide.js'
+import { gardens, visitorSite, places, lines } from './guide.js'
 import { catalog, celebration, calendarDate } from './seasons.js'
 import { landscape } from './illustrations.js'
 
@@ -526,7 +526,8 @@ export function pages({
     }
     if (k === 'shared') {
       const item = await call('shared', { id: arg })
-      return open('朋友的寄语', card(item, primary('site:' + item.site, '走进' + gardens[item.site].title)))
+      const target = visitorSite(item.site)
+      return open('朋友的寄语', card(item, primary('site:' + target, '走进' + gardens[target].title)))
     }
     if (k === 'sharePost') {
       const href = new URL(host ? '/yunxiu/' : './', location.href).href + '?site=' + site + '&shared=' + arg
@@ -716,7 +717,7 @@ export function pages({
                     (live ? reveal[e.status] + ' · 至 ' + str(e.expires) : '已过期') +
                     (e.metadata ? ' · 纪念日 ' + safe(e.metadata.slice(5)) : '') +
                     '</small>'
-                  if (live && ['心愿', '明灯'].includes(e.kind))
+                  if (live && gardens[e.site].chapels && ['心愿', '明灯'].includes(e.kind))
                     ops += b('locate:' + e.id + ':' + e.site, '看这盏灯')
                   if (!e.finished && e.kind === '心愿') ops += b('resolve:' + e.id, '还愿')
                   if (live && ['link', 'public'].includes(e.status)) ops += b('sharePost:' + e.id, '分享链接')
@@ -734,7 +735,7 @@ export function pages({
       if (k === 'resolve') {
         const entries = await call('mine')
         const changed = entries.find((e) => e.id === arg)
-        if (changed) return locateLight(arg, changed.site)
+        if (changed && gardens[changed.site].chapels) return locateLight(arg, changed.site)
       }
       if (k !== 'report') await refreshLights()
       if (k === 'report') return open('已提交举报', b('wall', '回到心愿墙'))
@@ -754,7 +755,7 @@ export function pages({
                 '<b>' +
                   safe(c.title) +
                   '</b><p>' +
-                  gardens[c.site].title +
+                  gardens[visitorSite(c.site)].title +
                   ' · 当地 ' +
                   c.minute +
                   '<br>邀请码 ' +
@@ -767,7 +768,7 @@ export function pages({
                   c.days +
                   ' 天达标</p>' +
                   b('checkin:' + c.code, '今日签到') +
-                  b('site:' + c.site, '同游') +
+                  b('site:' + visitorSite(c.site), '同游') +
                   b('leave:' + c.code, '退出'),
               ),
             )

@@ -1,8 +1,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { community } from '../community.mjs'
-import { gardens, hallCount, halls, nearPoint, places, pathTo, selectLayout, walkable } from '../guide.js'
-import { altarStudy, firstRegion, prayerRooms, regionalHalls } from '../temples.js'
+import {
+  gardens,
+  visitorSite,
+  hallCount,
+  halls,
+  nearPoint,
+  places,
+  pathTo,
+  selectLayout,
+  walkable,
+} from '../guide.js'
+import { altarStudy, firstRegion, prayerRooms, regionalHalls, regionalTemples } from '../temples.js'
+import { offeringPages } from '../offerings.js'
 import { figureFor } from '../figures.js'
 import { consecratedModel } from '../sanctuary.js'
 
@@ -83,4 +94,79 @@ test('虚拟分房只在已布置的殿位生效，每殿能到达，语音角�
       assert.equal(call('voiceInfo', p.id).name, room.chapels[p.id].name)
     }
   }
+})
+
+test('访客的旧链接和上次访问位置按地区进入新房间，保留原编号和历史记录', () => {
+  const defaults = [21, 23, 24, 25, 26, 27, 28]
+  for (let id = 0; id < firstRegion; id++) {
+    const target = visitorSite(id)
+    assert.equal(target, defaults[Math.floor(id / 3)])
+    assert.equal(gardens[id].style, gardens[target].style)
+    assert.equal(gardens[id].chapels, undefined)
+  }
+  for (const { site } of prayerRooms) assert.equal(visitorSite(site), site)
+  for (const id of [-1, NaN, 30]) assert.equal(visitorSite(id), firstRegion)
+})
+
+test('选殿只列七地区的十二处取材寺观，跨房的龙山寺合为一组，每个殿位只出现一次', () => {
+  assert.equal(regionalTemples.length, 7)
+  assert.equal(regionalTemples.flat().length, 12)
+  for (const [style, temples] of regionalTemples.entries()) {
+    const entries = temples.flatMap((temple) => temple.halls)
+    assert.deepEqual(entries.map((e) => e.study).sort(), regionalHalls[style].map((e) => e.study).sort())
+    for (const { title, city, halls } of temples) {
+      assert.ok(halls.length)
+      for (const e of halls) {
+        assert.equal(gardens[e.site].chapels[e.hall].name, e.name)
+        assert.equal(e.reference, title)
+        assert.equal(e.city, city)
+      }
+    }
+  }
+  const taipei = regionalTemples[0].find((temple) => temple.title === '艋舺龙山寺')
+  assert.deepEqual(
+    taipei.halls.map((e) => [e.site, e.hall]),
+    [
+      [21, 5],
+      [22, 3],
+      [22, 4],
+    ],
+  )
+})
+
+test('旧院订单可查可退款，只有现有殿位可以返回陈列', async () => {
+  const orders = [0, 21].map((site) => ({
+    site,
+    hall: 0,
+    title: '长明灯',
+    category: 'lamp',
+    status: 'paid',
+    amountCents: 499,
+    orderNo: 'lamp-' + site,
+    created: 1,
+    expires: Date.now() / 1000 + 3600,
+    details: {},
+  }))
+  const action = (key) => '[' + key + ']'
+  let visited
+  const show = offeringPages({
+    gateway: { list: async () => ({ channel: 'mock', currency: 'CNY', orders, products: [] }) },
+    view: (_, html) => html,
+    state: () => ({ site: 21 }),
+    b: action,
+    primary: action,
+    safe: String,
+    setGardenBenefits() {},
+    visitOffering: (item) => {
+      visited = item.site
+    },
+  })
+  const history = await show('giftHistory')
+  assert.match(history, /giftReturn:lamp-0/)
+  assert.doesNotMatch(history, /giftScene:lamp-0/)
+  assert.match(history, /giftScene:lamp-21/)
+  await assert.rejects(show('giftScene', 'lamp-0'), /原院落已关闭/)
+  assert.equal(visited, undefined)
+  await show('giftScene', 'lamp-21')
+  assert.equal(visited, 21)
 })
