@@ -28,6 +28,14 @@ test('AI report custom price uses wallet only and unlocks once after confirmatio
  await dialog.getByRole('button',{name:'关闭收银台'}).click();await expect(dialog).toHaveCount(0);expect(state.payments).toHaveLength(0);
  await page.getByRole('button',{name:'使用钱包余额解锁',exact:true}).click();await dialog.getByRole('button',{name:'确认支付 ¥19.90 并解锁'}).click();
  await expect(page.getByText('已通过钱包支付的完整内容。')).toBeVisible();expect(state.payments).toEqual([{orderType:'ai_report',orderNo:'AR-WALLET-801',expectedCents:1990,channel:'balance'}]);
+ const prose = page.locator('.ai-report-prose p').first();
+ await expect(prose).toHaveCSS('font-size', '16px');
+ await page.getByRole('button', {name:/放大字号/}).click();
+ await expect(prose).toHaveCSS('font-size', '20px');
+ await expect(page.locator('.ai-summary p').first()).toHaveCSS('font-size', '20px');
+ await page.getByRole('button', {name:/标准字号/}).click();
+ await expect(prose).toHaveCSS('font-size', '16px');
+ expect(state.payments).toHaveLength(1);
  await page.reload();await expect(page.getByText('已通过钱包支付的完整内容。')).toBeVisible();expect(state.payments).toHaveLength(1);expect(state.pointsCalls).toBe(0);
 });
 test('AI report insufficient balance keeps the summary and links to the wallet',async({page})=>{
