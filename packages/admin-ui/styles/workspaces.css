@@ -33,7 +33,8 @@
     --admin-control-height:38px;
     --el-border-radius-base:var(--wx-corner);
     --el-border-radius-small:6px;
-    --el-font-size-base:14px;
+    --el-font-size-base:.875rem;
+    --el-font-family:var(--font-sans);
     --el-component-size-small:32px;
     --el-component-size-large:44px;
     --el-menu-item-height:46px;
@@ -41,9 +42,10 @@
     --el-transition-duration:var(--wx-step);
     --el-transition-duration-fast:var(--wx-fast);
   }
+  html .ax-admin-shell { font:var(--wx-body); }
   html .ax-admin-shell .ax-admin-sidebar { background:var(--wx-bar); border-right:1px solid var(--wx-rule); }
   html .ax-admin-sidebar .ax-admin-logo { background:transparent; border-bottom:1px solid var(--wx-rule); }
-  html .ax-admin-logo .ax-admin-logo__title { font:600 19px/1.35 var(--font-serif); color:var(--wx-ink); letter-spacing:.04em; }
+  html .ax-admin-logo .ax-admin-logo__title { font:var(--wx-brand); color:var(--wx-ink); letter-spacing:.04em; }
   html .ax-admin-logo .ax-admin-logo__subtitle, html .ax-admin-sidebar .ax-admin-version { color:var(--wx-muted); }
   html .ax-admin-shell .ax-admin-header { background:var(--wx-paper); border-bottom:1px solid var(--wx-rule); box-shadow:none; }
   html .ax-admin-header__eyebrow { color:var(--wx-secondary); font:var(--wx-label); }
@@ -59,18 +61,18 @@
   html .ax-admin-menu .el-menu-item.is-active { box-shadow:inset 3px 0 var(--wx-jade); }
   html .ax-admin-menu .el-menu--inline { background:none; }
   html .ax-admin-menu .el-menu--inline .el-menu-item { min-width:0; height:42px; }
-  html .ax-admin-menu .el-menu--inline .el-sub-menu__title { color:var(--wx-gold); font-size:13px; font-weight:600; }
-  html .ax-admin-menu .el-menu--inline .el-menu--inline .el-menu-item { font-size:13px; }
+  html .ax-admin-menu .el-menu--inline .el-sub-menu__title { color:var(--wx-gold); font:var(--wx-label); font-weight:600; }
+  html .ax-admin-menu .el-menu--inline .el-menu--inline .el-menu-item { font:var(--wx-label); }
   html .ax-work-mark.el-icon { width:24px; height:24px; flex:none; margin-right:10px; }
   html .ax-work-mark img { width:24px; height:24px; object-fit:contain; }
   html .ax-admin-menu .el-menu-item:focus-visible, html .ax-admin-menu .el-sub-menu__title:focus-visible { outline:var(--wx-focus); outline-offset:-2px; }
   html .ax-admin-menu .el-sub-menu__icon-arrow { transition:transform var(--admin-transition); }
   html .ax-admin-main :is(.df-page,.dfx-page,.page-wrap,.temple-workspace,.operations-overview) { color:var(--wx-ink); min-width:0; }
   html .ax-admin-main :is(.aui-page-header,.page-header) { row-gap:12px; padding-bottom:16px; border-bottom:1px solid var(--wx-rule); }
-  html .ax-admin-main :is(.aui-page-header__title,.page-header h1,.page-title) { color:var(--wx-ink); font:var(--wx-page); letter-spacing:.025em; }
+  html .ax-admin-main :is(.aui-page-header__title,.page-header h1,.page-title) { color:var(--wx-ink); font:var(--wx-admin-page); letter-spacing:.025em; }
   html .ax-admin-main :is(.aui-page-header__subtitle,.page-subtitle,.field-help,.ops-hint,.muted) { color:var(--wx-secondary); font:var(--wx-note); }
   html .ax-admin-main :is(.temple-section-title,.operations-overview__heading,.section-title,.el-card__header h2,.work-links h2) {
-    font:500 18px/1.5 var(--font-serif); letter-spacing:.02em; color:var(--wx-ink);
+    font:var(--wx-admin-section); letter-spacing:.02em; color:var(--wx-ink);
   }
   html .ax-admin-main :is(.df-card,.dfx-card,.chart-card,.ops-card,.el-card,.aui-stat-card) {
     border:1px solid var(--wx-rule); border-radius:var(--wx-corner); background:var(--wx-surface); box-shadow:none;
@@ -87,7 +89,7 @@
   html .work-links .work-links__row { min-height:48px; }
   html :is(.el-dialog,.el-drawer,.el-message-box) { --el-dialog-padding-primary:22px; background:var(--wx-surface); color:var(--wx-ink); }
   html :is(.el-dialog,.el-message-box) { border-radius:14px; border:1px solid var(--wx-edge); }
-  html :is(.el-dialog__title,.el-message-box__title,.el-drawer__title) { font:var(--wx-heading); color:var(--wx-ink); }
+  html :is(.el-dialog__title,.el-message-box__title,.el-drawer__title) { font:var(--wx-admin-section); color:var(--wx-ink); }
   html :is(.el-dialog__header,.el-drawer__header) { border-block-end:1px solid var(--wx-rule); }
   html :is(.el-dialog__footer,.el-drawer__footer) { border-block-start:1px solid var(--wx-rule); padding-top:16px; }
   html :is(.el-dialog__headerbtn,.el-drawer__close-btn,.el-message-box__headerbtn) { color:var(--wx-secondary); }
@@ -108,8 +110,8 @@
     --el-table-border-color:var(--wx-rule); --el-table-header-bg-color:var(--wx-field);
     --el-table-header-text-color:var(--wx-secondary); --el-table-row-hover-bg-color:var(--wx-active-bg); }
   html .el-table :is(th,td).el-table__cell { padding-block:11px; }
-  html .el-table th.el-table__cell .cell { font:600 13px/1.5 var(--font-sans); letter-spacing:.015em; }
-  html .el-table td.el-table__cell .cell { line-height:1.65; font-size:14px; font-variant-numeric:var(--wx-numeric); }
+  html .el-table th.el-table__cell .cell { font:var(--type-column); letter-spacing:.015em; }
+  html .el-table td.el-table__cell .cell { font:var(--type-cell); font-variant-numeric:var(--wx-numeric); }
   html .el-table .el-button.is-link { min-height:30px; }
   html .el-pagination :is(button,.el-pager li) { font-variant-numeric:var(--wx-numeric); }
   html .el-pagination.is-background .el-pager li.is-active { color:var(--wx-on-action); background-color:var(--wx-action); }
@@ -137,7 +139,7 @@
   html .mobile-task-card__foot .el-button { min-height:40px; margin-left:0; }
   html .el-dialog { --el-dialog-padding-primary:16px; }
   html :is(.el-dialog__headerbtn,.el-drawer__close-btn) { min-width:40px; min-height:40px; }
-  html .el-form-item :is(input,textarea) { font-size:16px; }
+  html .el-form-item :is(input,textarea) { font-size:max(1rem,16px); }
 }
 @media screen and (prefers-reduced-motion:no-preference) {
   html .ax-admin-menu .el-menu--inline .is-active,
@@ -167,7 +169,7 @@
     display:inline-flex; width:22px; height:22px; margin:0; justify-content:center; align-items:center;
   }
   html .ax-admin-main .work-links__row .ax-work-mark img { width:22px; height:22px; }
-  html :is(.login__brand,.login-brand) :is(.login__title,.login-title) { font:600 23px/1.4 var(--font-serif); color:var(--wx-ink); }
+  html :is(.login__brand,.login-brand) :is(.login__title,.login-title) { font:var(--wx-brand); color:var(--wx-ink); }
   html :is(.login .identity-form,.login-page .identity-form) :is(input,select) { color:var(--wx-ink); background:var(--wx-field); padding-inline:12px; }
   html :is(.login .identity-form,.login-page .identity-form) .identity-primary { color:var(--wx-on-action); background:var(--wx-action); }
 }
@@ -184,7 +186,7 @@
     min-width:0; grid-template-columns:minmax(0,1fr);
   }
   html .ax-admin-main .growth-ops > header { padding-bottom:16px; border-bottom:1px solid var(--wx-rule); }
-  html .ax-admin-main .growth-ops > header h1 { font:var(--wx-page); color:var(--wx-ink); }
+  html .ax-admin-main .growth-ops > header h1 { font:var(--wx-admin-page); color:var(--wx-ink); }
   html .ax-admin-main .growth-ops > header p { margin:6px 0 0; font:var(--wx-note); }
   html .ax-admin-main .growth-ops button { min-height:var(--admin-control-height); border-radius:var(--wx-corner); font:var(--wx-label); }
   html .ax-admin-main .growth-ops > header button { flex:none; white-space:nowrap; color:var(--wx-jade); background:var(--wx-active-bg); }
@@ -198,7 +200,7 @@
   }
   html .ax-admin-main .growth-ops > nav button[aria-current=page] { color:var(--wx-gold); font-weight:600; box-shadow:inset 0 -2px var(--wx-gold); }
   html .ax-admin-main .growth-ops section { padding:var(--admin-card-padding); background:var(--wx-surface); border:1px solid var(--wx-rule); border-radius:var(--wx-corner); }
-  html .ax-admin-main .growth-ops h2 { font:500 18px/1.5 var(--font-serif); }
+  html .ax-admin-main .growth-ops h2 { font:var(--wx-admin-section); }
   html .ax-admin-main .growth-ops :is(input:not([type=checkbox],[type=radio]),select,textarea) {
     background:var(--wx-field); color:var(--wx-ink); border:1px solid var(--wx-rule);
     min-height:var(--admin-control-height); border-radius:var(--wx-corner); max-width:100%; min-width:0;
