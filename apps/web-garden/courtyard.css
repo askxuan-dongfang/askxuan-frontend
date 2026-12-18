@@ -80,6 +80,8 @@ body:not(.paper) #seal {
   display: none;
 }
 body:not(.paper) #presence {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   border: 0;
   padding: 0;
   font: 12px system-ui;
@@ -187,7 +189,8 @@ body:not(.paper) #dock button {
     left: var(--side);
     top: calc(var(--top) + 50px);
     width: auto;
-    max-width: 112px;
+    max-width: 110px;
+    padding-inline: 8px;
     justify-content: center;
   }
   body:not(.paper) #objectCredit {

@@ -7,6 +7,14 @@ export function priceLabel(products, category) {
 }
 export const memorialHall = (halls) => halls.find((p) => /地藏|卧佛|追思/.test(p.title)) || halls[0]
 
+// A login return may redisplay a form, never submit a wish or start checkout.
+export function resumePrayer(value, halls) {
+  if (value === 'lightWish') return value
+  const hall =
+    /^(?:giftRegistry:|memorial:|giftPick:(?:lamp|offering|support|incense|bell|lantern)\.)([0-5])$/.exec(value)
+  return hall && halls[Number(hall[1])] ? value : ''
+}
+
 export function wishMenu(halls, products, active = 0) {
   const memorial = memorialHall(halls)
   const row = (action, title, note) =>

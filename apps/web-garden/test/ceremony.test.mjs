@@ -5,7 +5,7 @@ import { slipAction } from '../slips.js'
 import { label } from '../labels.js'
 import { cityWeather, conditions } from '../weather.mjs'
 import { bellListener, liveOrders, reminderCalendar, validCatalog } from '../courtyard-feed.js'
-import { offeringForm } from '../rites.js'
+import { offeringForm, resumePrayer } from '../rites.js'
 import { practiceJournal } from '../journey.js'
 
 test('七地区的日签都能找到有效动作，不走到已经移除的殿位', () => {
@@ -145,4 +145,31 @@ test('切换殿堂不把两地的修行记到同一处，缓慢请求不会重�
     [21, { wood: 1 }],
     [25, { incense: 1 }],
   ])
+})
+
+test('登录回跳保留当前殿的选项，不能自动建单、支付、还愿或指向空殿', () => {
+  const halls = layouts[23].slice(0, 2)
+  for (const v of [
+    'lightWish',
+    'memorial:0',
+    'giftRegistry:1',
+    'giftPick:offering.0',
+    'giftPick:lamp.1',
+    'giftPick:support.0',
+  ]) {
+    assert.equal(resumePrayer(v, halls), v)
+  }
+  for (const v of [
+    null,
+    '',
+    'giftSubmit',
+    'giftPay:test',
+    'giftPick:lamp.2',
+    'giftPick:lampX0',
+    'memorial:3',
+    'resolve:0',
+    'lightHall:1',
+  ]) {
+    assert.equal(resumePrayer(v, halls), '')
+  }
 })

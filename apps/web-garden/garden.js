@@ -1,4 +1,4 @@
-import { wishMenu, hallBar, priceLabel, memorialHall } from './rites.js'
+import { wishMenu, hallBar, priceLabel, memorialHall, resumePrayer } from './rites.js'
 import { altarStudy, firstRegion, regionalHalls, regionalTemples } from './temples.js'
 import { openMuseum } from './museum-view.js'
 import { historyVolumes } from './history-volumes.js'
@@ -169,7 +169,7 @@ function bar() {
     ['sound', audio ? '静音' : '开启声音'],
     ['settings', '设置'],
     ...(!compact.matches
-      ? [['self', '我的'], ['wish', '祈愿'], ...(host?.payments ? [['gift', '随喜供养']] : [])]
+      ? [['self', '我的'], ['wish', '祈愿'], ...(host?.payments || guest ? [['gift', '随喜供养']] : [])]
       : []),
   ]
   $('#tools').innerHTML = tools
@@ -323,7 +323,7 @@ function clock() {
 }
 function count() {
   $('#presence').classList.toggle('offline', offline)
-  $('#presence').textContent = offline ? '独自礼佛' : '第 ' + branch + ' 席 · ' + (others.size + 1) + ' 人'
+  $('#presence').textContent = offline ? '独自礼佛' : branch + '号房 · ' + (others.size + 1) + '人'
 }
 let audio = null,
   wind = null
@@ -1585,7 +1585,7 @@ function frame(now) {
       strip.innerHTML = hallBar({
         place,
         figure: chosen ? figureFor(site, place.id) : null,
-        paid: !!host?.payments,
+        paid: guest || !!host?.payments,
         lights: num,
         longLights: chosen
           ? decorations.filter((item) => item.category === 'lamp' && item.hall === place.id).length
@@ -1947,10 +1947,14 @@ function inviteUrl() {
   return host ? location.origin + '/yunxiu/?site=' + site : location.href
 }
 let returnAfterLogin = ''
-function visitorPrompt(key) {
+function visitorPrompt(key, command = key) {
   const destination = new URLSearchParams({ site: String(site) })
+  const intent = resumePrayer(command, halls)
   if (!renderer) destination.set('light', '1')
-  if (params.has('shared')) destination.set('shared', params.get('shared'))
+  if (intent) {
+    destination.set('view', 'wish')
+    destination.set('resume', intent)
+  } else if (params.has('shared')) destination.set('shared', params.get('shared'))
   else if (params.has('tablet')) destination.set('tablet', params.get('tablet'))
   else if (['receipts', 'offerings'].includes(params.get('view'))) {
     destination.set('view', params.get('view'))
@@ -2027,7 +2031,7 @@ function act(command) {
       return host.signIn(
         new URLSearchParams({ site: String(site), ...(!renderer ? { light: '1' } : {}) }).toString(),
       )
-    if (!touringActions.has(k)) return visitorPrompt(k)
+    if (!touringActions.has(k)) return visitorPrompt(k, command)
   }
   if (k === 'groupVisit') {
     close()
@@ -2308,7 +2312,7 @@ function act(command) {
           primary('prayer:' + p.id, '有求必应　·　语音或文字') +
           '<div class="grid two">' +
           button('lightHall:' + p.id, '点灯') +
-          (host?.payments
+          (host?.payments || guest
             ? button('giftPick:offering.' + p.id, '供奉供品') + button('giftPick:lamp.' + p.id, '长明灯')
             : '') +
           button('meditate', '坐下静心') +
@@ -2337,7 +2341,7 @@ function act(command) {
         info +
         '</p>' +
         primary('use:' + n, title) +
-        (host?.payments && ['lamp', 'bell', 'censer', 'repair'].includes(p.kind)
+        ((host?.payments || guest) && ['lamp', 'bell', 'censer', 'repair'].includes(p.kind)
           ? button(
               {
                 lamp: 'gift:lamp',
@@ -2346,7 +2350,7 @@ function act(command) {
                 repair: 'giftPick:support.0',
               }[p.kind],
               { lamp: '长明灯', bell: '祈福钟', censer: '上高香', repair: '随喜供养' }[p.kind] +
-                (catalogMode === 'mock' ? ' · 模拟' : ''),
+                (guest ? ' · 登录' : catalogMode === 'mock' ? ' · 模拟' : ''),
             )
           : '') +
         (p.kind === 'lamp' ? button('browse:14', '查看灯上寄语') : '') +
@@ -2970,8 +2974,10 @@ const initialPath = '/' + entryRoute
 enter(requestedSite)
 if (!office && !guest) journal.sync().catch(() => {})
 if (office && host) panel.addEventListener('cancel', (event) => event.preventDefault())
-if (params.get('view') === 'wish' && !office) act('wish')
-else if (params.has('slip') && !office && lines[Number(params.get('slip'))])
+if (params.get('view') === 'wish' && !office) {
+  const intent = site === requestedSite && host?.payments && resumePrayer(params.get('resume'), halls)
+  act(intent || 'wish')
+} else if (params.has('slip') && !office && lines[Number(params.get('slip'))])
   act('draw:' + Number(params.get('slip')))
 else if (params.get('view') === 'listen' && !office) act('listen')
 else if (params.get('view') === 'self' && !office) act('self')
