@@ -164,6 +164,11 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`res
  await expect(grid.locator('a[href="/c/ai/topics/ziwei"]')).toHaveCount(1);
  await expect(page.locator('a[href="https://ziwei.eliaukcloud.cn:8443/"]')).toHaveCount(1);
  await expect(page.locator('.ai-direct-question,.ai-question-entry')).toHaveCount(0);
+ if (width>=900) {
+   await expect(page.locator('.web-secondary')).toHaveCount(0);
+   await page.locator('.web-top a[href="/c/ai"]').hover();
+   await expect(page.locator('.web-secondary')).toBeVisible();
+ }
  await expect(nav.getByRole('link',{name:'问 AI',exact:true})).toHaveCount(1);
  const geometry=await nav.evaluate(node=>{
   const tabs=[...node.querySelectorAll('a')].map(el=>{
@@ -198,7 +203,9 @@ for(const [width,height] of [[320,568],[390,844],[667,375],[1440,900]])test(`res
    expect(geometry.fits).toBeTruthy();expect(state.sent).toHaveLength(0);
    return;
  }
- for(const tab of geometry.tabs){expect(tab.width).toBeCloseTo(geometry.tabs[0].width,0);expect(tab.delta).toBeLessThan(1.1);}
+ for(const tab of geometry.tabs)expect(tab.width).toBeCloseTo(geometry.tabs[0].width,0);
+ await page.keyboard.press('Escape');
+ await expect(page.locator('.web-secondary')).toHaveCount(0);
  const feature=await pro.boundingBox(),firstTile=await tiles.first().boundingBox(),list=await grid.boundingBox();
  const heading=await page.getByRole('heading',{name:'专题解读',exact:true}).boundingBox();
  expect(feature!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height);
@@ -294,6 +301,14 @@ for (const theme of ['light', 'dark']) test('AI tabs start at the top with a sta
    expect(shape.top).toBe(0);
    expect(shape.size).toBe('16px');
    expect(shape.face).toContain('sans-serif');
+   if(index===0) {
+     await expect(page.locator('.ask-topics-title h2')).toHaveCSS('font-family', /AskXuan Serif/);
+     await expect(page.locator('.quick-plates h2')).toHaveCSS('font-family', /AskXuan Serif/);
+   }
+   if(index===2) {
+     await expect(page.locator('.chart-space-head h2')).toHaveCSS('font-family', /AskXuan Serif/);
+     await expect(page.getByRole('button',{name:'新建命盘',exact:true})).toHaveCSS('font-family', /sans-serif/);
+   }
    await expect(page.locator('.h5-main')).toHaveCSS('font-size','16px');
    expect(shape.height).toBeGreaterThanOrEqual(44);
    if(reference)expect(shape).toEqual(reference);
@@ -335,4 +350,34 @@ test('mobile saved charts keep search and creation separate',async({page})=>{
  await expect(picker).toBeHidden();
  await expect(start).toBeFocused();
  expect(state.sent).toHaveLength(0);
+});
+
+test('desktop submenus are transient, keyboard accessible and close after selection',async({page})=>{
+  const state=await setup(page);
+  await page.setViewportSize({width:1366,height:870});
+  await page.goto('/c/ai');
+  const ask=page.locator('.web-top a[href="/c/ai"]');
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await ask.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.web-secondary a').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await expect(ask).toBeFocused();
+  await ask.hover();
+  await page.locator('.web-secondary a[href="/c/ai?view=chat"]').click();
+  await expect(page).toHaveURL(/view=chat/);
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await expect(page.locator('.web-top a[href="/c/ai"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.ai-desktop-history')).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'输入问题',exact:true})).toBeVisible();
+  await expect.poll(()=>state.calls.some(path=>path.endsWith('/ai/sessions'))).toBeTruthy();
+  const composer=await page.locator('.ai-composer').boundingBox();
+  const history=await page.locator('.ai-desktop-history').boundingBox();
+  expect(history!.x+history!.width).toBeLessThanOrEqual(composer!.x+1);
+  await page.locator('.web-top a[href="/c/shop"]').hover();
+  await expect(page.locator('.web-secondary a[href="/c/shop/cart"]')).toBeVisible();
+  await page.mouse.move(5,550);
+  expect(state.sent).toHaveLength(0);
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
 });

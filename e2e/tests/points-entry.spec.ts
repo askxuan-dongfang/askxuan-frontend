@@ -237,7 +237,10 @@ async function assertHomeLayout(page: Page, language: string) {
   for (const surface of layout.surfaces) expect(surface).toEqual({ left: '0px', right: '0px' });
   for (const entry of await wishes.all()) expect(await entry.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
   await expect(wishHeading).toHaveCSS('font-weight', '600');
-  await expect(wishHeading).toHaveCSS('font-family', /sans-serif/);
+  await expect(wishHeading).toHaveCSS('font-family', /AskXuan Serif/);
+  await expect(entries.first().locator('strong')).toHaveCSS('font-family', /sans-serif/);
+  await expect(diy.locator('.home-diy-entry-title')).toHaveCSS('font-family', /sans-serif/);
+  await expect(page.locator('.home-plaza-shortcut')).toHaveCSS('font-family', /sans-serif/);
   await expect(wishHeading).toHaveCSS('font-size', '20px');
   await expect(page.locator('.h5-shell-brand .serif')).toHaveCSS('font-weight', '600');
   await expect(page.locator('.home-promotions-indicators')).toHaveCount(0);
@@ -269,6 +272,11 @@ test('desktop search, promotions and 3D link share one home without a second ven
   await setup(page);
   await page.goto('/c');
   await expect(page.locator('.web-top nav a')).toHaveCount(7);
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  await page.locator('.web-top nav a[href="/c"]').hover();
+  await expect(page.locator('.web-secondary')).toHaveCount(0);
+  const mainHeight = (await page.locator('.web-nav').boundingBox())!.height;
+  expect(mainHeight).toBeLessThanOrEqual(80);
   await expect(page.locator('.wanxiang-link')).toHaveCount(1);
   await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
   await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('target', '_blank');
@@ -277,6 +285,7 @@ test('desktop search, promotions and 3D link share one home without a second ven
   await expect(page.locator('.cover-controls')).toHaveCount(0);
   await page.locator('.web-top nav a[href="/c/ai"]').hover();
   await expect(page.locator('.web-secondary a[href="/c/ai/reports"]')).toBeVisible();
+  expect((await page.locator('.web-nav').boundingBox())!.height).toBe(mainHeight);
   await page.locator('.lookup-tabs button').last().click();
   const input = page.locator('.lookup-area input');
   await expect(input).toHaveAttribute('placeholder', '输入师傅名、擅长或地区');
@@ -568,6 +577,7 @@ for (const outcome of [0, 871, 'failed'] as const) {
     const account = page.locator('.points-account-card');
     await expect(account).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(page.locator('.h5-screen')).toHaveCSS('background-color', theme === 'light' ? 'rgb(248, 246, 239)' : 'rgb(21, 30, 32)');
+    await expect(account.locator('.points-account-value')).toHaveCSS('font-family', /AskXuan Inter/);
     await expect(account.locator('.points-account-value')).toHaveCSS('color', theme === 'light' ? 'rgb(33, 105, 88)' : 'rgb(133, 210, 188)');
     await expect(account.locator('img.wx-symbol')).toHaveAttribute('src','/brand/cinnabar-v1/icons/coin.svg');
   });

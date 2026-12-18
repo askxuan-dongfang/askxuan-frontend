@@ -117,7 +117,30 @@ test('desktop plaza filters and author search reach works beyond the loaded page
   await page.getByRole('searchbox', { name: '搜索作品名称、作者' }).fill('山间创作者');
   await expect.poll(() => reads.at(-1)?.searchParams.get('keyword')).toBe('山间创作者');
   await expect(page.locator('.diy-gallery-card')).toContainText('远山手串');
-  await page.reload();
+  await expect(page.locator('.diy-gallery-grid')).toHaveAttribute('aria-busy', 'false');
+  const filteredUrl = page.url();
+  const reloadErrors: string[] = [];
+  page.on('pageerror', error => reloadErrors.push(error.message.slice(0, 180)));
+  const reloaded = await page.reload();
+  expect(reloaded?.ok(), 'The filtered gallery URL must serve the application').toBe(true);
+  await expect(page).toHaveURL(filteredUrl);
+  const grid = page.locator('.diy-gallery-grid');
+  try {
+    await expect(grid).toHaveAttribute('aria-busy', 'false');
+  } catch (error) {
+    // Only this local, synthetic gallery is printed. Do not dump session or network data.
+    console.log('Gallery reload', reloaded?.status(), reloadErrors, await page.evaluate(() => ({
+      page: document.body.innerText.slice(0, 250),
+      loaded: document.readyState,
+      root: document.querySelector('#root')?.childElementCount,
+      styles: document.styleSheets.length,
+      main: document.querySelector('.h5-main')?.firstElementChild?.className,
+    })));
+    throw error;
+  }
+  expect(reloadErrors).toEqual([]);
+  await expect(page.locator('.diy-gallery-card')).toHaveCount(1);
+  await expect(page.locator('.diy-gallery-card')).toContainText('远山手串');
   await expect(meaningToggle).toHaveAttribute('aria-expanded','false');
   await expect(meaningToggle).toContainText('健康平安');
   await expect(elementToggle).toContainText('木');

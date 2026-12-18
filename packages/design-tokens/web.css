@@ -36,14 +36,19 @@
     --wx-note:400 var(--wx-small)/1.25rem var(--font-sans);
     --wx-body:400 var(--wx-medium)/1.5rem var(--font-sans);
     --wx-control:600 var(--wx-medium)/1.5rem var(--font-sans);
-    --wx-heading:600 var(--wx-large)/1.75rem var(--font-sans);
-    --wx-page:600 var(--wx-page-size)/1.4 var(--font-sans);
+    /* Page/section headings and editorial names only. Controls and numbers
+       can have the same size without taking the display typeface. */
+    --wx-title-family:var(--font-serif);
+    --wx-heading:600 var(--wx-large)/1.75rem var(--wx-title-family);
+    --wx-page:600 var(--wx-page-size)/1.4 var(--wx-title-family);
+    --wx-name:600 var(--wx-medium)/1.5rem var(--wx-title-family);
+    --wx-emphasis:600 var(--wx-large)/1.75rem var(--font-sans);
     --wx-brand:600 var(--wx-large)/1.75rem var(--font-serif);
     --wx-label:var(--wx-note);
     --wx-tabs:var(--wx-body);
     --wx-field-text:var(--wx-body);
     --wx-admin-page:var(--wx-page);
-    --wx-admin-section:var(--wx-control);
+    --wx-admin-section:var(--wx-name);
     --wx-compact-page:var(--wx-heading);
 
     /* Components that consume the shared roles use the same screen scale. */
@@ -74,9 +79,9 @@
     --type-detail:var(--wx-note);
     --type-meta:var(--wx-note);
     --type-tab:var(--wx-note);
-    --type-total:var(--wx-heading);
+    --type-total:var(--wx-emphasis);
     --type-figure:var(--wx-control);
-    --type-metric:var(--wx-heading);
+    --type-metric:var(--wx-emphasis);
     --type-admin:var(--wx-admin-page);
     --type-cell:var(--wx-note);
     --type-column:600 var(--wx-small)/1.25rem var(--font-sans);
@@ -87,6 +92,7 @@
     --wx-focus:2px solid var(--wx-jade);
     --wx-edge:color-mix(in srgb,var(--wx-ink) 22%,transparent);
   }
+  html:root:lang(en) { --wx-title-family:var(--font-sans); }
   html:root[data-theme=light] {
     --wx-paper:#f8f6ef;
     --wx-surface:#fffcf6;
@@ -125,3 +131,14 @@
 }
 @keyframes wx-enter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
 @keyframes wx-selection { from { transform:scaleX(.35); opacity:.5 } to { transform:scaleX(1); opacity:1 } }
+
+/* Common reading and editing surfaces, including dialogs teleported to body. */
+@media screen {
+  :root {
+    --wx-page-tint:linear-gradient(112deg,rgba(var(--wx-jade-rgb),.10),rgba(var(--wx-gold-rgb),.055) 78%,transparent);
+    --wx-section-gap:clamp(20px,3vw,32px);
+    --wx-control-height:44px;
+    --wx-field-edge:color-mix(in srgb,var(--wx-jade) 18%,transparent);
+    --wx-focus-ring:0 0 0 3px rgba(var(--wx-jade-rgb),.15);
+  }
+}

@@ -12,7 +12,7 @@
 - `dist/web/`：基础 CSS 变量及 Tailwind 数据，由 `scripts/gen-web-tokens.js` 生成。
 - `dist/ios/`、`dist/mp/`：基础生成示例；不代表当前原生 App 或小程序已有全部接入。
 
-[网页字体与字号规范](web-typography.md)统一用户、师傅、寺院、平台和商城管理的屏幕排版。手机使用 20、16、13 三档，电脑页标题放至 24。中文界面用系统黑体，品牌与文化主标题保留宋体，西文和数字用 Inter。网页屏幕样式由 [web.css](web.css) 统一。完整品牌图形见 [packages/brand](../brand/README.md)。
+[网页字体与字号规范](web-typography.md)统一用户、师傅、寺院、平台和商城管理的屏幕排版。手机使用 20、16、13 三档，电脑页标题放至 24。中文页标题、栏目和寺院、师傅、商品名称用宋体，正文与操作控件用系统黑体，金额、时间及其他数据用 Inter。网页屏幕样式由 [web.css](web.css) 统一。完整品牌图形见 [packages/brand](../brand/README.md)。
 
 ## 跨端基础角色
 

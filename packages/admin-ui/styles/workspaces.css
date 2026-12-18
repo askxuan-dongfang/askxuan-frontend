@@ -96,7 +96,7 @@
   html .work-links .work-links__row { min-height:48px; }
   html :is(.el-dialog,.el-drawer,.el-message-box) { --el-dialog-padding-primary:22px; background:var(--wx-surface); color:var(--wx-ink); }
   html :is(.el-dialog,.el-message-box) { border-radius:14px; border:1px solid var(--wx-edge); }
-  html :is(.el-dialog__title,.el-message-box__title,.el-drawer__title) { font:var(--wx-admin-section); color:var(--wx-ink); }
+  html :is(.el-dialog__title,.el-message-box__title,.el-drawer__title) { font:var(--wx-control); color:var(--wx-ink); }
   html :is(.el-dialog__header,.el-drawer__header) { border-block-end:1px solid var(--wx-rule); }
   html :is(.el-dialog__footer,.el-drawer__footer) { border-block-start:1px solid var(--wx-rule); padding-top:16px; }
   html :is(.el-dialog__headerbtn,.el-drawer__close-btn,.el-message-box__headerbtn) { color:var(--wx-secondary); }
@@ -126,7 +126,8 @@
   html .ax-admin-shell .el-descriptions .el-descriptions__label { font-weight:600; }
   html .ax-admin-shell :is(.el-avatar,.el-alert .el-alert__title,.el-alert .el-alert__description) { font-size:var(--wx-small); }
   html .ax-admin-shell .ax-admin-main :is(.work-links__row span,.ops-advanced summary,.studio-topic-names,.price,.growth-ops label) { font:var(--wx-body); }
-  html .ax-admin-shell .ax-admin-main :is(.ops-card h3,.studio-panel h3,.studio-value) { font:var(--wx-control); }
+  html .ax-admin-shell .ax-admin-main .studio-value { font:var(--wx-control); }
+  html .ax-admin-shell .ax-admin-main :is(.ops-card h3,.studio-panel h3,.mobile-task-card__head strong) { font:var(--wx-name); }
   html .ax-admin-shell .ax-admin-main :is(.studio-header,.ops-page-head) h1 { font:var(--wx-admin-page); }
   html body :is(.login__panel .identity-form,.login-page .identity-form,.work-application form) label { font:var(--wx-body); }
   #app .work-application header h1 { font:var(--wx-admin-page); }
@@ -239,4 +240,75 @@
   }
   html .ax-admin-main :is(.aui-page-header__actions > a,.ops-field-link,.note > a) { color:var(--wx-jade); }
   html .ax-admin-main .ops-heading-actions { flex-wrap:wrap; }
+}
+
+/* Management screens share the reading order of their forms, dialogs and record views. */
+@media screen {
+  html .ax-admin-main :is(.aui-page-header,.page-header) { align-items:center; column-gap:20px; }
+  html .ax-admin-main .aui-page-header__main { min-width:0; }
+  html .ax-admin-main .aui-page-header__title {
+    padding-inline-start:14px; border-inline-start:3px solid var(--wx-jade); line-height:1.4;
+  }
+  html .ax-admin-main .aui-page-header__subtitle { margin:6px 0 0 17px; }
+  html .ax-admin-main .aui-page-header__actions { flex-wrap:wrap; min-width:0; gap:8px; }
+  html .ax-admin-main :is(.filter-bar,.filter-card,.service-filters,.sandbox-filters,.history-search,.df-filter-bar,.search-bar) {
+    gap:12px; align-items:center; padding:14px 0; border:0; border-radius:0; background:none; box-shadow:none;
+  }
+  html .ax-admin-main :is(.store-editor-section,.authoring-section,.taxonomy-section,.rule-manager,.provider-affiliation) {
+    border-inline:none; border-top:none; border-bottom:1px solid var(--wx-rule);
+    margin-inline:0; padding-inline:0; padding-block:var(--wx-section-gap); border-radius:0; background:transparent; box-shadow:none; min-width:0;
+  }
+  html .ax-admin-main :is(.store-editor-section,.authoring-section,.taxonomy-section,.rule-manager,.el-form,.el-card__header) :is(h2,h3,h4,legend),
+  html .ax-admin-main :is(.mobile-task-card__title,.record-title,.section-heading,.section-title,.section-head>strong),
+  html .ax-admin-shell .mobile-task-card__head strong {
+    font:var(--wx-name); color:var(--wx-ink); overflow-wrap:anywhere;
+  }
+  html .ax-admin-main .provider-affiliation label.affiliation-belief,
+  html .ax-admin-main .el-form .el-form-item__label, html :is(.el-dialog,.el-drawer) .el-form-item__label {
+    color:var(--wx-ink); font:var(--wx-body);
+  }
+  html .ax-admin-main :is(.service-type-tag small,.form-tip,.form-hint,.field-hint,.help-text,.el-form-item__error,.empty-state p),
+  html :is(.el-dialog,.el-drawer) :is(.el-form-item__error,.form-tip,.field-hint) { font:var(--wx-note); }
+  html .ax-admin-main :is(.service-type-tag small,.form-tip,.form-hint,.field-hint,.help-text) { color:var(--wx-secondary); }
+  html :is(.ax-admin-main,.el-dialog,.el-drawer,.el-message-box) :is(.el-input__wrapper,.el-textarea__inner,.el-select__wrapper) {
+    background:var(--wx-field); border-radius:var(--wx-corner);
+    box-shadow:inset 0 0 0 1px var(--wx-field-edge); transition:box-shadow var(--wx-fast) var(--wx-curve);
+  }
+  html :is(.ax-admin-main,.el-dialog,.el-drawer,.el-message-box) :is(.el-input__wrapper,.el-textarea__inner,.el-select__wrapper):is(:focus-within,.is-focus,.is-focused) {
+    box-shadow:inset 0 0 0 1px var(--wx-jade),var(--wx-focus-ring);
+  }
+  html :is(.ax-admin-main,.el-dialog,.el-drawer) .el-form-item.is-error :is(.el-input__wrapper,.el-textarea__inner,.el-select__wrapper) { box-shadow:inset 0 0 0 1px var(--wx-alert); }
+  html :is(.el-dialog__header,.el-drawer__header,.el-message-box__header) { padding-bottom:16px; border-bottom:1px solid var(--wx-rule); }
+  html :is(.el-dialog__header,.el-drawer__header,.el-message-box__header) :is(.el-dialog__title,.el-drawer__title,.el-message-box__title,h2) {
+    color:var(--wx-ink); font:var(--wx-heading); letter-spacing:.025em;
+  }
+  html :is(.el-drawer__footer,.el-dialog__footer,.el-message-box__btns) { padding-top:14px; border-top:1px solid var(--wx-rule); }
+  html .ax-admin-main .el-tabs__item { min-height:44px; font:var(--wx-body); }
+  html .ax-admin-main .el-tabs__item.is-active { font-weight:600; color:var(--wx-jade); }
+  html .ax-admin-main .el-tabs__active-bar { background:var(--wx-jade); }
+  html .ax-admin-main .el-descriptions .el-descriptions__label { color:var(--wx-secondary); font:var(--wx-note); }
+  html .ax-admin-main .el-descriptions .el-descriptions__content { color:var(--wx-ink); overflow-wrap:anywhere; }
+}
+@media screen and (max-width:899px) {
+  html .ax-admin-main .aui-page-header { flex-wrap:wrap; row-gap:10px; padding:4px 0 14px; }
+  html .ax-admin-main .aui-page-header__subtitle { margin-left:0; }
+  html .ax-admin-main .aui-page-header__actions { justify-content:flex-start; }
+  html .ax-admin-main .aui-page-header__actions > :is(.el-button,button) { margin-left:0; min-height:var(--wx-control-height); }
+  html .ax-admin-main .el-form:not(.el-form--inline) > .el-form-item:not(.el-form-item--label-top) {
+    display:flex; flex-direction:column; align-items:stretch; gap:5px; margin-bottom:20px;
+  }
+  html .ax-admin-main .el-form:not(.el-form--inline) > .el-form-item > .el-form-item__label {
+    width:auto !important; height:auto; text-align:start; justify-content:start; padding:0 0 4px;
+  }
+  html .ax-admin-main .el-form:not(.el-form--inline) > .el-form-item > .el-form-item__content { margin-inline-start:0 !important; min-width:0; }
+  html :is(.ax-admin-main,.el-dialog,.el-drawer) .el-form-item :is(.el-select__wrapper,.el-input__wrapper) { min-height:var(--wx-control-height); }
+  html .ax-admin-main .el-form-item.is-error .el-form-item__error { position:static; padding-top:4px; }
+  html :is(.el-dialog,.el-drawer,.el-message-box) :is(.el-button,.el-dialog__headerbtn,.el-drawer__close-btn,.el-message-box__headerbtn) { min-height:44px; min-width:44px; }
+  html .ax-admin-main :is(.store-editor-section,.authoring-section) :is(.el-input,.el-select,.el-date-editor) { max-width:100%; }
+}
+@media screen and (min-width:900px) {
+  html .ax-admin-main :is(.store-editor-section,.authoring-section,.rule-manager) { padding-inline-end:18px; }
+  html .ax-admin-main .el-table { --el-table-header-bg-color:var(--wx-field); --el-table-row-hover-bg-color:var(--wx-active-bg); }
+  html .ax-admin-main .el-table .el-table__row > td { padding-block:13px; }
+  html .ax-admin-main .el-table .el-table__row .cell { line-height:1.55; }
 }

@@ -156,9 +156,32 @@ for (const width of [320, 390, 768])
     expect(first!.y).toBeCloseTo(second!.y,0);
     expect(second!.x).toBeGreaterThanOrEqual(first!.x+first!.width);
     await expect(page.locator('.market-storefront h1')).toHaveText('商城');
-    await page.getByRole('button',{name:'筛选商品'}).click();
-    await expect(page.getByRole('combobox',{name:'商品排序'})).toBeVisible();
-    await page.getByRole('button',{name:'筛选商品'}).click();
+    await expect(page.locator('.market-storefront h1')).toHaveCSS('font-family', /AskXuan Serif/);
+    await expect(page.locator('.store-product-copy h3').first()).toHaveCSS('font-family', /AskXuan Serif/);
+    await expect(page.locator('.store-product-price strong').first()).toHaveCSS('font-family', /AskXuan Inter/);
+    const filter = page.getByRole('button',{name:'筛选商品',exact:true});
+    const drawer = page.getByRole('dialog',{name:'筛选商品',exact:true});
+    const submit = page.locator('.store-search button[type=submit]');
+    const ink = await submit.evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]);
+    expect(ink[0]).not.toBe(ink[1]);
+    await expect(page.getByRole('button',{name:'最新',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(page.getByRole('button',{name:'价格',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'只看有货',exact:true})).toBeVisible();
+    await expect(page.locator('.market-filter-group')).toHaveCount(0);
+    await filter.click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('button',{name:'日常佩戴'})).toBeVisible();
+    // The filter drawer fills the unobstructed viewport while the root is locked.
+    await expect.poll(() => drawer.evaluate(el =>
+      Math.abs(document.documentElement.clientWidth - el.getBoundingClientRect().right)
+    )).toBeLessThan(1);
+    const bounds = (await drawer.boundingBox())!;
+    expect(bounds.x).toBeGreaterThan(0);
+    expect(await drawer.evaluate(el=>el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(filter).toBeFocused();
+    await expect(page.locator('html')).toHaveCSS('scrollbar-gutter','stable');
     await expect(page.locator(".store-picture-fallback").first()).toBeVisible();
     expect(
       await page.evaluate(
@@ -168,7 +191,7 @@ for (const width of [320, 390, 768])
     await page.screenshot({ path: testInfo.outputPath(`askxuan-store-${width}.png`) });
     expect(
       (await page.locator(".store-product").first().boundingBox())!.y,
-    ).toBeLessThan(600);
+    ).toBeLessThan(240);
     await page.locator(".store-product").first().scrollIntoViewIfNeeded();
     await page.screenshot({
       path: testInfo.outputPath(`askxuan-store-catalog-${width}.png`),
@@ -874,4 +897,56 @@ test("empty gift search relaxes only the occasion", async ({page}) => {
   query.delete('theme');
   expect(new URL(page.url()).searchParams.toString()).toBe(query.toString());
   expect(calls.at(-1)?.searchParams.has('tag')).toBe(false);
+});
+
+test('mobile sorting, cancel, combined filters and reset preserve the keyword', async ({page})=>{
+  const requests=await fixtures(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(h5+'/c/shop');
+  const product=page.locator('.store-product').first();
+  await expect(product).toContainText('天然香珠手串');
+  const price=page.getByRole('button',{name:'价格',exact:true});
+  const filter=page.getByRole('button',{name:'筛选商品',exact:true});
+  const drawer=page.getByRole('dialog',{name:'筛选商品',exact:true});
+  const request=()=>requests.at(-1)!.searchParams;
+  await price.click();
+  await expect.poll(()=>request().get('sort')).toBe('price_asc');
+  await price.click();
+  await expect(product).toContainText('日常好物 23');
+  expect(request().get('sort')).toBe('price_desc');
+  await page.getByRole('button',{name:'只看有货',exact:true}).click();
+  await expect.poll(()=>request().get('inStock')).toBe('true');
+  const before=requests.length;
+  await filter.click();
+  const category=drawer.getByRole('button',{name:'随身好物'});
+  await category.click();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  expect(requests).toHaveLength(before);
+  await filter.click();
+  await expect(category).toHaveAttribute('aria-pressed','false');
+  await category.click();
+  await drawer.getByRole('button',{name:'送一份祝福'}).click();
+  await expect(drawer.getByRole('checkbox',{name:'只看有货'})).toBeChecked();
+  expect(requests).toHaveLength(before);
+  await drawer.getByRole('button',{name:'查看商品'}).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator('.store-product')).toHaveCount(1);
+  expect(request().get('categoryId')).toBe('9');
+  expect(request().get('tag')).toBe('送礼');
+  expect(request().get('inStock')).toBe('true');
+  expect(request().get('page')).toBe('1');
+  await page.getByRole('textbox',{name:'搜索文创好物'}).fill('天然');
+  await page.locator('.store-search button[type=submit]').click();
+  await expect.poll(()=>request().get('keyword')).toBe('天然');
+  await filter.click();
+  await drawer.getByRole('button',{name:'重置',exact:true}).click();
+  await drawer.getByRole('button',{name:'查看商品'}).click();
+  await expect(drawer).toBeHidden();
+  await expect.poll(()=>request().get('categoryId')).toBeNull();
+  expect(request().get('keyword')).toBe('天然');
+  expect(request().get('sort')).toBe('price_desc');
+  expect(request().has('tag')||request().has('inStock')).toBe(false);
+  await page.getByRole('button',{name:'最新',exact:true}).click();
+  await expect.poll(()=>request().get('sort')).toBe('newest');
 });
