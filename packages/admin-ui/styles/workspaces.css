@@ -208,3 +208,13 @@
   html .ax-admin-main .growth-ops section { padding-inline:0; border:0; border-top:1px solid var(--wx-rule); border-radius:0; background:none; }
   html .ax-admin-main .growth-ops > nav { scrollbar-width:none; }
 }
+
+@media screen and (max-width:991px) {
+  html .ax-admin-main :is(.ops-heading-actions,.subject-heading,.detail-info__row,.el-descriptions__cell) .el-button:is(.is-link,.is-text),
+  html .ax-admin-main :is(.aui-page-header__actions > a,.ops-field-link,.note > a) {
+    display:inline-flex; align-items:center; justify-content:center; min-height:var(--wx-hit);
+    font:var(--wx-label); padding-inline:6px; border-radius:6px; text-decoration-thickness:1px;
+  }
+  html .ax-admin-main :is(.aui-page-header__actions > a,.ops-field-link,.note > a) { color:var(--wx-jade); }
+  html .ax-admin-main .ops-heading-actions { flex-wrap:wrap; }
+}
