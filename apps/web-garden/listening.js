@@ -1,9 +1,10 @@
 import { lineMs, liturgy } from './chant.js'
 
-export function chantPlayer({ location, api, online, audio, enableAudio, volume, view, button, record }) {
+export function chantPlayer({ location, api, online, ambient, volume, view, button, record }) {
+  let player
+  const audio = () => player || ambient()
   const $ = (s) => document.querySelector(s)
   let active = false,
-    builtIn = false,
     spoken,
     source,
     timer,
@@ -29,26 +30,31 @@ export function chantPlayer({ location, api, online, audio, enableAudio, volume,
     active = false
     stopSound()
     $('#chantStrip').hidden = true
+    if (player) {
+      player.close()
+      player = undefined
+    }
+  }
+  async function clip(key, site, line, context) {
+    const res = await fetch('./recitation/' + key + '.mp3', { credentials: 'omit' }).catch(() => null)
+    if (res?.ok) return context.decodeAudioData(await res.arrayBuffer())
+    if (!online) return
+    const result = await api('chant', site, { line })
+    if (!result.audio) return
+    const bytes = Uint8Array.from(atob(result.audio), (c) => c.charCodeAt(0))
+    return context.decodeAudioData(bytes.buffer)
   }
   function load(site, line) {
-    if (!online || builtIn) return
-    const key = (site === 22 ? 'pray' : 'read') + line
-    if (!tracks.has(key))
+    if (window.location.protocol === 'file:') return
+    const key = (site === 22 ? 'prayer-' : 'heart-') + line
+    if (!tracks.has(key)) {
       tracks.set(
         key,
-        api('chant', site, { line })
-          .then(async (result) => {
-            if (!result.audio) {
-              builtIn = true
-              return
-            }
-            const bytes = Uint8Array.from(atob(result.audio), (c) => c.charCodeAt(0))
-            return audio()?.decodeAudioData(bytes.buffer)
-          })
-          .catch(() => {
-            tracks.delete(key)
-          }),
+        clip(key, site, line, audio()).catch(() => {
+          tracks.delete(key)
+        }),
       )
+    }
     return tracks.get(key)
   }
   function speak(text, context) {
@@ -106,6 +112,7 @@ export function chantPlayer({ location, api, online, audio, enableAudio, volume,
         source.buffer = buffer
         source.connect(gain).connect(context.destination)
         source.start(0, offset)
+        paint(text, p.active ? p.occasion + ' · ' + p.title : p.title + ' · 诵读中')
       } else if (offset < 0.6 && !speak(text, context)) paint(text, state + ' · 默诵')
     })
     load(site, (p.index + 1) % p.lines.length)
@@ -130,8 +137,8 @@ export function chantPlayer({ location, api, online, audio, enableAudio, volume,
     )
   }
   function play() {
-    if (!audio()) enableAudio()
-    if (!audio()) return
+    if (!audio()) player = new AudioContext()
+    if (audio().state === 'suspended') audio().resume()
     active = true
     heard = 0
     $('#panel').close()

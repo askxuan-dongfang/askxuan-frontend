@@ -2,6 +2,7 @@ import { cityWeather } from './weather.mjs'
 import { randomBytes } from 'node:crypto'
 import { templeSpeech } from './speech.mjs'
 import { platform } from './platform.mjs'
+import { gzipSync } from 'node:zlib'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
 import { readFileSync, createReadStream } from 'node:fs'
@@ -60,17 +61,19 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     w.wishes = (w.wishes || []).filter((exp) => exp > time)
     return w
   }
+  const pages = new Map()
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const path = req.url.split('?')[0]
-    if (/^\/bronzes\/\d{3,7}-(hall|detail)\.bin$/.test(path)) {
+    const reading = /^\/recitation\/(heart-[0-9]|prayer-[0-5])\.mp3$/.test(path)
+    if (reading || /^\/bronzes\/\d{3,7}-(hall|detail)\.bin$/.test(path)) {
       const file = createReadStream('dist' + path)
       file.once('error', () => {
         if (!res.headersSent) res.writeHead(404)
         res.end()
       })
       file.once('open', () => {
-        res.setHeader('Content-Type', 'application/octet-stream')
+        res.setHeader('Content-Type', reading ? 'audio/mpeg' : 'application/octet-stream')
         res.setHeader('Cache-Control', 'public,max-age=3600')
         file.pipe(res)
       })
@@ -91,18 +94,46 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
       )
         return res.writeHead(404).end()
     }
+    // Only the public HTML template is cached. The admin return route has its own entry.
+    const target = path === '/studio' ? '/admin/marketing/garden' : hosting?.path
+    const input = Buffer.isBuffer(page) ? page : Buffer.from(page)
+    let entry = pages.get(target)
+    if (!entry || !entry.input.equals(input)) {
+      const body = hosting?.platform
+        ? Buffer.from(
+            input
+              .toString('utf8')
+              .replace(
+                '<head>',
+                '<head><script>if(!window.frameElement?.wenxuan)location.replace("' +
+                  target +
+                  '"+location.search)</script>',
+              ),
+          )
+        : input
+      entry = { input, body }
+      pages.set(target, entry)
+    }
+    const accept = req.headers['accept-encoding'] || ''
+    const compress = accept.split(',').some((item) => {
+      const [codec, quality] = item
+        .trim()
+        .toLowerCase()
+        .split(/\s*;\s*q\s*=\s*/)
+      return codec === 'gzip' && (quality === undefined || Number(quality) > 0)
+    })
+    let body = entry.body
+    if (compress) {
+      body = entry.gzip ??= gzipSync(body, { level: 6 })
+      res.setHeader('Content-Encoding', 'gzip')
+    }
     res
-      .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-      .end(
-        hosting?.platform
-          ? String(page).replace(
-              '<head>',
-              '<head><script>if(!window.frameElement?.wenxuan)location.replace("' +
-                (path === '/studio' ? '/admin/marketing/garden' : hosting.path) +
-                '"+location.search)</script>',
-            )
-          : page,
-      )
+      .writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        Vary: 'Accept-Encoding',
+        'Content-Length': body.length,
+      })
+      .end(body)
   })
   const hub = new WebSocketServer({
     server,
