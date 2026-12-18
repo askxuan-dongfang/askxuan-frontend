@@ -270,37 +270,42 @@ const references = [
       },
     ],
   },
+
   {
-    city: '菩提伽耶',
-    title: '摩诃菩提寺',
-    tradition: '佛教 · 成道圣地',
-    source: 'https://whc.unesco.org/en/list/1056/',
+    city: '鹿野苑',
+    title: '新根本香室精舍',
+    tradition: '佛教 · 鹿野苑说法',
+    source:
+      'https://commons.wikimedia.org/wiki/File%3AInterior_of_Mulagandha_Kuti_Vihar%2C_Sarnath%2C_Varanasi%2C_Uttar_Pradesh%2C_India_%282018%29.jpg',
     chapels: [
       {
-        title: '主殿',
+        title: '说法殿',
         name: '释迦牟尼佛',
         role: 0,
-        study: 'bodhi',
+        study: 'sarnath',
+        source:
+          'https://commons.wikimedia.org/wiki/File%3AInterior_of_Mulagandha_Kuti_Vihar%2C_Sarnath%2C_Varanasi%2C_Uttar_Pradesh%2C_India_%282018%29.jpg',
+        note: '参考鹿野苑新根本香室精舍殿内正照，盘坐、胸前转法轮印与团花背屏。指尖和龛背为推定。',
         image: true,
-        source: 'https://commons.wikimedia.org/wiki/File:Bodhgaya%2C_Bihar._Buddha_image_in_the_main_temple.jpg',
-        note: '取主殿金色披衣、蓝色发髻、银色放射背光。右臂下垂，双膝为大块披衣覆盖。',
       },
     ],
   },
   {
-    city: '中爪哇',
-    title: '门杜寺',
-    tradition: '爪哇佛教 · Candi Mendut',
-    source: 'https://www.indonesia.travel/id/id/destination/java/central-java/candi-mendut',
+    city: '三宝垄',
+    title: '瓦图贡菩提伽耶寺',
+    tradition: '爪哇佛教 · Vihara Buddhagaya Watugong',
+    source:
+      'https://commons.wikimedia.org/wiki/File%3APatung_Buddha_di_Vihara_Buddhagaya_Watugong%2C_Semarang.jpg',
     chapels: [
       {
-        title: '主室',
-        name: '毗卢遮那佛',
-        role: 16,
-        study: 'mendut',
+        title: '法堂',
+        name: '释迦牟尼佛',
+        role: 0,
+        study: 'watugong',
+        source:
+          'https://commons.wikimedia.org/wiki/File%3APatung_Buddha_di_Vihara_Buddhagaya_Watugong%2C_Semarang.jpg',
+        note: '以三宝垄法堂金色垂足像和双侧立侍的实拍为参照，胸前说法印、垂衣和深色高座分别建模。侧背与侍者细节推定。',
         image: true,
-        source: 'https://commons.wikimedia.org/wiki/File:Buddha_Mendut.jpg',
-        note: '三尊同室，垂足中尊胸前结印，侧龛两菩萨朝内。以馆方补充角度核对，残缺与暗部作示意。',
       },
     ],
   },
@@ -330,8 +335,8 @@ export const prayerRooms = [
   [24, 2, 0, '韩国佛殿', ['silla', 'amitabha', 'biro']],
   [25, 3, 0, '泰国佛殿', ['thai', 'reclining']],
   [26, 4, 2, '越南佛殿', ['viet', 'threeTimes']],
-  [27, 5, 0, '印度佛殿', ['bodhi']],
-  [28, 6, 1, '爪哇佛殿', ['mendut']],
+  [27, 5, 0, '印度佛殿', ['sarnath']],
+  [28, 6, 1, '爪哇佛殿', ['watugong']],
 ].map(([site, style, index, title, keys]) => ({ site, style, index, title, chapels: keys.map((k) => studies[k]) }))
 
 // Existing virtual courtyards keep the same deity, site and voice slot.
@@ -341,9 +346,30 @@ const matching = [
   { 0: 'silla', 7: 'amitabha', 16: 'biro' },
   { 0: 'thai', 14: 'reclining' },
   { 0: 'viet' },
-  { 0: 'bodhi' },
-  { 16: 'mendut' },
+  { 0: 'sarnath' },
+  { 0: 'watugong' },
 ]
+// The room and voice IDs stay stable. Historical studies are outside both catalogs.
+export const legacyFigures = [
+  'lingyin',
+  'guanyin',
+  'manjusri',
+  'zhixing',
+  'jizo',
+  'fortune',
+  'medicine',
+  'amitabha',
+  'preacher',
+  'mingjue',
+  'budai',
+  'moon',
+  'thinking',
+  'stride',
+  'reclining',
+  'thousand',
+  'biro',
+]
+export const extraFigures = legacyFigures.filter((id) => !studies[id])
 export function altarStudy(garden, hall, role) {
   return garden.chapels?.[hall] ?? studies[matching[garden.style][role]]
 }

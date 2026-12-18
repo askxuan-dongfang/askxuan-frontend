@@ -1,8 +1,8 @@
 import { wishMenu, hallBar, priceLabel, memorialHall } from './rites.js'
 import { altarStudy, firstRegion, regionalHalls } from './temples.js'
 import { openMuseum } from './museum-view.js'
-import { originalAt, regionalCatalog } from './bronze.js'
-import { distanceFor, cameraOrbit, nearLimit, farLimit } from './viewpoint.js'
+import { historyVolumes } from './history-volumes.js'
+import { distanceFor, cameraOrbit, courtyardLens, nearLimit, farLimit } from './viewpoint.js'
 import { deviceMarker, resolveMarker, displayLights } from './lanterns.js'
 import { label, localize } from './labels.js'
 import { prayerDialog } from './prayer.js'
@@ -94,6 +94,7 @@ let activeHall = null,
   voiceHall = null
 let cameraRadius = desiredDistance
 let angle = 0,
+  arrivalAngle = null,
   dist = distanceFor(innerWidth, innerHeight),
   pitch = 0.262,
   route = [],
@@ -224,6 +225,7 @@ function toast(text) {
   toastTimer = setTimeout(() => node.classList.remove('show'), 2750)
 }
 function stop() {
+  arrivalAngle = null
   if (viewEnd) {
     document.body.classList.remove('inspecting')
     $('#lightDetail').replaceChildren()
@@ -252,7 +254,9 @@ function panelView(title, html) {
   content.innerHTML = html
   panel.classList.toggle(
     'devotion',
-    !!content.querySelector('.rite-menu,.rite-form,.rite-register,.gift-list,.gift-nav,.prayer-book'),
+    !!content.querySelector(
+      '.rite-menu,.rite-form,.rite-register,.gift-list,.gift-nav,.prayer-book,.map-route,.chapel-tabs,.daily-slip,.park-settings',
+    ),
   )
   localize(panel, local.lang)
   if (!panel.open) panel.showModal()
@@ -285,11 +289,13 @@ function clock() {
     hour12: false,
   })
   $('#here').textContent =
-    '虚拟祈福  ' +
+    region.country +
+    '  ·  ' +
     time +
     (local.weather === 1 ? '  雨' : local.weather === 2 ? '  雪' : local.night ? '  夜' : '  晴')
 }
 function count() {
+  $('#presence').classList.toggle('offline', offline)
   $('#presence').textContent = offline ? '独自礼佛' : '第 ' + branch + ' 席 · ' + (others.size + 1) + ' 人'
 }
 let audio = null,
@@ -398,6 +404,7 @@ function setGardenBenefits(orders, products) {
     if (o.category === 'wood') next.wood = 2
   }
   decorations = active.filter((o) => o.expires && o.site === site)
+  quickCount = -1
   if (JSON.stringify(ownedLook) !== JSON.stringify(next)) {
     ownedLook = next
     changeModel()
@@ -542,9 +549,20 @@ function sendMove() {
     ws.send(JSON.stringify({ kind: 'move', ...me, look: { ...local.look, ...ownedLook }, alias: local.alias }))
 }
 let connection = 0
+// A page retained for Back/Forward navigation must not keep a duplicate visitor in the room.
+window.addEventListener('pagehide', () => {
+  connection++
+  const previous = ws
+  ws = undefined
+  previous?.close()
+})
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted && renderer && !office) connect()
+})
 async function connect() {
   if (!/^https?:$/.test(location.protocol)) return
   const current = ++connection
+  let roomReady = false
   const url = new URL('garden?site=' + site, base).href.replace(/^http/, 'ws')
   let socket
   if (host) {
@@ -625,6 +643,11 @@ async function connect() {
           item.figure.dispose()
           others.delete(id)
         }
+      if (!local.hideMarkers && others.size < packet.people.length - 1 && roomReady && !panel.open) {
+        const joined = packet.people.filter((p) => p.id !== myId && !others.has(p.id)).length
+        if (joined > 0) toast(joined === 1 ? '一位香客走进了殿前' : joined + ' 位香客来到这里')
+      }
+      roomReady = true
       for (const p of packet.people) {
         if (p.id === myId) continue
         const outfit = JSON.stringify(p.look)
@@ -637,14 +660,21 @@ async function connect() {
           figure.root.position.set(p.x, 0, p.z)
           figure.root.scale.setScalar(0.78)
           scene.add(figure.root)
-          const tag = document.createElement('span')
+          const tag = document.createElement('button')
           tag.className = 'visitorName'
+          tag.dataset.act = 'salute:' + p.id
+          tag.type = 'button'
           $('#others').append(tag)
           other = { figure, outfit, tag }
           others.set(p.id, other)
         }
+        const incoming =
+          (p.pose === 'greet' || p.pose === 'wave') &&
+          other.p?.pose !== p.pose &&
+          Math.hypot(p.x - me.x, p.z - me.z) < 5
+        if (incoming) other.replyUntil = performance.now() + 5200
         other.p = p
-        other.tag.textContent = p.alias || '善友'
+        other.tag.title = '向' + (p.alias || '善友') + '合掌'
       }
       count()
     }
@@ -705,6 +735,7 @@ function enter(n) {
   host?.changeSite?.(location.search)
   Object.assign(me, { x: 0, z: -2, yaw: 0, pose: 'idle' })
   angle = 0
+  arrivalAngle = null
   pitch = 0.262
   dist = desiredDistance = cameraRadius = distanceFor(innerWidth, innerHeight)
   activeHall = null
@@ -715,11 +746,11 @@ function enter(n) {
   turns = 0
   lastRing = null
   $('#name').textContent = region.title
-  const entries = regionalHalls[region.style]
   $('#objectCredit').hidden = !renderer
   $('#objectCredit').dataset.act = 'sanctuary'
-  $('#objectCredit').textContent = '观像 · ' + entries.length + ' 殿'
-  $('#seal').textContent = region.country + ' · ' + region.city
+  $('#objectCredit').textContent = '观像'
+  $('#objectCredit').title = '观像 · ' + halls.length + ' 殿'
+  $('#seal').textContent = region.title
   document.documentElement.style.setProperty('--accent', region.gold)
   document.title = region.title + ' · 问玄东方 · 虚拟祈福'
   $('#cues').innerHTML = places
@@ -869,6 +900,7 @@ canvas.onpointermove = (e) => {
     return
   }
   if (a.d > 5) {
+    arrivalAngle = null
     angle -= x * 0.006
     pitch = T.MathUtils.clamp(pitch + y * 0.004, 0.08, 1.12)
   }
@@ -886,9 +918,39 @@ canvas.onpointerup = (e) => {
       camera.position.distanceTo(pivot) < 30 &&
       dist < 21
     ) {
-      act('prayer:' + hall.id)
+      if (Math.hypot(me.x - hall.x, me.z - hall.z) < 4.8) act('prayer:' + hall.id)
+      else walk(hall)
       return
     }
+  }
+  // Physical targets are taller than their ground footprints.
+  for (const [id, y, radius] of [
+    [15, 1, 0.98],
+    [14, 0.82, 0.65],
+    [6, 1.74, 1.21],
+    [7, 2.5, 1.34],
+  ]) {
+    const place = places[id]
+    if (ray.ray.intersectsSphere(new T.Sphere(new T.Vector3(place.x, y, place.z), radius))) return walk(place)
+  }
+  // A tap on the doorway or plaque should lead to the mat, not to the ground behind the building.
+  for (const hall of halls) {
+    if (Math.hypot(me.x - hall.x, me.z - hall.z) < 4.8) continue
+    const normal = new T.Vector3(-hall.x, 0, -hall.z).normalize()
+    if (ray.ray.direction.dot(normal) > -0.18) continue
+    const size = hall.id === 0 ? 1.14 : 0.87
+    const face = new T.Vector3(hall.x, 0, hall.z).addScaledVector(normal, 2.22 * size)
+    const point = ray.ray.intersectPlane(
+      new T.Plane().setFromNormalAndCoplanarPoint(normal, face),
+      new T.Vector3(),
+    )
+    if (
+      point &&
+      point.y > 0.12 &&
+      point.y < (hall.id === 0 ? 4.8 : 4.65) * size &&
+      Math.hypot(point.x - face.x, point.z - face.z) < 3.37 * size
+    )
+      return walk(hall)
   }
   const goal = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0)), new T.Vector3())
   if (!goal) return
@@ -932,7 +994,7 @@ window.addEventListener('blur', () => {
 function resize() {
   if (!renderer) return
   camera.aspect = innerWidth / innerHeight
-  camera.fov = innerWidth < 600 ? 54 : 43
+  camera.fov = courtyardLens(camera.aspect, dist, 0)
   camera.updateProjectionMatrix()
   renderer.setPixelRatio(Math.min(devicePixelRatio, local.low ? 0.83 : 1.5))
   renderer.setSize(innerWidth, innerHeight, false)
@@ -940,7 +1002,10 @@ function resize() {
 window.addEventListener('resize', resize)
 const markers = () => $('#cues').children
 const screenPos = new T.Vector3()
+const myMarker = $('#myMarker')
+myMarker.textContent = local.alias + ' · 我'
 const camRay = new T.Ray()
+let walkSpeed = 0
 let last = 0,
   lastPanelPaint = 0
 function updateTimer() {
@@ -997,6 +1062,7 @@ function frame(now) {
   let vx = 0,
     vz = 0
   if (dx || dz) {
+    arrivalAngle = null
     route = []
     dest = null
     vx = dx * Math.cos(angle) + dz * Math.sin(angle)
@@ -1008,8 +1074,10 @@ function frame(now) {
   const lastX = me.x,
     lastZ = me.z
   if ((dx || dz) && viewEnd) stop()
-  const len = Math.hypot(vx, vz),
-    step = 4.3 * dt
+  const len = Math.hypot(vx, vz)
+  const remaining = route.length === 1 ? Math.min(1, 0.27 + len * 1.4) : 1
+  walkSpeed = len ? Math.min(remaining * 3.15, walkSpeed + dt * 15) : 0
+  const step = walkSpeed * dt
   if (route.length && len === 0) route.shift()
   if (len > 0) {
     const d = route.length ? Math.min(1, step / len) : step / Math.max(1, len)
@@ -1064,16 +1132,25 @@ function frame(now) {
     dest = null
     me.yaw = Math.atan2(p.x - me.x, p.z - me.z)
     if (p.kind !== 'tower') {
-      angle = me.yaw + Math.PI
+      arrivalAngle = me.yaw + Math.PI
       if (p.id < 6) {
         stamp(p)
         pitch = 0.262
         desiredDistance = distanceFor(innerWidth, innerHeight)
         me.yaw = Math.atan2(p.x, p.z)
       } else if (p.kind === 'censer') {
-        desiredDistance = compact.matches ? 7.9 : 8.8
-        pitch = 0.21
+        arrivalAngle = Math.atan2(-p.x, -p.z) - 0.28
+        desiredDistance = compact.matches ? 8.6 : 9.5
+        pitch = 0.236
       } else if (p.kind !== 'bell') act('place:' + p.id)
+      if (p.offeringKey) {
+        const facing = arrivalAngle
+        animate(p.kind === 'censer' ? 'incense' : 'greet', 1670)
+        arrivalAngle = facing
+        if (p.kind === 'bell') world.ring(local.still)
+        world.focusOffering(p.offeringKey)
+        toast(p.title + ' · ' + p.offeringTitle)
+      }
     } else toast('沿塔外侧绕行，顺时针走三圈')
   }
   const tower = places[10],
@@ -1108,7 +1185,7 @@ function frame(now) {
   }
   const elevation = hallFloor(me.x, me.z) + (me.seat != null ? 0.112 : 0)
   avatar.root.position.set(me.x, elevation, me.z)
-  const bodyScale = 0.78 - 0.13 * T.MathUtils.smoothstep(elevation, 0.01, 0.5)
+  const bodyScale = 0.78 - 0.09 * T.MathUtils.smoothstep(elevation, 0.01, 0.5)
   avatar.root.scale.setScalar(bodyScale)
   avatar.root.rotation.y +=
     Math.atan2(Math.sin(me.yaw - avatar.root.rotation.y), Math.cos(me.yaw - avatar.root.rotation.y)) *
@@ -1122,6 +1199,7 @@ function frame(now) {
       view.set(p.x, hallFloor(p.x, p.z) + (p.seat != null ? 0.112 : 0), p.z),
       Math.min(1, dt * 11),
     )
+    figure.root.scale.setScalar(0.78 - 0.09 * T.MathUtils.smoothstep(figure.root.position.y, 0.01, 0.5))
     figure.root.visible = !viewEnd
     figure.root.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 14)
     figure.update(
@@ -1132,8 +1210,22 @@ function frame(now) {
     )
   }
   dist = local.still ? desiredDistance : T.MathUtils.damp(dist, desiredDistance, 19, dt)
-  const orbit = cameraOrbit(dist, pitch, elevation)
-  target.lerp(view.set(me.x, orbit.targetHeight, me.z), local.still ? 1 : Math.min(1, dt * 15))
+  if (arrivalAngle !== null) {
+    const turn = arrivalAngle - angle
+    const delta = Math.atan2(Math.sin(turn), Math.cos(turn))
+    angle += local.still ? delta : delta * (1 - Math.exp(-8 * dt))
+    if (Math.abs(delta) < 0.001 || local.still) arrivalAngle = null
+  }
+  const hallScale = elevation > 0 && Math.hypot(me.x - halls[0].x, me.z - halls[0].z) < 4.8 ? 1.14 : 0.89
+  const orbit = cameraOrbit(dist, pitch, elevation, hallScale)
+  const offCenter =
+    compact.matches && innerWidth / innerHeight < 0.85
+      ? 0.36 * T.MathUtils.smoothstep(elevation, 0.05, 0.42) * (1 - T.MathUtils.smoothstep(dist, 18, 30))
+      : 0
+  target.lerp(
+    view.set(me.x + Math.cos(angle) * offCenter, orbit.targetHeight, me.z - Math.sin(angle) * offCenter),
+    local.still ? 1 : Math.min(1, dt * 15),
+  )
   const slope = orbit.incline
   view.set(Math.sin(angle) * Math.cos(slope), Math.sin(slope), Math.cos(angle) * Math.cos(slope))
   let radius = orbit.radius
@@ -1187,9 +1279,7 @@ function frame(now) {
     ? innerWidth < 740 || innerWidth / innerHeight < 0.96
       ? 55
       : 37
-    : innerWidth < 600
-      ? 54 + 14 * overview
-      : 43 + 6 * overview
+    : courtyardLens(camera.aspect, dist, elevation)
   // A bell pavilion or a tree can sit between a side hall's doorway and the
   // third-person camera. Once on the raised floor, keep the near plane just outside the doorway.
   const clip = prayerOpen
@@ -1203,7 +1293,29 @@ function frame(now) {
     camera.updateProjectionMatrix()
   }
   camera.updateMatrixWorld()
-  for (const { figure, tag } of others.values()) {
+  myMarker.hidden =
+    local.hideMarkers ||
+    panel.open ||
+    !avatar.root.visible ||
+    elevation > 0.02 ||
+    !!calmSince ||
+    dist < 9 ||
+    dist > 25 ||
+    !!dest ||
+    !!route.length
+  if (!myMarker.hidden) {
+    screenPos.copy(avatar.root.position)
+    screenPos.y += bodyScale * 2.25 + 0.105
+    screenPos.project(camera)
+    myMarker.style.top = Math.round(((1 - screenPos.y) * innerHeight) / 2) + 'px'
+    myMarker.style.left = Math.round(((1 + screenPos.x) * innerWidth) / 2) + 'px'
+  }
+  for (const { figure, tag, p, replyUntil } of others.values()) {
+    const reply = replyUntil > now && Math.hypot(p.x - me.x, p.z - me.z) < 5
+    const label =
+      (p.alias || '善友') + (reply ? ' · 回礼' : p.pose === 'bow' ? ' · 礼拜' : p.pose === 'sit' ? ' · 静坐' : '')
+    if (tag.textContent !== label) tag.textContent = label
+    tag.classList.toggle('reply', reply)
     screenPos.copy(figure.root.position)
     screenPos.y += 2.36
     screenPos.project(camera)
@@ -1223,7 +1335,7 @@ function frame(now) {
         Math.round(((1 - screenPos.y) * innerHeight) / 2) +
         'px)'
   }
-  world.update(local.still ? 0 : t)
+  world.update(local.still ? 0 : t, camRay, radius)
   let closest = null,
     min = Infinity
   const labels = markers()
@@ -1245,7 +1357,7 @@ function frame(now) {
       !local.hideMarkers &&
       screenPos.z < 1 &&
       screenPos.z > 0 &&
-      (p.id < 6 ? distP < (dist > 22 ? 34 : 14) : distP < 6.3) &&
+      (dist > 22 ? distP < 34 : p.id >= 6 && distP < 4.25) &&
       left > 48 &&
       left < innerWidth - 48 &&
       top > 110 &&
@@ -1261,6 +1373,7 @@ function frame(now) {
   }
   const chosen = closest && closest.id < 6 && min < 1.23 && !route.length ? closest : null
   activeHall = chosen
+  world.approach(voiceHall?.id ?? chosen?.id)
   const place =
     chosen || (!route.length && min < 1.76 && ['censer', 'bell'].includes(closest?.kind) ? closest : null)
   const num = chosen ? lampCounts[chosen.id] || 0 : incenseCount
@@ -1274,6 +1387,9 @@ function frame(now) {
         figure: chosen ? figureFor(site, place.id) : null,
         paid: !!host?.payments,
         lights: num,
+        longLights: chosen
+          ? decorations.filter((item) => item.category === 'lamp' && item.hall === place.id).length
+          : 0,
         incense: incenseCount,
         folk: site === 22,
       })
@@ -1308,17 +1424,23 @@ function stamp(place) {
 }
 function map() {
   const seen = local.stamps[site] || []
+  const toHall = (p) =>
+    button(
+      'go:' + p.id,
+      p.title + '<small>' + figureFor(site, p.id).name + '</small>',
+      activeHall === p ? 'current' : '',
+    )
+  const locations = places.filter((p) => !p.hidden && p.id >= 6)
   panelView(
     region.title + ' · 地图',
-    wayfinder(region, me, seen) +
-      '<div class="keyline"><small>选择殿堂，前往礼佛</small></div><div class="grid mapbuttons">' +
-      places
-        .filter((p) => !p.hidden)
-        .map((p) =>
-          button('go:' + p.id, p.title + (p.id < 6 ? '<small>' + figureFor(site, p.id).name + '</small>' : '')),
-        )
-        .join('') +
-      '</div>',
+    '<div class="map-route">' +
+      wayfinder(region, me, seen) +
+      '<div class="destinations"><div class="hall-choices">' +
+      halls.map(toHall).join('') +
+      '</div>' +
+      '<div class="place-choices">' +
+      locations.map((p) => button('go:' + p.id, p.title)).join('') +
+      '</div></div></div>',
   )
 }
 function today() {
@@ -1373,7 +1495,7 @@ function logbook(review = false) {
           ['ritual', '修行与练习'],
           ['counter', '定数练习'],
           ['calendar', '节日日历'],
-          ['collection', '造像鉴赏'],
+          ['collection', '造像史册'],
           ['library', '祈福堂'],
           ['book', '文化手记'],
           ['help', '礼佛指南'],
@@ -1569,7 +1691,7 @@ function siteList() {
 function showRegion(style) {
   const entries = regionalHalls[style]
   panelView(
-    '虚拟祈福 · 选择殿堂',
+    '选择殿堂',
     '<div class="chapel-tabs">' +
       regionalHalls
         .map((_, i) => button('area:' + i, gardens[i * 3].country, i === style ? 'selected' : ''))
@@ -1593,8 +1715,7 @@ function showRegion(style) {
       '</div>' +
       '<details><summary>原有虚拟院落</summary>' +
       directory(site, occupancy, local.stamps) +
-      '</details>' +
-      (renderer ? button('collection', '馆藏造像鉴赏') : ''),
+      '</details>',
   )
 }
 function attend(entry) {
@@ -1640,8 +1761,7 @@ function act(command) {
   if (k === 'collection') {
     stop()
     if (panel.open) panel.close()
-    const preferred = originalAt(site, activeHall?.id)?.id
-    openMuseum(preferred || regionalCatalog[region.style][0].id)
+    openMuseum(historyVolumes[region.style][0].id)
     return
   }
 
@@ -1672,6 +1792,15 @@ function act(command) {
     for (const [i, el] of [...$('#cues').children].entries())
       if (!places[i].hidden) el.textContent = label(places[i].title, n)
     return close()
+  }
+  if (k === 'salute') {
+    const other = others.get(n)
+    if (!other || calmSince || local.carry) return
+    const { p } = other
+    me.yaw = Math.atan2(p.x - me.x, p.z - me.z)
+    other.replyUntil = 0
+    animate('greet', 1630)
+    return
   }
   if (k === 'unavailable') return toast(host?.payments ? '供奉项目暂不可用' : '请从问玄登录后使用')
   if (k === 'lightHall') {
@@ -2063,6 +2192,7 @@ function act(command) {
   }
   if (k === 'rename') {
     local.alias = nickname()
+    myMarker.textContent = local.alias + ' · 我'
     save()
     sendMove()
     return logbook()
@@ -2085,7 +2215,7 @@ function act(command) {
   if (k === 'lamp') return act('lightHall:' + (activeHall?.id ?? 0))
   if (k === 'center') {
     close()
-    angle = activeHall ? Math.atan2(-activeHall.x, -activeHall.z) : 0
+    arrivalAngle = activeHall ? Math.atan2(-activeHall.x, -activeHall.z) : 0
     pitch = 0.262
     desiredDistance = distanceFor(innerWidth, innerHeight)
     return
@@ -2094,12 +2224,13 @@ function act(command) {
   if (k === 'settings')
     return panelView(
       '礼佛设置',
-      field(
-        '菜单语言',
-        'lang',
-        menuLanguages.map((l) => l[0]),
-        local.lang || 0,
-      ) +
+      '<div class="park-settings">' +
+        field(
+          '菜单语言',
+          'lang',
+          menuLanguages.map((l) => l[0]),
+          local.lang || 0,
+        ) +
         '<small>菜单与常用操作可切换语言，正文及工作台主要为中文。</small>' +
         field('模拟天气', 'weather', ['晴', '雨', '雪'], local.weather || 0) +
         '<label>声音强度<input id="vol" type="range" value="' +
@@ -2143,11 +2274,13 @@ function act(command) {
           )
           .join('') +
         primary('apply', '应用') +
+        '<div class="aux-actions">' +
         button('fit', '装束') +
         button('center', '镜头归位') +
         button('library', '图文与活动') +
         button('help', '操作说明') +
-        button(renderer ? 'paper' : 'three', renderer ? '图文模式' : '进入 3D'),
+        button(renderer ? 'paper' : 'three', renderer ? '图文模式' : '进入 3D') +
+        '</div></div>',
     )
   if (k === 'apply') {
     local.volume = Number($('#vol').value)
@@ -2168,7 +2301,7 @@ function act(command) {
   if (k === 'about' || k === 'help')
     return panelView(
       '问玄东方 · 云端礼佛',
-      '<p>在佛前合掌，为自己或牵挂的人祈福。</p><div class="note">点殿堂或在寺院地图中选择去处。轻触造像，可以说出心愿，听问玄 AI 回应。</div><p>拖动环顾，滚轮或双指缩放。可用方向键或左下方的方向盘行走。</p><small>线上寺院为原创虚拟场景，不代表实体寺院。AI 回应仅供陪伴。</small>' +
+      '<p>在佛前合掌，为自己或牵挂的人祈福。</p><div class="note">点殿堂或在寺院地图中选择去处。靠近后轻触造像，可以说出心愿，听问玄 AI 回应。</div><p>拖动环顾，滚轮或双指缩放。可用方向键或左下方的方向盘行走。</p><small>线上寺院为原创虚拟场景，不代表实体寺院。AI 回应仅供陪伴。</small>' +
         primary('map', '打开地图'),
     )
   if (k === 'self' || k === 'review') return logbook(k === 'review')
@@ -2277,15 +2410,18 @@ function act(command) {
     const line = lines[today() % lines.length]
     return panelView(
       '今日一签',
-      '<div class="note passage">' +
+      '<div class="daily-slip"><div class="slip-verse">' +
+        icon('draw') +
+        '<blockquote>' +
         line[0] +
-        '</div><p>' +
+        '</blockquote></div><p>' +
         line[1] +
         '</p>' +
         primary('go:' + line[2], '循签前往') +
+        '<div class="rite-grid">' +
         button('saveSlip', '收入祈愿簿') +
         button('oracle', '摇签与掷筊') +
-        '<small>静心一语，每天更新，不预测结果。</small>',
+        '</div><small>静心一语，每天更新，不预测结果。</small></div>',
     )
   }
   if (k === 'ritual')
@@ -2408,6 +2544,26 @@ const extras = pages({
   net,
   refreshLights,
   setGardenBenefits,
+  visitOffering(item) {
+    if (panel.open) panel.close()
+    if (item.site !== site) enter(item.site)
+    if (item.category === 'lantern') return locateLight(item.orderNo, item.site)
+    const p = places[item.category === 'incense' ? 15 : item.category === 'bell' ? 6 : item.hall]
+    if (!renderer) return act('place:' + p.id)
+    if (item.category === 'bell' && quickPlace === p) world.ring(local.still)
+    if (decorations.some((o) => o.orderNo === item.orderNo)) {
+      world.offerings([item, ...decorations.filter((o) => o.orderNo !== item.orderNo)])
+    }
+    const fromHere = activeHall === p || (quickPlace === p && !route.length)
+    if (fromHere) {
+      animate(item.category === 'incense' ? 'incense' : 'greet', 1650)
+      world.focusOffering(item.orderNo)
+      toast(p.title + ' · ' + item.title)
+    } else {
+      walk(p)
+      if (dest) dest = { ...p, offeringKey: item.orderNo, offeringTitle: item.title }
+    }
+  },
   locateLight,
   sound,
   local,
@@ -2428,10 +2584,14 @@ const initialPath = '/' + entryRoute
 enter(site)
 if (office && host) panel.addEventListener('cancel', (event) => event.preventDefault())
 if (params.get('view') === 'wish' && !office) act('wish')
-else if (params.get('view') === 'halls' && !office && renderer) act('sanctuary')
-else if (params.has('hall') && !office && halls[Number(params.get('hall'))])
+else if (params.get('view') === 'halls' && !office && renderer) {
+  const chosen = regionalHalls[region.style].find(
+    (entry) => entry.site === site && entry.study === params.get('study'),
+  )
+  act(chosen ? 'study:' + chosen.study : 'sanctuary')
+} else if (params.has('hall') && !office && halls[Number(params.get('hall'))])
   walk(halls[Number(params.get('hall'))])
-else if (params.get('view') === 'bronzes' && !office) act('collection')
+else if (['history', 'bronzes'].includes(params.get('view')) && !office) act('collection')
 else if (initialPath === '/studio') act('studio')
 else if (host?.payments && params.get('view') === 'receipts') act('giftHistory')
 else if (host?.payments && params.get('view') === 'offerings') act('gift')
@@ -2442,6 +2602,7 @@ else if (params.has('go') && places.some((p) => p.kind === params.get('go')))
 setInterval(() => {
   if (decorations.some((o) => o.expires * 1000 <= Date.now())) {
     decorations = decorations.filter((o) => o.expires * 1000 > Date.now())
+    quickCount = -1
     world?.offerings(decorations)
     updateLights()
   }

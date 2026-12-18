@@ -1,16 +1,8 @@
 import { regionalHalls } from './temples.js'
-import { loadAltar } from './altar-model.js'
+import { historyVolumes } from './history-volumes.js'
+import { loadAltar, studio } from './altar-model.js'
 import * as T from 'three'
-import {
-  museum,
-  regionalCatalog,
-  countries,
-  unitHeight,
-  metalFor,
-  getSurface,
-  museumCredit,
-  licenseURL,
-} from './bronze.js'
+import { countries, unitHeight, metalFor, getSurface, museumCredit, licenseURL } from './bronze.js'
 
 const displaySize = (m, small = false) => {
   if (!m.mm) return '比例展示'
@@ -56,18 +48,18 @@ function icon(name, label) {
 }
 export function openMuseum(id = 4358, standalone = false, visit) {
   const devotional = typeof id === 'string'
-  const areas = devotional ? regionalHalls : regionalCatalog
+  const areas = devotional ? regionalHalls : historyVolumes
   let region = areas.findIndex((area) => area.some((m) => m.id === id))
   if (region < 0) region = 0
   let catalog = areas[region]
   const modal = document.createElement('dialog')
   modal.id = 'bronzeView'
-  modal.setAttribute('aria-label', devotional ? '各地殿堂' : '造像鉴赏')
+  modal.setAttribute('aria-label', devotional ? '各地殿堂' : '造像史册')
   modal.classList.toggle('devotional', devotional)
   modal.innerHTML = `<div class="bv-shell">
    <div class="bv-stage">
     <div class="bv-halo"></div>
-    <div class="bv-head"><div><em>玄</em>问玄东方<span></span>${devotional ? '各地殿堂' : '造像鉴赏'}</div>${standalone ? '' : icon('close', '返回礼佛')}</div>
+    <div class="bv-head"><div><em>玄</em>问玄东方<span></span>${devotional ? '各地殿堂' : '造像史册'}</div>${standalone ? '' : icon('close', devotional ? '返回礼佛' : '关闭史册')}</div>
     <div class="bv-index"></div>
     <div class="bv-status" role="status"></div>
     <div class="bv-scale"><i></i><span></span><i></i></div>
@@ -77,7 +69,7 @@ export function openMuseum(id = 4358, standalone = false, visit) {
     <div class="bv-areas" role="group" aria-label="选择地区">${countries.map((name, i) => '<button data-area="' + i + '">' + name + '</button>').join('')}</div>
     <div class="bv-overline"><span class="bv-number"></span><span class="bv-origin"></span></div>
     <div class="bv-row"><div><h1></h1><div class="bv-size"></div></div><div class="bv-arrows">${icon('back', '上一尊')}${icon('next', '下一尊')}</div></div>
-    <p class="bv-intro"></p>${visit ? '<button class="bv-visit" data-op="visit">前往此殿</button>' : ''}
+    <p class="bv-intro"></p>${devotional && visit ? '<button class="bv-visit" data-op="visit">前往此殿</button>' : ''}
     <div class="bv-list"></div>
     <div class="bv-foot"><div class="bv-credit"></div><div class="bv-sources"><a target="_blank" rel="noreferrer" class="bv-link"></a><a target="_blank" rel="noreferrer" class="bv-mesh"></a><a target="_blank" rel="noreferrer" class="bv-rights"></a></div><div class="bv-notice"></div></div>
    </section>
@@ -185,6 +177,7 @@ export function openMuseum(id = 4358, standalone = false, visit) {
     renderer.clear()
     delete canvas.dataset.sculpture
     delete canvas.dataset.edition
+    delete canvas.dataset.exhibit
     status.textContent = '正在载入造像…'
     $('.bv-scale').hidden = true
     modal.classList.toggle('wide-recline', entry.study === 'reclining')
@@ -216,7 +209,7 @@ export function openMuseum(id = 4358, standalone = false, visit) {
       $('.bv-credit').textContent = korea
         ? '三维数据 · ' + museumCredit
         : study
-          ? '照片复原习作 · 问玄东方'
+          ? '照片造型习作 · 问玄东方'
           : '三维数据 · ' + (entry.credit || entry.creator)
       $('.bv-link').href = entry.url
       $('.bv-link').textContent = korea
@@ -300,8 +293,9 @@ export function openMuseum(id = 4358, standalone = false, visit) {
       status.textContent = '加载失败，请点作品名重试。'
       return
     }
-    object = new T.Mesh(surface, metalFor(entry))
+    object = new T.Mesh(surface, entry.sculpted ? studio.clone() : metalFor(entry))
     scene.add(object)
+    canvas.dataset.exhibit = String(entry.id)
     status.textContent = ''
     normal()
     resize()
@@ -322,6 +316,7 @@ export function openMuseum(id = 4358, standalone = false, visit) {
     }
     switch (btn.dataset.op) {
       case 'visit':
+        if (!devotional || !visit) return
         modal.close()
         visit(catalog[selected])
         break

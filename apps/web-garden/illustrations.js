@@ -112,13 +112,13 @@ export function wayfinder(region, me, seen) {
     .map((p) => {
       const x = px(p.x),
         z = py(p.z)
-      const color = seen.includes(p.id) ? '#b35938' : '#285447'
+      const color = seen.includes(p.id) ? '#f7aa69' : '#ebd3a0'
       let mark =
         p.id < 6
-          ? '<path d="M-10 -1Q-5 -2 -2 -7H2Q5 -2 10 -1L7 1H-7Z M-6 2H6V8H-6Z"/><path fill="#f5ddad" d="M-1 3H1V8H-1Z"/>'
-          : '<circle r="4.4" stroke="#fff1ce" stroke-width="1.65"/>'
+          ? '<path d="M-10 -1Q-5 -2 -2 -7H2Q5 -2 10 -1L7 1H-7Z M-6 2H6V8H-6Z"/><path fill="#28534b" d="M-1 3H1V8H-1Z"/>'
+          : '<circle r="4.4" stroke="#61756d" stroke-width="1.65"/>'
       if (p.kind === 'pond')
-        mark = '<ellipse rx="24" ry="13" fill="#7cbfbb"/><path stroke="white" d="M-10 -1H6M-3 4h16"/>'
+        mark = '<ellipse rx="24" ry="13" fill="#47817e"/><path stroke="white" d="M-10 -1H6M-3 4h16"/>'
       return (
         '<g data-act="go:' +
         p.id +
@@ -139,20 +139,23 @@ export function wayfinder(region, me, seen) {
     })
     .join('')
   return (
-    '<svg id="mini" viewBox="0 0 376 332" aria-label="寺院游览地图"><rect width="376" height="332" fill="#e7e8d6"/><path d="M0 74 Q55 10 119 41T281 35L376 6V0H0ZM0 249Q42 231 93 287T201 311T376 264V340H0Z" fill="#c6d8c5"/><ellipse cx="188" cy="161" rx="171" ry="143" stroke="#b7c5ae" stroke-width="1.5" fill="none" stroke-dasharray="4 4"/><g fill="none" stroke="#fffdf1" stroke-width="6" stroke-linecap="round"><path d="M' +
+    '<svg id="mini" viewBox="0 0 376 332" aria-label="寺院游览地图"><rect width="376" height="332" fill="#253837"/><path d="M0 74 Q55 10 119 41T281 35L376 6V0H0ZM0 249Q42 231 93 287T201 311T376 264V340H0Z" fill="#294340"/><ellipse cx="188" cy="161" rx="171" ry="143" stroke="#ada17e" stroke-width="1.5" fill="none" stroke-dasharray="4 4"/><g fill="none" stroke="#697567" stroke-width="2.5" stroke-linecap="round"><path d="M' +
     [0, 1, 3, 11, 5, 12, 4, 2]
       .filter((i) => !places[i].hidden)
       .map((i) => point(places[i]))
       .join('L') +
     'Z"/>' +
-    places.map((p) => '<path d="M188 161L' + point(p) + '"/>').join('') +
+    places
+      .filter((p) => !p.hidden)
+      .map((p) => '<path d="M188 161L' + point(p) + '"/>')
+      .join('') +
     '</g>' +
     nodes +
     '<circle cx="' +
     px(me.x) +
     '" cy="' +
     py(me.z) +
-    '" r="6" stroke="#fff" stroke-width="2.4" fill="#e47732"/></svg>'
+    '" r="6" stroke="#fff" stroke-width="2.4" fill="#ff9862" pointer-events="none"/></svg>'
   )
 }
 

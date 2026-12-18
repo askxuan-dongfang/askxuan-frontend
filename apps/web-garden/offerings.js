@@ -40,7 +40,18 @@ const art = {
   support: '心',
 }
 
-export function offeringPages({ gateway, view, b, primary, safe, state, setGardenBenefits, sound, alias }) {
+export function offeringPages({
+  gateway,
+  view,
+  b,
+  primary,
+  safe,
+  state,
+  setGardenBenefits,
+  visitOffering,
+  sound,
+  alias,
+}) {
   let busy = false,
     draft,
     hall = 0
@@ -101,7 +112,9 @@ export function offeringPages({ gateway, view, b, primary, safe, state, setGarde
         ? actions(
             (wearable(item)
               ? b((item.equipped ? 'giftRemove:' : 'giftEquip:') + item.orderNo, item.equipped ? '卸下' : '使用')
-              : '') + b('giftReturn:' + item.orderNo, '模拟退款'),
+              : item.expires
+                ? b('giftScene:' + item.orderNo, '查看陈列')
+                : '') + b('giftReturn:' + item.orderNo, '模拟退款'),
           )
         : '') +
       '</article>'
@@ -169,12 +182,29 @@ export function offeringPages({ gateway, view, b, primary, safe, state, setGarde
       const { products, orders } = await reload()
       if (state().site !== site) return
       const selected = orders.find((o) => o.orderNo === arg)
+      if (key === 'giftScene') {
+        if (!selected || selected.status !== 'paid' || (selected.expires && selected.expires * 1000 <= Date.now()))
+          throw Error('陈列已结束')
+        return visitOffering(selected)
+      }
       if (key === 'giftHistory') {
-        if (selected?.category === 'bell' && notice.startsWith('模拟支付成功')) sound('bell')
+        const confirmation = notice.startsWith('模拟支付成功') && selected?.status === 'paid'
+        const visitLabel =
+          confirmation &&
+          {
+            lamp: '到殿前看长明灯',
+            offering: '去供桌看供品',
+            lantern: '去许愿树看灯',
+            memory: '去看追思牌位',
+            incense: '到香炉前看高香',
+            bell: '去钟亭',
+          }[selected.category]
+        if (confirmation && selected.category === 'bell') sound('bell')
         const sorted = selected ? [selected, ...orders.filter((x) => x !== selected)] : orders
         return view(
           '万象 · 模拟收支',
           (notice ? '<p class="note" role="status">' + safe(notice) + '</p>' : '') +
+            (visitLabel ? actions(primary('giftScene:' + selected.orderNo, visitLabel)) : '') +
             actions(b('gift', '选择心意') + b('giftShelf', '我的陈列')) +
             (sorted.map(line).join('') || '<p>还没有万象订单。</p>'),
         )

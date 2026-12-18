@@ -7,6 +7,7 @@ export async function bundle() {
     Promise.all([
       readFile('garden.css', 'utf8'),
       readFile('rites.css', 'utf8'),
+      readFile('courtyard.css', 'utf8'),
       readFile('museum.css', 'utf8'),
     ]).then((s) => s.join('\n')),
     readFile('node_modules/three/LICENSE', 'utf8'),

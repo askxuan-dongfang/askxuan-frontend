@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptEncoder as encoder, MeshoptSimplifier as simplify } from 'meshoptimizer'
-import { regionalHalls } from '../temples.js'
+import { regionalHalls, extraFigures } from '../temples.js'
 
 const dir = process.argv[2]
 if (!dir) throw Error('Pass the root directory of the approved Blender exports')
@@ -16,7 +16,8 @@ mkdirSync('bronzes', { recursive: true })
 const hash = (b) => createHash('sha256').update(b).digest('hex')
 const byte = (v) => Math.max(0, Math.min(255, Math.round(255 * v)))
 const short = (v) => Math.max(0, Math.min(65535, Math.round(65535 * v)))
-for (const { study } of regionalHalls.flat()) {
+const names = regionalHalls.flat().map((entry) => entry.study)
+for (const study of [...names, ...extraFigures]) {
   const input = readFileSync(join(dir, study, study + '.glb'))
   const header = JSON.parse(input.toString('utf8', 20, 20 + input.readUInt32LE(12)))
   if (header.images?.length || header.buffers.some((b) => b.uri))
@@ -120,4 +121,10 @@ for (const { study } of regionalHalls.flat()) {
   manifest[study] = { id, ...meta }
   console.log(study, id, meta.hall.triangles, meta.detail.triangles, meta.hall.bytes, meta.detail.bytes)
 }
-writeFileSync('design/altars.json', JSON.stringify(manifest, null, 2) + '\n')
+for (const [file, ids] of [
+  ['altars', names],
+  ['courtyard-statues', extraFigures],
+]) {
+  const rows = Object.fromEntries(ids.map((key) => [key, manifest[key]]))
+  writeFileSync('design/' + file + '.json', JSON.stringify(rows, null, 2) + '\n')
+}

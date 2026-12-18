@@ -1,11 +1,12 @@
 import * as T from 'three'
+import legacy from './design/courtyard-statues.json' with { type: 'json' }
 import packed from './design/altars.json' with { type: 'json' }
 import { getSurface } from './bronze.js'
 import { consecratedModel } from './sanctuary.js'
 
 // Offsets in units of the exported model's height. Multi-figure groups frame the middle face.
 const focalPoints = {
-  lingyin: [0, 0.65, 3.5],
+  lingyin: [0, 0.724, 2.97],
   medicine: [0, 0.716, 4.45],
   budai: [0, 0.735, 2.96],
   teacher: [0.013, 0.735, 3.67],
@@ -25,13 +26,13 @@ const focalPoints = {
   reclining: [-1.071, 0.739, 4.74],
   viet: [0, 0.711, 3.52],
   threeTimes: [0, 0.677, 5.02],
-  bodhi: [0, 0.721, 3.33],
-  mendut: [0, 0.75, 4.43],
+  sarnath: [0, 0.61, 3.85],
+  watugong: [0, 0.86, 4.36],
 }
 
 // A single draw per altar. The same view-space studio lighting works in both renderers.
 // Finish is sRGB, surface contains the original metalness and perceptual roughness.
-const studio = new T.ShaderMaterial({
+export const studio = new T.ShaderMaterial({
   side: T.DoubleSide,
   vertexShader: `
  attribute vec3 finish;
@@ -65,34 +66,37 @@ const studio = new T.ShaderMaterial({
     +.66*softbox(r,vec3(.49,.38,.82),exponent)
     +.52*softbox(r,vec3(-.92,-.35,.11),exponent*.7)
     +.48*softbox(r,vec3(.86,.13,-.55),exponent*.4);
-  float horizon=.049+.205*smoothstep(-.08,.19,r.y)+.25*smoothstep(.39,.86,r.y)
-    +.46*exp(-abs(r.y+.36)*mix(21.,7.,rough));
+  float horizon=.109+.23*smoothstep(-.46,.66,r.y)+.19*smoothstep(.29,.99,r.y)
+    +.15*exp(-abs(r.y+.36)*mix(8.,3.,rough));
   vec3 reflection=mix(vec3(.039),C,metal);
   vec3 base=C*(.28+.91*key+.32*fill+.12*n.y)*(1.-.78*metal);
-  vec3 light=base+reflection*(horizon+boxes*(2.96-rough))+.28*rim*mix(vec3(.18),C,metal);
-  light=light*(1.+light*.20)/(1.+light*.74);
+  vec3 light=base+reflection*(horizon+boxes*(2.36-rough))+.28*rim*mix(vec3(.18),C,metal);
+  light += C * metal * (.116 + key*.22) + vec3(.06,.029,.01)*rim;
+  light*=mix(vec3(1.),vec3(1.07,.926,.805),metal);
+  light=light*(1.+light*.21)/(1.+light*.72);
   gl_FragColor=vec4(light,1.);
   #include <colorspace_fragment>
  }`,
 })
 
-export const surfaceFor = (study) => ({ id: packed[study].id, key: study, sculpted: true })
-export async function loadAltar(study, quality, signal) {
+export const surfaceFor = (study) => ({ id: (packed[study] ?? legacy[study]).id, key: study, sculpted: true })
+export function placeOnAltar(mesh) {
+  const size = mesh.geometry.boundingBox.getSize(new T.Vector3())
+  mesh.scale.setScalar(Math.min(2.055 / size.y, 2.64 / size.x, 1.49 / size.z))
+}
+export async function loadAltar(study, quality, signal, original) {
   const asset = surfaceFor(study)
   const geometry = await getSurface(asset, quality, signal).catch(() => null)
   if (signal.aborted) {
     geometry?.dispose()
     return null
   }
-  if (!geometry) return consecratedModel(study)
-  const [x, y, zoom] = focalPoints[study]
+  if (!geometry) return original ? original() : consecratedModel(study)
+  const [x, y, zoom] = focalPoints[study] ?? [0, 0.751, 3.5]
   const mesh = new T.Mesh(geometry, studio)
   mesh.name = study
   mesh.userData = { carved: true, face: { x, y, zoom }, edition: 'blender' }
   mesh.castShadow = true
-  if (quality === 'hall') {
-    const size = geometry.boundingBox.getSize(new T.Vector3())
-    mesh.scale.setScalar(Math.min(2.055 / size.y, 2.64 / size.x, 1.49 / size.z))
-  }
+  if (quality === 'hall') placeOnAltar(mesh)
   return mesh
 }

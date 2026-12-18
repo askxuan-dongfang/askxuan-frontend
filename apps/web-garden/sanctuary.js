@@ -48,8 +48,8 @@ const portraits = {
   viet: [156, 27, 0.95, 0.99, 0.055, '#eabc64', '#ac6326', '#47302a', 'turn'],
   past: [154, 27, 1.05, 1, 0.05, '#dfac52', '#c37d31', '#392833', 'meditate'],
   future: [157, 25, 0.99, 0.97, 0.082, '#f4bd5d', '#b06523', '#593628', 'open'],
-  bodhi: [160, 26, 0.92, 0.89, 0.065, '#f5b649', '#ec731b', '#1d2443', 'earth'],
-  mendut: [185, 27, 1.04, 1.08, 0.06, '#867362', '#655747', '#544236', 'teach'],
+  sarnath: [160, 26, 0.92, 0.89, 0.065, '#f0c870', '#d69c48', '#9c692c', 'teach'],
+  watugong: [185, 27, 0.95, 0.96, 0.075, '#ffce76', '#de9931', '#bc8034', 'teach'],
   attendant: [227, 23, 0.93, 0.86, 0.05, '#ffc362', '#c77a2d', '#192844', 'offering'],
 }
 function head(b, id, y, r, scale, jaw, tilt, f, hair) {
@@ -59,7 +59,7 @@ function head(b, id, y, r, scale, jaw, tilt, f, hair) {
   const xw = scale * r
   const z0 = id === 'lingyin' ? 7 : 4
   const p = (x, v, z) => [x * xw, y + v * r, z0 + r * (z - (id === 'lingyin' ? v * 0.205 : 0))]
-  const rim = ['yakushi', 'mendut'].includes(id) ? '#463228' : id === 'guan' ? '#53182a' : '#924524'
+  const rim = ['yakushi', 'watugong'].includes(id) ? '#463228' : id === 'guan' ? '#53182a' : '#924524'
   // Sculpt cheeks, bridge, eyelids, eye sockets, nostrils and chin on one continuous surface.
   function face(x, v) {
     const u = abs(x),
@@ -555,17 +555,17 @@ function figure(b, id, side = 0, parent = '') {
     shift = y - 155
   const china = parent === 'medicine' && id === 'attendant',
     nara = id === 'yakushi' || parent === 'yakushi',
-    stone = id === 'mendut' || parent === 'mendut'
-  const f = nara ? '#827461' : stone ? '#918572' : skin,
-    c = nara ? '#645949' : stone ? '#776a58' : cloth
-  const edge = stone ? '#b39e86' : nara ? '#978563' : giltEdge
+    throne = id === 'watugong'
+  const f = nara ? '#827461' : skin,
+    c = nara ? '#645949' : cloth
+  const edge = nara ? '#978563' : giltEdge
   const budai = id === 'budai',
     formal = ['jade', 'pure', 'lingbao', 'laojun', 'guan', 'mazu', 'wen'].includes(id)
   const regal = formal || id === 'guanyin' || stand
-  const ornament = regal || id === 'teacher'
-  const g = stone && side ? (side < 0 ? 'turn' : 'earth') : pose
+  const ornament = parent !== 'watugong' && (regal || id === 'teacher')
+  const g = pose
   const W = stand ? 31 : formal ? 70 : 76
-  if (!formal && !budai && id !== 'thai' && !stone) halo(b, id, y, id === 'amida' ? '#d1a65c' : giltEdge)
+  if (!formal && !budai && id !== 'thai' && !throne) halo(b, id, y, id === 'amida' ? '#d1a65c' : giltEdge)
   if (id === 'thai') {
     for (let k = 0; k < 3; k++) {
       const start = b.points.length
@@ -576,8 +576,8 @@ function figure(b, id, side = 0, parent = '') {
     pedestal(
       b,
       W,
-      stand ? 21 : stone ? 15 : 30,
-      nara || stone ? c : formal ? '#69261b' : '#bc6424',
+      stand ? 21 : throne ? 15 : 30,
+      nara || throne ? c : formal ? '#69261b' : '#bc6424',
       edge,
       !formal && !nara,
     )
@@ -610,7 +610,7 @@ function figure(b, id, side = 0, parent = '') {
         23,
       )
     }
-  } else if (stone || formal) {
+  } else if (throne || formal) {
     b.form(
       [
         [13, 0],
@@ -637,7 +637,7 @@ function figure(b, id, side = 0, parent = '') {
         14,
         18,
       )
-      b.bead(s * 30, 21, 51, 10, 6, 16, stone ? f : ink, 16, 8)
+      b.bead(s * 30, 21, 51, 10, 6, 16, throne ? f : ink, 16, 8)
       for (let j = -3; j < 4; j++)
         trail(
           b,
@@ -798,7 +798,7 @@ function figure(b, id, side = 0, parent = '') {
         )
       }
     }
-    if (regal || budai || id === 'bodhi') {
+    if (regal || budai || id === 'sarnath') {
       const necklace = [
         [s * 20, y - 31, 12],
         [s * 24, y - 46, 25],
@@ -815,7 +815,7 @@ function figure(b, id, side = 0, parent = '') {
           2.1,
           2.1,
           2.1,
-          budai ? '#583126' : i % 3 ? edge : id === 'bodhi' ? vermilion : jade,
+          budai ? '#583126' : i % 3 ? edge : id === 'sarnath' ? vermilion : jade,
           8,
           5,
         )
@@ -966,62 +966,8 @@ function figure(b, id, side = 0, parent = '') {
     b.bead(X, 194, 53, 9, 9, 4, side === -1 ? '#cf3426' : cream, 16, 9)
     circle(b, X, 194, 53, 9, 9, 1.12, edge)
   }
-  head(b, stone && side ? 'guanyin' : id, y, r, width, jaw, tilt, f, nara || stone ? c : curls)
-  if (stone && side) {
-    b.form(
-      [
-        [y + 8, 24, 26, 4],
-        [y + 12, 25, 26, 4],
-        [y + 14, 23, 25, 4],
-        [y + 27, 17, 18, 4],
-        [y + 36, 15, 15],
-        [y + 40, 13, 13],
-        [y + 53, 4, 4],
-        [y + 57, 0],
-      ],
-      c,
-      26,
-    )
-    for (const s of pair) {
-      circle(b, 23 * s, y - 9, 9, 4, 8, 1.4, edge)
-      for (const a of [0, 6])
-        trail(
-          b,
-          [
-            [14 * s, y - 25, 18],
-            [25 * s, y - 39 - a, 25],
-            [17 * s, y - 47 - a, 29],
-            [0, y - 54 - a, 28],
-          ],
-          1.84,
-          edge,
-        )
-    }
-    if (side === -1) {
-      b.cord(
-        [
-          [-42, 93, 18],
-          [-57, 121, 27],
-          [-53, 152, 15],
-        ],
-        1.86,
-        c,
-      )
-      for (let i = -3; i <= 3; i++) b.bead(-53 + 3 * i, 151 + 6 * cos(i * 0.68), 17, 3, 9, 3, f, 9, 6, -i * 0.43)
-    } else {
-      b.cord(
-        [
-          [36, 63, 44],
-          [44, 97, 43],
-          [41, 135, 34],
-        ],
-        2.8,
-        c,
-      )
-      b.bead(41, 136, 34, 8, 16, 8, f)
-    }
-  }
-  if (ornament && !stone && !nara) dressHead(b, id, y, f, curls)
+  head(b, id, y, r, width, jaw, tilt, f, nara ? c : curls)
+  if (ornament && !throne && !nara) dressHead(b, id, y, f, curls)
   if (nara && stand) b.bead(0, y + 26, 0, 14, 18, 14, c)
 }
 
@@ -1147,7 +1093,7 @@ function sleeping(b) {
 }
 export function consecratedModel(study) {
   const b = new Carving()
-  const triad = ['medicine', 'yakushi', 'threePure', 'threeTimes', 'mendut'].includes(study)
+  const triad = ['medicine', 'yakushi', 'threePure', 'threeTimes', 'watugong'].includes(study)
   const parts = []
   const member = (id, scale, dx, side) => {
     const start = b.points.length
@@ -1165,16 +1111,10 @@ export function consecratedModel(study) {
     const types = {
       threePure: ['lingbao', 'laojun'],
       threeTimes: ['past', 'future'],
-      mendut: ['mendut', 'mendut'],
     }
     for (const s of pair) {
       const secondary = types[study]?.[s < 0 ? 0 : 1] ?? 'attendant'
-      member(
-        secondary,
-        study === 'mendut' ? 0.74 : secondary === 'attendant' ? 0.697 : 0.91,
-        s * (secondary === 'attendant' ? 114 : study === 'mendut' ? 139 : 154),
-        s,
-      )
+      member(secondary, secondary === 'attendant' ? 0.697 : 0.91, s * (secondary === 'attendant' ? 114 : 154), s)
     }
   }
   const mesh = b.build(gilt)

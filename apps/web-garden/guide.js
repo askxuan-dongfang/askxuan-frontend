@@ -302,12 +302,12 @@ export function layoutFor(v) {
   const coords = [
     [0, -15 - variant * 0.7],
     ...plans[v.style],
-    [-5.25, 0.4],
+    [-8.8, 0.8],
     [-10, 13],
     [10, 13],
     [0, 11],
-    [1.95, -5.8],
-    [0, -9],
+    [4.82, -8.65],
+    [-4.82, -8.65],
   ]
   return blueprint.map((p, id) => {
     let [x, z] = coords[id]
@@ -318,7 +318,7 @@ export function layoutFor(v) {
         x *= 0.975
       }
       if (id === 13) x = variant === 2 ? 2 : -2
-      if (id === 10) x = variant === 1 ? 5.3 : -5.5
+      if (id === 10) x = variant === 1 ? 8.8 : -8.8
     }
     if (v.chapels && id < 6) {
       const chapel = v.chapels[id]

@@ -63,9 +63,9 @@ export function devoteeFace(head, look, style, skin, hair, trim, gem, border) {
     p = new T.Color()
   for (let i = 0; i < face.points.length; i += 3) {
     const [x, y, z] = face.points.slice(i, i + 3)
-    const flush = Math.exp(-(((Math.abs(x) - 0.238) / 0.091) ** 2 + ((y + 0.131) / 0.047) ** 2))
+    const flush = Math.exp(-(((Math.abs(x) - 0.238) / 0.105) ** 2 + ((y + 0.131) / 0.047) ** 2))
     p.set(skin).lerp(honey, y > 0.114 ? 0.085 : 0)
-    if (z > 0 && cheeks) p.lerp(rose, 0.72 * flush)
+    if (z > 0 && cheeks) p.lerp(rose, 0.8 * flush)
     face.colors.splice(i, 3, p.r, p.g, p.b)
   }
   for (const s of [-1, 1]) {
@@ -79,7 +79,7 @@ export function devoteeFace(head, look, style, skin, hair, trim, gem, border) {
     ink = '#382022'
   for (const side of [-1, 1]) {
     const eye = new T.Group()
-    eye.position.set(0.166 * side, -0.069, 0.391)
+    eye.position.set(0.163 * side, -0.069, 0.391)
     eye.rotation.y = side * 0.36
     eye.rotation.x = 0.145
     head.add(eye)
@@ -137,14 +137,14 @@ export function devoteeFace(head, look, style, skin, hair, trim, gem, border) {
       detail.bead(0.457 * side, -0.18, 0.05, 0.017, 0.028, 0.017, gem)
     }
   }
-  const smile = look.face === 0 ? 0.007 : 0.026
+  const smile = look.face === 0 ? 0.007 : 0.029
   detail.cord(
     [
-      [-0.048, -0.192, 0.371],
-      [0, -0.192 - smile, 0.363],
-      [0.048, -0.192, 0.371],
+      [-0.054, -0.192, 0.38],
+      [0, -0.192 - smile, 0.371],
+      [0.054, -0.192, 0.38],
     ],
-    (t) => 0.009 * (0.42 + arc(t)),
+    (t) => 0.011 * (0.42 + arc(t)),
     '#923e31',
     0.7,
     15,
