@@ -34,7 +34,7 @@ test('离线回退原型独立成网格，侧后可转动，主尊和胁侍能�
     const group = mesh.userData.members
     assert.equal(
       group.length,
-      ['medicine', 'yakushi', 'mendut', 'threePure', 'threeTimes'].includes(entry.study) ? 3 : 1,
+      ['medicine', 'yakushi', 'watugong', 'threePure', 'threeTimes'].includes(entry.study) ? 3 : 1,
     )
     count += group.length
     const n = g.attributes.position.count

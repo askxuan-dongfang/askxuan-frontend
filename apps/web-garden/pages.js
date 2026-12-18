@@ -94,6 +94,7 @@ export function pages({
   net,
   refreshLights,
   setGardenBenefits,
+  visitOffering,
   locateLight,
   sound,
   local,
@@ -109,6 +110,7 @@ export function pages({
       safe,
       state,
       setGardenBenefits,
+      visitOffering,
       sound,
       alias: () => local.alias,
     })

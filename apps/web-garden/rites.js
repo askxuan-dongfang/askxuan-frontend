@@ -71,7 +71,7 @@ export function wishMenu(halls, products, active = 0) {
   )
 }
 
-export function hallBar({ place, figure, paid, lights = 0, incense = 0, folk = false }) {
+export function hallBar({ place, figure, paid, lights = 0, longLights = 0, incense = 0, folk = false }) {
   const item = (act, title, cls = '') =>
     '<button type="button" data-act="' + act + '" class="' + cls + '">' + title + '</button>'
   const form = (note, buttons) =>
@@ -88,7 +88,7 @@ export function hallBar({ place, figure, paid, lights = 0, incense = 0, folk = f
     )
   const id = place.id
   return form(
-    figure.focus + ' · 已点 ' + lights + ' 盏灯',
+    longLights ? '祈福灯 ' + lights + ' · 长明灯 ' + longLights : figure.focus + ' · 已点 ' + lights + ' 盏灯',
     item('lightHall:' + id, '点灯', 'speakHere') +
       (paid
         ? item('giftPick:offering.' + id, '供奉供品', 'fee') + item('giftPick:lamp.' + id, '长明灯', 'fee')

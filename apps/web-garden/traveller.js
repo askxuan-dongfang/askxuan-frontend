@@ -3,6 +3,15 @@ import * as T from 'three'
 import { part, shapes } from './scene.js'
 import { tones } from './guide.js'
 const { globe, cone, block, post, skirt, band } = shapes
+const footprint = new T.PlaneGeometry(1.09, 0.83)
+const penumbra = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  vertexShader:
+    'varying vec2 point;void main(){point=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:
+    'varying vec2 point;void main(){float a=1.-smoothstep(.07,1.,length(point));gl_FragColor=vec4(.16,.09,.10,.33*a);}',
+})
 const jewel = new T.OctahedronGeometry(0.5)
 const dot = new T.SphereGeometry(0.5, 8, 6)
 
@@ -242,9 +251,9 @@ function details(head, body, style, ht, hair, skin, cloth, trim, look, border, g
 export function traveller(v, look = {}) {
   const style = look.outfit ? look.outfit - 1 : v.style
   const cloth =
-    tones[look.color - 1] || ['#99c5c1', '#f2dbc1', '#e8a598', '#fff4d9', '#8bc2a0', '#cf8975', '#cfba91'][style]
+    tones[look.color - 1] || ['#a4d6cb', '#f2dbc1', '#e8a598', '#fff4d9', '#8bc2a0', '#cf8975', '#cfba91'][style]
   const skin = ['#ffe3c7', '#f0c49c', '#d9a47d', '#bd845f', '#926041', '#634535'][look.skin || 0]
-  const hair = ['#50302c', '#573d33', '#8c6048', '#aa7345', '#352f45', '#985539', '#202636', '#bfbbbb'][
+  const hair = ['#3c2929', '#573d33', '#8c6048', '#aa7345', '#352f45', '#985539', '#202636', '#bfbbbb'][
     look.hairColor || 0
   ]
   const trim = ['#fad28a', '#394269', '#f7bb86', '#edb449', '#efca80', '#ffd16a', '#f1bc6c'][style]
@@ -255,10 +264,14 @@ export function traveller(v, look = {}) {
   root.add(body)
   const ring = part(root, band, '#ffedb1', 0, 0.03, 0, 1.12, 1.12, 0.4, true)
   ring.rotation.x = -Math.PI / 2
+  const shade = new T.Mesh(footprint, penumbra)
+  shade.rotation.x = -Math.PI / 2
+  shade.position.y = 0.023
+  root.add(shade)
   const head = new T.Group()
   body.add(head)
   head.position.y = 1.39
-  head.scale.setScalar(1.12)
+  head.scale.setScalar(1.16)
   const { eyes, brows } = devoteeFace(head, look, style, skin, hair, trim, gem, border)
   const { token, sash } = outfitAccessories(body, style, look, trim, gem, border, cloth)
   const legs = [],
@@ -278,12 +291,23 @@ export function traveller(v, look = {}) {
   if (style === 5) part(head, globe, '#bd2e2f', 0, 0.047, 0.413, 0.057, 0.074, 0.042)
   embroidery(body, trim, gem, style)
   if (look.brocade) {
-    for (let i=0;i<12;i++) {
-      const angle=i*Math.PI/6
-      const accent=part(body,block,'#ffe4a5',0.289*Math.sin(angle),1.04,0.239*Math.cos(angle),0.049,0.049,0.015,true)
-      accent.rotation.order='YXZ'
-      accent.rotation.y=angle
-      accent.rotation.z=Math.PI/4
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI) / 6
+      const accent = part(
+        body,
+        block,
+        '#ffe4a5',
+        0.289 * Math.sin(angle),
+        1.04,
+        0.239 * Math.cos(angle),
+        0.049,
+        0.049,
+        0.015,
+        true,
+      )
+      accent.rotation.order = 'YXZ'
+      accent.rotation.y = angle
+      accent.rotation.z = Math.PI / 4
     }
   }
   const robe = part(
@@ -458,13 +482,15 @@ export function traveller(v, look = {}) {
     part(folded, globe, border, side * 0.105, 0.251, 0.32, 0.592, 0.157, 0.239).rotation.z = side * 0.09
     part(folded, globe, trim, side * 0.229, 0.235, 0.374, 0.134, 0.092, 0.082)
   }
+  const breathOffset = (v.style + 1) * 0.52 + 0.87 * (look.hair ?? 2) + 0.31 * (look.color || 1)
   let stride = 0,
     lean = 0,
     seated = 0,
     hands = 0,
     previous = '',
     elapsed = 0,
-    phase = 0
+    phase = 0,
+    gaze = 0
   return {
     root,
     ring,
@@ -484,27 +510,41 @@ export function traveller(v, look = {}) {
       const cargo = pose === 'carry' || pose === 'tile'
       const pouring = pose === 'tea'
       const bowing = pose === 'bow' || pose === 'incense'
-      const easing = Math.min(1, elapsed * 2.3)
+      const easing = T.MathUtils.smootherstep(elapsed, 0, 0.61)
+      const beat = distance === undefined ? elapsed % 2.55 : elapsed
+      // Bring the hands together before inclining. Hold the bow, then rise without snapping.
       const dip = bowing
-        ? Math.sin(Math.PI * Math.min(1, (distance === undefined ? elapsed % 2.55 : elapsed) / 1.64)) ** 2
+        ? T.MathUtils.smootherstep(beat, 0.2, 0.81) * (1 - T.MathUtils.smootherstep(beat, 1.04, 1.81))
         : 0
+      const nod =
+        pose === 'greet' || pose === 'tea'
+          ? T.MathUtils.smootherstep(beat, 0.21, 0.68) * (1 - T.MathUtils.smootherstep(beat, 0.82, 1.53))
+          : 0
       stride = T.MathUtils.damp(stride, gait ? 1 : 0, 15, dt)
       seated = T.MathUtils.damp(seated, pose === 'sit' ? 1 : 0, 8, dt)
-      lean = T.MathUtils.damp(lean, dip * (pose === 'bow' ? 0.78 : 0.38), 16, dt)
+      lean = T.MathUtils.damp(lean, dip * (pose === 'bow' ? 0.92 : 0.43) + nod * 0.135, 16, dt)
       hands = T.MathUtils.damp(
         hands,
         cargo || pouring || ['bow', 'greet', 'incense', 'bead', 'wood', 'sit'].includes(pose) ? 1 : 0,
         17,
         dt,
       )
-      if (gait) phase += distance === undefined ? dt * 11 : Math.min(0.34, distance) * 4.84
+      if (gait) phase += distance === undefined ? dt * 9.1 : Math.min(0.34, distance) * 3.91
       const cycle = phase
-      const breathing = Math.sin(t * 2.05) * 0.009
+      const breathing = Math.sin(t * 1.89 + breathOffset) * 0.008
       body.position.y = Math.abs(Math.cos(cycle)) * 0.032 * stride - seated * 0.174 + breathing - 0.071 * lean
-      body.rotation.x = lean * 0.75
-      head.rotation.x = lean * 0.55 + Math.sin(t * 1.8) * 0.022 + (pouring ? 0.112 : 0)
+      body.rotation.x = lean * 0.76 + stride * 0.063
+      body.position.x = stride * 0.026 * Math.cos(cycle)
+      body.position.z = -lean * 0.085
+      gaze = T.MathUtils.damp(gaze, pose === 'idle' ? -0.135 : 0, 9, dt)
+      head.rotation.x = gaze + lean * 0.55 + Math.sin(t * 1.8) * 0.022 + (pouring ? 0.112 : 0)
       head.rotation.z = Math.sin(t * 1.32) * 0.026
-      const blink = pose === 'sit' || pose === 'greet' || pose === 'bow' || look.face === 3 || t % 4.33 < 0.139
+      const blink =
+        pose === 'sit' ||
+        pose === 'greet' ||
+        pose === 'bow' ||
+        look.face === 3 ||
+        (t + breathOffset) % 4.33 < 0.118
       for (const eye of eyes) {
         const sy = blink ? 0.095 : look.face === 0 ? 0.77 : 1
         eye.scale.y = T.MathUtils.damp(eye.scale.y, sy, 48, dt)
@@ -520,8 +560,8 @@ export function traveller(v, look = {}) {
       prayer.visible = pose === 'bead'
       fish.visible = mallet.visible = pose === 'wood'
       prayer.rotation.z = Math.sin(14 * elapsed) * 0.17
-      head.position.y = 1.39 + stride * 0.028 * Math.sin(cycle)
-      body.rotation.z = stride * 0.04 * Math.sin(cycle)
+      head.position.y = 1.39 + stride * 0.008 * Math.cos(2 * cycle - 0.37)
+      body.rotation.z = stride * 0.034 * Math.cos(cycle - 0.19)
       body.rotation.y = stride * 0.103 * Math.sin(cycle)
       robe.scale.x = (style === 2 ? 1.21 : 1) + seated * 0.28
       folded.visible = cushion.visible = seated > 0.46
@@ -540,10 +580,10 @@ export function traveller(v, look = {}) {
       arms.forEach((arm, j) => {
         const side = j * 2 - 1,
           step = side * stride * Math.sin(cycle)
-        const swing = step * (1 - hands) * 0.256
+        const swing = side * stride * Math.sin(cycle - 0.19) * (1 - hands) * 0.228
         const waving = lift * j
         let span = 0.069,
-          height = 1.006,
+          height = 1.0 + 0.045 * dip + 0.062 * nod,
           front = 0.392
         if (cargo || pouring) {
           span = cargo ? 0.227 : 0.154
@@ -576,15 +616,15 @@ export function traveller(v, look = {}) {
         segment(forearms[j], elbow, palm)
         wrists[j].position.copy(palm)
         wrists[j].rotation.x = -0.17 * hands + step * 0.16
-        const travel = Math.cos(cycle) * side
+        const travel = -Math.cos(cycle) * side
         const footLift = Math.max(0, travel) * stride
         legs[j].visible = !folded.visible
         legs[j].position.set(
           side * (0.148 + seated * 0.095),
-          0.43 + 0.118 * footLift - 0.201 * seated,
-          -0.133 * step * (1 - seated) + seated * 0.141,
+          0.43 + 0.1 * footLift - 0.027 * step * step - 0.201 * seated,
+          -0.104 * step * (1 - seated) + seated * 0.141,
         )
-        legs[j].rotation.x = -0.24 * step - 1.08 * seated
+        legs[j].rotation.x = 0.356 * step - 0.11 * footLift - 1.08 * seated
         legs[j].rotation.z = side * 0.63 * seated
         laces[j].rotation.z = step * 0.22 + side * 0.24
       })

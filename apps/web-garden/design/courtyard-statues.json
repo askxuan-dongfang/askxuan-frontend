@@ -1,0 +1,142 @@
+{
+  "manjusri": {
+    "id": 9579418,
+    "source": "4ec943e6dfd76bf2c717308443ac143aa4668bd6da4f78512df4cb507eeb8c4d",
+    "hall": {
+      "triangles": 33124,
+      "bytes": 178214,
+      "sha256": "a633f7eb322132c7da5ea895aa011b0e9c48f4dcbe841f4c5f11ecbb4c4b7a53"
+    },
+    "detail": {
+      "triangles": 227620,
+      "bytes": 1045940,
+      "sha256": "4e235750047e45b98cfca941972c05c29396d54d013f44aab5d00a7e6d0ef8cf"
+    }
+  },
+  "zhixing": {
+    "id": 7029610,
+    "source": "03ce68b3558cbd037bece9118d818b0e9f1d0a479db297a55f6cb7dba704b279",
+    "hall": {
+      "triangles": 33398,
+      "bytes": 176991,
+      "sha256": "e4c92507779094ec26f4d6a388a4f87589d6671e1b85c1c9f2a0095c2c0e6cd4"
+    },
+    "detail": {
+      "triangles": 227845,
+      "bytes": 1026076,
+      "sha256": "7ea4b28446984da8465d693ceb25fd884874086095e201ee331b75984ef7ebfa"
+    }
+  },
+  "jizo": {
+    "id": 6459204,
+    "source": "56e4acdf6e9cffde1a08dd0ec692dd56ff5c3999f31bc56f0ceb43e299664122",
+    "hall": {
+      "triangles": 33350,
+      "bytes": 170305,
+      "sha256": "aa02ff19335275bb88001a5774e56180d453a9869cfe95d7f780d545297a175c"
+    },
+    "detail": {
+      "triangles": 227905,
+      "bytes": 1016703,
+      "sha256": "ea030f3115174e2474069b16d89747c54666f3c0936852ef1149bc9a948066b7"
+    }
+  },
+  "fortune": {
+    "id": 6707210,
+    "source": "78cb7126065b2c2b1164b18996a248cdeb5a609b94973f945230fc714eae9511",
+    "hall": {
+      "triangles": 33369,
+      "bytes": 171721,
+      "sha256": "a567064d3eb1630f735a2ecde6967283542b781809acbe94069231bd46534251"
+    },
+    "detail": {
+      "triangles": 227776,
+      "bytes": 1027608,
+      "sha256": "d8142681cafdab7b0c8e32d7b4345ccbe7559754a61dae03d1db3e48941f4000"
+    }
+  },
+  "preacher": {
+    "id": 9134544,
+    "source": "9ef15e509b8735aa963fe1b0ae1eccba1417250060b0ab8aa00f7f13d2c988a1",
+    "hall": {
+      "triangles": 32654,
+      "bytes": 183812,
+      "sha256": "53bfe3a2782211214b13c34c19ec2e054709004906b5dd3dbe435bed3d8339a3"
+    },
+    "detail": {
+      "triangles": 226012,
+      "bytes": 1071374,
+      "sha256": "1596752d7a7f930b3da50636ec6ad1876c45aaabbb05043d01ebaeb688b60409"
+    }
+  },
+  "mingjue": {
+    "id": 8420988,
+    "source": "89f276e6ababc914c28f85d2991584c89c10016904ba273389cbfd8bf61e2444",
+    "hall": {
+      "triangles": 33337,
+      "bytes": 171735,
+      "sha256": "b6d3069c4b6eda1160a7bf3440f48953ba034176c6d2a7355a82b3f9aacf1dc7"
+    },
+    "detail": {
+      "triangles": 227807,
+      "bytes": 1024244,
+      "sha256": "40dbfd569988847850aa084f33cba8a912ca7afcc7f68d6bb495bd91af1f6f5d"
+    }
+  },
+  "moon": {
+    "id": 6767449,
+    "source": "e6b97c1825eed2b3cf3c9c3156f518e43441e00da0a6e0a6108acbb576f1dbb7",
+    "hall": {
+      "triangles": 33521,
+      "bytes": 173376,
+      "sha256": "4a4f29dc4c47c46d49bcec0eebda8be2e911ac3aca8840c7085db69e51bdb657"
+    },
+    "detail": {
+      "triangles": 227878,
+      "bytes": 1006078,
+      "sha256": "bc06b1a8d397e8af67e35042cd016bc0b1033b1c049a96969d71978c5172e099"
+    }
+  },
+  "thinking": {
+    "id": 7187710,
+    "source": "a5ea43a88d8645597f7d58f338893eefb2014b7a8b8ae6f03a778f64dc2b02e4",
+    "hall": {
+      "triangles": 33992,
+      "bytes": 173738,
+      "sha256": "41c0f8193756d4855a8a0464d47f14f5aed2783d39f2457ac75dea3b1b42db38"
+    },
+    "detail": {
+      "triangles": 190280,
+      "bytes": 794041,
+      "sha256": "d36285bbdc73a7f304b90be845337a63d040ced76b2d83758d8b91beeb8b3cea"
+    }
+  },
+  "stride": {
+    "id": 9628830,
+    "source": "faf040b01917748d36cc48e98968a623f22ec038e584f1b8591dbedb8637c8c8",
+    "hall": {
+      "triangles": 33671,
+      "bytes": 173006,
+      "sha256": "e46258765d75b65988d5a4fb1abb6bf36a221c42b1dfd66a8c474bdd12f78ba8"
+    },
+    "detail": {
+      "triangles": 193234,
+      "bytes": 790027,
+      "sha256": "5675c9bbd117ae87e4b4b4a57e8ec9df50aff2a9c5986be1d11fdf2a6365b3b4"
+    }
+  },
+  "thousand": {
+    "id": 7429919,
+    "source": "0161a601e9051b6c2d5897d9eaafb91320f791547755973e197cc801b0bbae2a",
+    "hall": {
+      "triangles": 33951,
+      "bytes": 182051,
+      "sha256": "fe70f47558c0dffb77439ed481d2150893e9957a78e8849207433b3012c95db7"
+    },
+    "detail": {
+      "triangles": 226003,
+      "bytes": 1098337,
+      "sha256": "d330c38da662c5b2a0b3b82246187a72d783826db3f7d376f6761cd479d4461a"
+    }
+  }
+}
