@@ -175,8 +175,10 @@ test('courtyard starts the advertised sample separately from a resized draft', a
   await start.click();
   await expect(page.locator('.studio-footer')).toContainText('414.00');
   await page.goto('/c');
-  await expect(page.locator('.home-continue')).toContainText('20 颗');
-  await page.locator('.home-continue').click();
+  await expect(page.locator('.home-continue[href^="/c/diy"]')).toHaveCount(0);
+  await page.locator('.home-plaza-shortcut').click();
+  await expect(page.locator('.diy-draft-resume')).toContainText('20 颗');
+  await page.locator('.diy-draft-resume').click();
   await expect(page.locator('.studio-footer')).toContainText('517.00');
 });
 

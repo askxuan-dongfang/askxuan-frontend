@@ -124,11 +124,11 @@ async function assertHomeLayout(page: Page, language: string) {
   for (const card of cards) {
     expect(Math.abs(card.width - cards[0].width)).toBeLessThan(1);
     expect(Math.abs(card.height - cards[0].height)).toBeLessThan(1);
-    expect(card.height).toBeGreaterThanOrEqual(44);
-    expect(card.height).toBeLessThanOrEqual(66);
+    expect(card.height).toBeGreaterThanOrEqual(88);
+    expect(card.height).toBeLessThanOrEqual(116);
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.right).toBeLessThanOrEqual(page.viewportSize()!.width);
-    expect(card.artHeight).toBeGreaterThanOrEqual(22);
+    expect(card.artHeight).toBeGreaterThanOrEqual(44);
     expect(card.artWidth).toEqual(card.artHeight);
     expect(card.artFits).toBeTruthy();
     expect(card.labelFits).toBeTruthy();
@@ -138,7 +138,9 @@ async function assertHomeLayout(page: Page, language: string) {
   const visit = (await page.locator('.home-core-entries .wanxiang-link').boundingBox())!;
   expect(visit.x).toBeGreaterThanOrEqual(cards[1].right - 1);
   expect(visit.y).toBeCloseTo(cards[0].y, 0);
-  expect(visit.height).toBeGreaterThanOrEqual(44);
+  expect(visit.height).toBeCloseTo(cards[0].height,0);
+  expect(visit.width).toBeCloseTo(cards[0].width,0);
+  await expect(page.locator('.home-core-entries .wanxiang-link img')).toHaveCSS('height', /^(44|48|52)px$/);
   expect(visit.x + visit.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 
   const wishHeading = page.locator('.home-intents-section > h2#home-intents-title');
@@ -171,7 +173,14 @@ async function assertHomeLayout(page: Page, language: string) {
   await expect.poll(() => art.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   const action = (await diy.locator('.home-diy-entry-title').boundingBox())!;
   expect(action.x + action.width).toBeLessThanOrEqual((await art.boundingBox())!.x);
-  expect(action.height).toBeGreaterThanOrEqual(44);
+  for (const link of [diy, page.locator('.home-plaza-shortcut')]) {
+    const box = (await link.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(52);
+    expect(box.width).toBeGreaterThanOrEqual(128);
+    expect(box.x+box.width).toBeLessThanOrEqual((await art.boundingBox())!.x);
+  }
+  expect(action.height).toBeGreaterThanOrEqual(52);
+  await expect(page.locator('.home-points-section a[href*="tab=ledger"]')).toHaveCount(0);
   await assertPlazaHidden(page);
 
   const pointCards = page.locator('.home-points-grid > .home-points-card');
@@ -787,7 +796,7 @@ test('the homepage design action goes directly to the editor; gallery remains se
   await expect(page.locator('.diy-editor')).toBeVisible();
 });
 
-test('home only resumes the signed-in customer and gives pending receipts priority', async ({ page }) => {
+test('home keeps pending receipts and bracelet drafts stay in the signed-in customer workshop', async ({ page }) => {
   await setup(page, {token:'local-only', userId:99026});
   await page.addInitScript(() => {
     for (const [user,updatedAt] of [[99026,10],[99027,20]]) {
@@ -809,8 +818,15 @@ test('home only resumes the signed-in customer and gives pending receipts priori
   await expect(task).not.toContainText('private-');
   hasReceipt = false;
   await page.reload();
-  await expect(task).toHaveAttribute('href','/c/diy/editor?sample=99026');
-  await expect(task).not.toContainText('private-');
+  await expect(page.locator('.home-continue[href^="/c/diy"]')).toHaveCount(0);
+  await page.locator('.home-plaza-shortcut').click();
+  const resume = page.locator('.diy-draft-resume');
+  await expect(resume).toHaveAttribute('href','/c/diy/editor?sample=99026');
+  await expect(resume).toContainText('18 颗');
+  await expect(resume).not.toContainText('private-');
+  await page.getByRole('tab',{name:'我的设计'}).click();
+  await expect(resume).toHaveCount(1);
+  await expect(resume).toHaveAttribute('href','/c/diy/editor?sample=99026');
 });
 
 for (const width of [320, 470, 1280]) {
@@ -906,4 +922,21 @@ test('customer profile surfaces the receipt stage before opening orders',async({
   await expect(progress.locator('.profile-progress-latest')).toHaveAttribute('href','/c/service-progress/2');
   await expect(progress.locator('.profile-progress-counts')).toContainText('待我确认 1');
   await expect(page.getByRole('button',{name:'外观与语言'})).toBeVisible();
+});
+
+test('a guest draft has one resume action inside the atelier and never replaces the homepage CTA',async({page})=>{
+  await setup(page);
+  await page.addInitScript(()=>{
+    localStorage.setItem('diy-studio-draft-v1:guest:new',JSON.stringify({version:1,updatedAt:10,beads:Array(22).fill({})}));
+    localStorage.setItem('diy-studio-draft-v1:99026:99',JSON.stringify({version:1,updatedAt:20,beads:Array(6).fill({})}));
+  });
+  await page.goto('/c');
+  await expect(page.getByText('继续设计手串')).toHaveCount(0);
+  await expect(page.locator('.home-diy-entry')).toHaveAttribute('href','/c/diy/editor');
+  await page.locator('.home-plaza-shortcut').click();
+  const resume=page.locator('.diy-draft-resume');
+  await expect(resume).toHaveAttribute('href','/c/diy/editor');
+  await expect(resume).toContainText('继续设计手串');
+  await expect(resume).toContainText('22 颗');
+  await expect(page.locator('.diy-plaza a[href="/c/diy/editor"]')).toHaveCount(1);
 });
