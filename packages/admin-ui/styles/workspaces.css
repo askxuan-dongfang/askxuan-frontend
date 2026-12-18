@@ -120,7 +120,7 @@
   html .el-table th.el-table__cell .cell { font:var(--type-column); letter-spacing:.015em; }
   html .el-table td.el-table__cell .cell { font:var(--type-cell); font-variant-numeric:var(--wx-numeric); }
   html .el-table .el-button.is-link { min-height:30px; }
-  html .ax-admin-shell :is(.el-select__selected-item,.el-pagination__total,.el-pagination__jump,.el-tag__content,.catalog-overview small) { font:var(--wx-note); }
+  html .ax-admin-shell :is(.el-select__selected-item,.el-pagination__total,.el-pagination__jump,.el-tag__content,.catalog-overview small,.catalog-view-switch .ax-desktop-only span) { font:var(--wx-note); }
   html .ax-admin-shell .catalog-overview strong { font:var(--type-metric); font-variant-numeric:var(--wx-numeric); }
   html .el-pagination :is(button,.el-pager li) { font-size:var(--wx-small); font-variant-numeric:var(--wx-numeric); }
   html .el-pagination.is-background .el-pager li.is-active { color:var(--wx-on-action); background-color:var(--wx-action); }
