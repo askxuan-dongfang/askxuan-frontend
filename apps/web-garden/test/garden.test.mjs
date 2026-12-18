@@ -5,10 +5,10 @@ import { WebSocket } from 'ws'
 import { gardens, places, nearPoint, pathTo, walkable } from '../guide.js'
 import { gardenServer } from '../server.mjs'
 
-test('七组二十一座山院，十五个目的地两两有通路', () => {
+test('七组二十一座山院，十六个目的地两两有通路', () => {
   assert.equal(new Set(gardens.map((g) => g.title)).size, gardens.length)
   assert.equal(new Set(gardens.map((g) => g.style)).size, 7)
-  assert.equal(places.length, 15)
+  assert.equal(places.length, 16)
   for (const a of places)
     for (const b of places) {
       if (a === b) continue

@@ -1,3 +1,4 @@
+import { wishMenu, hallBar, priceLabel, memorialHall } from './rites.js'
 import { altarStudy, firstRegion, regionalHalls } from './temples.js'
 import { openMuseum } from './museum-view.js'
 import { originalAt, regionalCatalog } from './bronze.js'
@@ -78,6 +79,11 @@ let world,
   myId,
   branch = 1,
   offline = true
+let incenseCount = 0,
+  offeringProducts = [],
+  quickPlace = null,
+  quickCount = -1
+const lampCounts = []
 let stats = { tiles: 0, tea: 0, lights: 0 }
 const me = { x: 0, z: -2, yaw: 0, pose: 'idle' },
   others = new Map()
@@ -103,6 +109,12 @@ let tick = 0,
 let turns = 0,
   lastRing = null
 const glyphs = {
+  gift: 'M3 11l3-3 6 3 6-3 3 3-3 7H6zM12 11V3m-3 3 3-3 3 3M9 21h6',
+  locale: 'M2 12a10 10 0 1 0 20 0 10 10 0 0 0-20 0M2 12h20M12 2c-6 5-6 15 0 20M12 2c6 5 6 15 0 20',
+  wood: 'M4 15q0-7 8-7t8 7q0 5-8 5t-8-5zM8 17l8-3M14 7l5-5M17 4l2 2',
+  bead: 'M12 3a9 9 0 1 0 .1 0M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3',
+  meditate: 'M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 16q4 0 6-6h6q2 6 6 6M9 15l-5 4q0 2 3 2h10q3 0 3-2l-5-4M10 19h4',
+
   collection:
     'M12 2Q3 6 4 12q0 6 8 9 8-3 8-9Q21 6 12 2zM9 18c-3-3-1-6 3-6s6 3 3 6M12 6a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 21h12',
   greet: 'M12 3v14M4 21l5-4 1-12Q10 3 12 3Q14 3 14 5l1 12 5 4M2 17l4-4 1-5M22 17l-4-4-1-5',
@@ -129,48 +141,81 @@ const icon = (k) =>
 const button = (act, label, cls = '') =>
   '<button type="button" class="' + cls + '" data-act="' + act + '">' + label + '</button>'
 const esc = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const compact = matchMedia('(max-width: 760px), (max-height: 520px) and (pointer: coarse)')
+let practising = false
 function bar() {
-  $('#tools').innerHTML = [
-    ['map', '寺院地图'],
-    ['collection', '造像鉴赏'],
-    ['self', '我的祈愿'],
-    ['fit', '装束'],
-    ['center', '镜头归位'],
+  const tools = [
+    ...(!compact.matches
+      ? [
+          ['map', '寺院地图'],
+          ['locale', '语言'],
+        ]
+      : []),
+    ['voiceNow', '语音祈愿'],
     ['sound', audio ? '静音' : '开启声音'],
     ['settings', '设置'],
-    ['help', '礼佛指南'],
+    ...(!compact.matches
+      ? [['self', '我的'], ['wish', '祈愿'], ...(host?.payments ? [['gift', '随喜供养']] : [])]
+      : []),
   ]
+  $('#tools').innerHTML = tools
     .map(
-      ([k, label]) =>
+      ([k, t]) =>
         '<button data-act="' +
-        k +
+        (k === 'gift' ? 'giftPick:support.0' : k) +
         '" aria-label="' +
-        label +
+        t +
         '" title="' +
-        label +
+        t +
         '">' +
         icon(k === 'sound' && !audio ? 'mute' : k) +
         '</button>',
     )
     .join('')
   localize($('#tools'), local.lang)
-  const words = menuLanguages[local.lang || 0]
-  $('#dock').innerHTML = ['greet', 'bow', 'voiceNow', 'wish', 'ritual']
-    .map((k, i) =>
-      button(
-        k,
-        icon(k) +
-          [
-            label('合掌', local.lang),
-            label('礼拜', local.lang),
-            local.lang > 1 ? label('有求必应', local.lang) : local.lang === 1 ? '語音祈願' : '语音祈愿',
-            words[4],
-            words[3],
-          ][i],
-      ),
-    )
-    .join('')
+  const actions = [
+    ['greet', '合掌'],
+    ['bow', '礼拜'],
+    ['wood', '木鱼'],
+    ['bead', '念珠'],
+    ['meditate', '静坐'],
+  ]
+  const row = (items) =>
+    items
+      .map(([k, t]) =>
+        button(
+          k,
+          icon(k === 'practice' ? 'greet' : k) +
+            '<span>' +
+            label(t, local.lang) +
+            '</span>' +
+            (actions.some(([id]) => id === k)
+              ? '<sup data-total-action="' +
+                (k === 'meditate' ? 'sit' : k) +
+                '">' +
+                (local.counts[k === 'meditate' ? 'sit' : k] || '') +
+                '</sup>'
+              : ''),
+        ),
+      )
+      .join('')
+  $('#dock').innerHTML = compact.matches
+    ? row([
+        ['map', '地图'],
+        ['draw', '抽签'],
+        ['practice', '修行'],
+        ['wish', '祈愿'],
+        ['self', '我的'],
+      ])
+    : row(actions)
+  $('#dailyActions').innerHTML = compact.matches ? row(actions) : ''
+  $('#dailyActions').hidden = !compact.matches || !practising
+  $('#dock [data-act=practice]')?.setAttribute('aria-expanded', String(practising))
 }
+compact.addEventListener('change', () => {
+  practising = false
+  bar()
+})
 function toast(text) {
   const node = $('#toast')
   node.textContent = text
@@ -205,6 +250,10 @@ function panelView(title, html) {
   panel.classList.toggle('wardrobe', title === '我的形象')
   panel.classList.remove('printing')
   content.innerHTML = html
+  panel.classList.toggle(
+    'devotion',
+    !!content.querySelector('.rite-menu,.rite-form,.rite-register,.gift-list,.gift-nav,.prayer-book'),
+  )
   localize(panel, local.lang)
   if (!panel.open) panel.showModal()
   panel.scrollTop = 0
@@ -328,23 +377,27 @@ function animate(pose, ms = 1300) {
   me.pose = pose
   poseUntil = performance.now() + ms
   local.counts[pose] = (local.counts[pose] || 0) + 1
+  const counter = document.querySelector('[data-total-action="' + pose + '"]')
+  if (counter) counter.textContent = local.counts[pose]
   save()
   sendMove()
 }
-let ownedLook = {}, decorations = []
-function setGardenBenefits(orders) {
-  const active = orders.filter(o => o.status === 'paid' && (!o.expires || o.expires * 1000 > Date.now()))
+let ownedLook = {},
+  decorations = []
+function setGardenBenefits(orders, products) {
+  if (products) offeringProducts = products
+  const active = orders.filter((o) => o.status === 'paid' && (!o.expires || o.expires * 1000 > Date.now()))
   const next = {}
-  for (const o of active.filter(o => o.equipped)) {
+  for (const o of active.filter((o) => o.equipped)) {
     if (o.category === 'outfit') {
-      next.outfit = ['han','kimono','hanbok','thai','aodai','sari','kebaya'].indexOf(o.sku)+1
+      next.outfit = ['han', 'kimono', 'hanbok', 'thai', 'aodai', 'sari', 'kebaya'].indexOf(o.sku) + 1
       next.brocade = true
-      next.color = [4,1,5,7,3,6,2][next.outfit-1]
+      next.color = [4, 1, 5, 7, 3, 6, 2][next.outfit - 1]
     }
     if (o.category === 'beads') next.beads = o.sku === 'rosewood' ? 3 : 4
     if (o.category === 'wood') next.wood = 2
   }
-  decorations = active.filter(o => o.expires && o.site === site)
+  decorations = active.filter((o) => o.expires && o.site === site)
   if (JSON.stringify(ownedLook) !== JSON.stringify(next)) {
     ownedLook = next
     changeModel()
@@ -356,7 +409,7 @@ function setGardenBenefits(orders) {
 function changeModel() {
   if (!renderer) return
   avatar?.dispose()
-  avatar = traveller(region, {...local.look,...ownedLook})
+  avatar = traveller(region, { ...local.look, ...ownedLook })
   avatar.root.scale.setScalar(0.78)
   scene.add(avatar.root)
 }
@@ -366,9 +419,19 @@ let seenLights = [],
   viewEnd = 0,
   returnAngle = 0
 function updateLights() {
-  const gold = decorations.filter(o=>o.category==='lantern').map(o=>({
-    id:o.orderNo, site:o.site, kind:'心愿', gold:true, body:o.details.caption||'金灯笼', created:o.paid*1000, expires:o.expires*1000, mine:true, from:'garden',
-  }))
+  const gold = decorations
+    .filter((o) => o.category === 'lantern')
+    .map((o) => ({
+      id: o.orderNo,
+      site: o.site,
+      kind: '心愿',
+      gold: true,
+      body: o.details.caption || '金灯笼',
+      created: o.paid * 1000,
+      expires: o.expires * 1000,
+      mine: true,
+      from: 'garden',
+    }))
   seenLights = displayLights(site, local.history, accountLights.concat(gold))
   if (focusLight && !seenLights.some((item) => item.id === focusLight)) stop()
   world?.lightRecords(seenLights, focusLight)
@@ -445,26 +508,38 @@ function refreshWorld() {
   if (!renderer) return
   world?.dispose()
   world = courtyard(scene, region, local.night, local.low, local.weather)
+  world.incense(incenseCount, false)
+  world.offerings(decorations)
   updateLights()
-  world?.items(stats.lights, stats.tiles, stats.wishes?.length || 0)
+  refreshRites()
 }
-function net(kind) {
-  if (ws?.readyState === 1) ws.send(JSON.stringify({ kind }))
+function refreshRites() {
+  lampCounts.length = 0
+  for (const lamp of stats.hallLamps ?? []) lampCounts[lamp.hall] = (lampCounts[lamp.hall] || 0) + 1
+  world?.items(stats.lights, stats.tiles, stats.wishes?.length || 0, stats.hallLamps)
+}
+function net(kind, hall) {
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ kind, hall }))
   else {
     if (kind === 'tea') stats.tea++
     if (kind === 'drink' && stats.tea) stats.tea--
     if (kind === 'tile') stats.tiles++
-    if (kind === 'lamp') stats.lights++
+    if (kind === 'lamp') {
+      stats.lights++
+      if (hall != null) (stats.hallLamps ??= []).push({ hall, expires: Date.now() + 86400000 })
+    }
+    if (kind === 'incense') incenseCount++
     if (kind === 'wish') (stats.wishes ??= []).push(Date.now() + 14 * 86400000)
     if (location.protocol === 'file:') {
       ;(local.offlineWorlds ??= {})[site] = stats
       save()
     }
-    world?.items(stats.lights, stats.tiles, stats.wishes?.length || 0)
+    refreshRites()
   }
 }
 function sendMove() {
-  if (ws?.readyState === 1) ws.send(JSON.stringify({ kind: 'move', ...me, look: {...local.look,...ownedLook}, alias: local.alias }))
+  if (ws?.readyState === 1)
+    ws.send(JSON.stringify({ kind: 'move', ...me, look: { ...local.look, ...ownedLook }, alias: local.alias }))
 }
 let connection = 0
 async function connect() {
@@ -494,6 +569,10 @@ async function connect() {
       sound('bell')
       toast('新年好 · 第 108 声钟响')
     }
+    if (packet.incense != null) {
+      incenseCount = packet.incense
+      world?.incense(incenseCount, packet.kind === 'incense')
+    }
     if (packet.kind === 'welcome') {
       if (myId === undefined && me.x === 0 && me.z === -2) Object.assign(me, packet.spawn)
       myId = packet.id
@@ -505,7 +584,7 @@ async function connect() {
     if (packet.world) {
       stats = packet.world
       clock()
-      world?.items(stats.lights, stats.tiles, stats.wishes?.length || 0)
+      refreshRites()
     }
     if (packet.kind === 'empty') toast('这杯茶刚好被领走了')
     if (packet.kind === 'inviteTea') {
@@ -574,7 +653,6 @@ async function connect() {
         sound()
         world?.ring(local.still)
       }
-      if (packet.kind === 'incense') world?.incense()
       toast({ bell: '远处传来一声钟鸣', wish: '树上多了一份心愿', incense: '院中升起一缕香烟' }[packet.kind])
     }
   }
@@ -630,13 +708,17 @@ function enter(n) {
   pitch = 0.262
   dist = desiredDistance = cameraRadius = distanceFor(innerWidth, innerHeight)
   activeHall = null
+  quickPlace = null
+  quickCount = -1
+  decorations = []
+  incenseCount = 0
   turns = 0
   lastRing = null
   $('#name').textContent = region.title
   const entries = regionalHalls[region.style]
   $('#objectCredit').hidden = !renderer
   $('#objectCredit').dataset.act = 'sanctuary'
-  $('#objectCredit').textContent = region.country + ' · 观像  ' + entries.length + ' 殿  ↗'
+  $('#objectCredit').textContent = '观像 · ' + entries.length + ' 殿'
   $('#seal').textContent = region.country + ' · ' + region.city
   document.documentElement.style.setProperty('--accent', region.gold)
   document.title = region.title + ' · 问玄东方 · 虚拟祈福'
@@ -651,7 +733,21 @@ function enter(n) {
   if (host?.payments && !office) {
     const current = site
     decorations = []
-    host.payments.list().then(result=>{ if(site===current)setGardenBenefits(result.orders) },()=>{})
+    offeringProducts = []
+    host.payments.list().then(
+      (result) => {
+        if (site !== current || result.channel !== 'mock' || result.currency !== 'CNY') return
+        setGardenBenefits(result.orders, result.products)
+        const menu = content.querySelector('.rite-menu')
+        if (panel.open && menu?.querySelector('[data-act=unavailable]')) {
+          const fresh = document.createElement('template')
+          fresh.innerHTML = wishMenu(halls, offeringProducts, activeHall?.id ?? 0)
+          menu.lastElementChild.replaceWith(fresh.content.firstChild.lastElementChild)
+          localize(menu.lastElementChild, local.lang)
+        }
+      },
+      () => {},
+    )
   }
   if (renderer) connect()
   else {
@@ -664,6 +760,7 @@ function enter(n) {
       ' · ' +
       region.theme +
       '</p><div class="grid two">' +
+      button('wish', '祈愿') +
       button('voices', '有求必应') +
       button('library', '祈福堂') +
       button('gardens', '选择殿堂') +
@@ -973,7 +1070,10 @@ function frame(now) {
         pitch = 0.262
         desiredDistance = distanceFor(innerWidth, innerHeight)
         me.yaw = Math.atan2(p.x, p.z)
-      } else act('place:' + p.id)
+      } else if (p.kind === 'censer') {
+        desiredDistance = compact.matches ? 7.9 : 8.8
+        pitch = 0.21
+      } else if (p.kind !== 'bell') act('place:' + p.id)
     } else toast('沿塔外侧绕行，顺时针走三圈')
   }
   const tower = places[10],
@@ -1160,29 +1260,28 @@ function frame(now) {
     }
   }
   const chosen = closest && closest.id < 6 && min < 1.23 && !route.length ? closest : null
-  if (activeHall !== chosen) {
-    activeHall = chosen
+  activeHall = chosen
+  const place =
+    chosen || (!route.length && min < 1.76 && ['censer', 'bell'].includes(closest?.kind) ? closest : null)
+  const num = chosen ? lampCounts[chosen.id] || 0 : incenseCount
+  if (quickPlace !== place || quickCount !== num) {
+    quickPlace = place
+    quickCount = num
     const strip = $('#hallActions')
-    if (chosen) {
-      const figure = figureFor(site, chosen.id)
-      strip.innerHTML =
-        '<div><b>' +
-        chosen.title +
-        '</b><small>' +
-        figure.name +
-        ' · ' +
-        figure.focus +
-        '</small></div>' +
-        (host?.payments ? button('giftHall:'+chosen.id, '心意') : '') +
-        button('defaultPlace:' + chosen.id, chosen.call, 'speakHere') +
-        (chosen.kind === 'incense' ? button('lamp', '供灯') : button('incenseHere', '敬香')) +
-        (altarStudy(region, chosen.id, figure.index)
-          ? button('sanctuary:' + chosen.id, '观像')
-          : button('meditate', '静坐'))
+    if (place) {
+      strip.innerHTML = hallBar({
+        place,
+        figure: chosen ? figureFor(site, place.id) : null,
+        paid: !!host?.payments,
+        lights: num,
+        incense: incenseCount,
+        folk: site === 22,
+      })
+      localize(strip, local.lang)
     }
-    strip.hidden = !chosen
+    strip.hidden = !place
   }
-  if (activeHall) showAction('', '')
+  if (place) showAction('', '')
   else if (route.length) showAction((dest ? '前往' + dest.title : '行走中') + ' · 停下', 'halt')
   else if (closest && min < 1.83) showAction(closest.title + ' · ' + closest.call, 'place:' + closest.id)
   else showAction('', '')
@@ -1226,39 +1325,78 @@ function today() {
   const date = new Date().toLocaleDateString('sv-SE', { timeZone: region.zone })
   return Math.floor(Date.parse(date) / 86400000)
 }
-function logbook() {
+function logbook(review = false) {
+  if (!review) {
+    const counts = [
+      ['greet', '合掌'],
+      ['bow', '礼拜'],
+      ['wood', '木鱼'],
+      ['bead', '念珠'],
+      ['sit', '静坐'],
+    ]
+    const group = (name, items) =>
+      '<details><summary>' +
+      name +
+      '</summary><div class="rite-grid">' +
+      items.map(([k, t]) => button(k, t)).join('') +
+      '</div></details>'
+    return panelView(
+      '我的祈愿簿',
+      '<div class="prayer-book"><h2>' +
+        esc(local.alias) +
+        '</h2><p>' +
+        region.title +
+        '</p>' +
+        '<div class="practice-counts">' +
+        counts
+          .map(([k, t]) => '<div><strong>' + (local.counts[k] || 0) + '</strong><small>' + t + '</small></div>')
+          .join('') +
+        '</div>' +
+        group('祈愿与记录', [
+          ['myLights', '我的灯'],
+          ...(host?.payments
+            ? [
+                ['giftHistory', '模拟收支'],
+                ['giftShelf', '我的陈列'],
+                ['gift', '万象心意'],
+              ]
+            : []),
+          ['today', '今日一愿'],
+          ['write', '写愿笺'],
+          ['compose:lamp', '明灯寄语'],
+          ['bless', '为谁祈愿'],
+          ['wall', '心愿墙'],
+          ['voices', '有求必应'],
+        ]) +
+        group('礼佛与静修', [
+          ['draw', '今日签'],
+          ['ritual', '修行与练习'],
+          ['counter', '定数练习'],
+          ['calendar', '节日日历'],
+          ['collection', '造像鉴赏'],
+          ['library', '祈福堂'],
+          ['book', '文化手记'],
+          ['help', '礼佛指南'],
+        ]) +
+        group('我的形象与账号', [
+          ['fit', '更换造型'],
+          ['rename', '换个别名'],
+          ['share', '邀友祈福'],
+          ['center', '镜头归位'],
+          ['account', host ? '问玄账号' : '独立账号'],
+        ]) +
+        '<div class="book-actions">' +
+        button('settings', '设置') +
+        button('review', '修行回顾') +
+        button('retreat', '共修小组') +
+        button('memorial:' + memorialHall(halls).id, '追思堂') +
+        (host?.payments ? button('giftPick:support.0', '随喜供养') : '') +
+        '</div></div>',
+    )
+  }
   panelView(
-    '我的祈愿簿',
-    '<h2>' +
-      esc(local.alias) +
-      '</h2><p>' +
-      region.title +
-      '</p><div class="grid">' +
-      button('collection', '造像鉴赏') +
-      button('draw', '今日签') +
-      button('myLights', '我的灯') +
-      (host?.payments ? button('giftHistory','模拟收支') + button('giftShelf','我的陈列') : '') +
-      button('rename', '换个别名') +
-      button('voices', '有求必应') +
-      button('account', host ? '问玄账号' : '独立账号') +
-      button('library', '祈福堂') +
-      button('wall', '心愿墙') +
-      button('fit', '更换造型') +
-      button('calendar', '节日日历') +
-      button('share', '邀友祈福') +
-      button('book', '文化手记') +
-      button('memory', '追思') +
-      button('settings', '设置') +
-      button('retreat', '静心同行') +
-      button('today', '今日一愿') +
-      button('counter', '定数练习') +
-      '</div><h2>本机记录</h2><small>木鱼 ' +
-      (local.counts.wood || 0) +
-      ' 次　念珠 ' +
-      (local.counts.bead || 0) +
-      ' 次　行礼 ' +
-      (local.counts.bow || 0) +
-      ' 次</small>' +
+    '修行回顾',
+    '<div class="prayer-book"><h2>本机记录</h2>' +
       (local.history.length
         ? local.history
             .map(
@@ -1278,7 +1416,9 @@ function logbook() {
                 '</div>',
             )
             .join('')
-        : '<p>在树下留一份心愿，随时回来看看。</p>'),
+        : '<p>在树下留一份心愿，随时回来看看。</p>') +
+      button('self', '返回我的祈愿簿') +
+      '</div>',
   )
 }
 function field(label, key, items, chosen) {
@@ -1409,7 +1549,7 @@ function fit() {
       field('木鱼', 'wood', ['原木', '红木', '暖铜'], a.wood || 0) +
       '</div>' +
       '<div class="tryon">' +
-      (host?.payments ? button('gift:outfit','织锦装束') + button('giftShelf','我的陈列') : '') +
+      (host?.payments ? button('gift:outfit', '织锦装束') + button('giftShelf', '我的陈列') : '') +
       button('random', '随机试穿') +
       button('wear', '穿这一套', 'primary') +
       '</div>',
@@ -1509,11 +1649,91 @@ function act(command) {
     zoom(desiredDistance * (k === 'zoomOut' ? 1.32 : 1 / 1.32))
     return
   }
-  if (k === 'incenseHere') {
+  if (k === 'practice') {
+    practising = !practising
+    bar()
+    return
+  }
+  if (k === 'locale') {
+    return panelView(
+      '语言',
+      '<div class="grid two">' +
+        menuLanguages
+          .map(([name], id) => button('switchLanguage:' + id, name, local.lang === id ? 'selected' : ''))
+          .join('') +
+        '</div>',
+    )
+  }
+  if (k === 'switchLanguage') {
+    local.lang = n
+    save()
+    bar()
+    quickCount = -1
+    for (const [i, el] of [...$('#cues').children].entries())
+      if (!places[i].hidden) el.textContent = label(places[i].title, n)
+    return close()
+  }
+  if (k === 'unavailable') return toast(host?.payments ? '供奉项目暂不可用' : '请从问玄登录后使用')
+  if (k === 'lightHall') {
+    const hall = halls[n]
+    if (!hall) return
     close()
-    animate('incense', 2450)
-    net('incense')
+    net('lamp', n)
+    animate('greet', 1600)
     sound('bowl')
+    const text = hall.title + ' · 已点亮一盏灯'
+    remember(text)
+    toast(text)
+    return
+  }
+  if (k === 'expandRite') {
+    const box = document.getElementById('choose-' + val)
+    box.hidden = !box.hidden
+    const toggle = box.previousElementSibling
+    toggle.setAttribute('aria-expanded', String(!box.hidden))
+    toggle.querySelector('small').textContent =
+      box.hidden && val !== 'free' ? priceLabel(offeringProducts, val) : '选一座殿'
+    if (!box.hidden) box.scrollIntoView({ block: 'nearest' })
+    return
+  }
+  if (k === 'memorial') {
+    const listed = decorations.filter((o) => o.category === 'memory' && o.hall === n)
+    return panelView(
+      '追思堂',
+      '<div class="rite-register"><p>' +
+        halls[n].title +
+        ' · 追念亲人或爱宠</p>' +
+        (host?.payments ? primary('giftPick:memory.' + n, '立一个牌位') : '') +
+        '<h2>我的牌位</h2>' +
+        (listed.map((o) => button('giftHistory:' + o.orderNo, esc(o.details.name), 'row')).join('') ||
+          '<p>还没有立牌。</p>') +
+        button('memory', '写下追思') +
+        '<small>模拟牌位仅本人可见。</small></div>',
+    )
+  }
+  if (k === 'recite') {
+    const folk = site === 22
+    const verses = folk
+      ? ['愿身心安稳', '愿言语和善', '愿亲友平安', '愿众生离苦']
+      : ['观自在菩萨', '行深般若波罗蜜多时', '照见五蕴皆空', '度一切苦厄']
+    panelView(
+      folk ? '共诵' : '诵经',
+      '<div class="rite-register"><h2>' +
+        halls[n].title +
+        (folk ? ' · 祈愿文' : ' · 心经节选') +
+        '</h2><p class="chant-text"></p><small>随节拍默诵，开启声音可听见钵声。</small>' +
+        primary('close', '结束共诵') +
+        '</div>',
+    )
+    const node = content.querySelector('.chant-text')
+    const tickVerse = () => {
+      if (!panel.open || !node.isConnected) return
+      const line = verses[Math.floor(Date.now() / 4000) % verses.length]
+      node.textContent = line
+      sound('bowl')
+      setTimeout(tickVerse, 4000 - (Date.now() % 4000))
+    }
+    tickVerse()
     return
   }
   if (k === 'voiceNow') return act('prayer:' + (activeHall?.id ?? 0))
@@ -1683,12 +1903,16 @@ function act(command) {
           '</small>' +
           primary('prayer:' + p.id, '有求必应　·　语音或文字') +
           '<div class="grid two">' +
-          button('defaultPlace:' + p.id, p.call) +
+          button('lightHall:' + p.id, '点灯') +
+          (host?.payments
+            ? button('giftPick:offering.' + p.id, '供奉供品') + button('giftPick:lamp.' + p.id, '长明灯')
+            : '') +
           button('meditate', '坐下静心') +
           '</div>',
       )
       return labelPeople()
     }
+    if (p.kind === 'incense') return act('go:15')
     if (p.kind === 'home') return logbook()
     if (p.kind === 'wish') return lightList(7)
     if (p.kind === 'tower') return toast('沿塔外侧顺时针绕行三圈')
@@ -1696,7 +1920,7 @@ function act(command) {
     if (['sit', 'pond'].includes(p.kind)) return act('meditate')
     const options = {
       lamp: ['灯台已有 ' + stats.lights + ' 盏灯。', '点亮一盏'],
-      incense: ['停步，合掌，礼敬此刻。', '敬香'],
+      censer: ['香炉 · 本房已上 ' + incenseCount + ' 炷香', '上香'],
       bell: ['钟声在同寺香客之间传递。', '敲响晚钟'],
       tea: ['茶桌有 ' + stats.tea + ' 杯待领的茶。', '为下一位煮茶'],
       tile: ['带一片瓦去共建雨廊。', local.carry ? '前往雨廊' : '拾取瓦片'],
@@ -1709,8 +1933,17 @@ function act(command) {
         info +
         '</p>' +
         primary('use:' + n, title) +
-        (host?.payments && ['lamp','bell','incense','repair'].includes(p.kind)
-          ? button('gift:'+(p.kind==='repair'?'support':p.kind), {lamp:'长明灯',bell:'祈福钟',incense:'高香',repair:'支持万象'}[p.kind]+' · 模拟') : '') +
+        (host?.payments && ['lamp', 'bell', 'censer', 'repair'].includes(p.kind)
+          ? button(
+              {
+                lamp: 'gift:lamp',
+                bell: 'giftPick:bell.0',
+                censer: 'giftPick:incense.0',
+                repair: 'giftPick:support.0',
+              }[p.kind],
+              { lamp: '长明灯', bell: '祈福钟', censer: '上高香', repair: '随喜供养' }[p.kind] + ' · 模拟',
+            )
+          : '') +
         (p.kind === 'lamp' ? button('browse:14', '查看灯上寄语') : '') +
         (p.kind === 'tea' && others.size ? button('selectTea', '请同寺的朋友喝茶', 'row') : '') +
         (p.kind === 'tea' && stats.tea ? primary('drink', '喝一杯茶') : '') +
@@ -1763,19 +1996,19 @@ function act(command) {
     if (p.kind === 'repair') {
       local.carry = false
       net('tile')
-    } else net(p.kind)
+    } else net(p.kind === 'censer' ? 'incense' : p.kind)
     const msg = {
       lamp: '点亮一盏莲花灯',
-      incense: '在' + p.title + '敬香',
+      censer: '已在香炉上一炷香',
       tea: '为后来的人留了一杯茶',
       bell: '敲响了晚钟',
       repair: '为雨廊添了一片瓦',
     }[p.kind]
     animate(
-      p.kind === 'incense' ? 'incense' : p.kind === 'tea' ? 'tea' : 'greet',
-      p.kind === 'incense' ? 2100 : 1600,
+      p.kind === 'censer' ? 'incense' : p.kind === 'tea' ? 'tea' : 'greet',
+      p.kind === 'censer' ? 2100 : 1600,
     )
-    if (p.kind === 'incense') world?.incense()
+    if (p.kind === 'censer') world?.incense(incenseCount)
     if (p.kind === 'bell') world?.ring(local.still)
     sound(p.kind)
     remember(msg)
@@ -1849,7 +2082,7 @@ function act(command) {
     close()
     return
   }
-  if (k === 'lamp') return act('place:14')
+  if (k === 'lamp') return act('lightHall:' + (activeHall?.id ?? 0))
   if (k === 'center') {
     close()
     angle = activeHall ? Math.atan2(-activeHall.x, -activeHall.z) : 0
@@ -1938,13 +2171,13 @@ function act(command) {
       '<p>在佛前合掌，为自己或牵挂的人祈福。</p><div class="note">点殿堂或在寺院地图中选择去处。轻触造像，可以说出心愿，听问玄 AI 回应。</div><p>拖动环顾，滚轮或双指缩放。可用方向键或左下方的方向盘行走。</p><small>线上寺院为原创虚拟场景，不代表实体寺院。AI 回应仅供陪伴。</small>' +
         primary('map', '打开地图'),
     )
-  if (k === 'self') return logbook()
+  if (k === 'self' || k === 'review') return logbook(k === 'review')
   if (k === 'retreat') return extras('circles')
   if (k === 'remove') {
     local.history.splice(n, 1)
     updateLights()
     save()
-    return logbook()
+    return logbook(true)
   }
   if (k === 'done') {
     const item = local.history[n]
@@ -1953,7 +2186,7 @@ function act(command) {
     save()
     updateLights()
     if (item.marker?.kind === '心愿') return locateLight(item.marker.id, item.site)
-    return logbook()
+    return logbook(true)
   }
   if (k === 'share')
     return panelView(
@@ -2084,6 +2317,7 @@ function act(command) {
     if (k === 'wood' || k === 'bead') {
       animate(k, 400)
       sound(k)
+      if (!panel.open) return
       const total = local.counts[k]
       return panelView(
         k === 'wood' ? '敲木鱼' : '拨念珠',
@@ -2152,32 +2386,7 @@ function act(command) {
     return
   }
   if (k === 'wish')
-    return panelView(
-      '祈愿',
-      (host?.payments ? primary('gift','万象心意 · 模拟体验') : '') +
-      primary('voices', '有求必应　·　' + halls.length + ' 殿') +
-        '<div class="grid two">' +
-        [
-          ...(host?.payments ? [['gift:lantern','金灯笼'],['gift:memory','追思牌位']] : []),
-          ['go:14', '点灯'],
-          ['compose:lamp', '明灯寄语'],
-          ['bless', '为谁祈愿'],
-          ['wall', '心愿墙'],
-          ['oracle', '摇签掷筊'],
-          ['go:7', '挂愿笺'],
-          [region.chapels ? 'incenseHere' : 'go:1', '敬香'],
-          ['go:6', '敲钟'],
-          [region.chapels ? 'memory' : 'go:4', '追思'],
-          ['go:9', '奉茶'],
-          ['go:11', '共建雨廊'],
-          ['go:8', '莲池静坐'],
-        ]
-          .map(([a, t]) => button(a, t))
-          .join('') +
-        '</div>' +
-        primary('today', '今日一愿') +
-        button('write', '写一张愿笺'),
-    )
+    return panelView('祈愿', wishMenu(halls, host?.payments ? offeringProducts : null, activeHall?.id ?? 0))
   return extras(command)
 }
 const prayer = prayerDialog({ view: panelView, site: () => site })
@@ -2205,6 +2414,11 @@ const extras = pages({
 })
 document.addEventListener('click', (e) => {
   const control = e.target.closest('[data-act]')
+  if (practising && !e.target.closest('#dailyActions') && control?.dataset.act !== 'practice') {
+    practising = false
+    $('#dailyActions').hidden = true
+    $('#dock [data-act=practice]')?.setAttribute('aria-expanded', 'false')
+  }
   if (control) act(control.dataset.act)
   if (e.target === panel && !(host && office)) panel.close()
 })
@@ -2213,7 +2427,8 @@ resize()
 const initialPath = '/' + entryRoute
 enter(site)
 if (office && host) panel.addEventListener('cancel', (event) => event.preventDefault())
-if (params.get('view') === 'halls' && !office && renderer) act('sanctuary')
+if (params.get('view') === 'wish' && !office) act('wish')
+else if (params.get('view') === 'halls' && !office && renderer) act('sanctuary')
 else if (params.has('hall') && !office && halls[Number(params.get('hall'))])
   walk(halls[Number(params.get('hall'))])
 else if (params.get('view') === 'bronzes' && !office) act('collection')
@@ -2225,6 +2440,21 @@ else if (params.has('shared')) act('shared:' + params.get('shared'))
 else if (params.has('go') && places.some((p) => p.kind === params.get('go')))
   walk(places.find((p) => p.kind === params.get('go')))
 setInterval(() => {
+  if (decorations.some((o) => o.expires * 1000 <= Date.now())) {
+    decorations = decorations.filter((o) => o.expires * 1000 > Date.now())
+    world?.offerings(decorations)
+    updateLights()
+  }
+  if (offline && stats.hallLamps?.some((l) => l.expires <= Date.now())) {
+    const remain = stats.hallLamps.filter((l) => l.expires > Date.now())
+    stats.lights -= stats.hallLamps.length - remain.length
+    stats.hallLamps = remain
+    refreshRites()
+    if (location.protocol === 'file:') {
+      local.offlineWorlds[site] = stats
+      save()
+    }
+  }
   clock()
   if (seenLights.some((e) => e.expires <= Date.now())) updateLights()
 }, 15000)

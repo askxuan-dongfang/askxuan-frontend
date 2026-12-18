@@ -9,7 +9,7 @@ import { gardens, layouts, selectLayout, places, nearPoint, pathTo, walkable } f
 import { figureFor } from '../figures.js'
 import { traveller } from '../traveller.js'
 
-test('二十一院、每院六像、衣装与全部 4410 条双向路径', () => {
+test('二十一院、每院六像、衣装与全部 5040 条双向路径', () => {
   const locations = new Set()
   for (const [site, v] of gardens.slice(0, 21).entries()) {
     selectLayout(site)
