@@ -81,7 +81,8 @@ for (const width of [320, 390, 1280]) test(`plaza keeps the primary action and a
   expect(credit).toEqual({ noOverlap: true, fits: true });
 });
 
-test('plaza filters and author search reach works beyond the loaded page', async ({ page }) => {
+test('desktop plaza filters and author search reach works beyond the loaded page', async ({ page }) => {
+  await page.setViewportSize({width:1280,height:900});
   const { reads } = await setup(page, { many: true }); await page.goto('/c/diy?tab=plaza');
   await expect(page.locator('.diy-gallery-card')).toHaveCount(20);
   await expect(page.getByRole('heading', { name: '远山手串', exact: true })).toHaveCount(0);
@@ -211,4 +212,51 @@ test('design progress counts paid rewards separately from copies and reversals',
   await expect(progress).toContainText('已撤销');
   await expect(progress).not.toContainText('8672');
   expect(writes).toEqual([]);
+});
+
+for (const width of [320,477]) test('mobile gallery stages filters and keeps my designs search-free at '+width, async ({page})=>{
+  await page.setViewportSize({width,height:844});
+  const {reads,writes} = await setup(page,{many:true});
+  await page.goto('/c/diy?tab=plaza');
+  const search = page.getByRole('searchbox',{name:'搜索作品名称、作者'});
+  const filter = page.getByRole('button',{name:'筛选',exact:true});
+  const modal = page.getByRole('dialog',{name:'筛选作品',exact:true});
+  const tiles = page.locator('.diy-gallery-card');
+  await expect(tiles).toHaveCount(20);
+  const toolbar = (await search.boundingBox())!;
+  const trigger = (await filter.boundingBox())!;
+  expect(trigger.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(toolbar.y + toolbar.height / 2 - trigger.y - trigger.height / 2)).toBeLessThan(2);
+  await filter.click();
+  const wood = modal.getByRole('button',{name:'木',exact:true});
+  await wood.click();
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+  await expect(filter).toBeFocused();
+  await expect(tiles).toHaveCount(20);
+  await filter.click();
+  await expect(wood).toHaveAttribute('aria-pressed','false');
+  await wood.click();
+  await modal.getByRole('button',{name:'健康平安',exact:true}).click();
+  expect(reads.at(-1)?.searchParams.get('fiveElement')).toBeNull();
+  await modal.getByRole('button',{name:'查看作品',exact:true}).click();
+  await expect(modal).toBeHidden();
+  await expect(tiles).toHaveCount(1);
+  expect(reads.at(-1)?.searchParams.get('fiveElement')).toBe('wood');
+  expect(reads.at(-1)?.searchParams.get('meaning')).toBe('peace');
+  await search.fill('山间创作者');
+  await expect.poll(()=>reads.at(-1)?.searchParams.get('keyword')).toBe('山间创作者');
+  await page.getByRole('tab',{name:'我的设计'}).click();
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(filter).toHaveCount(0);
+  await expect(tiles).toHaveCount(1);
+  await page.getByRole('tab',{name:'设计广场'}).click();
+  await expect(search).toHaveValue('山间创作者');
+  await filter.click();
+  await expect(wood).toHaveAttribute('aria-pressed','true');
+  await modal.getByRole('button',{name:'重置',exact:true}).click();
+  await modal.getByRole('button',{name:'查看作品',exact:true}).click();
+  await expect.poll(()=>reads.at(-1)?.searchParams.get('meaning')).toBeNull();
+  await expect(search).toHaveValue('山间创作者');
+  expect(writes).toHaveLength(0);
 });
