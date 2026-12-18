@@ -119,8 +119,18 @@ test('desktop plaza filters and author search reach works beyond the loaded page
   await expect(page.locator('.diy-gallery-card')).toContainText('远山手串');
   await expect(page.locator('.diy-gallery-grid')).toHaveAttribute('aria-busy', 'false');
   const filteredUrl = page.url();
-  await page.reload();
+  const reloadErrors: string[] = [];
+  page.on('pageerror', error => reloadErrors.push(error.message.slice(0, 140)));
+  const reloaded = await page.reload();
+  expect(reloaded?.ok(), 'The filtered gallery URL must serve the application').toBe(true);
   await expect(page).toHaveURL(filteredUrl);
+  await expect.poll(async () => ({
+    ...await page.evaluate(() => {
+      const loaded = document.querySelectorAll('.diy-gallery-grid[aria-busy=false]').length;
+      return {loaded, page: loaded ? 'ready' : document.body.innerText.slice(0, 165)};
+    }),
+    errors: reloadErrors,
+  })).toEqual({loaded: 1, page: 'ready', errors: []});
   await expect(page.locator('.diy-gallery-card')).toHaveCount(1);
   await expect(page.locator('.diy-gallery-card')).toContainText('远山手串');
   await expect(meaningToggle).toHaveAttribute('aria-expanded','false');
