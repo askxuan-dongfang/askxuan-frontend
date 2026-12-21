@@ -23,5 +23,5 @@ const style = readFileSync('museum.css', 'utf8')
 const script = result.outputFiles[0].text.replaceAll('</script', '<\\/script')
 writeFileSync(
   process.argv[2] || 'dist/museum.html',
-  `<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${virtual ? '各地殿堂' : '造像鉴赏'} · 问玄东方</title><style>body{margin:0;background:#18120f}${style}</style><body><script>window.bronzePack=${JSON.stringify(packed)};</script><script>${script}</script></body></html>`,
+  `<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${virtual ? '各地殿堂' : '造像鉴赏'} · 问玄·十方</title><style>body{margin:0;background:#18120f}${style}</style><body><script>window.bronzePack=${JSON.stringify(packed)};</script><script>${script}</script></body></html>`,
 )

@@ -30,7 +30,7 @@ test('浏览者可按句听到两组固定音色，文件与节拍相符', async
   assert.equal((await fetch(base + '/recitation/prayer-6.mp3')).status, 404)
 })
 test('仅对网页压缩，入口分开生成，普通请求、禁用压缩和重建后内容都正确', async (t) => {
-  let data = '<head>' + '万象'.repeat(250) + '</head>'
+  let data = '<head>' + '十方'.repeat(250) + '</head>'
   const host = {
     origin: 'https://example.test',
     path: '/yunxiu/',
