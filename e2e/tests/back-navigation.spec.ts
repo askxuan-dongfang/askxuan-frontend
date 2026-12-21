@@ -22,8 +22,7 @@ async function setup(page: Page, options: FixtureOptions = {}) {
   else if(path.endsWith('/users/profile'))data={userId:42,nickname:'返回测试用户',mobile:'',avatar:''};
   else if(path.endsWith('/points'))data={balance:0};
   else if(path.endsWith('/diy/creator-wallet'))data=emptyCreatorWallet();
-  else if(path.endsWith('/payments/wallet'))data={summary:{paidCents:0,refundedCents:0,refundingCents:0},list:[],total:0,page:1,pageSize:20,mode:'channel'};
-  else if(path.endsWith('/payments/wallet/balance'))data={availableCents:0,heldCents:0,enabled:true,channels:[],entries:[],recharges:[],page:1,hasMore:false};
+  else if(path.endsWith('/payments/records'))data={summary:{paidCents:0,refundedCents:0,refundingCents:0},list:[],total:0,page:1,pageSize:20,mode:'channel'};
   else if(path.endsWith('/diy/designs/1/copy')){copied={...published,id:2,sourceDesignId:1,sourcePublicationId:published.publication.id,status:'private',name:published.name+' · 副本',revision:1,publication:undefined,draftChanged:false,publicationEligibility:{canPublish:false,reason:'order_required',message:'副本需完成自己的定制订单后再发布。'}};data=copied;}
   else if(path.endsWith('/diy/designs/1/status')){
    const body=req.postDataJSON(),eligibility=owned().publicationEligibility;
@@ -250,9 +249,9 @@ test('repeated back clicks do not skip the originating my-design list',async({pa
  await expect(page).toHaveURL(/\/c\/diy\?tab=mine$/);expect(await index(page)).toBe(0);
 });
 test('profile survives an unavailable growth snapshot and BackLink preserves history',async({page})=>{
- await setup(page);await page.goto('/c/profile');await page.locator('a[href="/c/wallet"]').first().click();await expect(page).toHaveURL(/\/c\/wallet$/);
+ await setup(page);await page.goto('/c/profile');await page.locator('a[href="/c/records"]').first().click();await expect(page).toHaveURL(/\/c\/records$/);
  await page.getByRole('link',{name:'返回我的',exact:true}).click();await expect(page).toHaveURL(/\/c\/profile$/);expect(await index(page)).toBe(0);
- await page.goto('/c/wallet');await page.getByRole('link',{name:'返回我的',exact:true}).click();await expect(page).toHaveURL(/\/c\/profile$/);expect(await index(page)).toBe(0);
+ await page.goto('/c/records');await page.getByRole('link',{name:'返回我的',exact:true}).click();await expect(page).toHaveURL(/\/c\/profile$/);expect(await index(page)).toBe(0);
 });
 test('legacy growth rules open within benefits and retain rule history retry and pagination',async({page})=>{
  await page.setViewportSize({width:320,height:844});await setup(page);

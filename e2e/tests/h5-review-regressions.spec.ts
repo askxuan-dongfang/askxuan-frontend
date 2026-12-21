@@ -141,19 +141,33 @@ test('decimal fees are preserved in wishes, master cards and consultation summar
   await page.goto('/c/masters/M7/consult'); await expect(page.locator('.stat strong').first()).toHaveText('¥9.9');
 });
 
-test('a wallet consultation does not claim simulated payment after checkout', async ({ page }) => {
-  await setup(page, 'customer');
-  const order = { id: 'C7', masterId: 'M7', masterName: '本地咨询师', consultFee: 9.9, paymentStatus: 'pending', status: 'pending_payment', expiresAt: '2026-11-10', simulated: false };
-  await page.route('**/api/v1/consultations/quote?*', route => route.fulfill({ json: { code: 0, data: { enabled: true, masterId: 'M7', masterName: '本地咨询师', consultFee: 9.9, validHours: 24, responseMinutes: 30 } } }));
-  await page.route('**/api/v1/consultations', route => route.fulfill({ json: { code: 0, data: order } }));
-  await page.route('**/api/v1/consultations/C7', route => route.fulfill({ json: { code: 0, data: { ...order, paymentStatus: 'success', status: 'active', conversationId: 'CHAT7' } } }));
-  await page.route('**/api/v1/payments/checkout/quote', route => route.fulfill({ json: { code: 0, data: { mode: 'cash', balanceChannel: 'balance', amountCents: 990, availableCents: 10000, balanceEnabled: true, mockEnabled: false, experience: false } } }));
-  await page.route('**/api/v1/payments/checkout', route => route.fulfill({ json: { code: 0, data: { id: 1, paymentNo: 'P7', status: 'success', channel: 'balance' } } }));
-  await page.goto('/c/masters/M7/consult'); await page.getByRole('button', { name: '确认并开始咨询', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '确认支付', exact: true })).toBeVisible(); await page.getByRole('button', { name: '支付 ¥9.90', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '咨询已开通', exact: true })).toBeVisible(); await expect(page.getByText('钱包余额', { exact: true })).toBeVisible();
-  await expect(page.getByText('模拟支付（测试）', { exact: true })).toHaveCount(0);
-});
+for (const channel of ['mock', 'stripe'] as const) {
+  test('consultation confirms the price and displays the returned channel — ' + channel, async ({ page }) => {
+    await setup(page, 'customer');
+    const simulated = channel === 'mock';
+    const order = { id: 'C7', masterId: 'M7', masterName: '本地咨询师', consultFee: 9.9, paymentStatus: 'pending', status: 'pending_payment', expiresAt: '2026-11-10', simulated: false };
+    const payments: unknown[] = [];
+    await page.route('**/api/v1/consultations/quote?*', route => route.fulfill({ json: { code: 0, data: { enabled: true, masterId: 'M7', masterName: '本地咨询师', consultFee: 9.9, validHours: 24, responseMinutes: 30 } } }));
+    await page.route('**/api/v1/consultations', route => route.fulfill({ json: { code: 0, data: order } }));
+    await page.route('**/api/v1/consultations/C7', route => route.fulfill({ json: { code: 0, data: { ...order, paymentStatus: 'success', status: 'active', simulated, conversationId: 'CHAT7' } } }));
+    await page.route('**/api/v1/payments/checkout/quote', route => route.fulfill({ json: { code: 0, data: { amountCents: 990, stripeEnabled: !simulated, mockEnabled: simulated, experience: false } } }));
+    await page.route('**/api/v1/payments/checkout', route => {
+      payments.push(route.request().postDataJSON());
+      return route.fulfill({ json: { code: 0, data: { id: 1, paymentNo: 'P7', status: 'success', channel } } });
+    });
+    await page.goto('/c/masters/M7/consult');
+    await page.getByRole('button', { name: '确认并开始咨询', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: simulated ? '确认模拟支付' : '确认支付', exact: true });
+    await expect(dialog.getByText('¥9.90', { exact: true })).toBeVisible();
+    expect(payments).toEqual([]);
+    await dialog.getByRole('button', { name: simulated ? '确认模拟支付' : '前往 Stripe 支付', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '咨询已开通', exact: true })).toBeVisible();
+    expect(payments).toEqual([{ orderType: 'consultation', orderNo: 'C7', expectedCents: 990, channel }]);
+    await expect(page.getByText(simulated ? '模拟支付' : 'Stripe 银行卡', { exact: true })).toBeVisible();
+    await expect(page.getByText(simulated ? 'Stripe 银行卡' : '模拟支付', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('模拟支付（测试）', { exact: true })).toHaveCount(0);
+  });
+}
 
 test('courtyard starts the advertised sample separately from a resized draft', async ({ page }) => {
   await setup(page, 'customer');

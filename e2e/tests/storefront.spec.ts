@@ -555,7 +555,7 @@ async function checkoutFixture(
     r.fulfill({ json: { code: 0, data: [] } }),
   );
   await page.route("**/api/v1/payments/checkout/quote", (r) => r.fulfill({
-    json: { code: 0, data: { mode: "cash", amountCents: Math.round(amount() * 100), availableCents: 0, balanceEnabled: false, mockEnabled: true, experience } },
+    json: { code: 0, data: { mode: "cash", amountCents: Math.round(amount() * 100), stripeEnabled:false,mockEnabled:true, experience } },
   }));
   await page.route("**/api/v1/payments/checkout", (r) => {
     payments.push(r.request().postDataJSON());
@@ -645,7 +645,7 @@ test("selected cart checkout survives reload and preserves unselected items", as
   await expect(page.locator(".summary-line").filter({ hasText: "运费" })).toContainText("0.00");
   expect(payments).toHaveLength(0);
   await page.getByRole("button", { name: "继续支付", exact: true }).click();
-  await page.getByRole("button", { name: "确认演示支付", exact: true }).click();
+  await page.getByRole("button", { name: "确认模拟支付", exact: true }).click();
   await expect(page).toHaveURL(/orders\/81/);
   expect(calls).toHaveLength(1);
   expect(calls[0].items.map((i: any) => i.skuId)).toEqual([11]);
@@ -667,7 +667,7 @@ test("buy now creates a separate checkout and leaves cart untouched", async ({
   await expect(page.locator(".market-cart-bar")).toContainText("68.35");
   await page.getByRole("button", { name: "提交订单" }).click();
   await page.getByRole("button", { name: "继续支付", exact: true }).click();
-  await page.getByRole("button", { name: "确认演示支付", exact: true }).click();
+  await page.getByRole("button", { name: "确认模拟支付", exact: true }).click();
   await expect(page).toHaveURL(/orders\/81/);
   expect(calls[0].items).toHaveLength(1);
   expect(calls[0].items[0].quantity).toBe(1);
@@ -686,7 +686,7 @@ test("checkout retry after refresh reuses the original request", async ({
   await page.reload();
   await page.getByRole("button", { name: "提交订单" }).click();
   await page.getByRole("button", { name: "继续支付", exact: true }).click();
-  await page.getByRole("button", { name: "确认演示支付", exact: true }).click();
+  await page.getByRole("button", { name: "确认模拟支付", exact: true }).click();
   await expect(page).toHaveURL(/orders\/81/);
   expect(calls).toHaveLength(2);
   expect(calls[1]).toEqual(calls[0]);
@@ -752,7 +752,7 @@ test("experience checkout preserves disclosure and simulated order identity", as
     .getByRole("button", { name: "提交订单", exact: true })
     .click();
   await page.getByRole("button", { name: "继续支付", exact: true }).click();
-  await page.getByRole("button", { name: "确认演示支付", exact: true }).click();
+  await page.getByRole("button", { name: "确认模拟支付", exact: true }).click();
   await expect(page).toHaveURL(/orders\/81/);
   expect(calls).toHaveLength(1);
   expect(payments[0].orderNo).toBe("EXO-81");
@@ -809,7 +809,7 @@ test("paid response waits for order synchronization instead of asking for anothe
     .getByRole("button", { name: "提交订单", exact: true })
     .click();
   await page.getByRole("button", { name: "继续支付", exact: true }).click();
-  await page.getByRole("button", { name: "确认演示支付", exact: true }).click();
+  await page.getByRole("button", { name: "确认模拟支付", exact: true }).click();
   await expect(
     page.getByText("支付已确认 · 正在同步订单", { exact: true }),
   ).toBeVisible();
