@@ -141,7 +141,7 @@ export function offeringForm({
     return {
       title: '随喜供养',
       body:
-        '<form class="editor rite-form" id="gift-form"><p>你可以随喜支持问玄虚拟祈福空间的日常运营。日常祈愿免费。</p><p>' +
+        '<form class="editor rite-form" id="gift-form"><p>你可以随喜支持问玄·十方的日常运营。日常祈愿免费。</p><p>' +
         notice +
         '</p><div class="support-options">' +
         buttons +
@@ -205,7 +205,7 @@ export function offeringForm({
         '</option></select></label>' +
         '<small class="scope-note" data-scope>内容仅本人可见。</small>' +
         (memorial
-          ? '<label class="anon"><input type="checkbox" name="remind" disabled>忌日前三天在万象提醒我</label><small>填写逝世日期后可开启提醒。</small>'
+          ? '<label class="anon"><input type="checkbox" name="remind" disabled>忌日前三天在问玄·十方提醒我</label><small>填写逝世日期后可开启提醒。</small>'
           : '')
       : ''
   const confirm =

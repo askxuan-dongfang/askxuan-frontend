@@ -62,7 +62,7 @@ export function offeringPages({
   let busy = false,
     draft,
     hall = 0
-  const back = () => b('gift', '万象心意') + b('giftHistory', '我的记录')
+  const back = () => b('gift', '随喜供养') + b('giftHistory', '我的记录')
   const entry = (item, title, note) =>
     '<span class="gift-mark">' +
     art[item] +
@@ -132,7 +132,7 @@ export function offeringPages({
   }
   async function reload() {
     const result = await gateway.list()
-    if (!validCatalog(result)) throw Error('万象收支暂不可用')
+    if (!validCatalog(result)) throw Error('问玄·十方的收支记录暂不可用')
     mode = result.mode ?? 'mock'
     setGardenBenefits(result.orders, result.products, mode)
     return result
@@ -256,11 +256,11 @@ export function offeringPages({
         if (confirmation && selected.category === 'bell' && selected.visibility !== 'public') sound('bell')
         const sorted = selected ? [selected, ...orders.filter((x) => x !== selected)] : orders
         return view(
-          mode === 'mock' ? '万象 · 模拟收支' : '万象 · 供奉记录',
+          mode === 'mock' ? '问玄·十方 · 模拟收支' : '问玄·十方 · 供奉记录',
           (notice ? '<p class="note" role="status">' + safe(notice) + '</p>' : '') +
             (visitLabel ? actions(primary('giftScene:' + selected.orderNo, visitLabel)) : '') +
             actions(b('gift', '选择心意') + b('giftShelf', '我的陈列')) +
-            (sorted.map(line).join('') || '<p>还没有万象订单。</p>'),
+            (sorted.map(line).join('') || '<p>还没有问玄·十方的订单。</p>'),
         )
       }
       if (key === 'giftReturn' && mode === 'mock' && selected?.status === 'paid') {
@@ -360,7 +360,7 @@ export function offeringPages({
               ),
             )
       view(
-        section?.[1] || '万象心意',
+        section?.[1] || '随喜供养',
         '<p class="gift-context">' +
           safe(region.title) +
           (mode === 'mock'

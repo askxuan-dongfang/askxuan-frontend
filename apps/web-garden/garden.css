@@ -2174,7 +2174,7 @@ body:has(#panel[open]) #objectCredit,
   border: 1px solid #915630;
 }
 
-/* 万象私有陈列与平台模拟记录 */
+/* 问玄·十方私有陈列与平台模拟记录 */
 #content .gift-list { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr));gap:10px }
 #content .gift-choice,.gift-heading {display:flex;align-items:center;gap:10px;text-align:left;min-height:72px;padding:12px 10px}
 #content .gift-mark {display:grid;place-items:center;width:34px;height:38px;flex:none;border-radius:19px 19px 6px 6px;color:#fff2ce;background:linear-gradient(#9c5735,#73391e);font:18px serif}
