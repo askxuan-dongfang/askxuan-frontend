@@ -200,3 +200,41 @@ private final class MasterServiceCatalogProtocol: URLProtocol {
         } catch { client?.urlProtocol(self, didFailWithError: error) }
     }
 }
+
+struct AccountSettingsTests {
+    @Test(arguments: ["Qing1234", "abcd", String(repeating: "a", count: 32)])
+    func acceptsUsernames(_ name: String) {
+        #expect(LoginAccount.validUsername(name))
+    }
+
+    @Test(arguments: ["1234", "abc", "old_name", "中文名称", "abc@123", String(repeating: "a", count: 33)])
+    func rejectsNewInvalidUsernames(_ name: String) {
+        #expect(!LoginAccount.validUsername(name))
+    }
+
+    @Test func separatesAccountSettingsFromPublicAuthentication() {
+        for path in ["account", "account/username", "password/change"] {
+            let endpoint = Endpoint.accountAuth(path: path, body: nil)
+            #expect(endpoint.usesSessionAuthorization)
+            #expect(endpoint.shouldAttemptTokenRefresh)
+        }
+        for path in ["login", "email/register", "password/reset"] {
+            let endpoint = Endpoint.accountAuth(path: path, body: [:])
+            #expect(!endpoint.usesSessionAuthorization)
+            #expect(!endpoint.shouldAttemptTokenRefresh)
+        }
+    }
+
+    @Test func profileAndUsernameAreSeparate() throws {
+        let data = Data(#"{"nickname":"山间听雨","mobile":"","avatar":"","gender":"unknown"}"#.utf8)
+        let profile = try JSONDecoder().decode(UserProfile.self, from: data)
+        let response = Data(#"{"username":"cloud42","emailVerified":false,"usernameChangeDays":50,"nextUsernameChangeAt":"2027-02-09T12:30:00Z"}"#.utf8)
+        let account = try JSONDecoder().decode(LoginAccount.self, from: response)
+        #expect(profile.nickname == "山间听雨")
+        #expect(account.username == "cloud42")
+        #expect(account.emailVerified == false)
+        #expect(account.usernameChangeDays == 50)
+        let timestamp = try #require(account.nextUsernameChangeAt)
+        _ = try Date(timestamp, strategy: .iso8601)
+    }
+}

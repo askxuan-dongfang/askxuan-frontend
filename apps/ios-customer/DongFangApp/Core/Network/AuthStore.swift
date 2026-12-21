@@ -99,6 +99,8 @@ final class AuthStore: ObservableObject {
     @Published private(set) var navigationID = UUID()
     @Published private(set) var sessionID = UUID()
     @Published private(set) var requiresLogin = false
+    var loginReason: LoginReason?
+    @Published var promptNickname = false
 
 
     private let chatTokens = IMTokenStorage(service: AppConfig.keychainService, defaults: .standard)
@@ -169,7 +171,8 @@ final class AuthStore: ObservableObject {
 
     /// 登录成功后保存 Token
     func didLogin(accessToken: String, refreshToken: String?, userId: String,
-                  nickname: String?, avatar: String?, mobile: String?, imToken: String? = nil) {
+                  nickname: String?, avatar: String?, mobile: String?, imToken: String? = nil, promptNickname: Bool = false) {
+        self.promptNickname = promptNickname
         if isLoggedIn {
             navigationID = UUID()
             if self.userId != userId { chatTokens.replace(nil, for: self.userId) }
@@ -250,7 +253,9 @@ final class AuthStore: ObservableObject {
     }
 
     /// 登出：清除所有凭据
-    func logout(requiresLogin: Bool = false) {
+    func logout(requiresLogin: Bool = false, reason: LoginReason? = nil) {
+        loginReason = reason
+        promptNickname = false
         if let previous = accessToken, !previous.isEmpty {
             // Use the configured API transport; this endpoint carries only the
             // captured old token and cannot refresh or attach a newer session.

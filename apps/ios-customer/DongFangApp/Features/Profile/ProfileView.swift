@@ -203,9 +203,7 @@ struct ProfileView: View {
                     Text(viewModel.displayName)
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(Color.textPrimary)
-                    Text(L10n.lookup(viewModel.maskedMobile == "—" ? L10n.text("用户 ID: ") + authStore.userId : viewModel.maskedMobile))
-                        .font(AppTypography.supporting)
-                        .foregroundStyle(Color.textTertiary)
+                    ProfileUsername()
                 }
 
                 Spacer()
@@ -453,7 +451,7 @@ struct ProfileView: View {
         case "个人资料": ProfileEditView()
         case "消息通知": NotificationSettingsView()
         case "外观与语言": AppearanceSettingsView()
-        case "账号安全": SecurityView()
+        case "账号安全": AccountSecurityView()
         default: AboutView()
         }
     }

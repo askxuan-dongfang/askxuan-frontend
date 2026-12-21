@@ -73,6 +73,7 @@
 		84B5E75095A9D37B696B6713 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010CD5681C8EF44E54E513F /* APIClient.swift */; };
 		84F998F328F8B5EA59A5CF1F /* BookingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78233F2A18CCCCDF35390DB2 /* BookingView.swift */; };
 		8750A17FAB1D1B4F0FA6F246 /* ProfileSpecialtyPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 882F135D4E29FF69DDFC56A2 /* ProfileSpecialtyPicker.swift */; };
+		56F403B092514B99A2D4A564 /* AccountSecurityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7B516F7F79E4660BE69E907 /* AccountSecurityView.swift */; };
 		8BA9CE40B114C6365F998545 /* StatusBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DC8C8E33F8CCD3F87412A11 /* StatusBadge.swift */; };
 		8C2BD7EBA97EE7FB4FEE6EFD /* DiyEditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1CAF6EB22243DA0583289CD /* DiyEditorTests.swift */; };
 		8E9194570508812BB30315C7 /* AiDiscoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEE70D760534A030253A6903 /* AiDiscoveryView.swift */; };
@@ -227,6 +228,7 @@
 		8099C3BF607C7B41D3C7C122 /* Pods-DongFangAppTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-DongFangAppTests.release.xcconfig"; path = "Target Support Files/Pods-DongFangAppTests/Pods-DongFangAppTests.release.xcconfig"; sourceTree = "<group>"; };
 		87311A171B55A0FD55FB3D34 /* RewardExperience.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RewardExperience.swift; sourceTree = "<group>"; };
 		882F135D4E29FF69DDFC56A2 /* ProfileSpecialtyPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSpecialtyPicker.swift; sourceTree = "<group>"; };
+		F7B516F7F79E4660BE69E907 /* AccountSecurityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSecurityView.swift; sourceTree = "<group>"; };
 		88E7A06DAD9CF7C1155C3DC9 /* AiExperienceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiExperienceModels.swift; sourceTree = "<group>"; };
 		88E82F76143FF951B694E509 /* ChatDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDetailView.swift; sourceTree = "<group>"; };
 		8973AE6B8C93BC3385082D4E /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
@@ -648,6 +650,7 @@
 			children = (
 				16A9EF044DDA26E5E131FD91 /* AvatarEditor.swift */,
 				882F135D4E29FF69DDFC56A2 /* ProfileSpecialtyPicker.swift */,
+				F7B516F7F79E4660BE69E907 /* AccountSecurityView.swift */,
 			);
 			path = "profile-native";
 			sourceTree = "<group>";
@@ -1023,6 +1026,7 @@
 				06F52E38224283AD3D9B67C4 /* PrimaryButton.swift in Sources */,
 				3FCADD88EED9EF82D4DA1F59 /* ProfileCompletionView.swift in Sources */,
 				8750A17FAB1D1B4F0FA6F246 /* ProfileSpecialtyPicker.swift in Sources */,
+				56F403B092514B99A2D4A564 /* AccountSecurityView.swift in Sources */,
 				695BB1CBB602AAC1393D6EDF /* ProfileSubPages.swift in Sources */,
 				0219386E4E4B912F99D9A121 /* ProfileView.swift in Sources */,
 				17F3236A93A522F132A5503A /* ProfileViewModel.swift in Sources */,

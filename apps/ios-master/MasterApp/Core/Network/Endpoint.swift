@@ -370,7 +370,7 @@ enum Endpoint {
     /// Authentication forms never send or invalidate a previous login token.
     var usesSessionAuthorization: Bool {
         switch self {
- case .accountAuth: return false
+        case .accountAuth(let path, _): return ["account", "account/username", "password/change"].contains(path)
         case .adminLogin, .authRefresh, .directoryTags: return false
         default: return true
         }
@@ -378,7 +378,7 @@ enum Endpoint {
 
     var shouldAttemptTokenRefresh: Bool {
         switch self {
- case .accountAuth: return false
+        case .accountAuth: return usesSessionAuthorization
         case .adminLogin, .authRefresh, .directoryTags:
             return false
         default:

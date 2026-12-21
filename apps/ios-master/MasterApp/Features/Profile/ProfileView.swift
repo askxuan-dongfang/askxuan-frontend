@@ -90,6 +90,11 @@ struct ProfileView: View {
                             .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.lg).contentShape(Rectangle())
                     }
                     Divider().padding(.leading, AppSpacing.lg)
+                    NavigationLink { AccountSecurityView() } label: {
+                        Label(L10n.text("账号与安全"), systemImage: "lock.shield")
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.lg).contentShape(Rectangle())
+                    }
+                    Divider().padding(.leading, AppSpacing.lg)
                     NavigationLink { GrowthProviderView().id(AuthStore.shared.sessionID) } label: {
                         Label(L10n.text("成长优惠参与"), systemImage: "leaf")
                             .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.lg).contentShape(Rectangle())
@@ -126,6 +131,8 @@ struct ProfileView: View {
                 .font(.pageTitle)
                 .foregroundStyle(.textPrimary)
                 .padding(.top, AppSpacing.md)
+
+            ProfileUsername()
 
             // 寺院 + 已认证 badge
             HStack(spacing: AppSpacing.sm) {

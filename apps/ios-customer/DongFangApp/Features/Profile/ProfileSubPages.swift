@@ -1502,6 +1502,12 @@ struct ProfileEditView: View {
 
     private var infoSection: some View {
         VStack(spacing: 0) {
+            HStack {
+                Text(L10n.text("用户名"))
+                Spacer()
+                ProfileUsername()
+            }.padding(AppSpacing.md)
+            divider
             editRow(label: L10n.text("昵称"), value: $nickname)
             divider
             HStack {
@@ -1679,80 +1685,6 @@ struct NotificationSettingsView: View {
 
     private var divider: some View {
         Rectangle().fill(Color.borderDivider).frame(height: 1).padding(.leading, 52)
-    }
-}
-
-// MARK: - 13. 账号安全
-struct SecurityView: View {
-    private let items: [(icon: String, title: String, value: String)] = [
-        ("lock", "修改密码", "已设置"),
-        ("phone", "绑定手机", "138****8000"),
-        ("person.text.rectangle", "实名认证", "未认证"),
-        ("icloud", "第三方账号", "微信未绑定")
-    ]
-
-    var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: AppSpacing.md) {
-                VStack(spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                        if index > 0 { divider }
-                        NavigationLink {
-                            SecurityDetailView(title: item.title)
-                        } label: {
-                            HStack(spacing: AppSpacing.md) {
-                                Image(systemName: item.icon)
-                                    .font(AppTypography.reading)
-                                    .foregroundStyle(Color.textTertiary)
-                                    .frame(width: 24)
-                                Text(L10n.lookup(item.title))
-                                    .font(AppTypography.body)
-                                    .foregroundStyle(Color.textPrimary)
-                                Spacer()
-                                Text(L10n.lookup(item.value))
-                                    .font(AppTypography.supporting)
-                                    .foregroundStyle(Color.textTertiary)
-                                Image(systemName: "chevron.right")
-                                    .font(AppTypography.caption)
-                                    .foregroundStyle(Color.textTertiary)
-                            }
-                            .padding(.horizontal, AppSpacing.md)
-                            .padding(.vertical, 14)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .background(Color.bgSecondary)
-                .cornerRadius(AppRadius.lg)
-
-                Text(L10n.text("如遇账号异常，请联系客服：400-000-0000"))
-                    .font(AppTypography.caption)
-                    .foregroundStyle(Color.textTertiary)
-                    .frame(maxWidth: .infinity)
-                Spacer(minLength: AppSpacing.xl)
-            }
-            .padding(.horizontal, AppSpacing.lg)
-            .padding(.top, AppSpacing.md)
-        }
-        .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("账号安全"))
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var divider: some View {
-        Rectangle().fill(Color.borderDivider).frame(height: 1).padding(.leading, 52)
-    }
-}
-
-/// 账号安全子项详情占位
-private struct SecurityDetailView: View {
-    let title: String
-    var body: some View {
-        DFEmptyState(icon: "lock.shield", title: title, subtitle: L10n.text("功能开发中，敬请期待"))
-            .background(Color.bgPrimary)
-            .navigationTitle(L10n.lookup(title))
-            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
