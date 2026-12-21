@@ -156,6 +156,13 @@ function bar() {
   document.documentElement.lang = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'vi', 'th', 'hi', 'id', 'ms', 'tl'][
     local.lang || 0
   ]
+  if (host && !office) {
+    const home = $('#backHome')
+    home.hidden = false
+    home.title = label('返回首页', local.lang)
+    home.setAttribute('aria-label', home.title)
+    home.querySelector('span').textContent = compact.matches ? label('首页', local.lang) : home.title
+  }
   $('#objectCredit').textContent = label('观像', local.lang)
   const tools = [
     ...(!compact.matches

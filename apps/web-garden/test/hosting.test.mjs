@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { WebSocket } from 'ws'
 import { gardenServer, hostedSettings } from '../server.mjs'
+
+test('问玄首页链接从内嵌园区返回顶层页面，独立演示默认隐藏', () => {
+  const markup = readFileSync('index.html', 'utf8')
+  const link = markup.match(/<a\b[^>]*id="backHome"[^>]*>/)?.[0]
+  assert.ok(link)
+  assert.match(link, /href="\/c\/"/)
+  assert.match(link, /target="_top"/)
+  assert.match(link, /\bhidden\b/)
+})
 
 test('托管必须指定问玄网关和管理端，拒绝独立初始化及未登录同游', async (t) => {
   const origin = 'https://site.example:8443'
