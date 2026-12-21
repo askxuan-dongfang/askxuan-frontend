@@ -33,7 +33,7 @@ def camera(scene):
     scene.render.resolution_x=1920
     scene.render.resolution_y=1152
     scene.render.resolution_percentage=100
-    scene.world=bpy.data.worlds.new('云端礼佛')
+    scene.world=bpy.data.worlds.new('问玄·十方')
     scene.world.color=(.13,.1,.076)
     for x,z,p in [(-6,5,2400),(7,4,1450),(0,-3,650)]:
         lamp=bpy.data.lights.new('柔光','AREA')

@@ -5,7 +5,7 @@ from mathutils import Vector
 source, output = sys.argv[-2:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 overview = bpy.context.scene
-overview.name='00 · 问玄虚拟祈福'
+overview.name='00 · 问玄·十方'
 metal=bpy.data.materials.new('彩绘与贴金')
 metal.use_nodes=True
 shader=metal.node_tree.nodes.get('Principled BSDF')
