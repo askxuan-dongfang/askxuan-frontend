@@ -69,6 +69,13 @@ async function assertDiyEntry(page: Page) {
   await expect(diy.locator('.home-plaza-shortcut')).toHaveAttribute('href', '/c/diy?tab=plaza');
   await expect(diy.locator('.home-diy-entry .wx-direction')).toHaveCount(0);
   await expect(diy.locator('.home-diy-entry-title')).not.toContainText(/[→↗›]/);
+  const centerError = await diy.locator('.home-diy-entry-title').evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect(), button = el.getBoundingClientRect();
+    return Math.abs(text.x + text.width / 2 - button.x - button.width / 2);
+  });
+  expect(centerError).toBeLessThanOrEqual(2);
   await expect(diy.locator('.home-plaza-shortcut [data-direction="next"]')).toHaveAttribute('aria-hidden', 'true');
   await expect(diy.locator('.home-plaza-shortcut')).toHaveAccessibleName(/^(设计广场|設計廣場)$/);
   const actions = diy.locator('.home-diy-row a');
@@ -240,6 +247,8 @@ async function assertHomeLayout(page: Page, language: string) {
   await expect(prayer).toHaveAccessibleName(traditional ? '線上祈福' : '在线祈福');
   await expect(prayer).toHaveAttribute('title', traditional ? '問玄·十方，在新視窗開啟' : '问玄·十方，在新窗口打开');
   await expect(page.locator('.home-core-entries .online-prayer-link')).toHaveAttribute('href', '/yunxiu/');
+  await expect(prayer.locator('.wx-direction')).toHaveAttribute('data-direction','external');
+  await expect(page.locator('.home-promotion[aria-hidden=false] .home-promotion-action .wx-direction')).toHaveAttribute('data-direction','next');
   await expect(page.locator('.online-prayer-link')).toHaveAttribute('target', '_blank');
   for (const surface of layout.surfaces) expect(surface).toEqual({ left: '0px', right: '0px' });
   for (const entry of await wishes.all()) expect(await entry.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
