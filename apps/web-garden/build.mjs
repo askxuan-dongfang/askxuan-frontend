@@ -32,4 +32,5 @@ if (import.meta.main) {
   await mkdir('dist', { recursive: true })
   await writeFile('dist/index.html', await bundle())
   await cp('bronzes', 'dist/bronzes', { recursive: true })
+  await cp('recitation', 'dist/recitation', { recursive: true })
 }

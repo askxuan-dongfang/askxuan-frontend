@@ -7,6 +7,14 @@ export function priceLabel(products, category) {
 }
 export const memorialHall = (halls) => halls.find((p) => /地藏|卧佛|追思/.test(p.title)) || halls[0]
 
+// A login return may redisplay a form, never submit a wish or start checkout.
+export function resumePrayer(value, halls) {
+  if (value === 'lightWish') return value
+  const hall =
+    /^(?:giftRegistry:|memorial:|giftPick:(?:lamp|offering|support|incense|bell|lantern)\.)([0-5])$/.exec(value)
+  return hall && halls[Number(hall[1])] ? value : ''
+}
+
 export function wishMenu(halls, products, active = 0) {
   const memorial = memorialHall(halls)
   const row = (action, title, note) =>
@@ -100,7 +108,25 @@ export function hallBar({ place, figure, paid, lights = 0, longLights = 0, incen
       (/地藏|卧佛|追思/.test(place.title) ? item('memorial:' + id, '追思堂') : ''),
   )
 }
-export function offeringForm({ category, choices, hall, halls, safe, initial, alias, selectHall }) {
+export function offeringForm({
+  category,
+  choices,
+  hall,
+  halls,
+  safe,
+  initial,
+  alias,
+  selectHall,
+  mode = 'mock',
+  sharing = false,
+}) {
+  const payLabel = mode === 'mock' ? '模拟付款' : mode === 'stripe_test' ? 'Stripe 测试' : 'Stripe 付款'
+  const notice =
+    mode === 'mock'
+      ? '仅生成模拟记录，不会扣款。'
+      : mode === 'stripe_test'
+        ? 'Stripe 测试模式，请勿输入真实卡号。'
+        : '由问玄平台收款，结算币种和金额请在 Stripe 确认。'
   if (category === 'support') {
     const buttons = choices
       .map(
@@ -115,7 +141,9 @@ export function offeringForm({ category, choices, hall, halls, safe, initial, al
     return {
       title: '随喜供养',
       body:
-        '<form class="editor rite-form" id="gift-form"><p>你可以随喜支持问玄虚拟祈福空间的日常运营。日常祈愿免费。</p><p>当前为模拟体验，选择金额只生成模拟记录，不会扣款。</p><div class="support-options">' +
+        '<form class="editor rite-form" id="gift-form"><p>你可以随喜支持问玄虚拟祈福空间的日常运营。日常祈愿免费。</p><p>' +
+        notice +
+        '</p><div class="support-options">' +
         buttons +
         '</div></form>',
     }
@@ -126,7 +154,7 @@ export function offeringForm({ category, choices, hall, halls, safe, initial, al
     lamp: ['点一盏长明灯', '在' + place + '的灯架供一盏莲花灯。普通灯与长明灯分开保留。'],
     offering: ['供奉供品', '供品陈列在' + place + '的供桌上，保留七天。'],
     incense: ['上一炷高香', '在院中香炉上一炷高香，燃香时间为 24 小时。'],
-    bell: ['敲响祈福钟', '模拟付款后，为你的心愿鸣钟一次。'],
+    bell: ['敲响祈福钟', '付款后鸣钟一次。选择全寺可见，其他访客也能听见钟声、看到回向。'],
     lantern: ['挂一盏金灯笼', '金灯笼挂在本院许愿树上，保留 90 天。'],
     memory: ['追思堂', '为离开的亲友或爱宠留一段思念。'],
   }
@@ -168,8 +196,22 @@ export function offeringForm({ category, choices, hall, halls, safe, initial, al
       safe(alias) +
       '" maxlength="24" disabled></label><label class="anon"><input type="checkbox" name="anonymous" checked>匿名，使用园区别名</label>'
     : ''
+  const scope =
+    sharing && (note || memorial)
+      ? '<label>展示范围<select name="visibility"><option value="private">仅本人可见</option>' +
+        (memorial ? '<option value="link">仅凭链接访问</option>' : '') +
+        '<option value="public">' +
+        (memorial ? '展示在本寺牌位墙' : category === 'bell' ? '向全寺鸣钟并展示回向' : '展示在本寺') +
+        '</option></select></label>' +
+        '<small class="scope-note" data-scope>内容仅本人可见。</small>' +
+        (memorial
+          ? '<label class="anon"><input type="checkbox" name="remind" disabled>忌日前三天在万象提醒我</label><small>填写逝世日期后可开启提醒。</small>'
+          : '')
+      : ''
   const confirm =
-    '<div class="rite-submit"><button type="button" class="primary" data-act="giftSubmit">前往模拟付款 · <span data-total>' +
+    '<div class="rite-submit"><button type="button" class="primary" data-act="giftSubmit">前往' +
+    payLabel +
+    ' · <span data-total>' +
     money(selected.amountCents) +
     '</span></button></div>'
   const where = selectHall
@@ -193,9 +235,11 @@ export function offeringForm({ category, choices, hall, halls, safe, initial, al
       optionsHTML +
       '</fieldset>' +
       dedication +
+      scope +
       confirm +
-      '<small class="rite-fine">问玄平台模拟记账，不扣款。' +
-      (note || memorial ? '内容仅本人可见。' : '') +
+      '<small class="rite-fine">' +
+      notice +
+      (!sharing && (note || memorial) ? '内容仅本人可见。' : '') +
       '</small></form>',
   }
 }

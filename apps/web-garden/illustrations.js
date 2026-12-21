@@ -1,4 +1,4 @@
-import { regions, places, gardens } from './guide.js'
+import { places, gardens } from './guide.js'
 
 const palette = [
   ['#899eae', '#f3bf87', '#495d58', '#ad4936'],
@@ -65,42 +65,6 @@ export function landscape(id) {
     '" d="M0 55Q24 45 48 59T112 57L154 44V74H0Z"/><g fill="' +
     sun +
     '"><path d="M28 36q5-3 10 0l16 1q-10 2-36 0zM114 14h12l8 2h-28z"/><circle cx="63" cy="45" r="1.5"/><circle cx="118" cy="39" r="1.5"/></g></svg>'
-  )
-}
-export function directory(site, occupancy, stamps) {
-  return (
-    '<div class="directory">' +
-    regions
-      .map(
-        ([label, city], i) =>
-          '<div class="terrace">' +
-          landscape(i * 3) +
-          '<h2>' +
-          gardens[i * 3].country +
-          '<small>' +
-          city +
-          '</small></h2><div>' +
-          gardens
-            .slice(i * 3, i * 3 + 3)
-            .map((g, j) => {
-              const id = i * 3 + j
-              return (
-                '<button data-act="site:' +
-                id +
-                '" ' +
-                (id === site ? 'aria-current="true"' : '') +
-                '>' +
-                g.title +
-                '<small>' +
-                (id === site ? '在此' : occupancy[id] ? occupancy[id] + ' 人' : g.country + ' · ' + g.city) +
-                '</small></button>'
-              )
-            })
-            .join('') +
-          '</div></div>',
-      )
-      .join('') +
-    '</div>'
   )
 }
 export function wayfinder(region, me, seen) {

@@ -1,3 +1,4 @@
+import { colors } from './devotion.js'
 import { stoneWalk, sanctuaryLight } from './courtyard-art.js'
 import { altarStudy, legacyFigures } from './temples.js'
 import { loadAltar, placeOnAltar } from './altar-model.js'
@@ -86,6 +87,7 @@ function sign(parent, text, w, y, z, ground = '#16342f') {
   const plate = new T.Mesh(new T.PlaneGeometry(w, w * 0.29), new T.MeshBasicMaterial({ map }))
   plate.position.set(0, y, z)
   parent.add(plate)
+  plate.userData.sign = true
 }
 function lantern(g, x, y, z, r, c = '#ffb854') {
   part(g, post, '#54271d', x, y + r * 0.9, z, 0.028, r * 1.4, 0.028)
@@ -1352,6 +1354,8 @@ export function courtyard(scene, v, night, low, weather = 0) {
     new T.PointsMaterial({ color: '#ffe1a1', size: 0.057, transparent: true, opacity: 0.8 }),
   )
   root.add(motes)
+  const lanternFestival = group(root)
+  lanternFestival.visible = false
   const lights = group(root),
     progress = group(root)
   const drops = new T.BufferGeometry()
@@ -1453,6 +1457,13 @@ export function courtyard(scene, v, night, low, weather = 0) {
     ring(silent = false) {
       bellStart = silent ? -Infinity : performance.now() / 1000
     },
+    pickOffering(ray) {
+      const first = ray.intersectObjects(display.children, true)[0]
+      if (!first) return
+      let obj = first.object
+      while (obj.parent && obj.parent !== display) obj = obj.parent
+      return obj.userData.dedication
+    },
     focusOffering(key) {
       const target = marked.get(key)
       if (!target) return
@@ -1463,13 +1474,22 @@ export function courtyard(scene, v, night, low, weather = 0) {
     offerings(orders) {
       marked.clear()
       blessing.visible = false
+      display.traverse((node) => {
+        if (node.userData.sign) {
+          node.material.map.dispose()
+          node.material.dispose()
+          node.geometry.dispose()
+        }
+      })
       display.clear()
       const placed = new Map()
       let incenseIndex = 0
       for (const item of orders) {
         if (item.category === 'incense') {
+          if (incenseIndex >= 18) continue
           const a = incenseIndex++ * 2.4
           const stem = group(display, burner.x + 0.51 * Math.sin(a), 1.32, burner.z + 0.51 * Math.cos(a))
+          stem.userData.dedication = item.orderNo
           part(stem, post, '#ab3620', 0, 0.529, 0, 0.048, 1.058, 0.048)
           for (const height of [0.25, 0.79, 0.93]) part(stem, post, '#f8cd65', 0, height, 0, 0.052, 0.049, 0.052)
           const plume = new T.Mesh(smoke.geometry, vapor)
@@ -1498,6 +1518,19 @@ export function courtyard(scene, v, night, low, weather = 0) {
         )
         shelf.scale.setScalar(scale)
         shelf.rotation.y = angle
+        shelf.userData.dedication = item.orderNo
+        const tribute = item.category === 'memory' ? item.details?.name : item.details?.by
+        if (tribute) {
+          const letters = [...tribute.trim()]
+          sign(
+            shelf,
+            letters.length > 6 ? letters.slice(0, 5).join('') + '…' : letters.join(''),
+            0.42,
+            -0.151,
+            0.196,
+            '#4a2418',
+          )
+        }
         marked.set(item.orderNo, shelf.position.clone().add(new T.Vector3(0, 0.26 * scale, 0)))
         const height = index < 4 ? 0.66 : 0.43
         part(shelf, post, '#7c3526', 0, -height / 2, 0, 0.132, height, 0.132)
@@ -1540,6 +1573,15 @@ export function courtyard(scene, v, night, low, weather = 0) {
         }
       }
     },
+    festival(live) {
+      lanternFestival.visible = live
+      if (!live || lanternFestival.children.length) return
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5
+        lotus(lanternFestival, lamp.x + 1.54 * Math.cos(a), 0.2, lamp.z + 1.54 * Math.sin(a), 0.42)
+      }
+      batch(lanternFestival)
+    },
     lightRecords(records, selected) {
       gallery.traverse((node) => {
         if (node.isInstancedMesh) node.dispose()
@@ -1560,7 +1602,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
             e.y,
             z,
             e.gold ? 0.56 : 0.399,
-            e.gold ? '#ffda58' : e.finished ? '#fff9ea' : '#ff984d',
+            e.gold ? '#ffda58' : e.finished ? '#fff9ea' : colors[e.color]?.[1] || '#ff984d',
           )
           if (e.id === selected) {
             const badge = group(gallery, x, e.y, z)

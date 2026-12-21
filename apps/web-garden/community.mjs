@@ -1,3 +1,6 @@
+import { liturgyAudio } from './chant.js'
+import { practiceBook } from './practice.mjs'
+import { colors, paidLook } from './devotion.js'
 import { spokenReply } from './speech.mjs'
 import { createVoices } from './voices.mjs'
 import { figureFor } from './figures.js'
@@ -21,6 +24,7 @@ export function community(
   services = createVoices(),
   notify = () => {},
   hosting = null,
+  membership = () => undefined,
 ) {
   const shared = hosting?.platform
   const defaults = {
@@ -42,6 +46,8 @@ export function community(
     CREATE TABLE IF NOT EXISTS sites(site INTEGER PRIMARY KEY, intro TEXT, notice TEXT, enabled INTEGER DEFAULT 1);
     CREATE TABLE IF NOT EXISTS worlds(site INTEGER PRIMARY KEY, state TEXT);
     CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY,owner TEXT,site INTEGER,kind TEXT,body TEXT,signature TEXT,status TEXT,created INTEGER,expires INTEGER,finished INTEGER DEFAULT 0,metadata TEXT);
+    CREATE TABLE IF NOT EXISTS wish_details(post TEXT PRIMARY KEY, color INTEGER DEFAULT 0, room INTEGER, gratitude TEXT DEFAULT '');
+    CREATE TABLE IF NOT EXISTS wish_blessings(post TEXT, person TEXT, PRIMARY KEY(post, person));
     CREATE TABLE IF NOT EXISTS circles(code TEXT PRIMARY KEY, owner TEXT, site INTEGER, title TEXT, minute TEXT);
     CREATE TABLE IF NOT EXISTS members(code TEXT, person TEXT,PRIMARY KEY(code,person));
     CREATE TABLE IF NOT EXISTS presence(code TEXT,person TEXT,activityDay TEXT,PRIMARY KEY(code,person,activityDay));
@@ -53,6 +59,8 @@ export function community(
     CREATE TABLE IF NOT EXISTS names(id TEXT PRIMARY KEY,owner TEXT,alias TEXT, UNIQUE(owner,alias));
     CREATE TABLE IF NOT EXISTS feedback(id TEXT PRIMARY KEY,site INTEGER,body TEXT);
   `)
+  const practice = practiceBook(db)
+  const chant = liturgyAudio(shared?.speech)
   const run = (sql, ...p) => db.prepare(sql).run(...p)
   const get = (sql, ...p) => db.prepare(sql).get(...p)
   const list = (sql, ...p) => db.prepare(sql).all(...p)
@@ -71,6 +79,10 @@ export function community(
     check(Number.isInteger(site) && gardens[site])
     const token = cookie?.match(/(?:^|; *)yx_sid=([a-f0-9]+)/)?.[1] || ''
     if (shared) {
+      if (action === 'tour' && !identity?.user) {
+        check(gardens[site].chapels && active(site), '请选一座开放的殿堂')
+        return shared.issue(site, null)
+      }
       check(identity?.user, '请使用问玄账号登录')
       check(
         ![
@@ -110,7 +122,14 @@ export function community(
         )
       if (action === 'room') {
         check(active(site), '寺院暂时休整')
-        return shared.issue(site)
+        const owner = identity.user.id
+        const gear = practice.read(owner, site, ts).equipped
+        if (input.dressed && identity.garden)
+          return identity.garden().then(
+            (orders) => shared.issue(site, owner, gear, paidLook(orders, ts)),
+            () => shared.issue(site, owner, gear),
+          )
+        return shared.issue(site, owner, gear)
       }
     }
     const user = shared
@@ -120,6 +139,7 @@ export function community(
           token,
           ts,
         )
+    const member = () => user && membership(user.id, site, input.seat)
     const admin = user?.scope === -1,
       managed = admin || user?.scope === site
     const guestState = () => ({
@@ -272,11 +292,18 @@ export function community(
       if (!active(site)) return []
       // No visitor receives another user's drafts, private entries or link-only records.
       return list(
-        "SELECT id,site,kind,body,created,expires,finished,signature,owner=? AS mine FROM posts WHERE site=? AND expires>? AND (owner=? OR status='public') AND kind IN ('心愿','明灯') ORDER BY created DESC",
+        `SELECT p.id,p.site,p.kind,p.body,p.created,p.expires,p.finished,p.signature,p.owner=? AS mine,
+         p.status,d.color,d.gratitude,(SELECT COUNT(*) FROM wish_blessings w WHERE w.post=p.id) blessings,
+         EXISTS(SELECT 1 FROM wish_blessings w WHERE w.post=p.id AND w.person=?) blessed
+         FROM posts p LEFT JOIN wish_details d ON d.post=p.id WHERE p.site=? AND p.expires>?
+         AND (p.owner=? OR p.status='public' OR (p.status='room' AND d.room=?))
+         AND p.kind IN ('心愿','明灯') ORDER BY p.created DESC`,
+        user?.id || '',
         user?.id || '',
         site,
         ts,
         user?.id || '',
+        member()?.branch ?? -1,
       )
     }
     if (action === 'public') {
@@ -289,7 +316,8 @@ export function community(
     }
     if (action === 'shared') {
       const item = get(
-        "SELECT id,site,kind,body,signature,created,finished,expires FROM posts WHERE id=? AND status IN ('public','link') AND expires>?",
+        "SELECT p.id,site,kind,body,signature,created,finished,expires,d.gratitude,d.color,p.owner=? AS mine FROM posts p LEFT JOIN wish_details d ON d.post=p.id WHERE id=? AND status IN ('public','link') AND expires>?",
+        user?.id || '',
         id,
         ts,
       )
@@ -298,6 +326,46 @@ export function community(
     }
     check(user, '请先登录独立站账号')
     const owner = user.id
+    if (action === 'chant') {
+      check(active(site))
+      return chant(site, input.line)
+    }
+    if (action === 'progress') return practice.read(owner, site, ts)
+    if (action === 'practice' || action === 'wearReward') {
+      check(active(site))
+      const book =
+        action === 'practice'
+          ? practice.record(owner, site, ts, input)
+          : practice.wear(owner, site, ts, input.days)
+      if (action === 'wearReward') member()?.dress(undefined, book.equipped)
+      return book
+    }
+    if (action === 'refreshOffering') {
+      check(identity?.garden && typeof input.orderNo === 'string' && input.orderNo.length <= 32)
+      return identity.garden().then((orders) => {
+        const order = orders.find((o) => o.orderNo === input.orderNo)
+        check(order && ['paid', 'refunded', 'expired'].includes(order.status), '尚未确认该笔供奉')
+        member()?.dress(paidLook(orders, ts), practice.read(owner, site, ts).equipped)
+        notify(order.site, { kind: 'refreshOffering' })
+        return { ok: true }
+      })
+    }
+    if (action === 'blessLight') {
+      check(active(site))
+      const current = get(
+        `SELECT p.owner FROM posts p LEFT JOIN wish_details d ON p.id=d.post
+        WHERE p.id=? AND p.kind='心愿' AND p.site=? AND p.expires>? AND
+        (p.status IN ('public','link') OR (p.status='room' AND d.room=?))`,
+        id,
+        site,
+        ts,
+        member()?.branch ?? -1,
+      )
+      check(current && current.owner !== owner, '这盏灯暂时不能随喜')
+      const changed = run('INSERT OR IGNORE INTO wish_blessings VALUES(?,?)', id, owner)
+      if (changed.changes) notify(site)
+      return { ok: true }
+    }
     if (action === 'family') return list('SELECT id,alias FROM names WHERE owner=?', owner)
     if (action === 'familyAdd') {
       run('INSERT OR IGNORE INTO names VALUES(?,?,?)', newId(), owner, text(input.alias, 30))
@@ -311,7 +379,12 @@ export function community(
       run('INSERT INTO feedback VALUES(?,?,?)', newId(), site, text(input.body, 200))
       return { ok: true }
     }
-    if (action === 'mine') return list('SELECT * FROM posts WHERE owner=? ORDER BY created DESC', owner)
+    if (action === 'mine')
+      return list(
+        `SELECT p.*,d.color,d.gratitude,(SELECT COUNT(*) FROM wish_blessings w WHERE w.post=p.id) blessings
+      FROM posts p LEFT JOIN wish_details d ON d.post=p.id WHERE owner=? ORDER BY created DESC`,
+        owner,
+      )
     if (action === 'restore' && shared)
       return JSON.parse(get('SELECT profile FROM platform_profiles WHERE owner=?', owner)?.profile || 'null')
     if (action === 'restore')
@@ -332,7 +405,10 @@ export function community(
       check(active(site))
       const { kind, visibility } = input
       check(['心愿', '追思', '明灯', '还愿'].includes(kind))
-      check(['private', 'pending', 'link'].includes(visibility))
+      const room = visibility === 'room' && kind === '心愿' ? member()?.branch : null
+      check(room || ['private', 'pending', 'link'].includes(visibility), '请先加入当前分房')
+      const color = input.color ?? 0
+      check(Number.isInteger(color) && colors[color], '请选择灯色')
       const duration = kind === '心愿' ? 14 : kind === '还愿' ? 30 : kind === '明灯' ? 1 : 365
       const postId = newId()
       const metadata = kind === '追思' ? String(input.anniversary || '').slice(0, 10) : ''
@@ -349,15 +425,28 @@ export function community(
         ts + duration * day,
         metadata,
       )
+      if (kind === '心愿') run('INSERT INTO wish_details(post,color,room) VALUES(?,?,?)', postId, color, room)
+      if (room) notify(site)
       return { id: postId }
     }
     if (action === 'resolve' || action === 'withdraw' || action === 'remove') {
       const post = get('SELECT * FROM posts WHERE id=? AND owner=?', id, owner)
       check(post, '没有找到这份记录')
-      if (action === 'remove') run('DELETE FROM posts WHERE id=?', id)
+      if (action === 'remove') {
+        run('DELETE FROM wish_blessings WHERE post=?', id)
+        run('DELETE FROM wish_details WHERE post=?', id)
+        run('DELETE FROM flags WHERE post=?', id)
+        run('DELETE FROM posts WHERE id=?', id)
+      }
       if (action === 'withdraw') run("UPDATE posts SET status='private' WHERE id=?", id)
       if (action === 'resolve') {
-        check(post.finished === 0 && post.kind === '心愿', '心愿已经完成')
+        check(post.finished === 0 && post.kind === '心愿' && post.expires > ts, '心愿已完成或到期')
+        const gratitude = input.gratitude ? text(input.gratitude, 60) : ''
+        run(
+          'INSERT INTO wish_details(post,gratitude) VALUES (?,?) ON CONFLICT(post) DO UPDATE SET gratitude=excluded.gratitude',
+          id,
+          gratitude,
+        )
         run(
           "UPDATE posts SET finished=?, expires=?,status=CASE WHEN status='public' THEN 'pending' ELSE status END WHERE id=?",
           ts,
@@ -365,11 +454,19 @@ export function community(
           id,
         )
       }
-      if (post.status === 'public') notify(post.site)
+      if (['public', 'room'].includes(post.status)) notify(post.site)
       return { ok: true }
     }
     if (action === 'report') {
-      check(get("SELECT id FROM posts WHERE id=? AND status='public'", id))
+      check(
+        get(
+          `SELECT id FROM posts p LEFT JOIN wish_details d ON d.post=p.id WHERE p.id=? AND
+        (p.status='public' OR (p.status='room' AND p.site=? AND d.room=?))`,
+          id,
+          site,
+          member()?.branch ?? -1,
+        ),
+      )
       run('INSERT OR IGNORE INTO flags VALUES(?,?)', id, owner)
       return { ok: true }
     }
@@ -396,6 +493,16 @@ export function community(
       if (action === 'leave') {
         run('DELETE FROM members WHERE person=? AND code=?', owner, id)
         if (!get('SELECT code FROM members WHERE code=?', id)) run('DELETE FROM circles WHERE code=?', id)
+      } else if (shared) {
+        check(
+          get(
+            'SELECT 1 FROM presence WHERE person=? AND code=? AND activityDay=?',
+            owner,
+            id,
+            calendarDate(gardens[c.site].zone, new Date(ts)),
+          ),
+          '请在本组殿堂完成一次修行，系统会自动记录',
+        )
       } else
         run(
           'INSERT OR IGNORE INTO presence VALUES(?,?,?)',
@@ -450,7 +557,7 @@ export function community(
       return {
         feedback: list('SELECT body FROM feedback WHERE site=?', site),
         pending: list(
-          "SELECT id,kind,signature,body,status,(SELECT count(*) FROM flags f WHERE f.post=p.id) AS reports FROM posts p WHERE site=? AND status IN ('pending','public') AND expires>? ORDER BY reports DESC,created DESC",
+          "SELECT id,kind,signature,body,status,(SELECT gratitude FROM wish_details WHERE post=p.id) gratitude,(SELECT count(*) FROM flags f WHERE f.post=p.id) AS reports FROM posts p WHERE site=? AND (status IN ('pending','public') OR (status='room' AND EXISTS(SELECT 1 FROM flags WHERE post=p.id))) AND expires>? ORDER BY reports DESC,created DESC",
           site,
           ts,
         ),
@@ -525,10 +632,11 @@ export function community(
     if (action === 'publish' || action === 'hide') {
       check(managed)
       const result = run(
-        "UPDATE posts SET status=? WHERE id=? AND site=? AND status IN ('pending','public')",
+        "UPDATE posts SET status=? WHERE id=? AND site=? AND (status IN ('pending','public') OR (status='room' AND ?='hide' AND EXISTS(SELECT 1 FROM flags WHERE post=posts.id)))",
         action === 'publish' ? 'public' : 'hidden',
         id,
         site,
+        action,
       )
       check(result.changes, '无法操作这条记录')
       run('DELETE FROM flags WHERE post=?', id)
@@ -614,7 +722,9 @@ export function community(
       try {
         const body = JSON.parse(Buffer.concat(parts))
         check(body && typeof body.action === 'string')
-        const identity = await shared?.authorize(req, controller.signal)
+        const guestVisit =
+          shared && body.action === 'tour' && req.headers.origin === hosting.origin && !req.headers.authorization
+        const identity = guestVisit ? undefined : await shared?.authorize(req, controller.signal)
         if (identity?.status)
           return respond(identity.status, {
             code: identity.code,

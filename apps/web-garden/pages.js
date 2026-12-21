@@ -1,6 +1,7 @@
+import { colors } from './devotion.js'
 import { offeringPages } from './offerings.js'
 import { figureFor } from './figures.js'
-import { gardens, regions, places, lines } from './guide.js'
+import { gardens, visitorSite, places, lines } from './guide.js'
 import { catalog, celebration, calendarDate } from './seasons.js'
 import { landscape } from './illustrations.js'
 
@@ -27,7 +28,14 @@ const box = (key, placeholder, limit = 300, value = '') =>
   '">' +
   safe(value) +
   '</textarea>'
-const reveal = { private: '仅本人', pending: '待审核', hidden: '已下架', public: '已公开', link: '持链接可见' }
+const reveal = {
+  room: '本分房可见',
+  private: '仅本人',
+  pending: '待审核',
+  hidden: '已下架',
+  public: '已公开',
+  link: '持链接可见',
+}
 const guideTexts = [
   ['入院', '沿地面浅色石板行走，抬头找正殿。门前的铜灯会为新来的人照亮入口。', 'go:0'],
   ['上香', '走到院中香炉，选上香，再看一缕清烟升起。', 'go:15'],
@@ -65,12 +73,19 @@ const card = (e, btn) =>
       '</small><p>' +
       safe(e.body) +
       '</p>' +
-      (e.finished ? '<b>已还愿</b>' : '') +
+      (e.finished ? '<b>已还愿</b>' + (e.gratitude ? '<p>' + safe(e.gratitude) + '</p>' : '') : '') +
+      (e.blessings ? '<small>' + e.blessings + ' 人随喜</small>' : '') +
       btn,
   )
 const asForm = (s) => '<form class="editor" autocomplete="off">' + s + '</form>'
 const readOnly = '<small>离线版保存在本机。账号、共用内容和工作台请从本机多人版打开。</small>'
+let seat
+export function enterSeat(key) {
+  seat = key
+}
 export async function api(action, site, data = {}) {
+  if (seat && ['post', 'lights', 'report', 'blessLight', 'wearReward', 'refreshOffering'].includes(action))
+    data = { ...data, seat }
   const host = window.frameElement?.wenxuan
   if (host) return host.request({ ...data, site, action })
   const res = await fetch('./api', {
@@ -94,6 +109,10 @@ export function pages({
   net,
   refreshLights,
   setGardenBenefits,
+  wishList,
+  recordPractice,
+  refreshDisplays,
+  announce,
   visitOffering,
   locateLight,
   sound,
@@ -110,6 +129,8 @@ export function pages({
       safe,
       state,
       setGardenBenefits,
+      refreshDisplays,
+      announce,
       visitOffering,
       sound,
       alias: () => local.alias,
@@ -196,7 +217,7 @@ export function pages({
             ...(shop
               ? [
                   ['gift', '万象心意'],
-                  ['giftHistory', '模拟收支'],
+                  ['giftHistory', '供奉记录'],
                 ]
               : host
                 ? []
@@ -416,17 +437,39 @@ export function pages({
 
     if (k === 'lightWish') {
       const choices = siteMode
-        ? '<option value="private">账号私密</option><option value="link">持链接可见</option><option value="pending">申请公开</option>'
+        ? (seat ? '<option value="room">本分房可见 · 仅登录访客</option>' : '') +
+          '<option value="private">账号私密</option><option value="link">持链接可见</option><option value="pending">申请公开</option>'
         : ''
+      const shades = colors
+        .map(
+          ([title, hex], i) =>
+            '<label style="--shade:' +
+            hex +
+            '"><input type="radio" name="color" aria-label="' +
+            title +
+            '" value="' +
+            i +
+            '" ' +
+            (i === 0 ? 'checked' : '') +
+            '><span>' +
+            title +
+            '</span></label>',
+        )
+        .join('')
       open(
         '挂一盏许愿灯',
         asForm(
-          '<div class="rite-form"><label>写下心愿<textarea name="body" maxlength="60" rows="3" placeholder="愿家人平安" required></textarea></label><small data-count>0 / 60 · 保留 14 天</small><label>为谁祈愿（选填）<input name="forWhom" maxlength="24"></label><label>保存范围<select name="visibility"><option value="device">仅保存在本机</option>' +
+          '<div class="rite-form"><fieldset class="lamp-shades"><legend>灯色</legend>' +
+            shades +
+            '</fieldset><label>写下心愿<textarea name="body" maxlength="60" rows="3" placeholder="愿家人平安" required></textarea></label><small data-count>0 / 60 · 保留 14 天</small><label>为谁祈愿（选填）<input name="forWhom" maxlength="24"></label><label>保存范围<select name="visibility"><option value="device">仅保存在本机</option>' +
             choices +
             '</select></label><div class="rite-submit">' +
             primary('post:wishLight', '挂上许愿灯') +
             '</div></div>',
-        ),
+        ) +
+          '<div class="wish-tree"><h2>树上的愿灯</h2><div data-tree-list>' +
+          wishList() +
+          '</div></div>',
       )
       const msg = $('#content textarea')
       msg.oninput = () => {
@@ -479,6 +522,7 @@ export function pages({
       let result
       if (f.visibility === 'device') {
         remember(kind + ' · ' + body, kind === '追思' ? null : kind)
+        if (local.history[0].marker) local.history[0].marker.color = Number(f.color ?? 0)
         local.history[0].anniversary = f.anniversary
         save()
       } else
@@ -486,9 +530,11 @@ export function pages({
           kind,
           body,
           visibility: f.visibility,
+          color: Number(f.color ?? 0),
           signed: !!f.signed,
           anniversary: f.anniversary,
         })
+      if (kind === '心愿') recordPractice('wish')
       if (kind !== '追思') await refreshLights()
       const recordID = result?.id || local.history[0]?.marker?.id
       draft.text = ''
@@ -526,7 +572,24 @@ export function pages({
     }
     if (k === 'shared') {
       const item = await call('shared', { id: arg })
-      return open('朋友的寄语', card(item, primary('site:' + item.site, '走进' + gardens[item.site].title)))
+      const target = visitorSite(item.site)
+      return open(
+        '朋友的寄语',
+        '<section class="rite-register">' +
+          card(
+            item,
+            (item.kind === '心愿' && !item.mine ? b('sharedBless:' + arg + '.' + item.site, '随喜祝福') : '') +
+              primary('site:' + target, '走进' + gardens[target].title),
+          ) +
+          '</section>',
+      )
+    }
+    if (k === 'sharedBless' || k === 'blessLight') {
+      const [id, where] = arg.split('.')
+      await api('blessLight', where === undefined ? site : Number(where), { id })
+      if (k === 'sharedBless') return open('随喜', note('祝福已送到。') + b('close', '回到殿前'))
+      await refreshLights()
+      return go('browse:7')
     }
     if (k === 'sharePost') {
       const href = new URL(host ? '/yunxiu/' : './', location.href).href + '?site=' + site + '&shared=' + arg
@@ -656,7 +719,7 @@ export function pages({
               ? shop
                 ? [
                     ['gift', '万象心意'],
-                    ['giftHistory', '模拟收支'],
+                    ['giftHistory', '供奉记录'],
                   ]
                 : []
               : [
@@ -716,9 +779,9 @@ export function pages({
                     (live ? reveal[e.status] + ' · 至 ' + str(e.expires) : '已过期') +
                     (e.metadata ? ' · 纪念日 ' + safe(e.metadata.slice(5)) : '') +
                     '</small>'
-                  if (live && ['心愿', '明灯'].includes(e.kind))
+                  if (live && gardens[e.site].chapels && ['心愿', '明灯'].includes(e.kind))
                     ops += b('locate:' + e.id + ':' + e.site, '看这盏灯')
-                  if (!e.finished && e.kind === '心愿') ops += b('resolve:' + e.id, '还愿')
+                  if (live && !e.finished && e.kind === '心愿') ops += b('resolve:' + e.id, '还愿')
                   if (live && ['link', 'public'].includes(e.status)) ops += b('sharePost:' + e.id, '分享链接')
                   if (e.status !== 'private') ops += b('withdraw:' + e.id, '撤回')
                   ops += b('removePost:' + e.id, '删除')
@@ -729,12 +792,22 @@ export function pages({
           b('account', '返回账号'),
       )
     }
-    if (['report', 'resolve', 'withdraw', 'removePost'].includes(k)) {
-      await call(k === 'removePost' ? 'remove' : k, { id: arg })
-      if (k === 'resolve') {
+    if (k === 'resolve' || k === 'done')
+      return open(
+        '还愿',
+        asForm(
+          '<div class="rite-form"><p>原灯将开出一朵白莲，保留三十天。可见范围沿用原愿灯。</p><label>还愿的话（选填）<textarea maxlength="60" name="gratitude" rows="3"></textarea></label>' +
+            primary((k === 'done' ? 'finishHere:' : 'finishWish:') + arg, '点亮白莲') +
+            '</div>',
+        ),
+      )
+    if (['report', 'finishWish', 'withdraw', 'removePost'].includes(k)) {
+      const action = k === 'removePost' ? 'remove' : k === 'finishWish' ? 'resolve' : k
+      await call(action, { id: arg, ...(k === 'finishWish' ? { gratitude: form().gratitude.trim() } : {}) })
+      if (k === 'finishWish') {
         const entries = await call('mine')
         const changed = entries.find((e) => e.id === arg)
-        if (changed) return locateLight(arg, changed.site)
+        if (changed && gardens[changed.site].chapels) return locateLight(arg, changed.site)
       }
       if (k !== 'report') await refreshLights()
       if (k === 'report') return open('已提交举报', b('wall', '回到心愿墙'))
@@ -754,7 +827,7 @@ export function pages({
                 '<b>' +
                   safe(c.title) +
                   '</b><p>' +
-                  gardens[c.site].title +
+                  gardens[visitorSite(c.site)].title +
                   ' · 当地 ' +
                   c.minute +
                   '<br>邀请码 ' +
@@ -763,15 +836,18 @@ export function pages({
                   c.today +
                   ' / ' +
                   c.count +
-                  ' 人已到 · 共 ' +
+                  ' 人已修行 · 共 ' +
                   c.days +
                   ' 天达标</p>' +
-                  b('checkin:' + c.code, '今日签到') +
-                  b('site:' + c.site, '同游') +
+                  (host
+                    ? b('groupVisit:' + visitorSite(c.site), '入殿修行')
+                    : b('checkin:' + c.code, '今日签到')) +
+                  (host ? '' : b('site:' + visitorSite(c.site), '同游')) +
                   b('leave:' + c.code, '退出'),
               ),
             )
-            .join('') || note('邀请同伴，今天至少半数成员签到即可计一天。')) +
+            .join('') || note('邀请同伴，每日至少一半成员修行即可计一天。')) +
+          (host ? '<small>在小组所在殿堂合掌、礼拜或静坐后自动计入共修。</small>' : '') +
           b('meditate', '开始静坐'),
       )
     }

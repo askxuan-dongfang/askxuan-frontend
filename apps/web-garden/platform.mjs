@@ -49,6 +49,11 @@ export function platform(api, adminOrigin) {
           name: managing ? '问玄管理员' : '问玄用户',
           scope: managing ? -1 : null,
         },
+        async garden() {
+          const reply = await gatewayCall('payments/garden')
+          if (reply.code !== 0 || !Array.isArray(reply.data?.orders)) throw new RangeError('暂时无法确认供奉记录')
+          return reply.data.orders.filter((order) => (order.mode ?? 'mock') === (reply.data.mode ?? 'mock'))
+        },
         async ask(input, config) {
           const role = figureFor(input.site, input.hall)
           const reply = await gatewayCall('ai/garden/reply', {
@@ -71,18 +76,20 @@ export function platform(api, adminOrigin) {
         },
       }
     },
-    issue(site) {
+    issue(site, user, gear = {}, purchased = {}) {
       const pass = randomBytes(24).toString('hex')
-      passes.set(pass, site)
+      passes.set(pass, { site, user, look: { ...purchased, ...gear }, purchased })
       setTimeout(() => passes.delete(pass), 15000).unref()
       return { pass }
     },
     accept(req) {
       const [protocol, pass] = (req.headers['sec-websocket-protocol'] || '').split(/, */)
       if (protocol !== 'yunxiu' || !passes.has(pass)) return false
-      const site = passes.get(pass)
+      const ticket = passes.get(pass)
       passes.delete(pass)
-      return new URL(req.url, 'http://localhost').searchParams.get('site') === String(site)
+      if (new URL(req.url, 'http://localhost').searchParams.get('site') !== String(ticket.site)) return false
+      req.gardenTicket = ticket
+      return true
     },
   }
 }

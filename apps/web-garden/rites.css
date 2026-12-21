@@ -676,3 +676,99 @@ body.inspecting #dock.glass {
     padding: 7px 9px;
   }
 }
+
+#panel.devotion .tablet-wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#panel.devotion .tablet,
+#panel.devotion .memorial-visit {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#panel.devotion .tablet {
+  padding: 18px 8px 11px;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  align-items: start;
+  gap: 5px;
+  background: linear-gradient(180deg, #71352888, #42251b55);
+  border: 1px solid #d5ad6766;
+  border-radius: 36px 36px 9px 9px;
+}
+#panel.devotion #content .tablet h3 {
+  font: 500 20px/1.5 var(--serif);
+  margin: 0.4em auto;
+  color: var(--rite-accent);
+}
+#panel.devotion #content .tablet button {
+  font-size: 13px;
+  margin: 4px 0 0;
+  padding: 6px 7px;
+}
+#panel.devotion .memorial-visit p {
+  white-space: pre-wrap;
+  font: 18px/1.75 var(--serif);
+}
+#panel.devotion #content .memorial-visit h2 {
+  font-size: 25px;
+}
+#panel.devotion .calendar-link {
+  display: inline-grid;
+  place-content: center;
+  min-height: 43px;
+  padding: 0 9px;
+  color: var(--rite-accent);
+  font-size: 14px;
+}
+#panel.devotion .incense-offer {
+  margin: 10px auto;
+  height: 72px;
+  width: 74px;
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  align-items: end;
+  position: relative;
+}
+#panel.devotion .incense-offer::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 23px;
+  border-radius: 5px 5px 24px 24px;
+  background: linear-gradient(90deg, #986539, #dcb376 36%, #805127 94%);
+  border-top: 3px solid #eabd79;
+}
+.incense-offer i {
+  width: 3px;
+  height: 68px;
+  background: linear-gradient(#9c714a, #e9ba74);
+}
+.incense-offer i:first-child {
+  transform: rotate(-5deg);
+}
+.incense-offer i:last-child {
+  transform: rotate(5deg);
+}
+.incense-offer.lit i::before {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 5px;
+  background: #ffcab5;
+  box-shadow: 0 -1px 9px 2px #ff7248;
+}
+#panel.devotion #content .scope-note {
+  display: block;
+  line-height: 1.55;
+  margin-top: 4px;
+}
+#panel.devotion #content .date-pair input {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
