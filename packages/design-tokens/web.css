@@ -150,14 +150,6 @@
 @keyframes wx-selection { from { transform:scaleX(.35); opacity:.5 } to { transform:scaleX(1); opacity:1 } }
 
 /* Common reading and editing surfaces, including dialogs teleported to body. */
-/* Reuse the local numeric face without changing the letters in mixed values. */
-@font-face {
-  font-family:"AskXuan Inter Digits";
-  src:url("./fonts/inter/AskXuanInter.woff2") format("woff2");
-  font-weight:100 900;
-  font-display:swap;
-  unicode-range:U+0030-0039;
-}
 @media screen {
   :root {
     --wx-page-tint:linear-gradient(112deg,rgba(var(--wx-jade-rgb),.10),rgba(var(--wx-gold-rgb),.055) 78%,transparent);
