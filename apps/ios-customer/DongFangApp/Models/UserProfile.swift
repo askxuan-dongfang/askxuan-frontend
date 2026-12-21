@@ -9,7 +9,6 @@ import Foundation
 
 /// 用户资料
 struct UserProfile: Codable {
-    let userId: Int64?
     let nickname: String
     let avatar: String
     let mobile: String
@@ -43,7 +42,7 @@ struct UserProfile: Codable {
 
 extension UserProfile {
     static let mock = UserProfile(
-        userId: 1001, nickname: "善信居士", avatar: "",
+        nickname: "善信居士", avatar: "",
         mobile: "13800138000", gender: "male", birthday: "1990-01-01",
         region: "浙江杭州", bio: "愿以善念，广结善缘。"
     )

@@ -10,9 +10,9 @@ struct ProfileCompletionView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text(L10n.text("注册成功")).font(.caption).foregroundStyle(Color.accentDefault)
+                Text(L10n.text("首次登录")).font(.caption).foregroundStyle(Color.accentDefault)
                 Text(L10n.text("认识一下你")).font(.title2.weight(.semibold)).foregroundStyle(Color.textPrimary)
-                Text(L10n.text("选一张头像，填上喜欢的称呼。也可以稍后在“我的”中修改。"))
+                Text(L10n.text("已为你随机取了一个昵称。可以直接使用，也能在“我的”里随时修改。"))
                     .font(.callout).foregroundStyle(Color.textSecondary)
                 AvatarPhotoField(draft: avatar, disabled: busy)
                 TextField(L10n.text("昵称"), text: $nickname).textContentType(.nickname).textFieldStyle(.roundedBorder).disabled(busy)
@@ -20,10 +20,10 @@ struct ProfileCompletionView: View {
                 Button(L10n.lookup(busy ? L10n.text("正在保存…") : error == nil ? L10n.text("保存并进入") : L10n.text("重试保存"))) { Task { await save() } }
                     .buttonStyle(.borderedProminent).tint(Color.brandDefault).frame(minHeight: 44)
                     .disabled(busy || nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button(L10n.text("稍后设置"), action: onDone).frame(minHeight: 44).tint(Color.accentDefault).disabled(busy)
+                Button(L10n.text("保留随机昵称"), action: onDone).frame(minHeight: 44).tint(Color.accentDefault).disabled(busy)
             }.padding(24).frame(maxWidth: 480).frame(maxWidth: .infinity)
         }.background(Color.bgPrimary).navigationBarBackButtonHidden(busy)
-        .task { nickname = authStore.nickname ?? "" }
+        .task { nickname = authStore.nickname }
     }
     private func save() async {
         guard !busy else { return }; busy = true; error = nil

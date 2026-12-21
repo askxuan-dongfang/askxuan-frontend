@@ -20,6 +20,7 @@ final class AuthStore: ObservableObject {
 
     @Published private(set) var sessionID = UUID()
     @Published private(set) var requiresLogin = false
+    var loginReason: LoginReason?
 
 
     // MARK: - 发布状态
@@ -110,7 +111,8 @@ final class AuthStore: ObservableObject {
     }
 
     /// 登出：清除 Token 与身份信息
-    func logout(requiresLogin: Bool = false) {
+    func logout(requiresLogin: Bool = false, reason: LoginReason? = nil) {
+        loginReason = reason
         if let previous = token, !previous.isEmpty {
             // Use the configured API transport; this endpoint carries only the
             // captured old token and cannot refresh or attach a newer session.

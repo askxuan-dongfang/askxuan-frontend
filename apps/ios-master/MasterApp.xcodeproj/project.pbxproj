@@ -60,6 +60,7 @@
 		B15AB1796B7EA133D0D3B88B /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CECB7504D8D30BE0BD2E3F1B /* LoginView.swift */; };
 		B20806BB521BABDC6351DE97 /* BookingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDB3199F3735DB54C92147CD /* BookingsView.swift */; };
 		B66521842FA00FDE4BD8CDBC /* ProfileSpecialtyPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73A4003DFFC22A55D24EFB7A /* ProfileSpecialtyPicker.swift */; };
+		12D92E4EB3134D04A4A2E645 /* AccountSecurityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D59E77B55EA45DDBC579B70 /* AccountSecurityView.swift */; };
 		B7BFE2307E6C564B3C6FC5F6 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D4AE240EEF4162EEEFF2542 /* APIClient.swift */; };
 		BBD51F322A9E511427266A2E /* PricingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08FFB5D411A7EA26538BFFFA /* PricingView.swift */; };
 		C9921DF9A1A7F314B89B56DD /* MasterTopNavBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B76AC9AF5F7ADA5DF9CAEA60 /* MasterTopNavBar.swift */; };
@@ -128,6 +129,7 @@
 		6D7F3D7E1327B18F35A9CA02 /* ChatExperienceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatExperienceView.swift; sourceTree = "<group>"; };
 		6FBFDC3C10932AC277DEE16B /* BlessingTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlessingTask.swift; sourceTree = "<group>"; };
 		73A4003DFFC22A55D24EFB7A /* ProfileSpecialtyPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSpecialtyPicker.swift; sourceTree = "<group>"; };
+		3D59E77B55EA45DDBC579B70 /* AccountSecurityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSecurityView.swift; sourceTree = "<group>"; };
 		79EB2DCF3A26790FD0045B82 /* MessagesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesView.swift; sourceTree = "<group>"; };
 		7AA2672C09B8030E0DC0CDBC /* Tokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tokens.swift; sourceTree = "<group>"; };
 		7B9B17619C2DAD4EB81DC70B /* APIResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIResponse.swift; sourceTree = "<group>"; };
@@ -287,6 +289,7 @@
 			children = (
 				188F3FC99067875DD67FC244 /* AvatarEditor.swift */,
 				73A4003DFFC22A55D24EFB7A /* ProfileSpecialtyPicker.swift */,
+				3D59E77B55EA45DDBC579B70 /* AccountSecurityView.swift */,
 			);
 			path = "profile-native";
 			sourceTree = "<group>";
@@ -709,6 +712,7 @@
 				4AEE91A845C1A45468C26917 /* PrimaryButton.swift in Sources */,
 				75EA497D7F22228CB972B433 /* ProfileEditView.swift in Sources */,
 				B66521842FA00FDE4BD8CDBC /* ProfileSpecialtyPicker.swift in Sources */,
+				12D92E4EB3134D04A4A2E645 /* AccountSecurityView.swift in Sources */,
 				75F8DC8EE25BEE63B1159184 /* ProfileView.swift in Sources */,
 				096475C2218BCBDDCD4C7599 /* Review.swift in Sources */,
 				89D7BBFC4E2F2E6D840641D4 /* ReviewsView.swift in Sources */,

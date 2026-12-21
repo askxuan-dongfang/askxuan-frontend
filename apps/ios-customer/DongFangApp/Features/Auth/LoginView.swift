@@ -21,6 +21,7 @@ private struct IdentityLogin: Decodable {
   let imToken: String?
 }
 private struct IdentityUser: Decodable {
+  let firstLogin: Bool?
   let userId: Int64?
   let nickname: String?
   let avatar: String?
@@ -49,16 +50,9 @@ struct LoginView: View {
   @State private var failure = ""
   @State private var retryAt = Date.distantPast
   @State private var legal: String?
-  @State private var completingProfile = false
   private let master = false
   private var proof: [String: String] { ["captchaId": captcha?.id ?? "", "captchaCode": human] }
   var body: some View {
-    Group {
-      if completingProfile { ProfileCompletionView { dismiss() } }
-      else { loginContent }
-    }
-  }
-  private var loginContent: some View {
     GeometryReader { geometry in
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
@@ -84,7 +78,7 @@ struct LoginView: View {
               .focused($focusedField, equals: .email)
           }
           if mode == "register" {
-            TextField(L10n.text("用户名（4–32 位字母、数字或下划线）"), text: $username).textContentType(.username)
+            TextField(L10n.text("用户名（4–32 位英文字母或数字，字母开头）"), text: $username).textContentType(.username)
               .focused($focusedField, equals: .username)
           }
           SecureField(L10n.lookup(mode == "reset" ? L10n.text("新密码（至少 12 个字符）") : L10n.text("密码")), text: $password).textContentType(
@@ -141,7 +135,7 @@ struct LoginView: View {
           HStack {
             Spacer()
             if busy { ProgressView() }
-            Text(L10n.lookup(busy ? L10n.text("正在处理…") : mode == "login" ? L10n.text("登录") : mode == "register" ? L10n.text("注册并登录") : L10n.text("重置密码")))
+            Text(L10n.lookup(busy ? L10n.text("正在处理…") : mode == "login" ? L10n.text("登录") : mode == "register" ? L10n.text("注册") : L10n.text("重置密码")))
             Spacer()
           }.frame(minHeight: 44)
         }.buttonStyle(.borderedProminent).disabled(
@@ -158,6 +152,9 @@ struct LoginView: View {
         .frame(maxWidth: .infinity)
     }.scrollDismissesKeyboard(.immediately)
     }.background(Color.bgPrimary).task {
+      if authStore.loginReason == .resetPassword { mode = "reset" }
+      if authStore.loginReason == .passwordChanged { message = "密码已更新，请重新登录" }
+      authStore.loginReason = nil
       await loadOptions()
       await reloadCaptcha()
     }
@@ -253,6 +250,10 @@ struct LoginView: View {
       failure = "请阅读并同意用户协议和隐私政策"
       return
     }
+    if mode == "register" && !LoginAccount.validUsername(username) {
+      failure = "用户名需为 4–32 位英文字母或数字，以字母开头"
+      return
+    }
     if mode != "login" && !(12...128).contains(password.count) {
       failure = "密码需为 12–128 个字符"
       return
@@ -266,7 +267,14 @@ struct LoginView: View {
         "code": code, "domain": master ? "admin" : "user",
         "agreementVersion": options?.agreementVersion ?? "",
       ]) { _, new in new }
-      if mode == "reset" {
+      if mode == "register" {
+        body["registrationMode"] = "loginRequired"
+        let _: IdentityNotice = try await APIClient.shared.request(.accountAuth(path: "email/register", body: body))
+        account = username.lowercased()
+        agreed = false
+        message = "注册成功，请用用户名或邮箱登录"
+        mode = "login"
+      } else if mode == "reset" {
         let _: IdentityNotice = try await APIClient.shared.request(
           .accountAuth(path: "password/reset", body: body))
         mode = "login"
@@ -275,13 +283,12 @@ struct LoginView: View {
       } else {
         let result: IdentityLogin = try await APIClient.shared.request(
           .accountAuth(
-            path: mode == "register" ? "email/register" : master ? "admin/login" : "login",
+            path: "login",
             body: body))
         try await accept(result)
-        if mode == "register" { completingProfile = true } else { dismiss() }
+        dismiss()
       }
-    } catch { failure = error.localizedDescription }
-    if !completingProfile { await reloadCaptcha() }
+    } catch { failure = error.localizedDescription; await reloadCaptcha() }
   }
   private func accept(_ result: IdentityLogin) async throws {
     guard let id = result.userInfo?.userId else {
@@ -291,7 +298,7 @@ struct LoginView: View {
     authStore.didLogin(
       accessToken: result.accessToken, refreshToken: result.refreshToken, userId: String(id),
       nickname: result.userInfo?.nickname, avatar: result.userInfo?.avatar,
-      mobile: result.userInfo?.mobile, imToken: result.imToken)
+      mobile: result.userInfo?.mobile, imToken: result.imToken, promptNickname: result.userInfo?.firstLogin == true)
     if let im = result.imToken {
       OpenIMManager.shared.login(userID: "u_" + String(id), token: im) { _, _ in }
     }

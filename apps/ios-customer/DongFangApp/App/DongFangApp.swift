@@ -43,6 +43,8 @@ struct DongFangApp: App {
                     NavigationStack { CreatorWalletView() }
                 } else if let id=JourneyHost.smokeBooking {
                     NavigationStack { JourneyDetailView(bookingId:id) }
+                } else if authStore.promptNickname {
+                    NavigationStack { ProfileCompletionView { authStore.promptNickname = false } }
                 } else if authStore.requiresLogin {
                     NavigationStack { LoginView() }
                 } else {

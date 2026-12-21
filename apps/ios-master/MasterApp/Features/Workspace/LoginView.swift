@@ -107,7 +107,7 @@ struct LoginView: View {
               .focused($focusedField, equals: .email)
           }
           if mode == "register" {
-            TextField(L10n.text("用户名（4–32 位字母、数字或下划线）"), text: $username).textContentType(.username)
+            TextField(L10n.text("用户名（4–32 位英文字母或数字，字母开头）"), text: $username).textContentType(.username)
               .focused($focusedField, equals: .username)
           }
           SecureField(L10n.lookup(mode == "reset" ? L10n.text("新密码（至少 12 个字符）") : L10n.text("密码")), text: $password).textContentType(
@@ -183,6 +183,9 @@ struct LoginView: View {
         .frame(maxWidth: .infinity)
     }.scrollDismissesKeyboard(.immediately)
     }.background(Color.bgPrimary).task {
+      if authStore.loginReason == .resetPassword { mode = "reset" }
+      if authStore.loginReason == .passwordChanged { message = "密码已更新，请重新登录" }
+      authStore.loginReason = nil
       await loadOptions()
       await reloadCaptcha()
     }
@@ -276,6 +279,10 @@ struct LoginView: View {
     }
     if (mode == "register" || mode == "activate") && !agreed {
       failure = "请阅读并同意用户协议和隐私政策"
+      return
+    }
+    if mode == "register" && !LoginAccount.validUsername(username) {
+      failure = "用户名需为 4–32 位英文字母或数字，以字母开头"
       return
     }
     if mode != "login" && !(12...128).contains(password.count) {

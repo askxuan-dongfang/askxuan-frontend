@@ -747,7 +747,7 @@ enum Endpoint {
     var usesSessionAuthorization: Bool {
         switch self {
         case .directoryRegions, .directoryTags, .reviewRatings: return false
- case .accountAuth: return false
+        case .accountAuth(let path, _): return ["account", "account/username", "password/change"].contains(path)
         case .authLogin, .authRegister, .authRefresh: return false
         default: return true
         }
@@ -755,7 +755,7 @@ enum Endpoint {
 
     var shouldAttemptTokenRefresh: Bool {
         switch self {
- case .accountAuth: return false
+        case .accountAuth: return usesSessionAuthorization
         case .authLogin, .authRegister, .authRefresh, .authLogout:
             return false
         default:
