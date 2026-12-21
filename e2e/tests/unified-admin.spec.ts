@@ -140,12 +140,12 @@ test('write: product create keeps payload and returns to unified list',async({pa
   await route.fulfill({json:{code:0,data}})
  })
  await page.goto(origin+'/admin/commerce/products/edit')
- await page.getByPlaceholder('请输入商品名称').fill('迁移商品')
- await page.locator('.el-select__wrapper').click();await page.getByRole('option',{name:'测试分类'}).click()
- await page.getByPlaceholder('粘贴主图 URL').fill('https://example.com/gift.png');await page.getByRole('button',{name:'填入',exact:true}).click()
+ await page.getByRole('textbox',{name:/商品名称/}).fill('迁移商品')
+ await page.getByRole('combobox',{name:'所属分类'}).click();await page.getByRole('option',{name:'测试分类'}).click()
+ await page.getByRole('textbox',{name:/商品主图/}).fill('https://example.com/gift.png');await page.getByRole('button',{name:'填入',exact:true}).click()
  await page.getByRole('spinbutton',{name:/售价/}).fill('88')
  await page.getByRole('spinbutton',{name:/库存/}).fill('10')
- await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page).toHaveURL(/\/admin\/commerce\/products$/)
+ await page.getByRole('button',{name:'保存为草稿',exact:true}).click();await expect(page).toHaveURL(/\/admin\/commerce\/products$/)
  expect(saved).toMatchObject({name:'迁移商品',categoryId:1,price:88,stock:10,mainImage:'https://example.com/gift.png'})
 })
 for(const diy of [false,true])test(`write: ${diy?'DIY':'cash'} order shipping`,async({page})=>{
@@ -222,7 +222,9 @@ test('legacy service editing preserves historical order configuration',async({pa
 })
 for(const kind of ['categories','materials'])test(`write: ${kind} creation preserves form`,async({page})=>{
  await session(page,'shop_admin');await fixture(page);let saved:any
- await page.route('**/api/v1/**',async route=>{
+ // Saving a material also enqueues translation. Capture only the creation request.
+ const createPath=kind==='categories'?'products/categories':'diy/materials'
+ await page.route('**/api/v1/admin/'+createPath,async route=>{
   if(route.request().method()==='POST'){saved=route.request().postDataJSON();await route.fulfill({json:{code:0,data:{id:1}}})}
   else await route.fallback()
  })

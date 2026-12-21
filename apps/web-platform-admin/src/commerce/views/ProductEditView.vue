@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TopRight } from '@element-plus/icons-vue'
 import { ElMessage } from '@/i18n'
 import { t as uiText } from '../../../../../packages/localization/language'
 import CatalogTranslationButton from '../../../../../packages/admin-ui/components/CatalogTranslationButton.vue'
@@ -367,7 +368,7 @@ watch(() => route.params.id, loadDetail, { immediate: true });
           <strong>{{ $t("待完善资料") }}</strong> {{ missingDetails.map(label => $t(label)).join('、') }}
         </p>
         <a v-if="isEdit" :href="`/c/shop/${productId}`" target="_blank" rel="noopener" class="editor-live-link">
-          {{ $t("打开顾客端商品详情 ↗") }}
+          {{ $t("打开顾客端商品详情") }}<el-icon class="wx-direction" aria-hidden="true"><TopRight /></el-icon>
         </a>
       </aside>
     </div>

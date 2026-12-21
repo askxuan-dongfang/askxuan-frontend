@@ -29,7 +29,7 @@ colorVariables['#fff'] = colorVariables['#ffffff'] = '--admin-surface'
 export function withAdminChartTheme(option: Record<string, any>): Record<string, any> {
   const style = getComputedStyle(document.documentElement)
   const color = (variable: string) => style.getPropertyValue(variable).trim()
-  const fontFamily = color('--font-sans') || '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'
+  const fontFamily = color('--font-sans') || '"AskXuan Serif", "Songti SC", "Noto Serif SC", serif'
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const duration = (variable: string, fallback: number) => {
     const value = color(variable)

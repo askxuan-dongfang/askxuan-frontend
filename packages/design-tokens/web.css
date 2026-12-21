@@ -1,5 +1,13 @@
 /* Browser surfaces, shared by personal and operations workspaces.
    The native type ramp and the print palette are separate. */
+/* Reuse the local numeric face without changing the letters in mixed values. */
+@font-face {
+  font-family:"AskXuan Inter Digits";
+  src:url("./fonts/inter/AskXuanInter.woff2") format("woff2");
+  font-weight:100 900;
+  font-display:swap;
+  unicode-range:U+0030-0039;
+}
 @media screen {
   html:root {
     --wx-paper:#151e20;
@@ -22,6 +30,11 @@
     --wx-surface-rgb:28,41,42;
     --wx-jade-rgb:133,210,188;
     --wx-gold-rgb:237,198,134;
+    /* The two local Song cuts include Latin. Old controls and chart labels
+       still read --font-sans, so keep the alias at the screen boundary. */
+    --font-serif:"AskXuan Serif","Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;
+    --font-sans:var(--font-serif);
+    --wx-figures:"AskXuan Inter Digits",var(--font-serif);
     --wx-numeric:tabular-nums lining-nums;
     --wx-hit:44px;
     --wx-row:56px;
@@ -33,16 +46,14 @@
     --wx-medium:1rem;
     --wx-large:1.25rem;
     --wx-page-size:var(--wx-large);
-    --wx-note:400 var(--wx-small)/1.25rem var(--font-sans);
-    --wx-body:400 var(--wx-medium)/1.5rem var(--font-sans);
-    --wx-control:600 var(--wx-medium)/1.5rem var(--font-sans);
-    /* Page/section headings and editorial names only. Controls and numbers
-       can have the same size without taking the display typeface. */
+    --wx-note:400 var(--wx-small)/1.25rem var(--font-serif);
+    --wx-body:400 var(--wx-medium)/1.5rem var(--font-serif);
+    --wx-control:600 var(--wx-medium)/1.5rem var(--font-serif);
     --wx-title-family:var(--font-serif);
     --wx-heading:600 var(--wx-large)/1.75rem var(--wx-title-family);
     --wx-page:600 var(--wx-page-size)/1.4 var(--wx-title-family);
     --wx-name:600 var(--wx-medium)/1.5rem var(--wx-title-family);
-    --wx-emphasis:600 var(--wx-large)/1.75rem var(--font-sans);
+    --wx-emphasis:600 var(--wx-large)/1.75rem var(--font-serif);
     --wx-brand:600 var(--wx-large)/1.75rem var(--font-serif);
     --wx-label:var(--wx-note);
     --wx-tabs:var(--wx-body);
@@ -71,7 +82,7 @@
     --type-section:var(--wx-heading);
     --type-nav:var(--wx-control);
     --type-item:var(--wx-control);
-    --type-report:400 var(--wx-medium)/1.75rem var(--font-sans);
+    --type-report:400 var(--wx-medium)/1.75rem var(--font-serif);
     --type-chat:var(--type-report);
     --type-body:var(--wx-body);
     --type-action:var(--wx-control);
@@ -79,12 +90,12 @@
     --type-detail:var(--wx-note);
     --type-meta:var(--wx-note);
     --type-tab:var(--wx-note);
-    --type-total:var(--wx-emphasis);
-    --type-figure:var(--wx-control);
-    --type-metric:var(--wx-emphasis);
+    --type-total:600 var(--wx-large)/1.75rem var(--wx-figures);
+    --type-figure:600 var(--wx-medium)/1.5rem var(--wx-figures);
+    --type-metric:var(--type-total);
     --type-admin:var(--wx-admin-page);
     --type-cell:var(--wx-note);
-    --type-column:600 var(--wx-small)/1.25rem var(--font-sans);
+    --type-column:600 var(--wx-small)/1.25rem var(--font-serif);
     --wx-fast:150ms;
     --wx-step:235ms;
     --wx-curve:cubic-bezier(.36,0,.2,1);
@@ -92,7 +103,13 @@
     --wx-focus:2px solid var(--wx-jade);
     --wx-edge:color-mix(in srgb,var(--wx-ink) 22%,transparent);
   }
-  html:root:lang(en) { --wx-title-family:var(--font-sans); }
+  html:root:lang(zh-Hant) { --font-serif:"AskXuan Serif","Noto Serif TC","Songti TC","PMingLiU",serif; }
+  html:root:lang(en) { --font-serif:"AskXuan Serif",Georgia,"Times New Roman","Songti SC",serif; }
+  html:root, html body, html .font-sans, html .font-serif { font-family:var(--font-serif); }
+  time, output, input:is([type=date],[type=time],[type=datetime-local],[type=number]) {
+    font-family:var(--wx-figures);
+    font-variant-numeric:var(--wx-numeric);
+  }
   html:root[data-theme=light] {
     --wx-paper:#f8f6ef;
     --wx-surface:#fffcf6;
@@ -117,7 +134,7 @@
   }
   :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible { outline:var(--wx-focus); outline-offset:2px; }
   :where(button,a,summary,[role=tab]) { -webkit-tap-highlight-color:rgba(var(--wx-jade-rgb),.12); touch-action:manipulation; }
-  :where(button,select,textarea,input) { font-family:var(--font-sans); }
+  :where(button,select,textarea,input) { font-family:var(--font-serif); }
   :where(strong,b,time,output,td) { font-variant-numeric:var(--wx-numeric); }
 }
 @media screen and (min-width:900px) {

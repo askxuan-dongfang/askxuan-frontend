@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TopRight } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../../packages/localization/language'
 
@@ -27,7 +28,7 @@ onMounted(load)
  <el-table :data="list" v-loading="loading" style="width:100%"><el-table-column :label='$t("设计")' min-width="200"><template #default="{row}"><strong>{{$t(row.name)}}</strong><p class="muted">{{$t((row.description || $t('未填写灵感说明')))}}</p></template></el-table-column><el-table-column prop="userId" :label='$t("作者ID")' width="110"/><el-table-column :label='$t("来源")' width="130"><template #default="{row}">{{$t((row.sourceDesignId ? ($t("作品 #") + String(row.sourceDesignId) + $t(" 的副本")) : $t('原创设计')))}}</template></el-table-column><el-table-column :label='$t("材料参考价")' width="120"><template #default="{row}">¥{{$t(row.totalPrice.toFixed(2))}}</template></el-table-column><el-table-column :label='$t("状态")' width="110"><template #default="{row}"><el-tag>{{$t((labels[row.status] || row.status))}}</el-tag></template></el-table-column><el-table-column prop="updateTime" :label='$t("最近更新")' width="175"/><el-table-column :label='$t("操作")' width="205" fixed="right">
   <template #default="{row}">
     <template v-if="row.status === 'public'">
-      <a :href="`/c/diy/${row.id}`" target="_blank" rel="noopener">{{ $t("查看") }}</a>
+      <a :href="`/c/diy/${row.id}`" target="_blank" rel="noopener">{{ $t("查看") }}<el-icon class="wx-direction" aria-hidden="true"><TopRight /></el-icon></a>
       <CatalogTranslationButton v-if="canTranslate" :key="row.id" :api="catalogTranslations" kind="diy-design" :record-id="row.id" link />
       <el-button link type="danger" :loading="acting === row.id" @click="remove(row)">{{ $t("下架") }}</el-button>
     </template>

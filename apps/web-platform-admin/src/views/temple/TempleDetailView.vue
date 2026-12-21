@@ -3,7 +3,7 @@
     <PageHeader :title="$t(($t('寺院详情 · ') + String((detail?.temple?.name || '')) + $t('')))" :subtitle='$t("寺院基础信息 / 图册 / 服务项目")'>
       <template #actions>
         <CatalogTranslationButton v-if="detail && canWriteTemple" :key="detail.temple.id" :api="catalogTranslations" kind="temple" :record-id="detail.temple.id" />
-        <el-button :icon="Back" @click="$router.back()">{{ $t("返回") }}</el-button>
+        <el-button :icon="ArrowLeft" @click="$router.back()">{{ $t("返回") }}</el-button>
       </template>
     </PageHeader>
 
@@ -89,7 +89,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { Back } from '@element-plus/icons-vue'
+import { ArrowLeft } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { hasPlatformPermission } from '@/router/access'
 import CatalogTranslationButton from '../../../../../packages/admin-ui/components/CatalogTranslationButton.vue'
