@@ -254,9 +254,9 @@ async function assertHomeLayout(page: Page, language: string) {
   for (const entry of await wishes.all()) expect(await entry.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
   await expect(wishHeading).toHaveCSS('font-weight', '600');
   await expect(wishHeading).toHaveCSS('font-family', /AskXuan Serif/);
-  await expect(entries.first().locator('strong')).toHaveCSS('font-family', /sans-serif/);
-  await expect(diy.locator('.home-diy-entry-title')).toHaveCSS('font-family', /sans-serif/);
-  await expect(page.locator('.home-plaza-shortcut')).toHaveCSS('font-family', /sans-serif/);
+  await expect(entries.first().locator('strong')).toHaveCSS('font-family', /AskXuan Serif/);
+  await expect(diy.locator('.home-diy-entry-title')).toHaveCSS('font-family', /AskXuan Serif/);
+  await expect(page.locator('.home-plaza-shortcut')).toHaveCSS('font-family', /AskXuan Serif/);
   await expect(wishHeading).toHaveCSS('font-size', '20px');
   await expect(page.locator('.h5-shell-brand .serif')).toHaveCSS('font-weight', '600');
   await expect(page.locator('.home-promotions-indicators')).toHaveCount(0);
