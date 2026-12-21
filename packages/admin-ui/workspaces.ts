@@ -60,7 +60,7 @@ export const adminWorkspaces: AdminWorkspace[] = [
     { path: '/commerce/creator-rewards', title: '创作奖励与提现' }
   ] },
   { title: '运营中心', icon: 'Promotion', children: [
-    { path: '/marketing/garden', title: '云岫园区' },
+    { path: '/marketing/garden', title: '问玄·十方' },
     { path: '/marketing/home-display', title: '首页分类展示' },
     { path: '/marketing/notifications', title: '消息与公告' },
     { path: '/marketing/banner', title: '首页活动与广告' }, { path: '/marketing/activity', title: '活动管理' },
