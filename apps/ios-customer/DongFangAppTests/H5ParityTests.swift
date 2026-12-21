@@ -228,10 +228,11 @@ struct AccountSettingsTests {
     @Test func profileAndUsernameAreSeparate() throws {
         let data = Data(#"{"nickname":"山间听雨","mobile":"","avatar":"","gender":"unknown"}"#.utf8)
         let profile = try JSONDecoder().decode(UserProfile.self, from: data)
-        let response = Data(#"{"username":"cloud42","usernameChangeDays":50,"nextUsernameChangeAt":"2027-02-09T12:30:00Z"}"#.utf8)
+        let response = Data(#"{"username":"cloud42","emailVerified":false,"usernameChangeDays":50,"nextUsernameChangeAt":"2027-02-09T12:30:00Z"}"#.utf8)
         let account = try JSONDecoder().decode(LoginAccount.self, from: response)
         #expect(profile.nickname == "山间听雨")
         #expect(account.username == "cloud42")
+        #expect(account.emailVerified == false)
         #expect(account.usernameChangeDays == 50)
         let timestamp = try #require(account.nextUsernameChangeAt)
         _ = try Date(timestamp, strategy: .iso8601)

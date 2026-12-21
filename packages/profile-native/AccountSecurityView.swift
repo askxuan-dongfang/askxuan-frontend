@@ -7,6 +7,7 @@ enum LoginReason {
 struct LoginAccount: Decodable {
     let username: String
     let usernameChangeDays: Int
+    let emailVerified: Bool?
     let nextUsernameChangeAt: String?
 
     static func load() async throws -> LoginAccount {
@@ -69,17 +70,26 @@ struct AccountSecurityView: View {
                 } label: {
                     Label(L10n.text("修改密码"), systemImage: "lock").frame(minHeight: 48)
                 }
-                Button(L10n.text("忘记密码")) { reset = true }.frame(minHeight: 48)
+                if let account {
+                    Button(L10n.text("忘记密码")) { reset = true }.frame(minHeight: 48)
+                        .alert(L10n.text("忘记密码"), isPresented: $reset) {
+                            if account.emailVerified == true {
+                                Button(L10n.text("退出并重置密码")) { auth.logout(requiresLogin: true, reason: .resetPassword) }
+                            }
+                            Button(L10n.text("取消"), role: .cancel) {}
+                        } message: {
+                            Text(account.emailVerified == true
+                                ? L10n.text("退出当前账号后，用已验证的邮箱接收验证码并重置密码。")
+                                : L10n.text("当前账号尚未验证邮箱。记得当前密码可直接修改，忘记密码请联系管理员核验身份。"))
+                        }
+                }
             }
         }
         .task { if account == nil { await load() } }
         .tint(Color.brandDefault)
         .navigationTitle(L10n.text("账号与安全"))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(L10n.text("退出当前账号后，用已验证的邮箱接收验证码并重置密码。"), isPresented: $reset, titleVisibility: .visible) {
-            Button(L10n.text("退出并重置密码")) { auth.logout(requiresLogin: true, reason: .resetPassword) }
-            Button(L10n.text("取消"), role: .cancel) {}
-        }
+
     }
 
     private func load() async {
