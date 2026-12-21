@@ -237,8 +237,8 @@ async function assertHomeLayout(page: Page, language: string) {
   for (const heading of headings) expect(heading).toEqual(headings[0]);
   const prayer = page.locator('.online-prayer-link');
   await expect(prayer).toHaveCount(1);
-  await expect(prayer).toHaveAccessibleName('在线祈福');
-  await expect(prayer).toHaveAttribute('title', '问玄·十方，在新窗口打开');
+  await expect(prayer).toHaveAccessibleName(traditional ? '線上祈福' : '在线祈福');
+  await expect(prayer).toHaveAttribute('title', traditional ? '問玄·十方，在新視窗開啟' : '问玄·十方，在新窗口打开');
   await expect(page.locator('.home-core-entries .online-prayer-link')).toHaveAttribute('href', '/yunxiu/');
   await expect(page.locator('.online-prayer-link')).toHaveAttribute('target', '_blank');
   for (const surface of layout.surfaces) expect(surface).toEqual({ left: '0px', right: '0px' });
