@@ -13,6 +13,8 @@
 
 ## 问玄托管
 
+从桌面左上角的「返回首页」或手机左上角的「首页」可在当前标签页回到问玄主站。直接打开分享链接也可使用。管理端和独立演示页不显示此入口。
+
 - 首页虚拟园区、旧路径 /c/quiet 和 /yunxiu/ 共用 H5 登录。/yunxiu/reading 支持图文浏览。运营中心的 /admin/marketing/garden 只对问玄平台超级管理员开放。独立站的本机开发账号和旧试单接口在托管版禁用。
 - 运行端包含 dist/index.html、服务端模块、platform.mjs 和 ws 依赖。指定 GARDEN_STORE、PORT、GARDEN_PUBLIC_URL（用户端 HTTPS 目录，含末尾斜线）、GARDEN_ADMIN_ORIGIN（管理端 HTTPS 来源）、GARDEN_PLATFORM_API（问玄网关来源，回环或 HTTPS）。缺项时不能以托管模式启动。
 - 用户端由 H5 接管 /yunxiu/ 和 /yunxiu/reading。反代 /yunxiu/park/ 到园区服务根目录，保留外部 Host、Origin 和 WebSocket Upgrade。管理端仅代理 /yunxiu/park/studio。两端都将 /yunxiu/api 转给园区 /api，转发 Authorization，不转发站点 Cookie。旧 /yunxiu/studio 跳转统一管理台。停用旧入口口令和初始化码。

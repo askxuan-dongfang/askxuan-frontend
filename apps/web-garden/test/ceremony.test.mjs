@@ -22,6 +22,8 @@ test('七地区的日签都能找到有效动作，不走到已经移除的殿�
 test('主要祈愿入口覆盖十一种界面语言，正文不被当成翻译键', () => {
   for (let locale = 1; locale < menuLanguages.length; locale++) {
     for (const key of [
+      '返回首页',
+      '首页',
       '挂许愿灯',
       '祈福钟',
       '上高香',
