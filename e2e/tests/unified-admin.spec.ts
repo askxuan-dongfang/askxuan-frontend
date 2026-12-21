@@ -222,7 +222,9 @@ test('legacy service editing preserves historical order configuration',async({pa
 })
 for(const kind of ['categories','materials'])test(`write: ${kind} creation preserves form`,async({page})=>{
  await session(page,'shop_admin');await fixture(page);let saved:any
- await page.route('**/api/v1/**',async route=>{
+ // Saving a material also enqueues translation. Capture only the creation request.
+ const createPath=kind==='categories'?'products/categories':'diy/materials'
+ await page.route('**/api/v1/admin/'+createPath,async route=>{
   if(route.request().method()==='POST'){saved=route.request().postDataJSON();await route.fulfill({json:{code:0,data:{id:1}}})}
   else await route.fallback()
  })
