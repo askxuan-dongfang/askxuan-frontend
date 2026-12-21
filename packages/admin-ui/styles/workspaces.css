@@ -312,3 +312,12 @@
   html .ax-admin-main .el-table .el-table__row > td { padding-block:13px; }
   html .ax-admin-main .el-table .el-table__row .cell { line-height:1.55; }
 }
+
+/* Keep indicators aligned with the link label, outside the accessible name. */
+@media screen {
+  .el-icon.wx-direction {
+    display:inline-flex; width:1rem; height:1rem; font-size:1rem;
+    vertical-align:middle; flex:none; margin-inline-start:.25rem;
+    color:currentColor; pointer-events:none;
+  }
+}

@@ -45,7 +45,7 @@
     </el-dialog>
     <el-dialog v-model="previewVisible" :title='$t("首页展示预览")' width="min(640px, calc(100vw - 32px))" append-to-body>
       <template v-if="preview">
-        <div class="promotion-preview"><img v-if="preview.imageUrl" :key="preview.imageUrl" :src="preview.imageUrl" :alt='$t("广告海报预览")' @load="imageReady=true" @error="imageReady=false"/><div><small>{{$t((preview.linkType==='web' ? $t('友情推荐 · 外部网页') : $t('精选推荐')))}}</small><h2>{{$t(preview.title)}}</h2><span>{{$t((preview.linkType==='web' ? $t('前往网站') : $t('查看详情')))}} ↗</span></div></div>
+        <div class="promotion-preview"><img v-if="preview.imageUrl" :key="preview.imageUrl" :src="preview.imageUrl" :alt='$t("广告海报预览")' @load="imageReady=true" @error="imageReady=false"/><div><small>{{$t((preview.linkType==='web' ? $t('友情推荐 · 外部网页') : $t('精选推荐')))}}</small><h2>{{$t(preview.title)}}</h2><span>{{$t((preview.linkType==='web' ? $t('前往网站') : $t('查看详情')))}}<el-icon class="wx-direction" aria-hidden="true"><TopRight v-if="preview.linkType==='web'" /><ArrowRight v-else /></el-icon></span></div></div>
         <p>{{$t(targetLabel(preview.linkType))}} · {{$t((promotionHref(preview) || $t('未配置有效跳转')))}}</p>
         <p class="muted">{{$t((preview.startTime || $t('上架后立即开始')))}}{{ $t(" 至 ") }}{{$t((preview.endTime || $t('长期展示')))}}{{ $t("（北京时间）") }}</p>
         <el-alert v-if="publishIssue" :title="$t(publishIssue)" type="warning" :closable="false"/>
@@ -60,7 +60,7 @@ import { ElMessage } from '@/i18n'
 import { t as uiText } from '../../../../../packages/localization/language'
 
 import {computed,onMounted,reactive,ref} from 'vue'
-import {Plus,Refresh} from '@element-plus/icons-vue'
+import { ArrowRight, Plus, Refresh, TopRight } from '@element-plus/icons-vue'
 
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'

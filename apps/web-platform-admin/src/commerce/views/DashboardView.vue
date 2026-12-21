@@ -247,7 +247,7 @@ function refreshChartAppearance() {
       <section class="chart-card">
         <div class="chart-header">
           <h2>{{ $t("最新订单") }}</h2>
-          <el-button text type="primary" @click="router.push('/commerce/orders')">{{ $t(" 查看全部 ") }}<el-icon><ArrowRight /></el-icon>
+          <el-button text type="primary" @click="router.push('/commerce/orders')">{{ $t(" 查看全部 ") }}<el-icon aria-hidden="true"><ArrowRight /></el-icon>
           </el-button>
         </div>
         <el-table :data="recentOrders" style="width: 100%" :empty-text="ordersLoaded ? '暂无订单数据' : '订单列表加载失败'">

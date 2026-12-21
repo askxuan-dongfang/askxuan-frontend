@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowRight } from '@element-plus/icons-vue'
 import { ref, watch, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import client from '@/api/client'
@@ -35,7 +36,7 @@ onUnmounted(()=>{generation++;clearInterval(timer)})
      <div class="journey-row-title"><h3>{{$t(row.serviceName)}}</h3><el-tag :type="row.needsRevision?'warning':'info'">{{$t((row.needsRevision ? $t('需补充回执') : (labels[row.status] || row.status)))}}</el-tag></div>
      <p>{{$t(row.bookingDate)}} · {{$t(row.timeSlot)}} · {{row.masterName||$t('寺院全院执行')}}</p>
      <p v-if="row.latest" class="journey-latest">{{$t(row.latest)}}</p>
-     <div class="journey-row-foot"><small>{{$t((row.receiptCount ? ($t("") + String(row.receiptCount) + $t(" 份回执已留存")) : $t('尚未提交最终回执')))}}</small><router-link :to="`/bookings/${row.id}`">{{$t((row.needsRevision ? $t('补充回执') : (row.status==='in_progress' ? $t('记录执行进展') : $t('查看服务记录'))))}} ↗</router-link></div>
+     <div class="journey-row-foot"><small>{{$t((row.receiptCount ? ($t("") + String(row.receiptCount) + $t(" 份回执已留存")) : $t('尚未提交最终回执')))}}</small><router-link :to="`/bookings/${row.id}`">{{$t((row.needsRevision ? $t('补充回执') : (row.status==='in_progress' ? $t('记录执行进展') : $t('查看服务记录'))))}}<el-icon class="wx-direction" aria-hidden="true"><ArrowRight /></el-icon></router-link></div>
     </article>
     <el-pagination v-if="data.total>20" :current-page="Number(route.query.page||1)" :page-size="20" :total="data.total" layout="prev, pager, next" @current-change="page=>router.replace({query:{...route.query,page:String(page)}})"/>
    </div>

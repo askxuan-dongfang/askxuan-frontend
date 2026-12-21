@@ -67,6 +67,10 @@ async function assertDiyEntry(page: Page) {
   const diy = page.locator('.home-diy-section');
   await expect(diy.locator('.home-diy-entry')).toHaveAttribute('href', '/c/diy/editor');
   await expect(diy.locator('.home-plaza-shortcut')).toHaveAttribute('href', '/c/diy?tab=plaza');
+  await expect(diy.locator('.home-diy-entry .wx-direction')).toHaveCount(0);
+  await expect(diy.locator('.home-diy-entry-title')).not.toContainText(/[→↗›]/);
+  await expect(diy.locator('.home-plaza-shortcut [data-direction="next"]')).toHaveAttribute('aria-hidden', 'true');
+  await expect(diy.locator('.home-plaza-shortcut')).toHaveAccessibleName(/^(设计广场|設計廣場)$/);
   const actions = diy.locator('.home-diy-row a');
   await expect(actions).toHaveCount(2);
   await expect(diy.locator('.home-diy-reward')).toBeVisible();
@@ -232,6 +236,8 @@ async function assertHomeLayout(page: Page, language: string) {
   expect(headings).toHaveLength(3);
   for (const heading of headings) expect(heading).toEqual(headings[0]);
   await expect(page.locator('.wanxiang-link')).toHaveCount(1);
+  await expect(page.locator('.wanxiang-link[target="_blank"] .wx-direction')).toHaveAttribute('data-direction','external');
+  await expect(page.locator('.cover-caption .wx-direction')).toHaveAttribute('data-direction','next');
   await expect(page.locator('.home-core-entries .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
   await expect(page.locator('.wanxiang-link')).toHaveAttribute('target', '_blank');
   for (const surface of layout.surfaces) expect(surface).toEqual({ left: '0px', right: '0px' });
@@ -278,6 +284,8 @@ test('desktop search, promotions and 3D link share one home without a second ven
   const mainHeight = (await page.locator('.web-nav').boundingBox())!.height;
   expect(mainHeight).toBeLessThanOrEqual(80);
   await expect(page.locator('.wanxiang-link')).toHaveCount(1);
+  await expect(page.locator('.wanxiang-link[target="_blank"] .wx-direction')).toHaveAttribute('data-direction','external');
+  await expect(page.locator('.cover-caption .wx-direction')).toHaveAttribute('data-direction','next');
   await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
   await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('target', '_blank');
   await expect(page.locator('.cover-hit a')).toHaveAttribute('href', '/c/diy');

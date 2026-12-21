@@ -92,10 +92,15 @@ test('desktop plaza filters and author search reach works beyond the loaded page
   const meanings = page.getByRole('group', { name: '寓意', exact: true });
   await expect(elementToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(meaningToggle).toHaveAttribute('aria-expanded', 'false');
+  const arrow=elementToggle.locator('svg[data-direction="disclose"]');
+  await expect(arrow).toHaveAttribute('aria-hidden','true');
+  await expect(arrow).toHaveCSS('transform','none');
   await expect(elements).toBeHidden();
   await expect(meanings).toBeHidden();
   await elementToggle.click();
+  await expect(arrow).not.toHaveCSS('transform','none');
   await elements.getByRole('button', { name: '木', exact: true }).click();
+  await expect(arrow).toHaveCSS('transform','none');
   await expect(elementToggle).toBeFocused();
   await expect(elementToggle).toContainText('木');
   await expect(elements).toBeHidden();
@@ -107,7 +112,9 @@ test('desktop plaza filters and author search reach works beyond the loaded page
   await page.getByRole('button', { name: /浏览更多作品/ }).click();
   await expect(page.locator('.diy-gallery-card')).toHaveCount(21);
   await elementToggle.click();
+  await expect(arrow).not.toHaveCSS('transform','none');
   await elements.getByRole('button', { name: '木', exact: true }).click();
+  await expect(arrow).toHaveCSS('transform','none');
   await expect(page.locator('.diy-gallery-card')).toHaveCount(1);
   await meaningToggle.click();
   await meanings.getByRole('button', { name: '健康平安', exact: true }).click();

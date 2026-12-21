@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowRight } from '@element-plus/icons-vue'
 import {ref,onMounted,onUnmounted} from 'vue'
 import client from '@/api/client'
 const states = [{ key: 'confirmed', label: '待执行' }, { key: 'executing', label: '执行中' }, { key: 'revision', label: '待补充' }, { key: 'receipt', label: '待信众确认' }]
@@ -10,7 +11,7 @@ onMounted(load);onUnmounted(()=>{active=false})
   <section class="temple-journey">
     <div class="temple-journey-head">
       <h2>{{ $t('服务履约') }}</h2>
-      <router-link to="/fulfillment">{{ $t('履约工作台') }} <span aria-hidden="true">→</span></router-link>
+      <router-link to="/fulfillment">{{ $t('履约工作台') }}<el-icon class="wx-direction" aria-hidden="true"><ArrowRight /></el-icon></router-link>
     </div>
     <dl v-if="counts">
       <div v-for="s in states" :key="s.key"><dt>{{ $t(s.label) }}</dt><dd>{{ counts[s.key] ?? '—' }}</dd></div>
