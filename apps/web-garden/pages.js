@@ -216,7 +216,7 @@ export function pages({
             ['account', host ? '问玄账号' : '独立账号'],
             ...(shop
               ? [
-                  ['gift', '万象心意'],
+                  ['gift', '随喜供养'],
                   ['giftHistory', '供奉记录'],
                 ]
               : host
@@ -232,8 +232,8 @@ export function pages({
         '隐私与说明',
         note(
           host
-            ? '这里是问玄东方的线上寺院。仅供文化体验，园区暂未开放收款。'
-            : '云岫展示虚拟寺院。内容是文化体验，不承诺现实效果。所有数字商品均为本机模拟，不会扣款。',
+            ? '这里是问玄·十方。仅供文化体验，园区暂未开放收款。'
+            : '问玄·十方展示虚拟寺院。内容是文化体验，不承诺现实效果。所有数字商品均为本机模拟，不会扣款。',
         ) +
           '<p>本机祈愿簿与偏好保存在当前浏览器。账号记录需登录后查看。只有自己主动提交至心愿墙的内容才进入审核，持链接可见的分享可随时撤回。</p><p>请勿填写真实身份证明、财务信息或私人病历。公开墙可举报，登录后可撤回、删除个人记录及导出本机祈愿簿。</p>' +
           list([
@@ -266,7 +266,7 @@ export function pages({
             .join('\r\n')
       }
       const a = document.createElement('a')
-      a.download = csv ? '寺院名册.csv' : '云岫祈愿簿.json'
+      a.download = csv ? '寺院名册.csv' : '问玄·十方-祈愿簿.json'
       a.href = URL.createObjectURL(new Blob([data], { type: csv ? 'text/csv;charset=utf-8' : 'application/json' }))
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
@@ -374,7 +374,7 @@ export function pages({
       selectedItem = Math.floor(Math.random() * lines.length)
       return open(
         '第 ' + (selectedItem + 1) + ' 签',
-        note('<div class="stick">云岫　' + (selectedItem + 1) + '</div>') +
+        note('<div class="stick">问玄·十方　' + (selectedItem + 1) + '</div>') +
           '<p>' +
           safe(draft.topic) +
           ' · 先掷筊，再读签。</p>' +
@@ -718,7 +718,7 @@ export function pages({
             ...(host
               ? shop
                 ? [
-                    ['gift', '万象心意'],
+                    ['gift', '随喜供养'],
                     ['giftHistory', '供奉记录'],
                   ]
                 : []

@@ -95,7 +95,7 @@ for j,name in enumerate(locations):
     categories[j]=group
     overview.collection.children.link(group)
 credits=bpy.data.texts.new('来源、比例与授权.txt')
-credits.write('问玄东方 · 云端礼佛\n场景 00 仅为等格观览，逐件场景单独校准。比例展示没有实物尺寸。网页和 Blender 版做过取景、裁边、坐标变换、色彩取样与材质调整。\n')
+credits.write('问玄·十方\n场景 00 仅为等格观览，逐件场景单独校准。比例展示没有实物尺寸。网页和 Blender 版做过取景、裁边、坐标变换、色彩取样与材质调整。\n')
 report=[]
 for j,r in enumerate(info):
     mesh=korean[r['name']] if r['region']==2 else make_surface(r)

@@ -924,7 +924,7 @@ function enter(id) {
   $('#objectCredit').title = '观像 · ' + halls.length + ' 殿'
   $('#seal').textContent = region.title
   document.documentElement.style.setProperty('--accent', region.gold)
-  document.title = region.title + ' · 问玄东方 · 虚拟祈福'
+  document.title = region.title + ' · 问玄·十方'
   $('#cues').innerHTML = places
     .map((p) => (p.hidden ? '<span hidden></span>' : button('go:' + p.id, label(p.title, local.lang))))
     .join('')
@@ -1692,7 +1692,7 @@ function logbook(review = false) {
             ? [
                 ['giftHistory', '供奉记录'],
                 ['giftShelf', '我的陈列'],
-                ['gift', '万象心意'],
+                ['gift', '随喜供养'],
               ]
             : []),
           ['today', '今日一愿'],
@@ -2591,7 +2591,7 @@ function act(command) {
   }
   if (k === 'about' || k === 'help')
     return panelView(
-      '问玄东方 · 云端礼佛',
+      '问玄·十方',
       '<p>在佛前合掌，为自己或牵挂的人祈福。</p><div class="note">点殿堂或在寺院地图中选择去处。靠近后轻触造像，可以说出心愿，听问玄 AI 回应。</div><p>拖动环顾，滚轮或双指缩放。可用方向键或左下方的方向盘行走。</p><small>线上寺院为原创虚拟场景，不代表实体寺院。AI 回应仅供陪伴。</small>' +
         primary('map', '打开地图'),
     )
@@ -2711,7 +2711,7 @@ function act(command) {
     ctx.fillStyle = '#77623b'
     ctx.font = '26px system-ui'
     ctx.fillText(
-      '问玄东方 · 云端礼佛   /   ' + region.city + '    ' + new Date().toLocaleDateString('zh-CN'),
+      '问玄·十方   /   ' + region.city + '    ' + new Date().toLocaleDateString('zh-CN'),
       64,
       1130,
     )
@@ -2745,13 +2745,13 @@ function act(command) {
   if (k === 'slipSave') {
     const file = document.createElement('a')
     file.href = $('#dailyCard').toDataURL('image/png')
-    file.download = '问玄东方-日签.png'
+    file.download = '问玄·十方-日签.png'
     file.click()
     return
   }
   if (k === 'slipShare')
     return navigator
-      .share({ title: '问玄东方 · 日签', text: lines[n][0], url: $('#invitation').value })
+      .share({ title: '问玄·十方 · 日签', text: lines[n][0], url: $('#invitation').value })
       .catch((e) => {
         if (e.name !== 'AbortError') toast('可复制链接分享')
       })

@@ -59,7 +59,7 @@ export function openMuseum(id = 4358, standalone = false, visit) {
   modal.innerHTML = `<div class="bv-shell">
    <div class="bv-stage">
     <div class="bv-halo"></div>
-    <div class="bv-head"><div><em>玄</em>问玄东方<span></span>${devotional ? '各地殿堂' : '造像史册'}</div>${standalone ? '' : icon('close', devotional ? '返回礼佛' : '关闭史册')}</div>
+    <div class="bv-head"><div><em>玄</em>问玄·十方<span></span>${devotional ? '各地殿堂' : '造像史册'}</div>${standalone ? '' : icon('close', devotional ? '返回礼佛' : '关闭史册')}</div>
     <div class="bv-index"></div>
     <div class="bv-status" role="status"></div>
     <div class="bv-scale"><i></i><span></span><i></i></div>
@@ -209,7 +209,7 @@ export function openMuseum(id = 4358, standalone = false, visit) {
       $('.bv-credit').textContent = korea
         ? '三维数据 · ' + museumCredit
         : study
-          ? '照片造型习作 · 问玄东方'
+          ? '照片造型习作 · 问玄·十方'
           : '三维数据 · ' + (entry.credit || entry.creator)
       $('.bv-link').href = entry.url
       $('.bv-link').textContent = korea

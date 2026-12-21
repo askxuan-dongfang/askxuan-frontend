@@ -24,7 +24,7 @@ struct WalletView: View {
     @State private var error: String?
     private var requestKey: String { "\(auth.sessionID)-\(mode)-\(filter)-\(page)-\(revision)" }
     private func money(_ cents: Int64) -> String { (Decimal(cents) / 100).formatted(.currency(code: "CNY")) }
-    private let kinds = ["booking":"预约服务", "consultation":"即时咨询", "shop_order":"商城购物", "diy_order":"DIY 手串", "ai_report":"AI 报告"]
+    private let kinds = ["garden_order":"问玄·十方 · 线上体验", "booking":"预约服务", "consultation":"即时咨询", "shop_order":"商城购物", "diy_order":"DIY 手串", "ai_report":"AI 报告"]
     private let statuses = ["pending":"待支付", "success":"支付成功", "failed":"支付失败", "refunding":"退款中", "refunded":"已退款", "closed":"已关闭"]
     private let refunds = ["pending":"待处理", "processing":"退款处理中", "success":"退款完成", "failed":"退款失败"]
     var body: some View {

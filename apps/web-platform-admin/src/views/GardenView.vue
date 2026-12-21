@@ -16,10 +16,10 @@ function connect(frame: unknown) {
 
 <template>
   <div class="df-page">
-    <PageHeader :title="$t('云岫园区')"
+    <PageHeader :title="$t('问玄·十方')"
       ><el-button @click="router.push('/ai/connections/models')">{{ $t('模型与连接') }}</el-button></PageHeader
     >
-    <iframe :ref="connect" class="garden" title="云岫园区管理" src="/yunxiu/park/studio" />
+    <iframe :ref="connect" class="garden" :title="$t('问玄·十方')" src="/yunxiu/park/studio" />
   </div>
 </template>
 

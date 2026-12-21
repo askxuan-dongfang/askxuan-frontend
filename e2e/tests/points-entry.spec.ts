@@ -139,12 +139,12 @@ async function assertHomeLayout(page: Page, language: string) {
   }
   expect(Math.abs(cards[0].y - cards[1].y)).toBeLessThan(1);
   expect(cards[1].x).toBeGreaterThanOrEqual(cards[0].right - 1);
-  const visit = (await page.locator('.home-core-entries .wanxiang-link').boundingBox())!;
+  const visit = (await page.locator('.home-core-entries .online-prayer-link').boundingBox())!;
   expect(visit.x).toBeGreaterThanOrEqual(cards[1].right - 1);
   expect(visit.y).toBeCloseTo(cards[0].y, 0);
   expect(visit.height).toBeCloseTo(cards[0].height,0);
   expect(visit.width).toBeCloseTo(cards[0].width,0);
-  await expect(page.locator('.home-core-entries .wanxiang-link img')).toHaveCSS('height', /^(44|48|52)px$/);
+  await expect(page.locator('.home-core-entries .online-prayer-link img')).toHaveCSS('height', /^(44|48|52)px$/);
   expect(visit.x + visit.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 
   const wishHeading = page.locator('.home-intents-section > h2#home-intents-title');
@@ -235,11 +235,12 @@ async function assertHomeLayout(page: Page, language: string) {
   }));
   expect(headings).toHaveLength(3);
   for (const heading of headings) expect(heading).toEqual(headings[0]);
-  await expect(page.locator('.wanxiang-link')).toHaveCount(1);
-  await expect(page.locator('.wanxiang-link[target="_blank"] .wx-direction')).toHaveAttribute('data-direction','external');
-  await expect(page.locator('.cover-caption .wx-direction')).toHaveAttribute('data-direction','next');
-  await expect(page.locator('.home-core-entries .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
-  await expect(page.locator('.wanxiang-link')).toHaveAttribute('target', '_blank');
+  const prayer = page.locator('.online-prayer-link');
+  await expect(prayer).toHaveCount(1);
+  await expect(prayer).toHaveAccessibleName('在线祈福');
+  await expect(prayer).toHaveAttribute('title', '问玄·十方，在新窗口打开');
+  await expect(page.locator('.home-core-entries .online-prayer-link')).toHaveAttribute('href', '/yunxiu/');
+  await expect(page.locator('.online-prayer-link')).toHaveAttribute('target', '_blank');
   for (const surface of layout.surfaces) expect(surface).toEqual({ left: '0px', right: '0px' });
   for (const entry of await wishes.all()) expect(await entry.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
   await expect(wishHeading).toHaveCSS('font-weight', '600');
@@ -283,13 +284,16 @@ test('desktop search, promotions and 3D link share one home without a second ven
   await expect(page.locator('.web-secondary')).toHaveCount(0);
   const mainHeight = (await page.locator('.web-nav').boundingBox())!.height;
   expect(mainHeight).toBeLessThanOrEqual(80);
-  await expect(page.locator('.wanxiang-link')).toHaveCount(1);
-  await expect(page.locator('.wanxiang-link[target="_blank"] .wx-direction')).toHaveAttribute('data-direction','external');
-  await expect(page.locator('.cover-caption .wx-direction')).toHaveAttribute('data-direction','next');
-  await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('href', '/yunxiu/');
-  await expect(page.locator('.web-tools .wanxiang-link')).toHaveAttribute('target', '_blank');
+  const prayer = page.locator('.online-prayer-link');
+  await expect(prayer).toHaveCount(1);
+  await expect(prayer).toHaveAccessibleName('在线祈福');
+  await expect(prayer).toHaveAttribute('title', '问玄·十方，在新窗口打开');
+  await expect(page.locator('.web-tools .online-prayer-link')).toHaveAttribute('href', '/yunxiu/');
+  await expect(page.locator('.web-tools .online-prayer-link')).toHaveAttribute('target', '_blank');
   await expect(page.locator('.cover-hit a')).toHaveAttribute('href', '/c/diy');
   await expect(page.locator('.cover-caption strong')).toHaveText('首页活动');
+  await expect(prayer.locator('.wx-direction')).toHaveAttribute('data-direction','external');
+  await expect(page.locator('.cover-caption .wx-direction')).toHaveAttribute('data-direction','next');
   await expect(page.locator('.cover-controls')).toHaveCount(0);
   await page.locator('.web-top nav a[href="/c/ai"]').hover();
   await expect(page.locator('.web-secondary a[href="/c/ai/reports"]')).toBeVisible();

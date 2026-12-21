@@ -93,6 +93,7 @@ test('each leaf page retains its own title after the shell title is removed',()=
   pages++
  }
  assert.equal(pages,82)
+ assert.equal(router.resolve('/marketing/garden').meta.title,'问玄·十方')
  assert.equal(router.resolve('/marketing/garden').meta.superOnly,true)
  assert.deepEqual(router.resolve('/marketing/garden').meta.roles,['platform_super'])
  assert.deepEqual(router.resolve('/ai/connections/quota').meta.roles,['platform_super'])
