@@ -40,7 +40,7 @@ test('peace wish carries a verified slot through booking and explicit payment', 
     else if (path === '/bookings/B1/pay') data = paidResult;
     else if (path === '/bookings/B1') data = { ...paidResult, serviceName: '平安祈福', templeName: '清和院', bookingDate: start, timeSlot: '11:00-12:00', participationMode: 'onsite' };
     else if (path === '/bookings/B1/fulfillment') data = { status: 'pending', receipts: [], logs: [] };
-    else if (path === '/payments/checkout/quote') data = { mode: 'cash', amountCents: 6800, availableCents: 0, balanceEnabled: false, mockEnabled: true, experience: false };
+    else if (path === '/payments/checkout/quote') data = { mode: 'cash', amountCents: 6800, stripeEnabled:false,mockEnabled:true, experience: false };
     else if (path === '/payments/checkout') { payments++; data = { id: 1, paymentNo: 'PAY-B1', status: 'success', channel: 'mock' }; }
     await route.fulfill({ json: { code: 0, data } });
   });
@@ -78,7 +78,7 @@ test('peace wish carries a verified slot through booking and explicit payment', 
   expect(requests).toEqual([expect.objectContaining({ bookingDate: start, slotCode: 'a', manualPayment: true })]);
   expect(payments).toBe(0);
   await page.getByRole('button', { name: '继续支付', exact: true }).click();
-  await page.getByRole('button', { name: '确认演示支付', exact: true }).click();
+  await page.getByRole('button', { name: '确认模拟支付', exact: true }).click();
   await expect(page.getByRole('heading', { name: '预约已支付' })).toBeVisible();
   expect(payments).toBe(1);
   await page.getByRole('button', { name: '查看预约详情' }).click();
@@ -159,14 +159,14 @@ for(const width of [375,768])test(`H5 cart checkout retry preserves request ${wi
  else if(path==='/api/v1/orders'&&req.method()==='POST'){requests.push(req.postDataJSON());if(requests.length===1){await route.fulfill({status:503,json:{code:500,message:'网络中断，请重试'}});return}data={id:11,orderNo:order.orderNo}}
  else if(path.endsWith('/orders/11/returns'))data=[]
  else if(path.endsWith('/orders/11'))data={...order,totalAmount:208,payAmount:208,freightAmount:8,status:paid?'paid':'pending_payment'}
- else if(path==='/api/v1/payments/checkout/quote')data={mode:'cash',amountCents:20800,availableCents:0,balanceEnabled:false,mockEnabled:true,experience:false}
+ else if(path==='/api/v1/payments/checkout/quote')data={mode:'cash',amountCents:20800,stripeEnabled:false,mockEnabled:true,experience:false}
  else if(path==='/api/v1/payments/checkout'){paid=true;data={id:2,paymentNo:'PAY-fixture',status:'success',channel:'mock'}}
  else if(path.endsWith('/payments/2'))data={id:2,status:'success'}
  await route.fulfill({json:{code:0,message:'ok',data}})})
  await page.goto('http://127.0.0.1:5376/c/shop/1');await page.getByRole('button',{name:'加入购物车',exact:true}).click();await page.getByRole('button',{name:'确认加入购物车',exact:true}).click()
  await page.goto('http://127.0.0.1:5376/c/shop/cart');await expect(page.getByText('山间木珠手串')).toBeVisible();await page.getByRole('button',{name:/去结算/}).click()
  await page.getByRole('button',{name:'提交订单'}).click();await expect(page.locator('.error-note')).toContainText('网络中断，请重试')
- await page.getByRole('button',{name:'提交订单'}).click();await expect(page.getByText('¥8.00',{exact:true})).toBeVisible();await expect(page.getByText('¥208.00',{exact:true})).toBeVisible();await page.getByRole('button',{name:'继续支付',exact:true}).click();await page.getByRole('button',{name:'确认演示支付',exact:true}).click();await expect(page).toHaveURL(/shop\/orders\/11/);await expect(page.getByRole('heading',{name:'订单详情',exact:true})).toBeVisible();await expect(page.getByText('O-COMMERCE',{exact:true})).toBeVisible()
+ await page.getByRole('button',{name:'提交订单'}).click();await expect(page.getByText('¥8.00',{exact:true})).toBeVisible();await expect(page.getByText('¥208.00',{exact:true})).toBeVisible();await page.getByRole('button',{name:'继续支付',exact:true}).click();await page.getByRole('button',{name:'确认模拟支付',exact:true}).click();await expect(page).toHaveURL(/shop\/orders\/11/);await expect(page.getByRole('heading',{name:'订单详情',exact:true})).toBeVisible();await expect(page.getByText('O-COMMERCE',{exact:true})).toBeVisible()
  expect(requests).toHaveLength(2);expect(requests[0].requestId).toBe(requests[1].requestId);expect(requests[1].addressId).toBe(1)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy()
  await page.screenshot({path: testInfo.outputPath(`commerce-order-${width}.png`),fullPage:true})
