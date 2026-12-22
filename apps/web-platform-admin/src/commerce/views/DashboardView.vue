@@ -9,6 +9,8 @@ import * as echarts from 'echarts'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import StatCard from '@/components/StatCard.vue'
+import client from '@/api/client'
+import { diyOrderApi } from '@/commerce/api/diyOrder'
 import { orderApi } from '@/commerce/api/order'
 import type { OrderReport } from '@/commerce/api/order'
 import { productApi } from '@/commerce/api/product'
@@ -29,15 +31,28 @@ const pendingShip = ref<number | string>('—')
 const visible = ({ path }: { path: string }) => canAccessRoute(router.resolve(path), auth.roles, auth.access)
 const stockLink = { path: '/commerce/materials', label: '材料库存', icon: 'Box' }
 const pointsLink = { path: '/commerce/points-mall', label: '积分商城', icon: 'Present' }
+const platform = computed(() => auth.roles.includes('platform_super'))
+const pendingReview = ref<number | string>('—')
+const pointsPending = ref<number | string>('—')
+const allSales = ref('—')
+const diyTotal = ref<number | string>('—')
 const shippingTasks = computed(() => [
-  { path: '/commerce/orders?status=paid', label: '待发货订单', icon: 'Box', value: pendingShip.value },
-  { path: '/commerce/diy-orders', label: 'DIY 审核与制作', icon: 'Brush' },
-  { path: '/commerce/returns', label: '售后处理', icon: 'RefreshLeft' },
-  ...(phone.value ? [] : [stockLink, pointsLink])
+  { path: '/commerce/orders?status=paid', label: platform.value ? '商城待发货' : '待发货订单', icon: 'Box', value: pendingShip.value },
+  ...(platform.value ? [
+    { path: '/commerce/diy-orders?status=pending_review', label: '手串待审核', icon: 'Brush', value: pendingReview.value },
+    { path: '/commerce/points-orders?status=pending', label: '积分兑换待发货', icon: 'Present', value: pointsPending.value },
+  ] : [{ path: '/commerce/diy-orders', label: 'DIY 审核与制作', icon: 'Brush' }]),
+  { path: '/commerce/returns', label: platform.value ? '退货售后' : '售后处理', icon: 'RefreshLeft' },
+  ...(phone.value || platform.value ? [] : [stockLink, pointsLink])
 ].filter(visible))
 const shortcuts = computed(() => [
   { path: '/commerce/products', label: '商品管理', icon: 'Goods' },
-  stockLink, pointsLink,
+  ...(platform.value ? [
+    { ...stockLink, label: '手串材料' },
+    { ...pointsLink, label: '积分商品' },
+    { path: '/commerce/diy-orders', label: '手串订单', icon: 'Brush' },
+    { path: '/commerce/orders', label: '商城订单', icon: 'Van' },
+  ] : [stockLink, pointsLink]),
   { path: '/commerce/reports', label: '商城经营报表', icon: 'TrendCharts' }
 ].filter(visible))
 
@@ -137,6 +152,8 @@ async function loadDashboard() {
   dailySales.value = '—'
   productCount.value = '—'
   recentOrders.value = []
+  allSales.value = '—'
+  pendingReview.value = pointsPending.value = diyTotal.value = '—'
   try {
     const report = await orderApi.report()
     if (
@@ -152,6 +169,7 @@ async function loadDashboard() {
     dailyOrders.value = report.todayOrders
     dailySales.value = formatMoney(report.todaySales)
     pendingShip.value = report.pendingShip
+    if (Number.isFinite(report.totalSales)) allSales.value = formatMoney(report.totalSales)
     // 趋势图按真实数据重绘
     await nextTick()
     if (!trendChart) initTrendChart()
@@ -179,6 +197,19 @@ async function loadDashboard() {
     } catch {
       failedModules.value.push('商品总数')
     }
+  }
+  if (platform.value) {
+    const [pending, all, points] = await Promise.allSettled([
+      diyOrderApi.list({ page: 1, size: 1, status: 'pending_review' }),
+      diyOrderApi.list({ page: 1, size: 1 }),
+      client.get<{ pendingCount: number }>('/admin/points/report'),
+    ])
+    if (pending.status === 'fulfilled') pendingReview.value = pending.value.total ?? '—'
+    else failedModules.value.push('手串待审核')
+    if (all.status === 'fulfilled') diyTotal.value = all.value.total ?? '—'
+    else failedModules.value.push('手串订单')
+    if (points.status === 'fulfilled') pointsPending.value = points.value.pendingCount ?? '—'
+    else failedModules.value.push('积分兑换待发货')
   }
   loadIssueCount.value = failedModules.value.length
   loading.value = false
@@ -214,7 +245,7 @@ function refreshChartAppearance() {
 
 <template>
   <div class="dashboard operations-overview">
-    <PageHeader :title="$t(phone ? '商城工作台' : '今日工作台')">
+    <PageHeader :title="$t(platform ? '商城概览' : phone ? '商城工作台' : '今日工作台')">
       <template #extra>
         <el-button :loading="loading" @click="loadDashboard">{{ $t("刷新数据") }}</el-button>
       </template>
@@ -236,12 +267,16 @@ function refreshChartAppearance() {
           <StatCard :label="$t('今日销售额')" :value="dailySales" />
           <StatCard :label="$t('今日订单')" :value="dailyOrders" />
         </div>
+        <div v-if="platform" class="operations-overview__totals">
+          <StatCard :label="$t('现金商城累计销售额')" :value="allSales" />
+          <StatCard :label="$t('手串订单')" :value="diyTotal" />
+        </div>
         <div v-if="!phone" class="operations-overview__counts">
           <StatCard :label="$t('商品总数')" :value="productCount" />
         </div>
       </section>
     </div>
-    <MobileWorkLinks v-if="phone" class="operations-overview__mobile-links" title="常用入口" :items="shortcuts" compact />
+    <MobileWorkLinks v-if="platform || phone" class="operations-overview__mobile-links" title="常用入口" :items="shortcuts" compact />
 
     <template v-if="!phone">
       <section class="chart-card">

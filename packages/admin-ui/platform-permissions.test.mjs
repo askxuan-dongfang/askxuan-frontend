@@ -86,6 +86,7 @@ function finance(path,expose,api,auth={roles:['platform_super']}){
  const script=read('../../apps/web-platform-admin/src/views/finance/'+path).match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
  return compile(script+'\nexport {'+expose+'};',{
   vue:{...vue,onMounted(){},onBeforeUnmount(){}},'@/stores/auth':{useAuthStore:()=>auth},'@/router/access':access,
+  'vue-router':{useRoute:()=>({name:'FinanceReconcile',query:{}})},
   '@/api/finance':api,'@/i18n':{ElMessage:{warning(){},success(){}},ElMessageBox:{confirm:async()=>{},prompt:async()=>({value:'原因'})}},
   '../../../../../packages/localization/language':{t:v=>v}
  })

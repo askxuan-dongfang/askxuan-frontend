@@ -14,9 +14,9 @@ import { agentOperationsApi as api, type AgentWorkspace, type AgentConfig, type 
 import { addCapability, changeCapability, capabilityKind } from './agentCapabilities'
 import HarnessRunResult from './HarnessRunResult.vue'
 import PlatformCapabilities from './PlatformCapabilities.vue'
-import { feedbackLabels, monitorTabs, pendingSections, settingTabs, studioTabs, testingTabs, topicInputs } from './studio'
+import { feedbackLabels, pendingSections, topicInputs } from './studio'
 import type { AgentIssue, InputField } from '@/api/agentOperations'
-import StudioTabs from './StudioTabs.vue'
+import { platformItem } from '@/router/platformMenu'
 import AgentCenterHome from './AgentCenterHome.vue'
 import CompareAnswers from './CompareAnswers.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
@@ -57,6 +57,9 @@ const enabledSkills = computed(() => form.value?.skills.filter(s => s.enabled) |
 const missingSkills = computed(() => workspace.value?.catalog.filter(s => !form.value?.skills.some(p => p.code === s.code)) || [])
 const capabilityPicker = ref(false), capabilitySearch = ref(''), capabilityFilter = ref('all')
 const capabilityView = ref('skills'), selectedPlatform = ref('')
+watch(() => route.fullPath, () => {
+  if (route.path === '/ai/tools') capabilityView.value = route.query.tool === 'search' ? 'search' : 'skills'
+}, { immediate: true })
 
 const kindLabel = (info?: AgentWorkspace['catalog'][number]) => ({ mcp: 'MCP 工具', builtin: '内置工具', skill: '业务技能' }[capabilityKind(info)])
 const availableCapabilities = computed(() => missingSkills.value.filter(s =>
@@ -370,13 +373,7 @@ function showDebug(row: DebugRun) {
 const topicCode = ref('')
 const mobilePreview = ref(false)
 const photo = ref('')
-const group = computed(() => {
-  if (['config', 'dialogue', 'context'].includes(tab.value)) return { title: '智能体工作台', items: studioTabs }
-  if (['debug', 'evaluation', 'feedback', 'comparison'].includes(tab.value)) return { title: '测试与评测', items: testingTabs }
-  if (['runs','consumption','errors'].includes(tab.value)) return { title: '运行监控', items: monitorTabs }
-  if (['safety','versions'].includes(tab.value)) return { title: '系统设置', items: settingTabs }
-  return { title: String(route.meta.title), items: [] }
-})
+const heading = computed(() => platformItem(route.path)?.title || String(route.meta.title))
 const changes = computed(() => form.value && baseline.value && dirty.value ? pendingSections(form.value, JSON.parse(baseline.value)) : [])
 const strategies = ['先说结论，再解释依据。','缺少关键资料时，每次只追问一个问题。','先解释专业术语，再给一个生活中的例子。','涉及古籍时，列出可核对的书名与出处。']
 function addStrategy(text: string) {
@@ -520,7 +517,7 @@ onBeforeUnmount(() => { disposed = true; if (onlineTimer) clearTimeout(onlineTim
 <template>
   <div class="dfx-page agent-ops" :class="{ 'is-config': tab === 'config' }" v-loading="loading">
     <header class="ops-page-head">
-      <h1>{{ $t(group.title) }}</h1>
+      <h1>{{ $t(heading) }}</h1>
       <section v-if="workspace && form" class="ops-context" :aria-label='$t("智能体状态")'>
         <dl>
           <div v-if="workspace.runtimeMode && ['debug', 'versions', 'runs'].includes(tab)">
@@ -550,7 +547,6 @@ onBeforeUnmount(() => { disposed = true; if (onlineTimer) clearTimeout(onlineTim
     <template v-if="workspace && form">
 
       <p v-if="changes.length" class="change-note" role="status">{{ $t('本次将一起保存') }} · {{changes.map(section=>$t(section)).join('、')}}</p>
-      <StudioTabs :label="group.title" :items="group.items"/>
       <div v-if="editing" class="mobile-switch">
         <el-radio-group v-model="mobilePreview" :aria-label="$t('切换配置与试答')">
           <el-radio-button :value="false">{{ $t('编辑配置') }}</el-radio-button>
@@ -627,11 +623,7 @@ onBeforeUnmount(() => { disposed = true; if (onlineTimer) clearTimeout(onlineTim
               <el-form-item :label='$t("用户记忆")'>
                 <el-switch v-model="form.memoryEnabled" :active-text='$t("读取用户明确保存的记忆")' />
               </el-form-item>
-              <el-form-item :label='$t("联网搜索")'>
-                <el-switch v-model="form.webSearchEnabled" :active-text='$t("允许用户在提问时开启联网")' />
-                <RouterLink class="ops-field-link" to="/ai/connections/search">{{ $t("配置搜索服务") }}</RouterLink>
-                <span v-if="form.webSearchEnabled" class="ops-hint">{{ $t("搜索服务配置完成后，用户才能调用联网工具。") }}</span>
-              </el-form-item>
+              <RouterLink class="ops-field-link" to="/ai/tools?tool=search">{{ $t('管理联网搜索') }}</RouterLink>
               <details v-if="form.retrieval" class="ops-advanced">
                 <summary>{{ $t("高级检索设置") }}</summary>
                 <div class="ops-grid">

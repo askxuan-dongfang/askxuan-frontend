@@ -68,7 +68,7 @@ onMounted(() => {
 
 <template>
   <div class="page-wrap">
-    <PageHeader :title='$t("DIY 开光服务")' :subtitle='$t("新订单直接选用寺院或独立法师已上架的开光服务，价格与原服务一致。")' />
+    <PageHeader :title="$t($route.meta.platformTitle || 'DIY 开光服务')" :subtitle='$t("新订单直接选用寺院或独立法师已上架的开光服务，价格与原服务一致。")' />
     <el-alert type="info" :closable="false" style="margin-bottom: 16px" :title='$t("开光价格请在对应寺院或法师的服务设置中维护。寺院订单由该寺院分配法师，独立法师订单直接派给本人。")' />
     <el-radio-group v-model="legacy" style="margin-bottom: 16px">
       <el-radio-button :value="false">{{ $t("当前开光服务") }}</el-radio-button>

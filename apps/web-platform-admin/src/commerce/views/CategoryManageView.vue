@@ -125,7 +125,7 @@ onMounted(() => {
 <template>
   <div class="page-wrap">
     <PageHeader
-      :title='$t("分类管理")'
+      :title="$t($route.meta.platformTitle || '分类管理')"
       :subtitle='$t("分类名称与排列顺序会同步到 H5 与 iOS 商城")'
     >
       <template v-if="canWrite" #extra>

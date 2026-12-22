@@ -74,7 +74,7 @@ onMounted(() => {
 
 <template>
   <div class="page-wrap">
-    <PageHeader :title='$t("退货列表")' :subtitle='$t("管理商品退货 / 换货申请")' />
+    <PageHeader :title="$t($route.meta.platformTitle || '退货列表')" :subtitle='$t("管理商品退货 / 换货申请")' />
 
     <div class="df-card filter-bar ax-status-form">
       <el-form inline @submit.prevent="handleSearch">

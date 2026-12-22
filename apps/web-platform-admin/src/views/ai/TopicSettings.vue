@@ -78,7 +78,6 @@ function addField() {
         </el-form-item>
         <el-button v-if="policy" text @click="reset">{{ $t("恢复专题默认") }}</el-button>
         <el-button v-else type="primary" plain :disabled="!canEdit" @click="customize">{{ $t("自定义专题") }}</el-button>
-        <RouterLink class="topic-link" to="/ai/report-pricing">{{ $t('报告定价') }}</RouterLink>
       </div>
       <p v-if="!canEdit" class="topic-hint">{{ $t("请先在「技能与工具」中启用该专题和它的基础工具。") }}</p>
       <template v-if="policy">

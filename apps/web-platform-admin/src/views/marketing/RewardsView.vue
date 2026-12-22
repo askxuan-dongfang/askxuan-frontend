@@ -1,6 +1,6 @@
 <template>
  <div class="dfx-page rewards-admin">
-  <PageHeader :title='$t("积分抽奖与奖品履约")'><el-button @click="edit(undefined,'wheel')">{{ $t("创建转盘") }}</el-button><el-button type="primary" @click="edit()">{{ $t("添加抽奖商品") }}</el-button></PageHeader>
+  <PageHeader :title='$t("积分活动")'><el-button @click="edit(undefined,'wheel')">{{ $t("创建转盘") }}</el-button><el-button type="primary" @click="edit()">{{ $t("添加抽奖商品") }}</el-button></PageHeader>
   <el-alert :title='$t("积分商城提供确定权益；转盘与大奖池扣除配置的参与积分，不收现金，不影响功德成长。奖品预算由平台承担，与参与积分分别配置。")' type="info" :closable="false" show-icon />
   <div class="dfx-card"><el-tabs v-model="tab" @tab-change="page=1;load()"><el-tab-pane :label='$t("活动管理")' name="campaigns"/><el-tab-pane :label='$t("奖品履约")' name="orders"/></el-tabs>
   <div class="rewards-toolbar"><el-select v-if="tab==='campaigns'" v-model="kind" :placeholder='$t("活动类型")' clearable @change="page=1;load()"><el-option :label='$t("大奖池")' value="pool"/><el-option :label='$t("幸运转盘")' value="wheel"/></el-select><el-select v-else v-model="status" :placeholder='$t("全部履约状态")' clearable @change="page=1;load()"><el-option v-for="(v,k) in orderStates" :key="k" :value="k" :label="$t(v)"/></el-select><el-button :loading="loading" @click="load">{{ $t("刷新") }}</el-button></div>

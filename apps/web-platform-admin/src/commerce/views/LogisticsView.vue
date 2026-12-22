@@ -241,7 +241,7 @@ onMounted(() => {
 
 <template>
   <div class="page-wrap">
-    <PageHeader :title='$t("物流管理")' :subtitle='$t("快递公司 / 运费模板 / 物流追踪")'>
+    <PageHeader :title="$t($route.meta.platformTitle || '物流管理')" :subtitle='$t("快递公司 / 运费模板 / 物流追踪")'>
       <template #extra>
         <el-button plain disabled>{{ $t("物流同步未接入") }}</el-button>
       </template>

@@ -1,6 +1,6 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("活动管理")' :subtitle='$t("营销活动配置与上下线")'>
+    <PageHeader :title="$t($route.meta.platformTitle || '活动管理')" :subtitle='$t("营销活动配置与上下线")'>
       <template #actions>
         <el-button type="primary" :icon="Plus" @click="openCreate">{{ $t("新建活动") }}</el-button>
         <el-button :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>

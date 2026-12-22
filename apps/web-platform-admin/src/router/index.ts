@@ -7,11 +7,16 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { agentCenterRoutes } from './agentCenter'
 import { commerceRoutes } from '@/commerce/routes'
+import { platformItem } from './platformMenu'
 import { canAccessRoute, defaultRoute } from './access'
 import { useAuthStore } from '@/stores/auth'
 import {StaleAuthorizationError} from '@/utils/adminAccess'
 
 const Layout = () => import('@/layouts/DefaultLayout.vue')
+
+declare module 'vue-router' {
+  interface RouteMeta { platformTitle?: string }
+}
 
 const routes: RouteRecordRaw[] = [
   {
@@ -36,6 +41,10 @@ const routes: RouteRecordRaw[] = [
       {path:'marketing/growth',name:'Growth',component:()=>import('@/views/GrowthView.vue'),meta:{title:'成长体系',parent:'运营管理',roles:['platform_super']}},
       {path:'onboarding/review',name:'onboarding-review',component:()=>import('@/views/OnboardingReviewView.vue'),meta:{title:'认证与入驻审核',roles:['platform_super']}},
       ...commerceRoutes,
+      { path: 'commerce/points-orders', name: 'PlatformPointsOrders', component: () => import('@/commerce/views/PointsMallView.vue'), meta: { title: '积分兑换单', superOnly: true, roles: ['platform_super'] } },
+      { path: 'audit/bracelets', name: 'PlatformBracelets', component: () => import('@/views/audit/BraceletsView.vue'), meta: { title: '手串设计广场', superOnly: true, roles: ['platform_super'] } },
+      { path: 'finance/summary', name: 'PlatformSummary', component: () => import('@/views/finance/FinanceReconcileView.vue'), meta: { title: '收支汇总', superOnly: true, roles: ['platform_super'] } },
+      { path: 'finance/payments', name: 'PlatformPayments', component: () => import('@/views/finance/PaymentRecordsView.vue'), meta: { title: '支付对账与退款', superOnly: true, roles: ['platform_super'] } },
  {path:'commerce/creator-rewards',name:'CreatorRewards',component:()=>import('@/commerce/views/CreatorRewardsView.vue'),meta:{title:'创作奖励与提现',parent:'商城与权益',roles:['platform_super'],hidden:false}},
  {path:'settings/service-intentions',name:'ServiceIntentions',component:()=>import('@/views/settings/ServiceIntentionsView.vue'),meta:{title:'心愿与服务关联',parent:'系统设置',roles:['platform_super']}},
       // 概览
@@ -46,7 +55,7 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '平台总览', icon: 'Odometer' }
       },
       { path: 'dashboard/boards', name: 'BoardAnalytics', component: () => import('@/views/BoardAnalyticsView.vue'), meta: { title: '板块分析', roles: ['platform_super'], superOnly: true } },
-      {path:'commerce',name:'Commerce',component:()=>import('@/views/CommerceView.vue'),meta:{title:'商城运营中心',parent:'商城管理'}},
+      {path:'commerce',name:'Commerce',component:()=>import('@/commerce/views/DashboardView.vue'),meta:{title:'商城概览',parent:'工作台'}},
       // 寺院管理
       {
         path: 'temple/list',
@@ -269,7 +278,6 @@ const router = createRouter({
 // Live bootstrap never trusts locally cached permissions. Backend version checks also protect each API.
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
-  document.title = `${localizeTitle(to.meta.title || '')} · ${localizeTitle('问玄东方统一运营管理台')}`
   if (!auth.isLogin) return to.meta.public ? true : {path:'/login',query:{redirect:to.fullPath}}
   const capturedToken=auth.token
   try { await auth.ensureAccess() } catch (error) {
@@ -277,15 +285,27 @@ router.beforeEach(async (to) => {
     auth.logout(); return to.meta.public ? true : {path:'/login'}
   }
   if (to.meta.public) return to.name==='Login' ? defaultRoute(auth.roles,auth.access) : true
+  if (auth.roles.includes('platform_super') && to.name === 'ShopDashboard') {
+    return { path: '/commerce', query: to.query, hash: to.hash, replace: true }
+  }
   if (!canAccessRoute(to,auth.roles,auth.access)) {
     ElMessage.error(uiText('当前账号无此功能权限'))
     const landing=defaultRoute(auth.roles,auth.access)
     if(landing!==to.path && canAccessRoute(router.resolve(landing),auth.roles,auth.access)) return landing
     auth.logout();return {path:'/login',query:{denied:'1'}}
   }
+  if (auth.roles.includes('platform_super')) {
+    const item = platformItem(to.path)
+    to.meta.platformTitle = item?.pages?.find(page => page.path === to.path)?.title ?? item?.title
+  }
   return true
 })
 
 export default router
 
-subscribeLanguage(() => { document.title = `${localizeTitle(router.currentRoute.value.meta.title || '')} · ${localizeTitle('问玄东方统一运营管理台')}` })
+function syncDocumentTitle() {
+  const { platformTitle, title } = router.currentRoute.value.meta
+  document.title = [localizeTitle(platformTitle || title || ''), localizeTitle('问玄东方统一运营管理台')].join(' · ')
+}
+router.afterEach(syncDocumentTitle)
+subscribeLanguage(syncDocumentTitle)

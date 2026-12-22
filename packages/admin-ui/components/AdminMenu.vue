@@ -4,7 +4,7 @@ import MenuEntries from './MenuEntries.vue'
 import WorkspaceMark from './WorkspaceMark.vue'
 import { translate } from '../../localization/language'
 
-type Entry = { path: string; title: string; pending?: boolean; menuSection?: string }
+type Entry = { path: string; title: string; pending?: boolean; menuSection?: string; aliases?: string[]; pages?: Entry[]; shortcuts?: Entry[] }
 type Group = { id?: string; icon: string; title: string; direct?: boolean; children: Entry[] }
 const props = defineProps<{
   groups: Group[]
@@ -17,6 +17,7 @@ const emit = defineEmits<{ select: [path: string] }>()
 const root = ref<HTMLElement>()
 const search = ref('')
 const term = computed(() => search.value.trim().toLowerCase())
+const word = computed(() => term.value.replace(/\s/g, ''))
 const compact = computed(() => props.collapsed && !props.mobile)
 const current = computed(() => props.groups.find(g => g.children.some(item => item.path === props.active)))
 const expanded = ref('')
@@ -27,11 +28,24 @@ const split = computed(() => compact.value || (props.mobile && props.groups.some
 const flat = computed(() => !split.value && props.groups.reduce((n, g) => n + g.children.length, 0) <= 12)
 const panelGroups = computed(() => selected.value && !direct(selected.value)
   ? [selected.value] : props.groups.filter(group => !direct(group)))
-const matches = computed(() => props.groups.flatMap(group =>
-  group.children.filter(item => !item.pending && [group.title, item.title, item.menuSection || ''].some(title =>
-    [title, translate(title, 'zh-Hant')].some(text => text.toLowerCase().includes(term.value))
-  )).map(item => ({ ...item, group: group.title }))
-))
+function contains(text: string) {
+  return [text, translate(text, 'zh-Hant')].some(label => label.toLowerCase().replace(/\s/g, '').includes(word.value))
+}
+const matches = computed(() => props.groups.flatMap(group => group.children.flatMap(item => {
+  if (item.pending) return []
+  if (!item.aliases && !item.pages) {
+    // Unchanged literal search for the other role menus.
+    const labels = [group.title, item.title, item.menuSection || '']
+    return labels.some(label => [label, translate(label, 'zh-Hant')].some(t => t.toLowerCase().includes(term.value)))
+      ? [{ path: item.path, title: item.title, group: group.title }] : []
+  }
+  const hit = (entry: Entry) => [entry.title, ...(entry.aliases ?? [])].some(contains)
+  const groupMatch = [group.title, translate(group.title, 'zh-Hant')].some(t => t.toLowerCase() === term.value)
+  if (groupMatch || hit(item)) {
+    return [{ path: item.path, title: item.title, group: group.title }]
+  }
+  return (item.pages ?? item.shortcuts ?? []).filter(hit).map(page => ({ path: page.path, title: page.title, group: item.title }))
+})))
 function direct(group: Group) {
   return group.children.length === 1 && !group.children[0].pending
 }

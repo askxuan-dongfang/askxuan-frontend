@@ -16,7 +16,7 @@ async function show(row:Pick<Row,'id'|'sourceId'>){selected.value=row;visible.va
 async function loadNotes(){if(!selected.value)return;const seq=++noteGeneration;notesLoading.value=true;notes.value=[];noteError.value='';try{const r=await client.get<{list:Note[]}>(endpoint+'/'+encodeURIComponent(selected.value.id));if(seq===noteGeneration)notes.value=r.list}catch(e){if(seq===noteGeneration)noteError.value=e instanceof Error?e.message:'跟进记录加载失败'}finally{if(seq===noteGeneration)notesLoading.value=false}}
 onMounted(load)
 </script>
-<template><div class="df-page"><PageHeader :title="$t(platform?'寺院异常监管':'异常跟进')" :subtitle="$t('从订单真实状态生成待办，跟进记录与业务处理分别留存')"><el-button :loading="loading" @click="load">{{$t('刷新')}}</el-button></PageHeader>
+<template><div class="df-page"><PageHeader :title="$t(platform?'寺院异常':'异常跟进')" :subtitle="$t('从订单真实状态生成待办，跟进记录与业务处理分别留存')"><el-button :loading="loading" @click="load">{{$t('刷新')}}</el-button></PageHeader>
 <el-alert :closable="false" type="info" :title="$t('保存跟进记录不会取消订单、执行退款或标记履约完成。问题处理后会随订单状态自动退出待办；历史跟进记录保留。')"/>
 <div v-if="platform" class="filters"><el-input v-model="templeCode" :placeholder="$t('寺院编码，留空查看全部')" clearable/><el-button @click="page=1;load()">{{$t('查询')}}</el-button></div>
 <form class="history-search" @submit.prevent="show({id:recordKind+':'+recordId.trim(),sourceId:recordId.trim()})"><el-select v-model="recordKind" :aria-label="$t('原单类型')"><el-option :label="$t('预约服务')" value="booking"/><el-option :label="$t('加持任务')" value="blessing"/></el-select><el-input v-model="recordId" maxlength="64" :placeholder="$t('预约单号或任务编号')" :aria-label="$t('预约单号或任务编号')"/><el-button native-type="submit" :disabled="!recordId.trim()">{{$t('查询历史跟进')}}</el-button></form>

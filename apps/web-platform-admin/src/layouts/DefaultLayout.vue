@@ -11,6 +11,8 @@ import MyWorkAccount from '../../../../packages/admin-ui/components/MyWorkAccoun
 import { useAdminNavigation } from '../../../../packages/admin-ui/navigation'
 import { useRoute, useRouter } from 'vue-router'
 
+import { platformGroups, platformItem, type PlatformItem } from '@/router/platformMenu'
+import WorkspaceTabs from '@/components/WorkspaceTabs.vue'
 import { canAccessRoute, defaultRoute } from '@/router/access'
 import { useAuthStore } from '@/stores/auth'
 
@@ -31,19 +33,28 @@ const shopWorkspace = computed(() => homePath.value === '/commerce/dashboard')
 const identity = computed(() => shopWorkspace.value ? '商城运营中心'
   : auth.roles.includes('platform_super') ? '平台管理台'
   : auth.roles.includes('platform_service') ? '平台客服' : '统一运营管理台')
-const menuGroups = computed(() => (shopWorkspace.value ? shopWorkspaces : adminWorkspaces)
-  .map(group => ({
+const platform = computed(() => auth.roles.includes('platform_super'))
+const permitted = ({ path }: { path: string }) => canAccessRoute(router.resolve(path), auth.roles, auth.access)
+const menuGroups = computed(() => {
+  const groups = platform.value ? platformGroups : shopWorkspace.value ? shopWorkspaces : adminWorkspaces
+  return groups.map(group => ({
     ...group,
-    children: group.children.filter(item => canAccessRoute(router.resolve(item.path), auth.roles, auth.access))
-  })).filter(group => group.children.length))
-const activeMenu = computed(() => activeWorkspacePath(route.path))
+    children: group.children.filter(permitted).map((item: PlatformItem) =>
+      ({ ...item, pages: item.pages?.filter(permitted), shortcuts: item.shortcuts?.filter(permitted) }))
+  })).filter(group => group.children.length)
+})
+const current = computed(() => platform.value ? platformItem(route.path) : undefined)
+const activeMenu = computed(() => {
+  const list = activeWorkspacePath(route.path)
+  return current.value?.path ?? (platform.value ? platformItem(list)?.path : undefined) ?? list
+})
 const pageWorkspace = computed(() => menuGroups.value.find(g => g.children.some(item => item.path === activeMenu.value)))
 const pageList = computed(() => pageWorkspace.value?.children.find(item => item.path === activeMenu.value))
 const avatarText = computed(() => (auth.userInfo?.nickname || '管').slice(0, 1))
-const pageParent = computed(() => pageWorkspace.value?.title || identity.value)
+const pageParent = computed(() => pageWorkspace.value?.title || (route.path === '/marketing/growth' ? '运营中心' : identity.value))
 const listLink = computed(() => {
   const item = pageList.value
-  if (!item || item.path === route.path || item.title === pageParent.value || pageParent.value === 'AI 开发中心') return
+  if (!item || current.value || item.path === route.path || item.title === pageParent.value || pageParent.value === 'AI 开发中心') return
   const previous = router.options.history.state.back
   if (typeof previous === 'string' && previous.startsWith(item.path + '?')) return { ...item, path: previous }
   return item
@@ -157,7 +168,8 @@ async function onCommand(cmd: string) {
       </header>
 
       <main class="ax-admin-main">
-        <router-view />
+        <WorkspaceTabs v-if="current && pageList?.pages?.length" :items="pageList.pages" :label="pageList.title" />
+        <router-view :key="route.name === 'PlatformPointsOrders' || route.name === 'PlatformSummary' ? route.name : undefined" />
       </main>
     </section>
   </div>

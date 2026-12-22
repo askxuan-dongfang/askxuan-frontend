@@ -1,6 +1,6 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("法师审核")' :subtitle='$t("法师资质认证审核")'>
+    <PageHeader :title='$t("法师资质审核")' :subtitle='$t("法师资质认证审核")'>
       <template #actions>
         <el-button :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>
       </template>

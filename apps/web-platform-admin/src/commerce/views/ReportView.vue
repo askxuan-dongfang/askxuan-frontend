@@ -211,7 +211,7 @@ function refreshChartAppearance() {
 
 <template>
   <div class="page-wrap" v-loading="loading">
-    <PageHeader :title='$t("数据报表")' :subtitle='$t("商城销售趋势、Top 商品销售排行")' />
+    <PageHeader :title="$t($route.meta.platformTitle || '数据报表')" :subtitle='$t("商城销售趋势、Top 商品销售排行")' />
 
     <!-- 筛选 -->
     <div class="df-card filter-bar">
