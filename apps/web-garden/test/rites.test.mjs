@@ -33,9 +33,12 @@ test('祈愿按免费和供奉两组各五项，金额来自当前目录，三�
       '上高香',
       '祈福钟',
     ])
+    assert.match(page, /供奉 · 模拟体验，不扣款/)
+    assert.doesNotMatch(wishMenu(halls, products, 0, 'stripe'), /模拟体验|测试付款/)
+    assert.match(wishMenu(halls, products, 0, 'stripe_test'), /测试付款/)
     assert.match(page, /供奉供品<small>¥0.99/)
     assert.equal((page.match(/class="rite-chip"/g) || []).length, halls.length * 3)
-    assert.ok(!/有求必应|模拟体验|心愿墙|写一张|摇签|共建|雨廊|莲池|今日一愿/.test(page))
+    assert.ok(!/有求必应|心愿墙|写一张|摇签|共建|雨廊|莲池|今日一愿/.test(page))
     for (const p of halls) {
       const buttons = hallBar({ place: p, figure: { focus: '愿心' }, paid: true, lights: 8 })
       assert.ok(buttons.includes('giftPick:lamp.' + p.id))

@@ -2459,3 +2459,18 @@ body:has(#panel[open]) #objectCredit,
     grid-template-columns:1fr; gap:4px;
   }
 }
+
+/* Library hierarchy and compact child navigation. */
+#panel .panelHead #libraryBack[hidden] {display:none}
+#panel .panelHead #libraryBack {font-size:28px; color:inherit; padding:0; background:none}
+#panel .panelHead #libraryBack:not([hidden]) + h1 {flex:1}
+#panel .panelHead #libraryBack:not([hidden]) + h1::before {display:none}
+#panel #content [data-library] details {border-top:1px solid var(--border,#a99d802e);margin:0;padding:0}
+#panel #content [data-library] summary {min-height:44px;cursor:pointer;line-height:1.45;padding:11px 4px}
+#panel #content [data-library] .grid {margin:0 0 10px}
+#panel #content .editor .circle-time {font-size:13px;line-height:1.4;text-align:end;margin:0}
+#panel.wardrobe #mirror.mirror-unavailable {padding:16px;min-height:0;color:#183a32}
+#panel.wardrobe #mirror.mirror-unavailable small {display:block;color:inherit;line-height:1.5}
+@media (max-width:360px) {
+  #panel #content .editor > label:has(input[type=time]) {grid-template-columns:minmax(0,1fr);gap:5px}
+}
