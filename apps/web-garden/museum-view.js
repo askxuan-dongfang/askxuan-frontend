@@ -105,7 +105,12 @@ export function openMuseum(id = 4358, standalone = false, visit) {
     shift = 0,
     request
   const points = new Map()
+  let frame
   function draw() {
+    if (object && frame == null) frame = requestAnimationFrame(paint)
+  }
+  function paint() {
+    frame = undefined
     if (!object) return
     const width = stage.clientWidth,
       height = stage.clientHeight
@@ -414,6 +419,7 @@ export function openMuseum(id = 4358, standalone = false, visit) {
   }
   modal.onclose = () => {
     request.abort()
+    if (frame != null) cancelAnimationFrame(frame)
     resizeObserver.disconnect()
     clear()
     renderer.dispose()

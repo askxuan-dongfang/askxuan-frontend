@@ -1,6 +1,23 @@
 import { exercises, milestones, progress, practiceDate } from './devotion.js'
 
-export function practiceJournal({ local, save, remote, api, current, changed, button, toast }) {
+// Counter bursts share a bounded write window. Explicit saves also commit any pending counts.
+export function deviceJournal(write) {
+  let timer
+  function save() {
+    clearTimeout(timer)
+    timer = undefined
+    write()
+  }
+  function saveSoon() {
+    timer ??= setTimeout(save, 250)
+  }
+  function flush() {
+    if (timer !== undefined) save()
+  }
+  return { save, saveSoon, flush }
+}
+
+export function practiceJournal({ local, save, saveSoon = save, remote, api, current, changed, button, toast }) {
   let pending, sending, timer
   const diary = (local.journal ??= { rows: [], gear: {} })
   const today = () => practiceDate(diary.zone || current().zone, Date.now())
@@ -54,7 +71,7 @@ export function practiceJournal({ local, save, remote, api, current, changed, bu
       if (row) row.n++
       else diary.rows.push({ kind, day, n: 1 })
       accept(localBook())
-      save()
+      saveSoon()
       return
     }
     if (pending && (pending.site !== site || pending.day !== day || pending.counts[kind] === 120))

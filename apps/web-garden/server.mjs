@@ -1,5 +1,5 @@
 import { cityWeather } from './weather.mjs'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { templeSpeech } from './speech.mjs'
 import { platform } from './platform.mjs'
 import { gzipSync } from 'node:zlib'
@@ -111,8 +111,16 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
               ),
           )
         : input
-      entry = { input, body }
+      entry = { input, body, tag: 'W/"' + createHash('sha256').update(body).digest('hex') + '"' }
       pages.set(target, entry)
+    }
+    // Only the visitor shell is shared across visits. Player state stays in the live API.
+    if (path !== '/studio' && (req.method === 'GET' || req.method === 'HEAD')) {
+      res.setHeader('Cache-Control', 'private, no-cache')
+      res.setHeader('Vary', 'Accept-Encoding')
+      res.setHeader('ETag', entry.tag)
+      const tags = req.headers['if-none-match']?.split(',').map(tag => tag.trim().replace(/^W\//, ''))
+      if (tags?.includes(entry.tag.slice(2)) || tags?.includes('*')) return res.writeHead(304).end()
     }
     const accept = req.headers['accept-encoding'] || ''
     const compress = accept.split(',').some((item) => {
