@@ -302,3 +302,63 @@ test('product editor keeps malformed records read-only and retries with complete
  await expect(page.getByRole('button',{name:'保存修改'})).toBeEnabled()
  expect(errors).toEqual([])
 })
+
+for (const role of ['platform_super', 'shop_admin']) {
+ test('DIY mock review setting and manual queue for ' + role, async ({page}) => {
+  await session(page, role)
+  await fixture(page)
+  const writes:boolean[]=[]
+  const example = {id:1, orderNo:'DIY-PAID',status:'pending_review',paymentStatus:'success',totalFee:90,materialFee:90,blessFee:0,items:[]}
+  const orders = [example, {...example,id:2,orderNo:'DIY-UNPAID',paymentStatus:'pending'}]
+  await page.route('**/api/v1/admin/diy/**',async r=>{
+   const req=r.request(),url=new URL(req.url())
+   if (url.pathname.endsWith('/review-policy')) {
+    if(req.method()==='PUT') writes.push(req.postDataJSON().enabled)
+    return r.fulfill({json:{code:0,data:{enabled:writes.at(-1)??false}}})
+   }
+   const item=orders.find(o=>url.pathname.endsWith('/orders/'+o.id))
+   const filter=url.searchParams.get('status')
+   const list=filter==='pending_payment'?[orders[1]]:filter==='pending_review'?[orders[0]]:orders
+   return r.fulfill({json:{code:0,data:item||{list,total:list.length}}})
+  })
+  await page.setViewportSize({width:role==='shop_admin'?390:1280,height:850})
+  await page.goto(origin+'/admin/commerce/diy-orders')
+  const toggle=page.getByRole('switch',{name:'模拟订单自动审核'})
+  if(role==='shop_admin'){
+   await expect(toggle).toHaveCount(0)
+   await expect(page.getByText('已关闭',{exact:true})).toBeVisible()
+  }else{
+   await expect(toggle).not.toBeChecked()
+   await page.locator('.review-policy .el-switch').click()
+   const confirm=page.getByRole('dialog')
+   await expect(confirm).toContainText('真实订单和已有订单仍由人工审核')
+   await confirm.getByRole('button',{name:'取消'}).click()
+   await expect(confirm).toBeHidden()
+   expect(writes).toEqual([])
+   await page.locator('.review-policy .el-switch').click()
+   await confirm.getByRole('button',{name:'确认'}).click()
+   await expect(toggle).toBeChecked()
+   await page.reload()
+   await expect(toggle).toBeChecked()
+   await page.locator('.review-policy .el-switch').click()
+   await confirm.getByRole('button',{name:'确认'}).click()
+   await expect(toggle).not.toBeChecked()
+   expect(writes).toEqual([true,false])
+  }
+  const visibleList=page.locator(role==='shop_admin'?'.mobile-task-list':'.desktop-table .el-table')
+  await expect(visibleList).toContainText('待付款')
+  await expect(visibleList).toContainText('待审核')
+  await page.locator('.ax-status-form .el-select__wrapper').click()
+  await page.getByRole('option',{name:'待审核',exact:true}).click()
+  if(role==='platform_super') await page.getByRole('button',{name:'查询',exact:true}).click()
+  await expect(visibleList).not.toContainText('DIY-UNPAID')
+  await expect(visibleList).toContainText('DIY-PAID')
+  await page.goto(origin+'/admin/commerce/diy-orders/2')
+  await expect(page.getByText('尚未付款，无需审核。')).toBeVisible()
+  await expect(page.getByRole('button',{name:'通过审核'})).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'拒绝',exact:true})).toHaveCount(0)
+  await page.goto(origin+'/admin/commerce/diy-orders/1')
+  await expect(page.getByRole('button',{name:'通过审核'})).toBeVisible()
+  if(role==='shop_admin')expect(writes).toEqual([])
+ })
+}

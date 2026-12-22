@@ -15,7 +15,18 @@ export interface ShipParams {
   trackingNo: string
 }
 
+export function displayOrderStatus(order: Pick<DiyOrder, 'status' | 'paymentStatus'>) {
+  if (order.status !== 'pending_review' || order.paymentStatus === 'success') return order.status
+  return 'pending_payment'
+}
+
 export const diyOrderApi = {
+  reviewPolicy() {
+    return client.get<{ enabled: boolean }>('/admin/diy/review-policy')
+  },
+  setReviewPolicy(enabled: boolean) {
+    return client.put<{ enabled: boolean }>('/admin/diy/review-policy', { enabled })
+  },
   /** DIY 订单列表 */
   list(params: DiyOrderListParams = {}): Promise<Page<DiyOrder>> {
     return client.get<Page<DiyOrder>>('/admin/diy/orders', { params })

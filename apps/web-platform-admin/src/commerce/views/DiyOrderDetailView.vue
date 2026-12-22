@@ -7,7 +7,9 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { type FormInstance, type FormRules } from 'element-plus'
 import PageHeader from '@/components/PageHeader.vue'
-import { diyOrderApi } from '@/commerce/api/diyOrder'
+import { useAuthStore } from '@/stores/auth'
+import { hasPlatformPermission } from '@/router/access'
+import { diyOrderApi, displayOrderStatus } from '@/commerce/api/diyOrder'
 import { getStatusMeta } from '@askxuan/domain-status'
 import { formatMoney, formatDateTime } from '@/commerce/utils/format'
 import type { DiyOrder } from '@/commerce/types'
@@ -16,6 +18,8 @@ const route = useRoute()
 const router = useRouter()
 
 const orderId = computed(() => Number(route.params.id) || 0)
+const auth = useAuthStore()
+const canManage = computed(() => hasPlatformPermission(auth.roles, auth.access, 'platform.diy.write', ['shop_admin', 'platform_super']))
 const loading = ref(false)
 const detail = ref<DiyOrder | null>(null)
 
@@ -124,14 +128,14 @@ onMounted(() => {
     <PageHeader :title='$t("DIY 订单详情")' :subtitle='$t("查看 DIY 订单、审核 / 制作完成 / 发货")'>
       <template #extra>
         <el-button @click="router.push('/commerce/diy-orders')">{{ $t("返回列表") }}</el-button>
-        <template v-if="detail">
+        <template v-if="detail && canManage">
           <el-button
-            v-if="detail.status === 'pending_review'"
+            v-if="displayOrderStatus(detail) === 'pending_review'"
             type="success"
             @click="handleReview('approve')"
           >{{ $t("通过审核") }}</el-button>
           <el-button
-            v-if="detail.status === 'pending_review'"
+            v-if="displayOrderStatus(detail) === 'pending_review'"
             type="danger"
             @click="handleReview('reject')"
           >{{ $t("拒绝") }}</el-button>
@@ -152,6 +156,8 @@ onMounted(() => {
 
     <template v-if="detail">
       <el-alert v-if="detail.logistics" :title="$t(((($t('物流：') + detail.logistics.expressCompany) + ' · ') + detail.logistics.trackingNo))" type="success" :closable="false"/>
+      <el-alert v-if="detail.status === 'pending_review'" type="info" :closable="false"
+        :title="$t(detail.paymentStatus === 'success' ? '请核对款式、材料明细和金额。通过后开始制作，拒绝将取消订单并发起退款。' : '尚未付款，无需审核。')" />
       <!-- 基本信息 -->
       <div class="df-card section-card">
         <div class="section-title">{{ $t("基本信息") }}</div>
@@ -160,7 +166,7 @@ onMounted(() => {
           <el-descriptions-item :label='$t("订单 ID")'>{{ $t(detail.id) }}</el-descriptions-item>
           <el-descriptions-item :label='$t("用户 ID")'>{{ $t(detail.userId) }}</el-descriptions-item>
           <el-descriptions-item :label='$t("设计 ID")'>{{ $t(detail.designId) }}</el-descriptions-item>
-          <el-descriptions-item :label='$t("支付 / 退款")'>{{$t(getStatusMeta('payment',detail.paymentStatus||'pending').label)}}</el-descriptions-item><el-descriptions-item :label='$t("订单状态")'>{{$t(getStatusMeta('diyOrder',detail.status).label)}}</el-descriptions-item>
+          <el-descriptions-item :label='$t("支付 / 退款")'>{{$t(getStatusMeta('payment',detail.paymentStatus||'pending').label)}}</el-descriptions-item><el-descriptions-item :label='$t("订单状态")'>{{$t(getStatusMeta('diyOrder',displayOrderStatus(detail)).label)}}</el-descriptions-item>
           <el-descriptions-item :label='$t("下单时间")'>{{ $t(formatDateTime(detail.createTime)) }}</el-descriptions-item>
           <el-descriptions-item :label='$t("材料费")'>{{ $t(formatMoney(detail.materialFee)) }}</el-descriptions-item>
           <el-descriptions-item :label='$t("加持费")'>{{ $t(formatMoney(detail.blessFee)) }}</el-descriptions-item>

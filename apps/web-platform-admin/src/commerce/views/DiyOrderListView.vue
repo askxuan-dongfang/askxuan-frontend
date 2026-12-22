@@ -1,12 +1,59 @@
 <script setup lang="ts">
 // DIY 订单列表
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { ElMessageBox } from '@/i18n'
+import { t } from '../../../../../packages/localization/language'
+import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
 import { usePhoneViewport } from '../../../../../packages/admin-ui/phone-viewport'
 import PageHeader from '@/components/PageHeader.vue'
-import { diyOrderApi, type DiyOrderListParams } from '@/commerce/api/diyOrder'
+import { diyOrderApi, displayOrderStatus, type DiyOrderListParams } from '@/commerce/api/diyOrder'
 import { formatMoney , diyOrderStatusLabel, diyOrderStatusType } from '@/commerce/utils/format'
 import type { DiyOrder } from '@/commerce/types'
+
+const auth = useAuthStore()
+const canConfigure = computed(() => auth.roles.includes('platform_super'))
+const showPolicy = computed(() => canConfigure.value || auth.roles.includes('shop_admin'))
+const autoReview = ref<boolean | null>(null)
+const policyBusy = ref(false)
+const policyError = ref(false)
+
+async function readPolicy() {
+  if (!showPolicy.value) return
+  policyBusy.value = true
+  policyError.value = false
+  try {
+    const result = await diyOrderApi.reviewPolicy()
+    if (typeof result.enabled !== 'boolean') { policyError.value = true; return }
+    autoReview.value = result.enabled
+  } catch {
+    policyError.value = true
+  } finally {
+    policyBusy.value = false
+  }
+}
+
+async function changePolicy() {
+  if (!canConfigure.value || policyBusy.value || autoReview.value === null) return
+  const enabled = !autoReview.value
+  policyBusy.value = true
+  try {
+    const accepted = await ElMessageBox.confirm(
+      enabled ? t('只对开启后新建并完成模拟支付的订单生效。通过校验后直接进入制作，真实订单和已有订单仍由人工审核。')
+        : t('关闭后，模拟订单也需要人工审核。已进入制作的订单不受影响。'),
+      enabled ? t('开启模拟订单自动审核？') : t('关闭模拟订单自动审核？'),
+      { confirmButtonText: t('确认'), cancelButtonText: t('取消'), type: 'warning' }
+    ).then(() => true, () => false)
+    if (!accepted) return
+    const saved = await diyOrderApi.setReviewPolicy(enabled)
+    autoReview.value = saved.enabled
+    policyError.value = saved.enabled !== enabled
+  } catch {
+    policyError.value = true
+  } finally {
+    policyBusy.value = false
+  }
+}
 
 const phone = usePhoneViewport()
 const router = useRouter()
@@ -22,6 +69,7 @@ const query = reactive<DiyOrderListParams>({
 })
 
 const statusOptions = [
+  { value: 'pending_payment', label: '待付款' },
   { value: 'pending_review', label: '待审核' },
   { value: 'in_making', label: '制作中' },
   { value: 'awaiting_blessing', label: '待加持' },
@@ -71,13 +119,29 @@ function handleSizeChange(s: number) {
 }
 
 onMounted(() => {
+  void readPolicy()
   loadList()
 })
 </script>
 
 <template>
   <div class="page-wrap">
-    <PageHeader :title='$t("DIY 订单")' :subtitle='$t("管理手串 DIY 订单、审核与发货")' />
+    <PageHeader :title='$t("DIY 订单")' :subtitle="$t('付款后核对款式、用料和价格，通过后进入制作。')">
+      <template v-if="showPolicy" #actions>
+        <div class="review-policy">
+          <div>
+            <strong>{{ $t('模拟订单自动审核') }}</strong>
+            <p>{{ $t('仅限开启后的新模拟订单，真实订单始终人工审核。') }}</p>
+          </div>
+          <el-button v-if="policyError" :loading="policyBusy" @click="readPolicy">{{ $t('重新读取设置') }}</el-button>
+          <span v-else-if="autoReview === null" role="status">{{ $t('加载中…') }}</span>
+          <el-switch v-else-if="canConfigure" :model-value="autoReview" :loading="policyBusy"
+            :aria-label="$t('模拟订单自动审核')" @change="changePolicy" />
+          <strong v-else>{{ $t(autoReview ? '已开启' : '已关闭') }}</strong>
+        </div>
+      </template>
+    </PageHeader>
+    <el-alert v-if="policyError" type="warning" :closable="false" :title="$t('未能确认自动审核状态，请重新读取设置。')" />
 
     <div class="df-card filter-bar ax-status-form">
       <el-form inline @submit.prevent="handleSearch">
@@ -124,7 +188,7 @@ onMounted(() => {
         </el-table-column>
         <el-table-column :label='$t("状态")' width="120">
           <template #default="{ row }">
-            <el-tag :type="diyOrderStatusType(row.status)" effect="light">{{ $t(diyOrderStatusLabel(row.status)) }}</el-tag>
+            <el-tag :type="diyOrderStatusType(displayOrderStatus(row))" effect="light">{{ $t(diyOrderStatusLabel(displayOrderStatus(row))) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column :label='$t("下单时间")' prop="createTime" width="180" />
@@ -139,7 +203,7 @@ onMounted(() => {
         <button v-for="item in list" :key="item.id" class="mobile-task-card" type="button" @click="router.push(`/commerce/diy-orders/${item.id}`)">
           <span class="mobile-task-card__head">
             <strong>{{ $t(item.orderNo) }}</strong>
-            <el-tag :type="diyOrderStatusType(item.status)" effect="light" round size="small">{{ $t(diyOrderStatusLabel(item.status)) }}</el-tag>
+            <el-tag :type="diyOrderStatusType(displayOrderStatus(item))" effect="light" round size="small">{{ $t(diyOrderStatusLabel(displayOrderStatus(item))) }}</el-tag>
           </span>
           <span class="mobile-task-card__meta">{{ $t("设计 ") }}{{ $t(item.designId) }} · {{ $t(item.createTime) }}</span>
           <span class="mobile-task-card__foot"><span>{{ $t("材料 ") }}{{ $t(formatMoney(item.materialFee)) }}{{ $t(" · 加持 ") }}{{ $t(formatMoney(item.blessFee)) }}</span><b>{{ $t(formatMoney(item.totalFee)) }}</b></span>
@@ -169,6 +233,17 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.review-policy { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
+.review-policy strong { font: var(--wx-name); color: var(--wx-ink); }
+.review-policy p { margin: 4px 0 0; color: var(--wx-secondary); font: var(--wx-note); }
+.review-policy > :last-child { flex: none; }
+.review-policy .el-switch { min-height: 44px; }
+@media (max-width: 767px) {
+  .review-policy { width: 100%; gap: 8px; flex-wrap: wrap; }
+  .review-policy > div:first-child { flex: 1 1 160px; }
+  .page-wrap :deep(.aui-page-header__actions) { width: 100%; }
+}
+
 .filter-bar {
   padding: 16px 24px;
   margin-bottom: 16px;
