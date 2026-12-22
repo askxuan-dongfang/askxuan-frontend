@@ -129,6 +129,9 @@ test('account entry fits the English system option on small screens', async ({ p
 
 test('account profile protects a draft and catches password mismatch', async ({ page }) => {
   await setup(page, 'customer');
+  await page.route('**/api/v1/bookings/journeys**', route => route.fulfill({
+    json: { code: 0, data: { list: [], total: 0, counts: { active: 0, receipt: 0, complete: 0 } } },
+  }));
   await page.route('**/api/v1/users/profile', route => route.fulfill({ json: { code: 0, data: { nickname: '静心', gender: 'unknown', region: '杭州' } } }));
   await page.route('**/api/v1/auth/account', route => route.fulfill({ json: { code: 0, data: { username: 'reader88', usernameChangeDays: 30, emailVerified: true } } }));
   await page.goto('/c/profile');
