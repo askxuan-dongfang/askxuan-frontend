@@ -1,3 +1,4 @@
+import { oracleControls } from './oracle.js'
 import { colors } from './devotion.js'
 import { offeringPages } from './offerings.js'
 import { figureFor } from './figures.js'
@@ -98,6 +99,7 @@ export async function api(action, site, data = {}) {
   return result
 }
 export function pages({
+  startOracle,
   view,
   button: b,
   primary,
@@ -355,32 +357,31 @@ export function pages({
       )
     }
     if (k === 'blessed') return dispatch('compose:ritual')
-    if (k === 'oracle') {
-      return open(
+    if (k === 'oracle' || k === 'again') {
+      open(
         '摇签与掷筊',
-        asForm(
+        '<div class="oracle">' + asForm(
           '<label>主题<select name="topic">' +
-            goals.map((t) => '<option>' + t + '</option>').join('') +
+            goals.map(t => '<option value="' + t + '"' + (draft.topic === t ? ' selected' : '') + '>' + t + '</option>').join('') +
             '</select></label>' +
             box('question', '默想或写下问题，不上传', 120) +
-            primary('shake', '摇一支签'),
+            oracleControls(),
         ) +
           b('blocks', '只掷筊') +
-          '<small>原创文字，供自我整理，不预测现实结果。</small>',
+          '<small>原创文字，供自我整理，不预测现实结果。</small></div>',
       )
-    }
-    if (k === 'shake' || k === 'again') {
-      if (k === 'shake') draft.topic = form().topic
-      selectedItem = Math.floor(Math.random() * lines.length)
-      return open(
-        '第 ' + (selectedItem + 1) + ' 签',
-        note('<div class="stick">问玄·十方　' + (selectedItem + 1) + '</div>') +
-          '<p>' +
-          safe(draft.topic) +
-          ' · 先掷筊，再读签。</p>' +
-          primary('blocks:read', '掷筊确认') +
-          b('again', '再摇一次'),
-      )
+      return startOracle((topic, moving) => {
+        draft.topic = topic
+        selectedItem = Math.floor(Math.random() * lines.length)
+        open(
+          '第 ' + (selectedItem + 1) + ' 签',
+          note('<div class="stick' + (moving ? ' arriving' : '') + '">问玄·十方　' + (selectedItem + 1) + '</div>') +
+            '<p>' + safe(draft.topic) + ' · 先掷筊，再读签。</p>' +
+            primary('blocks:read', '掷筊确认') +
+            b('again', '再摇一次') +
+            b('oracle', '返回签筒'),
+        )
+      }, k === 'again')
     }
     if (k === 'blocks') {
       const a = Math.random() > 0.5,

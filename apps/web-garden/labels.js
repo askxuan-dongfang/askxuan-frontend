@@ -28,7 +28,22 @@ const rituals = [
   'Pesanan|Amalan|Saya|Percuma|Persembahan|Pilih dewan|Tanglung doa|Pokok hajat|Colok|Bekas colok|Menara loceng|Peringatan|Pelita abadi|Beri persembahan|Tanglung emas|Colok panjang|Loceng doa|Penyokong|Pilih dewan|Arca|Dengar bacaan|Sejarah amalan|Kumpulan amalan|Sokong kami|Log masuk dan kembali|Teruskan lawatan|Doa untuk|Bersyukur|Bersukacita|Lihat|Kongsi pesanan|Pelita saya|Doa suara|Meditasi|Bacaan|Catatan doa|Rekod persembahan|Dengar|Berhenti|Kembali ke laman utama|Utama',
   'Bunot|Gawain|Ako|Libre|Handog|Pumili ng bulwagan|Parol ng hiling|Puno ng hiling|Insenso|Lalagyan|Kampanaryo|Alaala|Ilaw ng panata|Maghandog|Gintong parol|Mahabang insenso|Kampana ng dasal|Tagasuporta|Pumili ng bulwagan|Mga rebulto|Makinig sa dasal|Tala ng gawain|Pangkat|Suportahan kami|Mag-login at bumalik|Magpatuloy|Ipagdasal|Magpasalamat|Makigalak|Tingnan|Ibahagi|Aking ilaw|Dasal sa boses|Magnilay|Pagbigkas|Aking tala|Mga handog|Makinig|Itigil|Bumalik sa simula|Simula',
 ].map((line) => line.split('|'))
+const casting = [
+  '开启摇一摇|关闭摇一摇|音效开|音效关|可摇动手机，也可点下方按钮|请允许访问运动传感器|正在等待传感器|轻摇手机一次，抽出一支签|未获授权，请点按钮抽签|未检测到动作，请点按钮抽签|正在出签|摇签与掷筊|摇一支签|只掷筊|再摇一次|掷筊确认|返回签筒',
+  '開啟搖一搖|關閉搖一搖|音效開|音效關|可搖動手機，也可點下方按鈕|請允許存取動作感測器|正在等待感測器|輕搖手機一次，抽出一支籤|未獲授權，請點按鈕抽籤|未偵測到動作，請點按鈕抽籤|正在出籤|搖籤與擲筊|搖一支籤|只擲筊|再搖一次|擲筊確認|返回籤筒',
+  'Enable shake|Stop shake|Sound on|Sound off|Shake your phone or tap below.|Allow motion access.|Waiting for the sensor…|Shake once to draw a stick.|Motion denied. Tap to draw.|No motion data. Tap to draw.|Drawing…|Draw a stick & toss blocks|Draw a stick|Toss blocks only|Draw again|Toss blocks|Back to the jar',
+  'シェイクを有効に|シェイクを停止|音あり|音なし|スマホを振るか下のボタンをタップ|モーションを許可してください|センサー待機中|一度軽く振って引く|許可がありません。ボタンで引く|検出できません。ボタンで引く|抽選中|おみくじと筊杯|おみくじを引く|筊杯のみ|もう一度引く|筊杯を投げる|筒に戻る',
+  '흔들기 켜기|흔들기 끄기|소리 켜짐|소리 꺼짐|흔들거나 아래 버튼을 누르세요|동작 접근 허용|센서 대기 중|한 번 가볍게 흔들어 뽑기|권한이 없습니다. 눌러 뽑기|감지되지 않음. 눌러 뽑기|뽑는 중|제비와 신패|제비 뽑기|신패 던지기|다시 뽑기|신패로 확인|통으로 돌아가기',
+  'Bật lắc|Tắt lắc|Có tiếng|Tắt tiếng|Lắc máy hoặc bấm bên dưới|Cho phép cảm biến chuyển động|Đợi cảm biến|Lắc nhẹ một lần để xin xăm|Chưa cấp quyền. Bấm để rút|Không có dữ liệu. Bấm để rút|Đang rút|Xin xăm và gieo đài|Rút một thẻ|Chỉ gieo đài|Rút lại|Gieo đài|Về ống thẻ',
+  'เปิดการเขย่า|ปิดการเขย่า|เปิดเสียง|ปิดเสียง|เขย่าหรือแตะปุ่มด้านล่าง|อนุญาตการเคลื่อนไหว|รอเซนเซอร์|เขย่าเบา ๆ หนึ่งครั้ง|ไม่ได้รับอนุญาต แตะเพื่อสุ่ม|ไม่พบข้อมูล แตะเพื่อสุ่ม|กำลังสุ่ม|เซียมซีและปวย|เขย่าเซียมซี|โยนปวย|เขย่าอีกครั้ง|โยนปวยยืนยัน|กลับไปที่กระบอก',
+  'हिलाना चालू करें|हिलाना बंद करें|आवाज़ चालू|आवाज़ बंद|फ़ोन हिलाएँ या नीचे दबाएँ|मोशन की अनुमति दें|सेंसर की प्रतीक्षा है|एक बार हल्के से हिलाएँ|अनुमति नहीं। बटन दबाएँ|सिग्नल नहीं। बटन दबाएँ|निकाल रहे हैं|पर्ची और लकड़ी के टुकड़े|पर्ची निकालें|सिर्फ़ टुकड़े उछालें|फिर निकालें|टुकड़े उछालें|वापस जाएँ',
+  'Aktifkan guncang|Matikan guncang|Suara aktif|Suara mati|Guncang atau ketuk di bawah|Izinkan sensor gerak|Menunggu sensor|Guncang pelan sekali|Izin ditolak. Ketuk untuk mengambil|Tidak ada data. Ketuk untuk mengambil|Mengambil…|Undi dan lempar balok|Ambil stik|Lempar balok saja|Ambil lagi|Lempar balok|Kembali ke tabung',
+  'Aktifkan goncang|Matikan goncang|Bunyi hidup|Bunyi mati|Goncang atau tekan di bawah|Benarkan sensor gerakan|Menunggu sensor|Goncang perlahan sekali|Tiada kebenaran. Tekan untuk cabut|Tiada data. Tekan untuk cabut|Mencabut…|Cabut batang dan baling blok|Cabut batang|Baling blok sahaja|Cabut lagi|Baling blok|Kembali ke bekas',
+  'I-on ang pag-alog|I-off ang pag-alog|May tunog|Walang tunog|Ialog o pindutin sa ibaba|Payagan ang motion sensor|Naghihintay ng sensor|Ialog nang marahan nang isang beses|Walang pahintulot. Pindutin para bumunot|Walang datos. Pindutin para bumunot|Bumubunot…|Bunot at paghagis|Bumunot|Ihagis lang|Bumunot muli|Ihagis ang bloke|Bumalik sa sisidlan',
+].map(line => line.split('|'))
 export function label(str, lang) {
+  const cast = casting[0].indexOf(str)
+  if (cast !== -1) return casting[lang]?.[cast] ?? str
   if (!lang) return str
   const item = rituals[0].indexOf(str)
   if (item !== -1) return rituals[lang]?.[item] ?? str
