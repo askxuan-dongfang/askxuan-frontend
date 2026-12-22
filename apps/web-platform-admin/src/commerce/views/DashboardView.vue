@@ -230,13 +230,13 @@ function refreshChartAppearance() {
 
     <div class="operations-overview__lead">
       <MobileWorkLinks title="待办事项" :items="shippingTasks" />
-      <section v-if="!phone" class="operations-overview__figures" aria-labelledby="shop-figures">
+      <section class="operations-overview__figures" aria-labelledby="shop-figures">
         <h2 id="shop-figures" class="operations-overview__heading">{{ $t('经营概览') }}</h2>
         <div class="operations-overview__totals">
           <StatCard :label="$t('今日销售额')" :value="dailySales" />
           <StatCard :label="$t('今日订单')" :value="dailyOrders" />
         </div>
-        <div class="operations-overview__counts">
+        <div v-if="!phone" class="operations-overview__counts">
           <StatCard :label="$t('商品总数')" :value="productCount" />
         </div>
       </section>

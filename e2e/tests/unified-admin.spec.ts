@@ -25,6 +25,7 @@ async function fixture(page: Page) {
  await page.route('**/api/v1/**',async route=>{
   const path=new URL(route.request().url()).pathname
   let data:any={...baseData}
+  if(path.endsWith('/admin/products/9')) data={...data,id:9,name:'木珠手串',categoryId:1,price:100,stock:3,tags:'木珠'}
   if(path.includes('/marketing/rewards/campaigns/'))data={campaign:{id:1,title:'迁移测试活动',kind:'pool',status:'draft'},winners:[]}
   else if(path.includes('/marketing/rewards/')||path.startsWith('/api/v1/admin/points/'))data=path.endsWith('/report')?{}:[]
   if(path.endsWith('/auth/access'))data={...data,templeCode:'TEST',templeName:'示例寺院'}
@@ -282,3 +283,22 @@ for (const role of ['platform_super', 'shop_admin', 'temple_admin']) {
   await expect(panel.getByText('登录账号')).toBeVisible()
  })
 }
+
+test('product editor keeps malformed records read-only and retries with complete data', async ({page}) => {
+ await session(page,'shop_admin')
+ await fixture(page)
+ let reads=0
+ const errors:string[]=[]
+ page.on('pageerror',error=>errors.push(error.message))
+ await page.route('**/admin/products/9', route => {
+  const data={id:9,name:'木珠手串',categoryId:1,price:100,stock:3,tags:++reads===1 ? [] : '木珠'}
+  return route.fulfill({json:{code:0,data}})
+ })
+ await page.goto(origin+'/admin/commerce/products/edit/9')
+ await expect(page.getByText('商品加载失败，请重试后再编辑，避免覆盖已有数据。')).toBeVisible()
+ await expect(page.getByRole('button',{name:'保存修改'})).toHaveCount(0)
+ await page.getByRole('button',{name:'重新加载'}).click()
+ await expect(page.getByRole('textbox',{name:/商品名称/})).toHaveValue('木珠手串')
+ await expect(page.getByRole('button',{name:'保存修改'})).toBeEnabled()
+ expect(errors).toEqual([])
+})

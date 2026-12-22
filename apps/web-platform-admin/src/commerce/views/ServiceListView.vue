@@ -108,7 +108,7 @@ onMounted(() => {
         </el-table-column>
       </el-table>
 
-      <div class="pager">
+      <div v-if="total > 0 || (query.page || 1) > 1" class="pager">
         <el-pagination
           v-model:current-page="query.page"
           v-model:page-size="query.size"

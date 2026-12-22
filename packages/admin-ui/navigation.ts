@@ -62,7 +62,8 @@ export function useAdminNavigation(routePath: () => string) {
       document.documentElement.style.overflow = 'hidden'
       await nextTick()
       if (disposed || !drawerOpen.value) return
-      const active = sidebarRef.value?.querySelector<HTMLElement>('.el-menu-item.is-active')
+      const active = sidebarRef.value?.querySelector<HTMLElement>('[aria-current=page]')
+        ?? sidebarRef.value?.querySelector<HTMLElement>('.is-current-group .menu-group')
       if (active && active.getClientRects().length > 0) active.focus()
       else (focusableItems()[0] || sidebarRef.value)?.focus()
     } else {

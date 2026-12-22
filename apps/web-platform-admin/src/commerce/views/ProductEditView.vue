@@ -96,6 +96,10 @@ async function loadDetail() {
   try {
     const detail = await productApi.detail(productId.value);
     if (current !== generation) return;
+    // A partial response cannot safely populate an editable product.
+    if (typeof detail?.name !== "string" || (detail.tags != null && typeof detail.tags !== "string")) {
+      throw new Error("商品资料不完整");
+    }
     Object.assign(form, {
       name: detail.name,
       categoryId: detail.categoryId,
@@ -180,8 +184,8 @@ watch(() => route.params.id, loadDetail, { immediate: true });
     <PageHeader :title="$t(isEdit ? '编辑商品' : '新建商品')">
       <template #extra>
         <CatalogTranslationButton v-if="productId && detailReady && !saving" :key="productId" :api="catalogTranslations" kind="shop-product" :record-id="productId" />
-        <a class="editor-preview-jump" href="#shop-product-preview">{{ $t('实时预览') }}</a>
-        <el-button @click="handleCancel">{{ $t("返回商品列表") }}</el-button>
+        <a v-if="detailReady" class="editor-preview-jump" href="#shop-product-preview">{{ $t('实时预览') }}</a>
+        <el-button class="ax-desktop-only" @click="handleCancel">{{ $t("返回商品列表") }}</el-button>
       </template>
     </PageHeader>
     <el-alert
@@ -191,7 +195,7 @@ watch(() => route.params.id, loadDetail, { immediate: true });
       :closable="false"
       show-icon
     /><el-button v-if="loadError" @click="loadDetail">{{ $t("重新加载") }}</el-button>
-    <div class="store-editor-layout">
+    <div v-if="!loadError" class="store-editor-layout">
       <el-form
         ref="formRef"
         :model="form"

@@ -179,14 +179,14 @@ function goBooking(id: string) {
 
 <style scoped>
 .temple-workspace h2 { margin: 0; color: var(--admin-text); font: 600 var(--type-size-section)/1.45 var(--font-serif); }
-.temple-workspace :deep(.aui-page-header) { border-block-end: 2px solid var(--admin-text); }
 .temple-overview { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; gap: clamp(22px, 4vw, 64px); margin-block-end: 28px; }
 .temple-register { min-width: 0; }
 .temple-register h2 { padding-block-end: 10px; }
 .temple-queue-heading, .temple-record, .temple-section-title a, .temple-side-links a { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--admin-text); text-decoration: none; }
 .temple-queue-heading { border-block-start: 1px solid var(--admin-border); font-weight: 600; }
-.temple-queue-heading strong { font-weight: 500; color: var(--admin-accent); font-variant-numeric: tabular-nums; }
-.temple-queue-heading .el-icon, .temple-record > .el-icon, .temple-side-links .el-icon { margin-inline-start: auto; flex: none; color: var(--admin-text-secondary); }
+.temple-queue-heading strong { margin-inline-start: auto; color: var(--wx-gold); font: var(--type-figure); font-variant-numeric: tabular-nums; }
+.temple-queue-heading .el-icon { flex: none; color: var(--wx-secondary); }
+.temple-record > .el-icon, .temple-side-links .el-icon { margin-inline-start: auto; flex: none; color: var(--admin-text-secondary); }
 .temple-record { padding-block: 8px 13px; gap: 16px; }
 .temple-record + .temple-record { border-block-start: 1px solid var(--admin-border); }
 .temple-record-time { flex: none; min-width: 88px; font-variant-numeric: tabular-nums; }

@@ -33,6 +33,7 @@ export const templeMenu: TempleMenuGroup[] = [
 ]
 
 export function activeTempleMenu(path: string): string {
+  path = path.replace(/\/$/, '')
   if (path === '/masters/accounts') return path
   for (const prefix of ['/masters', '/services', '/bookings', '/blessing-tasks']) {
     if (path.startsWith(prefix + '/')) return prefix

@@ -13,14 +13,22 @@ html:root {
   --el-transition-color: color var(--admin-transition);
 }
 
-/* A brief exit avoids a long blank pause with Vue's out-in route mode. */
-.page-enter-active { transition: opacity var(--motion-duration-standard) var(--motion-ease); }
-.page-leave-active { transition: opacity var(--motion-duration-fast) var(--motion-ease); pointer-events: none; }
-.page-enter-from, .page-leave-to { opacity: 0; }
+/* Enter only. The outgoing route never delays a click or a back navigation. */
+@media (prefers-reduced-motion: no-preference) {
+  .ax-admin-main > :first-child:not(.agent-center), .agent-center > :first-child {
+    animation: admin-arrive var(--motion-duration-fast) var(--motion-ease);
+  }
+  .ax-admin-main .wallet-records details[open] > :not(summary),
+  .menu-children, .menu-results, .list-filters.is-expanded .list-filters__fields {
+    animation: admin-reveal var(--motion-duration-standard) var(--motion-ease);
+  }
+}
+@keyframes admin-arrive { from { opacity: .65; } to { opacity: 1; } }
+@keyframes admin-reveal { from { opacity: .4; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
 .ax-admin-nav-toggle, .ax-admin-header button, .icon-button,
 .ax-appearance, .ax-appearance select, .mobile-task-card,
-.el-menu-item, .el-sub-menu__title, .el-dropdown-menu__item,
+.el-dropdown-menu__item,
 .el-select-dropdown__item, .el-tabs__item, .el-pager li {
   transition: color var(--admin-transition), background-color var(--admin-transition), border-color var(--admin-transition);
 }
@@ -47,7 +55,7 @@ html:root {
   transition: opacity var(--motion-duration-standard) var(--motion-ease), transform var(--motion-duration-standard) var(--motion-settle);
 }
 .el-tabs__active-bar {
-  transition: transform var(--motion-duration-standard) var(--motion-settle), width var(--motion-duration-standard) var(--motion-ease);
+  transition: transform var(--motion-duration-standard) var(--motion-settle);
 }
 
 /* Fade poppers without scaling their text or replacing Popper's positioning
@@ -88,13 +96,11 @@ html:root {
 .el-drawer-fade-leave-active .el-drawer { transition-duration: var(--motion-duration-exit); }
 .el-drawer__dragger, .el-drawer__dragger::before { transition: background-color var(--admin-transition); }
 
-/* First paint is a single fade, with no repeating card/stagger animation. */
-.login-card { animation: ax-overlay-in var(--motion-duration-enter) var(--motion-ease); }
 @keyframes ax-overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ax-overlay-out { from { opacity: 1; } to { opacity: 0; } }
 
 @media (hover: none), (prefers-reduced-motion: reduce) {
-  .ax-task-card:hover, .todo-item:hover, .login-btn:hover { transform: none !important; }
+  .ax-task-card:hover, .todo-item:hover { transform: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .el-button:active, .ax-admin-nav-toggle:active, .icon-button:active { transform: none !important; }
@@ -104,21 +110,11 @@ html:root {
   }
 }
 
-/* Animate only the navigation marker; never move positioned menu/popover roots. */
-.ax-admin-menu .el-menu-item::before {
-  transition: opacity var(--motion-duration-fast) var(--motion-ease), transform var(--motion-duration-standard) var(--motion-settle);
-}
 .ax-admin-sidebar__close, .el-form-item__label, .filter-card {
   transition: color var(--admin-transition), background-color var(--admin-transition), border-color var(--admin-transition);
 }
 .el-dialog__headerbtn, .el-message-box__headerbtn, .el-drawer__close-btn {
   transition: color var(--admin-transition), background-color var(--admin-transition);
-}
-/* Flat, non-moving surfaces remain legible while a panel is presented. */
-.dialog-fade-enter-active .el-dialog { animation: ax-dialog-surface-in var(--motion-duration-enter) var(--motion-ease); }
-@keyframes ax-dialog-surface-in {
-  from { box-shadow: 0 4px 16px rgba(var(--admin-shadow-rgb), .08); }
-  to { box-shadow: var(--admin-overlay-shadow); }
 }
 @media (hover: none) {
   .aui-stat-card:hover { box-shadow: var(--admin-shadow-sm); }

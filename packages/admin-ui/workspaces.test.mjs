@@ -98,3 +98,24 @@ test('each leaf page retains its own title after the shell title is removed',()=
  assert.deepEqual(router.resolve('/marketing/garden').meta.roles,['platform_super'])
  assert.deepEqual(router.resolve('/ai/connections/quota').meta.roles,['platform_super'])
 })
+
+test('shop menu groups daily tasks and retains exactly the permitted leaves', () => {
+ const { shopWorkspaces } = compile(read('./workspaces.ts'))
+ assert.deepEqual(shopWorkspaces.map(group => group.title), ['工作台','订单中心','商品','手串定制','经营报表'])
+ const shopPaths = shopWorkspaces.flatMap(group => group.children.map(item => item.path))
+ assert.deepEqual(shopPaths.sort(), visible(['shop_admin']).sort())
+ for (const item of shopWorkspaces.flatMap(group => group.children)) {
+  assert.equal(activeWorkspacePath(item.path + '/'), item.path)
+ }
+ assert.equal(activeWorkspacePath('/commerce/products/edit/1/'), '/commerce/products')
+ assert.equal(activeWorkspacePath('/settings/accounts/17/'), '/settings/account')
+})
+
+test('delegated menus expose only leaves authorized for that role, including no access', () => {
+ const accessible = permissions => adminWorkspaces.flatMap(group => group.children).filter(item =>
+  canAccessRoute(router.resolve(item.path), ['local_operator'], {authzScope:'platform', clientId:'platform-admin', permissions})
+ ).map(item => item.path)
+ assert.deepEqual(accessible([]), [])
+ assert.deepEqual(accessible(['platform.products.read']), ['/commerce/products','/commerce/categories'])
+ assert.deepEqual(accessible(['platform.operations.read']), ['/settings/log'])
+})

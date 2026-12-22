@@ -2,7 +2,7 @@
 import { ElMessage, ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../packages/localization/language'
 
-import { adminWorkspaces, activeWorkspacePath, workspaceForPath, workspaceItemForPath } from '../../../../packages/admin-ui/workspaces'
+import { adminWorkspaces, shopWorkspaces, activeWorkspacePath } from '../../../../packages/admin-ui/workspaces'
 import AdminMenu from '../../../../packages/admin-ui/components/AdminMenu.vue'
 import BrandLogo from '../../../../packages/admin-ui/components/BrandLogo.vue'
 import AppearanceSelector from '../../../../packages/admin-ui/components/AppearanceSelector.vue'
@@ -26,19 +26,26 @@ function finishRecovery() {
 }
 const { collapsed, mobile, drawerOpen, sidebarRef, toggleRef, toggleNavigation, closeNavigation } = useAdminNavigation(() => route.fullPath)
 
-const menuGroups = computed(() => adminWorkspaces.map(group => ({ ...group, children: group.children.filter(item => canAccessRoute(router.resolve(item.path), auth.roles, auth.access)) })).filter(group => group.children.length))
 const homePath = computed(() => defaultRoute(auth.roles, auth.access))
 const shopWorkspace = computed(() => homePath.value === '/commerce/dashboard')
+const identity = computed(() => shopWorkspace.value ? '商城运营中心'
+  : auth.roles.includes('platform_super') ? '平台管理台'
+  : auth.roles.includes('platform_service') ? '平台客服' : '统一运营管理台')
+const menuGroups = computed(() => (shopWorkspace.value ? shopWorkspaces : adminWorkspaces)
+  .map(group => ({
+    ...group,
+    children: group.children.filter(item => canAccessRoute(router.resolve(item.path), auth.roles, auth.access))
+  })).filter(group => group.children.length))
 const activeMenu = computed(() => activeWorkspacePath(route.path))
-const pageWorkspace = computed(() => workspaceForPath(route.path))
-const pageList = computed(() => workspaceItemForPath(route.path))
+const pageWorkspace = computed(() => menuGroups.value.find(g => g.children.some(item => item.path === activeMenu.value)))
+const pageList = computed(() => pageWorkspace.value?.children.find(item => item.path === activeMenu.value))
 const avatarText = computed(() => (auth.userInfo?.nickname || '管').slice(0, 1))
-const pageParent = computed(() => pageWorkspace.value?.title || '平台管理台')
+const pageParent = computed(() => pageWorkspace.value?.title || identity.value)
 const listLink = computed(() => {
   const item = pageList.value
   if (!item || item.path === route.path || item.title === pageParent.value || pageParent.value === 'AI 开发中心') return
   const previous = router.options.history.state.back
-  if (mobile.value && typeof previous === 'string' && previous.startsWith(item.path + '?')) return { ...item, path: previous }
+  if (typeof previous === 'string' && previous.startsWith(item.path + '?')) return { ...item, path: previous }
   return item
 })
 const navigationLabel = computed(() => {
@@ -78,8 +85,8 @@ async function onCommand(cmd: string) {
       <div class="ax-admin-logo">
         <BrandLogo class="ax-admin-logo__image" :identity="shopWorkspace ? 'shop' : 'platform'" :label='$t("问玄东方统一运营管理台")' />
         <div class="ax-admin-logo__copy">
-          <div class="ax-admin-logo__title">{{ $t(mobile ? (shopWorkspace ? '商城运营中心' : '平台管理台') : '问玄东方') }}</div>
-          <div v-if="!mobile" class="ax-admin-logo__subtitle">{{ $t("统一运营管理台") }}</div>
+          <div class="ax-admin-logo__title">{{ $t(mobile ? identity : '问玄东方') }}</div>
+          <div v-if="!mobile" class="ax-admin-logo__subtitle">{{ $t(identity) }}</div>
         </div>
         <button v-if="mobile" class="ax-admin-sidebar__close" type="button" :aria-label='$t("关闭主导航")' @click="closeNavigation">
           <el-icon :size="20" aria-hidden="true"><Close /></el-icon>
@@ -90,7 +97,6 @@ async function onCommand(cmd: string) {
         @select="path => path === route.fullPath && closeNavigation()" />
 
       <AppearanceSelector v-if="mobile" class="ax-admin-drawer-preferences" />
-      <div v-else class="ax-admin-version">{{ $t("统一运营管理台") }}</div>
     </aside>
 
     <section class="ax-admin-content" :inert="mobile && drawerOpen">
@@ -119,6 +125,9 @@ async function onCommand(cmd: string) {
               </router-link>
               <template v-else>
                 <span>{{ $t(pageParent) }}</span>
+                <template v-if="!mobile && !listLink && pageList && pageList.title !== pageParent">
+                  <span class="workspace-separator" aria-hidden="true">/</span><strong>{{ $t(pageList.title) }}</strong>
+                </template>
                 <template v-if="listLink"> / <router-link :to="listLink.path">{{ $t(listLink.title) }}</router-link></template>
               </template>
             </nav>
@@ -127,7 +136,7 @@ async function onCommand(cmd: string) {
 
         <div class="ax-admin-header__right">
           <AppearanceSelector v-if="!mobile" />
-          <el-dropdown :trigger="mobile ? 'click' : 'hover'" @command="onCommand">
+          <el-dropdown trigger="click" @command="onCommand">
             <button class="ax-admin-user" type="button" :aria-label="auth.userInfo?.nickname || $t('管理员')">
               <el-avatar :size="32" :src="auth.userInfo?.avatar">{{ $t(avatarText) }}</el-avatar>
               <span class="layout__user-name">{{ auth.userInfo?.nickname || $t('管理员') }}</span>
@@ -135,8 +144,8 @@ async function onCommand(cmd: string) {
             </button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="dashboard">{{ $t("返回总览") }}</el-dropdown-item>
                 <el-dropdown-item @click="accountOpen = true">{{ $t('我的账号') }}</el-dropdown-item>
+                <el-dropdown-item v-if="menuGroups.length" command="dashboard">{{ $t("返回工作台") }}</el-dropdown-item>
                 <el-dropdown-item divided command="logout">{{ $t("退出登录") }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -148,28 +157,8 @@ async function onCommand(cmd: string) {
       </header>
 
       <main class="ax-admin-main">
-        <router-view v-slot="{ Component }">
-          <transition name="page" :mode="mobile ? undefined : 'out-in'" :css="!mobile">
-            <component :is="Component" />
-          </transition>
-        </router-view>
+        <router-view />
       </main>
     </section>
   </div>
 </template>
-
-<style scoped>
-.ax-admin-header__eyebrow a { color: inherit; text-underline-offset: 3px; }
-
-
-.ax-admin-user {
-  padding: 4px 6px;
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
-}
-
-.ax-admin-user:hover {
-  background: var(--admin-surface-hover);
-}
-</style>
