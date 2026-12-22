@@ -4,6 +4,7 @@ import { openMuseum } from './museum-view.js'
 import { historyVolumes } from './history-volumes.js'
 import { distanceFor, cameraOrbit, courtyardLens, nearLimit, farLimit } from './viewpoint.js'
 import { deviceMarker, resolveMarker, displayLights } from './lanterns.js'
+import { mountOracle } from './oracle.js'
 import { label, localize } from './labels.js'
 import { prayerDialog } from './prayer.js'
 import { figureFor } from './figures.js'
@@ -271,7 +272,16 @@ function stop() {
   $('#pad i').style.transform = ''
   if (me.pose === 'walk' || me.pose === 'carry') me.pose = local.carry ? 'tile' : 'idle'
 }
+let oracle
+function dismissOracle() {
+  oracle?.dispose()
+  oracle = undefined
+}
+panel.addEventListener('close', () => {
+  if (!panel.open) dismissOracle()
+})
 function panelView(title, html) {
+  dismissOracle()
   stop()
   panel.querySelector('h1').textContent = title
   panel.classList.toggle('atlas', title === '选择殿堂')
@@ -2011,7 +2021,8 @@ function visitorPrompt(key, command = key) {
   if (intent) {
     destination.set('view', 'wish')
     destination.set('resume', intent)
-  } else if (params.has('shared')) destination.set('shared', params.get('shared'))
+  } else if (key === 'oracle') destination.set('view', 'oracle')
+  else if (params.has('shared')) destination.set('shared', params.get('shared'))
   else if (params.has('tablet')) destination.set('tablet', params.get('tablet'))
   else if (['receipts', 'offerings'].includes(params.get('view'))) {
     destination.set('view', params.get('view'))
@@ -2837,7 +2848,7 @@ function act(command) {
         button('saveSlip:' + index, '收入祈愿簿') +
         button('dailyShare:' + index, '分享日签') +
         '</div>' +
-        (guest ? '' : button('oracle', '摇签与掷筊')) +
+        button('oracle', '摇签与掷筊') +
         '<small>静心一语，每天更新。</small></div>',
     )
   }
@@ -2972,6 +2983,10 @@ const chant = chantPlayer({
 })
 const prayer = prayerDialog({ view: panelView, site: () => site })
 const extras = pages({
+  startOracle(complete, repeat) {
+    oracle = mountOracle(content.querySelector('.oracle'), local, complete)
+    if (repeat) oracle.draw(true)
+  },
   view: panelView,
   button,
   primary,
@@ -3041,6 +3056,7 @@ if (params.get('view') === 'wish' && !office) {
   act(intent || 'wish')
 } else if (params.has('slip') && !office && lines[Number(params.get('slip'))])
   act('draw:' + Number(params.get('slip')))
+else if (params.get('view') === 'oracle' && !office) act('oracle')
 else if (params.get('view') === 'listen' && !office) act('listen')
 else if (params.get('view') === 'self' && !office) act('self')
 else if (params.get('view') === 'voices' && !office) act('voices')

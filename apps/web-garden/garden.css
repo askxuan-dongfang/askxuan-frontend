@@ -2206,3 +2206,33 @@ body:has(#panel[open]) #objectCredit,
   #content :is(.garden-account-form,.garden-account-title,.visitor-invite) { animation:garden-account-in .18s ease-out; }
   @keyframes garden-account-in { from { opacity:0; transform:translateY(6px); } }
 }
+
+/* The cup rocks twice. The centre slip rises during the second beat. */
+#content .oracle { text-align:center; }
+#content .oracle .editor { grid-template-columns:minmax(0,1fr); gap:8px; }
+#content .oracle label { text-align:left; align-items:center; }
+#content .oracle textarea { resize:vertical; min-height:54px; }
+.oracle-jar { display:block; width:100%; height:clamp(116px,23dvh,204px); margin:auto; overflow:visible; }
+.oracle-cup { transform-origin:120px 172px; }
+.oracle-choices { display:flex; align-items:center; justify-content:center; gap:10px; }
+#content .oracle-choices button { width:auto; flex:1; font-size:14px; margin:0; min-height:44px; padding:7px 10px; }
+#content .oracle-choices .oracle-arm { flex:1.6; }
+#content .oracle button[aria-pressed="true"] { color:#234f40; border-color:#638979; background:#dfebdf; }
+#content .oracle .oracle-status { display:block; color:#425d52; min-height:1.6em; margin:0; }
+#content .oracle .oracle-cast { width:100%; margin:0; min-height:46px; }
+#content .oracle>button { margin-block:9px; min-height:44px; }
+#content .oracle button:focus-visible { outline:2px solid #91482f; outline-offset:2px; }
+@media (prefers-reduced-motion:no-preference) {
+  .oracle.casting .oracle-cup { animation:oracle-rock 240ms cubic-bezier(.77,0,.175,1) 2; }
+  .oracle.casting .oracle-reed { animation:reed-lift 120ms cubic-bezier(.77,0,.175,1) alternate 4; }
+  .oracle.casting .oracle-lead { animation:reed-out 240ms 180ms cubic-bezier(.22,1,.36,1) both; }
+  .stick.arriving { animation:slip-settle 240ms cubic-bezier(.22,1,.36,1) both; }
+}
+@keyframes oracle-rock {
+  0%,100% { transform:rotate(0); }
+  26% { transform:translateY(-3%) rotate(-11deg); }
+  73% { transform:translateY(-1%) rotate(9deg); }
+}
+@keyframes reed-lift { to { transform:translateY(-4%); } }
+@keyframes reed-out { to { transform:translateY(-17%); } }
+@keyframes slip-settle { from { transform:translateY(-16%) rotate(8deg); opacity:.45; } }
