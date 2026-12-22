@@ -2207,21 +2207,162 @@ body:has(#panel[open]) #objectCredit,
   @keyframes garden-account-in { from { opacity:0; transform:translateY(6px); } }
 }
 
-/* The cup rocks twice. The centre slip rises during the second beat. */
-#content .oracle { text-align:center; }
-#content .oracle .editor { grid-template-columns:minmax(0,1fr); gap:8px; }
-#content .oracle label { text-align:left; align-items:center; }
-#content .oracle textarea { resize:vertical; min-height:54px; }
-.oracle-jar { display:block; width:100%; height:clamp(116px,23dvh,204px); margin:auto; overflow:visible; }
-.oracle-cup { transform-origin:120px 172px; }
-.oracle-choices { display:flex; align-items:center; justify-content:center; gap:10px; }
-#content .oracle-choices button { width:auto; flex:1; font-size:14px; margin:0; min-height:44px; padding:7px 10px; }
-#content .oracle-choices .oracle-arm { flex:1.6; }
-#content .oracle button[aria-pressed="true"] { color:#234f40; border-color:#638979; background:#dfebdf; }
-#content .oracle .oracle-status { display:block; color:#425d52; min-height:1.6em; margin:0; }
-#content .oracle .oracle-cast { width:100%; margin:0; min-height:46px; }
-#content .oracle>button { margin-block:9px; min-height:44px; }
-#content .oracle button:focus-visible { outline:2px solid #91482f; outline-offset:2px; }
+/* Keep the original native pickers. A single inset works across WebKit and Blink. */
+:root {
+  --form-height: max(38px, calc(1.375em + 16px));
+  --form-radius: 8px;
+  --form-gap: 10px;
+  --form-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 9 12 15.5 18.5 9' stroke='%23566e65' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+}
+#panel.devotion {
+  --form-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 9 12 15.5 18.5 9' stroke='%23dfd0b4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+}
+#panel #content :is(input:not([type=range],[type=checkbox],[type=radio],[type=color],[type=file],[type=hidden]),select:not([multiple],[size])),
+#panel #content :is(.editor,.gift-form,.rite-register) textarea {
+  min-width: 0;
+  min-height: var(--form-height);
+  padding: 7px 10px;
+  font-size: 16px;
+  line-height: 22px;
+  border-radius: var(--form-radius);
+}
+#panel #content :is(input:is([type=date],[type=time],[type=datetime-local]),select:not([size],[multiple])) {
+  height:var(--form-height);
+}
+#panel #content :is(input,textarea,select):focus-visible {
+  outline: 2px solid var(--rite-accent,#306550);
+  outline-offset: 2px;
+}
+#panel #content :is(.editor,.gift-form) textarea {
+  display: block;
+  resize: vertical;
+  max-height: 12rem;
+}
+#panel #content .editor:not(.rite-form,.garden-account-form) > label {
+  grid-template-columns: minmax(0, 25%) minmax(0,1fr);
+  min-height:44px;
+  gap:var(--form-gap);
+  padding:0;
+  overflow-wrap:anywhere;
+}
+#panel #content .editor > label > :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea) {
+  width:100%;
+  margin-block:0;
+}
+#panel:not(.devotion) #content .editor:not(.garden-account-form) > button.primary,
+#panel:not(.devotion) #content > button.primary {
+  justify-self:center;
+  display:flex;
+  width:fit-content;
+  min-width:min(118px,100%);
+  max-width:100%;
+  margin:8px auto;
+  padding:7px 20px;
+  min-height:var(--form-height);
+  border-radius:var(--form-radius);
+  position:relative;
+}
+#panel #content :is(.editor,.rite-form,.gift-form) > button.primary {
+  padding:7px 18px;
+  border-radius:var(--form-radius);
+  min-height:var(--form-height);
+  position:relative;
+  justify-self:center;
+}
+#panel #content :is(.editor,.rite-register) button.primary::after,
+#panel #content > button.primary::after, #panel #content .oracle-actions button::after {
+  content:"";position:absolute;inset:-3px 0;
+}
+#panel #content :is(.editor,.rite-register) button.primary {position:relative}
+#panel #content select:not([size],[multiple]),
+#panel.devotion #content :is(.rite-form,.park-settings) select:not([size],[multiple]) {
+  -webkit-appearance:none;
+  appearance:none;
+  background-image:var(--form-arrow);
+  background-position:right 10px center;
+  background-repeat:no-repeat;
+  background-size:16px 16px;
+  padding-inline:10px 34px;
+  text-overflow:ellipsis;
+  cursor:pointer;
+}
+#panel #content select:disabled {cursor:not-allowed}
+@media (forced-colors:active) {
+  #panel #content select:not([size],[multiple]),
+  #panel.devotion #content :is(.rite-form,.park-settings) select:not([size],[multiple]) {
+    appearance:auto;
+    background-image:none;
+    padding-inline-end:4px;
+  }
+}
+#panel:not(.devotion):has(.editor,.oracle-result,.blocks) .panelHead,
+#panel.devotion:has(.editor,.park-settings) .panelHead {
+  padding:5px 10px 5px 18px;
+  min-height:54px;
+  gap:8px;
+}
+#panel:not(.devotion):has(.editor,.oracle-result,.blocks) .panelHead h1,
+#panel.devotion:has(.editor,.park-settings) .panelHead h1 {
+  font-size:20px;
+  line-height:1.4;
+  letter-spacing:.04em;
+}
+#panel:not(.devotion):has(.editor,.oracle-result,.blocks) .panelHead h1::before {height:16px;width:4px;margin-right:8px}
+#panel:has(.editor,.oracle-result,.blocks,.park-settings) .panelHead button {
+  flex:none;
+  align-self:center;
+  width:44px;
+  height:44px;
+  background:none;
+  font-size:22px;
+}
+#panel:not(.devotion):has(.editor,.oracle-result,.blocks) #content {padding:12px 18px 16px}
+#panel:has(.oracle,.oracle-result,.blocks) {width:min(374px,calc(100vw - 36px));border-radius:18px}
+#panel #content .oracle { text-align:center }
+#panel #content .oracle .editor { grid-template-columns:minmax(0,1fr); gap:4px }
+#panel #content .oracle .editor > label {
+  grid-template-columns: minmax(40px,15%) minmax(0,1fr);
+  align-items:center; text-align:left; font-size:14px;
+}
+#panel #content .oracle .editor > label:lang(en) {grid-template-columns:68px minmax(0,1fr)}
+#panel #content .oracle .editor > label:not(:lang(zh),:lang(en)) {grid-template-columns:1fr;gap:3px}
+#panel #content .oracle .editor textarea {resize:none;max-height:104px;overflow-y:auto}
+.oracle-jar {display:block;width:100%;height:clamp(124px,19dvh,168px);margin:4px auto 0;overflow:visible}
+.oracle-cup {transform-origin:120px 172px}
+.oracle-choices,.oracle-actions {display:flex;align-items:center;justify-content:center;gap:12px}
+#panel #content .oracle-choices button,#panel #content .oracle-result>button {
+  width:auto;
+  min-height:44px;
+  border:none;
+  padding:4px 8px;
+  margin:0;
+  color:#52645e;
+  background:transparent;
+  gap:6px;
+  font-size:14px;
+}
+#panel #content .oracle-choices button[aria-pressed=true] {color:#215e4b;font-weight:600}
+.oracle-choices svg {width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.oracle-audio[aria-pressed=true] .muted,.oracle-audio[aria-pressed=false] .audible {display:none}
+#panel #content .oracle-status { color:#425d52;margin:0;font-size:13px }
+#panel #content .oracle-status:empty {display:none}
+#panel #content .oracle .editor:lang(en) .oracle-actions {gap:8px}
+#panel #content .oracle-actions {margin:5px 0 4px;flex-wrap:wrap;gap:8px 12px}
+#panel #content .oracle-actions button {
+  width:auto;min-width:min(108px,100%);max-width:100%;min-height:38px;
+  margin:0;padding:7px 17px;position:relative;border-radius:8px;
+}
+#panel #content .oracle-actions button.primary {min-width:min(136px,100%);font-weight:600}
+#panel #content .oracle-actions button:not(.primary) {background:transparent;color:#285448;border-color:#b4c4ba}
+#panel #content .oracle-note {margin:10px 0 0;font-size:12px;line-height:1.5}
+#panel #content .oracle-result {text-align:center}
+#panel #content :is(.oracle,.oracle-result) button:focus-visible {outline:2px solid #285448;outline-offset:1px}
+@media (max-width:350px) {
+  #panel #content .oracle-actions button {min-width:min(88px,100%);padding-inline:10px}
+  #panel #content .oracle-actions button.primary {min-width:min(112px,100%)}
+  .oracle-choices {gap:4px}
+}
+
 @media (prefers-reduced-motion:no-preference) {
   .oracle.casting .oracle-cup { animation:oracle-rock 240ms cubic-bezier(.77,0,.175,1) 2; }
   .oracle.casting .oracle-reed { animation:reed-lift 120ms cubic-bezier(.77,0,.175,1) alternate 4; }

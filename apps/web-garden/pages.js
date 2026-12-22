@@ -1,4 +1,5 @@
 import { oracleControls } from './oracle.js'
+import { label as translated } from './labels.js'
 import { colors } from './devotion.js'
 import { offeringPages } from './offerings.js'
 import { figureFor } from './figures.js'
@@ -22,7 +23,7 @@ function field(name, label, attr = 'type="text" maxlength="60"') {
 const box = (key, placeholder, limit = 300, value = '') =>
   '<textarea name="' +
   key +
-  '" rows="3" placeholder="' +
+  '" rows="2" placeholder="' +
   placeholder +
   '" maxlength="' +
   limit +
@@ -362,24 +363,23 @@ export function pages({
         '摇签与掷筊',
         '<div class="oracle">' + asForm(
           '<label>主题<select name="topic">' +
-            goals.map(t => '<option value="' + t + '"' + (draft.topic === t ? ' selected' : '') + '>' + t + '</option>').join('') +
+            goals.map(t => '<option value="' + t + '"' + (draft.topic === t ? ' selected' : '') + '>' + translated(t, local.lang) + '</option>').join('') +
             '</select></label>' +
-            box('question', '默想或写下问题，不上传', 120) +
+            '<label>问题<textarea name="question" rows="1" maxlength="120" placeholder="' +
+            safe(translated('选填，不上传', local.lang)) + '"></textarea></label>' +
             oracleControls(),
         ) +
-          b('blocks', '只掷筊') +
-          '<small>原创文字，供自我整理，不预测现实结果。</small></div>',
+          '<small class="oracle-note">' + translated('原创文字，供自我整理，不预测现实结果。', local.lang) + '</small></div>',
       )
       return startOracle((topic, moving) => {
         draft.topic = topic
         selectedItem = Math.floor(Math.random() * lines.length)
         open(
           '第 ' + (selectedItem + 1) + ' 签',
-          note('<div class="stick' + (moving ? ' arriving' : '') + '">问玄·十方　' + (selectedItem + 1) + '</div>') +
-            '<p>' + safe(draft.topic) + ' · 先掷筊，再读签。</p>' +
-            primary('blocks:read', '掷筊确认') +
-            b('again', '再摇一次') +
-            b('oracle', '返回签筒'),
+          '<div class="oracle-result">' + note('<div class="stick' + (moving ? ' arriving' : '') + '">问玄·十方　' + (selectedItem + 1) + '</div>') +
+            '<p>' + safe(translated(draft.topic, local.lang)) + ' · ' + translated('先掷筊，再读签。', local.lang) + '</p>' +
+            '<div class="oracle-actions">' + b('again', '再摇一次') + primary('blocks:read', '掷筊确认') + '</div>' +
+            b('oracle', '返回签筒') + '</div>',
         )
       }, k === 'again')
     }

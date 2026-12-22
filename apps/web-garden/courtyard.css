@@ -442,20 +442,24 @@ body:not(.paper):has(#hallActions:not([hidden])) #toast {
 }
 #panel.devotion #content .park-settings label {
   color: var(--rite-text);
-  min-height: 43px;
+  min-height: 44px;
+  padding-block: 3px;
 }
 #panel.devotion #content .park-settings select {
-  width: auto;
-  min-height: 38px;
-  padding: 6px 10px;
-  font-size: 14px;
+  width: 54%;
+  flex: none;
+  min-height: var(--form-height);
+  padding-block: 7px;
+  font-size: 16px;
   margin: 0;
 }
 #panel.devotion #content .park-settings input[type='range'] {
   background: transparent;
   accent-color: var(--rite-accent);
   border: none;
-  width: 51%;
+  width: 54%;
+  flex: none;
+  margin: 0;
   min-height: 29px;
   padding: 0;
 }
@@ -466,8 +470,17 @@ body:not(.paper):has(#hallActions:not([hidden])) #toast {
 }
 #panel.devotion #content .park-settings button.primary,
 #panel.devotion #content .daily-slip button.primary {
-  width: 100%;
-  margin: 12px 0;
+  display:flex;
+  width:fit-content;
+  min-width:min(136px,100%);
+  max-width:100%;
+  min-height:var(--form-height);
+  margin:12px auto;
+  border-radius:var(--form-radius);
+  position:relative;
+}
+#panel.devotion #content :is(.park-settings,.daily-slip) button.primary::after {
+  content:"";position:absolute;inset:-3px 0;
 }
 #panel.devotion .aux-actions {
   display: flex;
@@ -477,7 +490,10 @@ body:not(.paper):has(#hallActions:not([hidden])) #toast {
 #panel.devotion #content .aux-actions button {
   flex: 1 1 auto;
   font-size: 13px;
-  padding: 7px 10px;
+  padding: 6px 8px;
+  border:0;
+  background:none;
+  min-height:44px;
 }
 #panel.devotion #content .slip-verse {
   border: 1px solid #d8af7460;
