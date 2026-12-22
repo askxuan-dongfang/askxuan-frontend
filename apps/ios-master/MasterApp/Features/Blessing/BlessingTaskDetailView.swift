@@ -173,7 +173,7 @@ struct BlessingTaskDetailView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("任务详情"))
+        .workspaceTitle(L10n.text("任务详情"))
         .navigationBarTitleDisplayMode(.inline)
 
         .task { await viewModel.load() }

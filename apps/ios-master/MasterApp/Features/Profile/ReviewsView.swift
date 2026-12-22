@@ -103,7 +103,7 @@ struct ReviewsView: View {
             reviewList
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("评价管理"))
+        .workspaceTitle(L10n.text("评价管理"))
         .navigationBarTitleDisplayMode(.large)
 
         .task { await viewModel.load() }

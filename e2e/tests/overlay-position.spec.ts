@@ -98,17 +98,17 @@ for (const width of [390, 1440]) {
   })
   for (const path of ['/admin/settings/service-intentions','/admin/onboarding/review','/admin/commerce/points-mall','/temple/masters/accounts','/temple/services']) {
    await page.goto(`http://127.0.0.1:5388${path}`)
-   await expect(page.locator('main .aui-page-header')).toBeVisible()
+   await expect(page.locator('#admin-page-heading h1')).toBeVisible()
+   await expect(page.locator('.ax-admin-content h1:visible')).toHaveCount(1)
    const geometry = await page.evaluate(() => {
-    const main=document.querySelector('main')!.getBoundingClientRect()
-    const heading=document.querySelector('main .aui-page-header')!.getBoundingClientRect()
+    const main=document.querySelector('.ax-admin-header')!.getBoundingClientRect()
+    const heading=document.querySelector('#admin-page-heading h1')!.getBoundingClientRect()
     const controls=[...document.querySelectorAll('.filter-bar > .el-select,.filter-bar > .el-input,.filter-bar > .el-button,.aui-page-header__actions > .el-button')]
       .map(e=>e.getBoundingClientRect().height).filter(Boolean)
     const fixedCells=[...document.querySelectorAll('.el-table-fixed-column--left,.el-table-fixed-column--right')].map(e=>getComputedStyle(e).position)
-    return {left:heading.left-main.left,controls,fixedCells,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth}
+    return {inBar:heading.left>=main.left && heading.right<=main.right && heading.top>=main.top && heading.bottom<=main.bottom,controls,fixedCells,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth}
    })
-   const pageInset = width < 768 ? 16 : 24
-   expect(Math.abs(geometry.left-pageInset),path).toBeLessThan(1)
+   expect(geometry.inBar,path).toBeTruthy()
    expect(geometry.overflow,path).toBeLessThanOrEqual(1)
    const controlHeight = width < 768 ? 44 : 36
    for (const height of geometry.controls) expect(Math.abs(height-controlHeight),path).toBeLessThan(1)

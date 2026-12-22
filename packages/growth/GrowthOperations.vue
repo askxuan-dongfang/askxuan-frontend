@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {onMounted,onBeforeUnmount,ref,reactive} from 'vue'
+import {inject,onMounted,onBeforeUnmount,ref,reactive} from 'vue'
+const inBar = inject('adminPageBar', false)
 import GrowthRuleManager from './GrowthRuleManager.vue'
 import {foregroundRefresh} from './foreground'
 import {t} from '../localization/language'
@@ -32,7 +33,7 @@ const propose=(kind:string,payload:unknown)=>{if(reason.value.trim().length<5){e
 const labels:Record<string,string>={rules:'定时规则',rule_cancel:'取消定时规则',settings:'规则开关',budget:'补贴预算',policy:'参与项目',adjustment:'成长纠正',draft:'待复核',approved:'已通过',rejected:'已驳回',shop_sku:'商城规格',material_sku:'材料规格',material:'材料',temple_service:'寺院服务',master_service:'大师服务',consultation:'即时咨询',ai_report:'现金报告'}
 onMounted(()=>{void load();stop=foregroundRefresh(async()=>{await load(true)})});onBeforeUnmount(()=>{live=false;stop?.()})
 </script>
-<template><div class="growth-ops"><header><div><h1>{{t(provider?'成长优惠参与':'成长体系管理')}}</h1><p>{{t(provider?'平台补贴不改变已确认的服务结算规则。个人成长账户与工作身份分开。':'五级规则统一生效。金额、白名单和人工补偿均需另一位管理员复核。')}}</p></div><button :disabled="busy" @click="load()">{{t('刷新')}}</button></header>
+<template><div class="growth-ops"><header><div><Teleport v-if="inBar" defer to="#admin-page-heading"><h1>{{t(provider?'成长优惠参与':'成长体系管理')}}</h1></Teleport><h1 v-else>{{t(provider?'成长优惠参与':'成长体系管理')}}</h1><p>{{t(provider?'平台补贴不改变已确认的服务结算规则。个人成长账户与工作身份分开。':'五级规则统一生效。金额、白名单和人工补偿均需另一位管理员复核。')}}</p></div><button :disabled="busy" @click="load()">{{t('刷新')}}</button></header>
 <p v-if="error" role="alert">{{t(error)}}</p><p v-if="notice" role="status">{{notice}}</p><p v-if="busy" role="status">{{t('正在处理…')}}</p>
 <template v-if="provider"><GrowthRuleManager :client="client" provider/><section><h2>{{t('参与项目')}}</h2><p>{{t('只有启用且获得同意的项目参与优惠。已支付订单沿用确认时的价格。')}}</p><p v-if="!policies.length&&!busy">{{t('暂无待确认的项目')}}</p><article v-for="p in policies" :key="p.itemType+p.itemId"><h3>{{t(p.title)}} · {{p.itemId}}</h3><p>{{t(labels[p.itemType]||p.itemType)}} · {{t(p.enabled?'平台已启用':'平台未启用')}} · {{t(p.consent?'已同意参与':'尚未同意')}}</p><button :disabled="busy" @click="mutate('provider/consent',{itemType:p.itemType,itemId:p.itemId,revision:p.revision,consent:!p.consent})">{{t(p.consent?'停止后续参与':'同意参与')}}</button></article></section><section><h2>{{t('优惠订单账单')}}</h2><p v-if="!bills.length&&!busy">{{t('暂无优惠订单')}}</p><article v-for="b in bills" :key="b.orderNo"><strong>{{b.orderNo}}</strong><p>{{t('合同金额')}} ¥{{money(b.contractGrossCents)}} · {{t('用户实付')}} ¥{{money(b.customerPaidCents)}} · {{t('平台补贴')}} ¥{{money(b.platformSubsidyCents)}}</p><small>{{t(b.status==='refunded'?'已退款':'已支付')}}</small></article></section></template>
 <template v-else-if="dashboard"><nav aria-label="成长管理分类"><button v-for="(label,id) in {rules:'规则与预算',policies:'参与项目',tasks:'学习与活动',support:'客服分流',account:'客户账本',audit:'变更与审计'}" :key="id" :aria-current="tab===id?'page':undefined" @click="tab=id">{{t(label)}}</button></nav>

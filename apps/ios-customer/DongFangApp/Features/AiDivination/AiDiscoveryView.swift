@@ -146,7 +146,7 @@ struct AiSavedNoteView: View {
                     Text(L10n.lookup(error)).foregroundStyle(.red); Button(L10n.text("重试")) { Task { await load() } }
                 } else { ProgressView(L10n.text("正在打开手记…")) }
             }.padding(18).frame(maxWidth: 760).frame(maxWidth: .infinity, alignment: .leading)
-        }.background(Color.bgPrimary).navigationTitle(L10n.text("手记")).navigationBarTitleDisplayMode(.inline)
+        }.background(Color.bgPrimary).workspaceTitle(L10n.text("手记")).navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar).task { await load() }
     }
     private func load() async {

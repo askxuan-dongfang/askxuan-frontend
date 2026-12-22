@@ -60,7 +60,7 @@ watch(() => route.params.id, load, { immediate: true })
 <template>
   <div class="dfx-page">
     <PageHeader :title="$t('账号详情') + (detail ? ' · ' + detail.account.name : '')" :subtitle="$t('登录身份、业务归属与访问状态')">
-      <template #actions><el-button :icon="ArrowLeft" @click="$router.push('/settings/account')">{{ $t('账号列表') }}</el-button><el-button :icon="Refresh" :loading="loading" @click="load">{{ $t('刷新') }}</el-button></template>
+      <template #actions><el-button class="ax-local-back" :icon="ArrowLeft" @click="$router.push('/settings/account')">{{ $t('账号列表') }}</el-button><el-button :icon="Refresh" :loading="loading" @click="load">{{ $t('刷新') }}</el-button></template>
     </PageHeader>
     <div v-if="error" class="ax-page-feedback is-error" role="alert"><div class="ax-page-feedback__copy"><div class="ax-page-feedback__title">{{ $t(error) }}</div><p>{{ $t('当前状态无法确认，请重新加载后操作。') }}</p></div><el-button :loading="loading" @click="load">{{ $t('重新加载') }}</el-button></div>
     <div v-loading="loading" class="account-detail">

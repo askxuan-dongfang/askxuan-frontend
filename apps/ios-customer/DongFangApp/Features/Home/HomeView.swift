@@ -590,7 +590,7 @@ private struct IntentionHubView: View {
                 }
             }.padding(.vertical, 12)
         }
-        .navigationTitle(L10n.lookup(entry.title))
+        .workspaceTitle(L10n.lookup(entry.title))
         .boardVisit(.wish)
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
@@ -814,7 +814,7 @@ private struct BeliefTopicView: View {
             }.padding(.vertical, 20)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.lookup(entry.title))
+        .workspaceTitle(L10n.lookup(entry.title))
         .navigationBarTitleDisplayMode(.inline)
         .overlay { if viewModel.isLoading { ProgressView() } }
         .task { await viewModel.load(code: entry.id) }

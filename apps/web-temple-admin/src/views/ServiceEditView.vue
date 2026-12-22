@@ -121,7 +121,7 @@ onMounted(async () => {
 <template>
   <div class="df-page" v-loading="loading">
     <PageHeader :title="$t((isEdit ? $t('编辑服务') : $t('新增服务')))">
-      <el-button class="ax-desktop-only" :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
+      <el-button class="ax-desktop-only ax-local-back" :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
       <CatalogTranslationButton v-if="serviceId && auth.can('temple.services.write') && !loading && !saving" :key="serviceId" :api="catalogTranslations" kind="temple-service" :record-id="serviceId" />
       <el-button class="ax-desktop-only" type="primary" :icon="Check" :loading="saving" @click="handleSubmit">{{ $t("保存") }}</el-button>
     </PageHeader>

@@ -100,7 +100,7 @@ onMounted(() => {
   <div class="page-wrap" v-loading="loading">
     <PageHeader :title='$t("订单详情")' :subtitle='$t("查看订单明细、物流信息，并执行发货")'>
       <template #extra>
-        <el-button @click="router.push('/commerce/orders')">{{ $t("返回列表") }}</el-button>
+        <el-button class="ax-local-back" @click="router.push('/commerce/orders')">{{ $t("返回列表") }}</el-button>
         <el-button
           v-if="detail && detail.status === 'paid'"
           type="primary"

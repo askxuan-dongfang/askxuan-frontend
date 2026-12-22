@@ -62,7 +62,7 @@ struct OrderListView: View {
             .padding(.top, AppSpacing.md)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("订单中心"))
+        .workspaceTitle(L10n.text("订单中心"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadOrders() }
         .refreshable { await loadOrders() }
@@ -314,7 +314,7 @@ struct CustomerBookingDetailView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("预约详情"))
+        .workspaceTitle(L10n.text("预约详情"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
     }
@@ -394,7 +394,7 @@ private struct CustomerDiyOrderDetailView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("DIY 订单详情"))
+        .workspaceTitle(L10n.text("DIY 订单详情"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }.refreshable{await load()}
         .alert(L10n.text("确认已收到定制作品？"),isPresented:$confirmReceipt){Button(L10n.text("返回"),role:.cancel){};Button(L10n.text("确认收货")){Task{await act(true)}}}
@@ -462,7 +462,7 @@ private struct BookingReviewSheet: View {
                         .lineLimit(4...8)
                 }
             }
-            .navigationTitle(L10n.text("服务评价"))
+            .workspaceTitle(L10n.text("服务评价"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -575,7 +575,7 @@ struct FavoritesView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("我的收藏"))
+        .workspaceTitle(L10n.text("我的收藏"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task { await load() }
@@ -784,7 +784,7 @@ struct AddressListView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("收货地址"))
+        .workspaceTitle(L10n.text("收货地址"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -903,7 +903,7 @@ private struct AddressEditorView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.lookup(address == nil ? L10n.text("新增地址") : L10n.text("编辑地址")))
+        .workspaceTitle(L10n.lookup(address == nil ? L10n.text("新增地址") : L10n.text("编辑地址")))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -1010,7 +1010,7 @@ struct ReviewListView: View {
             .padding(.top, AppSpacing.md)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("我的评价"))
+        .workspaceTitle(L10n.text("我的评价"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadReviews() }
         .refreshable { await loadReviews() }
@@ -1107,7 +1107,7 @@ struct CouponView: View {
             .padding(.top, AppSpacing.md)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("优惠券"))
+        .workspaceTitle(L10n.text("优惠券"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadCoupons() }
         .refreshable { await loadCoupons() }
@@ -1176,7 +1176,7 @@ struct PointsRulesSheet: View {
                 Section(L10n.text("02 · 兑换与参与")) { Text(L10n.text("积分商城按标价兑换；转盘按次扣分，可多次抽奖，中奖后也可继续；奖池同一奖品每人限参与一次，满员或到期独立开奖。成功参与后无论中奖与否均不退回，奖品预算由平台承担。")) }
                 Section(L10n.text("03 · 退款与记录")) { Text(L10n.text("退款按净实付重算所得积分，余额不足时可能为负；后续获得的积分先补足。取消待发货兑换会退回积分。所有变动可查积分明细。")) }
                 Text(L10n.text("功德值独立记录成长，不用于兑换，也不影响中奖概率。")).font(AppTypography.caption).foregroundStyle(.secondary)
-            }.navigationTitle(L10n.text("积分规则")).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("知道了")) { dismiss() } } }
+            }.workspaceTitle(L10n.text("积分规则")).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("知道了")) { dismiss() } } }
         }.tint(Color.accentDefault)
     }
 }
@@ -1200,7 +1200,7 @@ struct PointsView: View {
             if mode == 1 { PointsRecordsView(initialTab: 1, embedded: true, onBalanceChange: { balance = $0 }) }
             else { RewardsView(initialTab: mode == 0 ? 1 : 0, embedded: true, onBalanceChange: { balance = $0 }).id(mode) }
         }.background(Color.bgPrimary)
-            .navigationTitle(L10n.text("积分中心")).navigationBarTitleDisplayMode(.inline)
+            .workspaceTitle(L10n.text("积分中心")).navigationBarTitleDisplayMode(.inline)
             .boardVisit(.points)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L10n.text("明细")) { history = 0 } } }
             .task(id: auth.userId) { balance = nil; if auth.isLoggedIn { let account: PointsAccount? = try? await APIClient.shared.request(.pointsAccount); balance = account?.balance } }
@@ -1222,7 +1222,7 @@ struct PointsHistoryView: View {
             }
             if tab < 2 { PointsRecordsView(initialTab: tab == 0 ? 0 : 2, embedded: true).id(tab) }
             else { RewardsView(initialTab: tab == 2 ? 2 : tab == 3 ? 4 : 3, embedded: true).id(tab) }
-        }.background(Color.bgPrimary).navigationTitle(L10n.text("积分记录")).navigationBarTitleDisplayMode(.inline)
+        }.background(Color.bgPrimary).workspaceTitle(L10n.text("积分记录")).navigationBarTitleDisplayMode(.inline)
             .boardVisit(.points)
     }
 }
@@ -1307,7 +1307,7 @@ struct PointsRecordsView: View {
             if page > 1 || count >= 20 { HStack { Button(L10n.text("上一页")) { page -= 1 }.disabled(page == 1 || busy); Spacer(); Text(L10n.text("第 \(page) 页")); Spacer(); Button(L10n.text("下一页")) { page += 1 }.disabled(count < 20 || busy) } }
         }
         .scrollContentBackground(.hidden).background(Color.bgPrimary)
-        .navigationTitle(L10n.lookup(embedded && tab == 1 ? L10n.text("积分中心") : L10n.text("积分记录"))).navigationBarTitleDisplayMode(.inline)
+        .workspaceTitle(L10n.lookup(embedded && tab == 1 ? L10n.text("积分中心") : L10n.text("积分记录"))).navigationBarTitleDisplayMode(.inline)
         .task(id: "\(tab)-\(page)") { await load() }.refreshable { await load() }
         .onChange(of: tab) { _, _ in page = 1 }
         .sheet(isPresented: $showRules) { PointsRulesSheet() }
@@ -1358,7 +1358,7 @@ struct PointsRedeemSheet: View {
                 if let error { Text(L10n.lookup(error)).foregroundStyle(.red) }
                 Button(L10n.lookup(busy ? L10n.text("兑换中…") : request == nil ? L10n.text("确认兑换") : L10n.text("重试本次兑换"))) { Task { await redeem() } }.disabled(busy || addressID == 0 || product.stock < quantity || balance < Int64(quantity) * product.pointsPrice)
             }
-            .navigationTitle(L10n.text("兑换商品"))
+            .workspaceTitle(L10n.text("兑换商品"))
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("关闭")) { dismiss() }.disabled(busy) } }
             .interactiveDismissDisabled(busy)
             .task { do { addresses = try await APIClient.shared.request(.addressList); addressID = (addresses.first(where: { $0.isDefault }) ?? addresses.first)?.id ?? 0 } catch { self.error = error.localizedDescription } }
@@ -1378,7 +1378,7 @@ struct HistoryView: View {
     var body: some View {
         DFEmptyState(icon: "clock", title: L10n.text("暂无浏览记录"), subtitle: L10n.text("最近浏览的内容会显示在这里"))
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("浏览记录"))
+        .workspaceTitle(L10n.text("浏览记录"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -1388,7 +1388,7 @@ struct CallHistoryView: View {
     var body: some View {
         DFEmptyState(icon: "phone", title: L10n.text("暂无通话记录"), subtitle: L10n.text("已完成的音视频通话会显示在这里"))
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("通话记录"))
+        .workspaceTitle(L10n.text("通话记录"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -1433,7 +1433,7 @@ struct HelpView: View {
             .padding(.top, AppSpacing.md)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("帮助与客服"))
+        .workspaceTitle(L10n.text("帮助与客服"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -1473,7 +1473,7 @@ struct ProfileEditView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("个人资料"))
+        .workspaceTitle(L10n.text("个人资料"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -1657,7 +1657,7 @@ struct NotificationSettingsView: View {
             .padding(.top, AppSpacing.md)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("消息通知"))
+        .workspaceTitle(L10n.text("消息通知"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -1763,7 +1763,7 @@ struct AboutView: View {
             .padding(.top, AppSpacing.md)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("关于问玄东方"))
+        .workspaceTitle(L10n.text("关于问玄东方"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -1821,7 +1821,7 @@ struct NativeMessageCenterView: View {
             if messages.count < total { Button(L10n.text("加载更多")) { Task { await load(reset: false) } }.disabled(loading) }
         }
         .scrollContentBackground(.hidden).background(Color.bgPrimary)
-        .navigationTitle(L10n.text("消息")).navigationBarTitleDisplayMode(.inline)
+        .workspaceTitle(L10n.text("消息")).navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .task(id: auth.userId) { await load(reset: true) }
         .refreshable { await load(reset: true) }

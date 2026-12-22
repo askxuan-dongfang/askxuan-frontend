@@ -119,7 +119,7 @@ struct PricingView: View {
             .padding(.bottom, AppSpacing.xl)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("定价管理"))
+        .workspaceTitle(L10n.text("定价管理"))
         .navigationBarTitleDisplayMode(.large)
 
         .task { await viewModel.load() }

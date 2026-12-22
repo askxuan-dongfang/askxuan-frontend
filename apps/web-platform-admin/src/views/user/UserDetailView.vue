@@ -1,8 +1,8 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title="$t('用户详情 · ') + (detail?.user?.nickname || '')" :subtitle='$t("用户资料 / 认证信息 / 真实消费")'>
+    <PageHeader :title="detail?.user?.nickname ? $t('用户详情 · ') + detail.user.nickname : $t('用户详情')" :subtitle='$t("用户资料 / 认证信息 / 真实消费")'>
       <template #actions>
-        <el-button :icon="ArrowLeft" @click="$router.back()">{{ $t("返回") }}</el-button>
+        <el-button class="ax-local-back" :icon="ArrowLeft" @click="$router.back()">{{ $t("返回") }}</el-button>
       </template>
     </PageHeader>
 

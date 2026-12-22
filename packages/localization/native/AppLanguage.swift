@@ -83,7 +83,7 @@ struct LanguageSettingsView: View {
             Text(L10n.text("跟随系统时自动选择简体或繁体中文，其他系统语言使用简体中文。"))
                 .font(.footnote).foregroundStyle(.secondary)
         }
-        .navigationTitle(L10n.text("语言"))
+        .workspaceTitle(L10n.text("语言"))
     }
 }
 
@@ -99,4 +99,33 @@ struct AppLanguageModifier: ViewModifier {
 
 extension View {
     func appLanguage() -> some View { modifier(AppLanguageModifier()) }
+}
+
+
+// Keep the system back item and interactive pop gesture. Page titles share its leading edge.
+extension View {
+    @ViewBuilder
+    func workspaceTitle(_ title: String, identifier: String? = nil) -> some View {
+        #if os(iOS)
+        self.navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarRole(.editor)
+            .toolbar {
+                if !title.isEmpty {
+                    ToolbarItem(placement: .principal) {
+                        Text(verbatim: title)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier(identifier ?? title)
+                    }
+                }
+            }
+        #else
+        self.navigationTitle(title)
+        #endif
+    }
 }

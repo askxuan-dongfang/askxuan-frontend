@@ -104,7 +104,7 @@ struct CreatorWalletView: View {
             if !loading { Button(L10n.text("刷新收益")) { Task { await load() } } }
         }
         .scrollContentBackground(.hidden).background(Color.bgPrimary)
-        .navigationTitle(L10n.text("创作收益"))
+        .workspaceTitle(L10n.text("创作收益"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: "\(auth.sessionID)-\(page)") { await load() }
         .refreshable { await load() }
@@ -138,7 +138,7 @@ struct CreatorWalletView: View {
                 Button(L10n.lookup(submitting ? L10n.text("提交中…") : L10n.text("确认申请"))) { Task { await submit() } }.disabled(submitting)
             }
             .scrollContentBackground(.hidden).background(Color.bgPrimary)
-            .navigationTitle(L10n.text("申请提现")).navigationBarTitleDisplayMode(.inline)
+            .workspaceTitle(L10n.text("申请提现")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("取消")) { withdrawalOpen = false }.disabled(submitting) } }
             .interactiveDismissDisabled(submitting)
             .onChange(of: [amount, holder, bank, account]) { _, _ in requestKey = UUID().uuidString; notice = nil }

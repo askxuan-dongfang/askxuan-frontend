@@ -195,7 +195,7 @@ onMounted(() => { void loadDetail() })
   <div class="dfx-page" v-loading="loading">
     <PageHeader :title='$t("法师详情")' :subtitle='$t("法师资料、可提供服务查看与平台编辑（寺院与独立执业两类大师）")'>
       <template #actions>
-        <el-button @click="router.push('/master/list')">{{ $t("返回列表") }}</el-button>
+        <el-button class="ax-local-back" @click="router.push('/master/list')">{{ $t("返回列表") }}</el-button>
         <CatalogTranslationButton v-if="master && canWriteMaster && !saving" :key="master.id" :api="catalogTranslations" kind="master" :record-id="master.id" />
         <el-button v-if="master && !editing && (canEditProfile || canWriteMaster)" type="primary" @click="startEdit">{{ $t(canEditProfile ? "编辑资料" : "编辑服务") }}</el-button>
       </template>

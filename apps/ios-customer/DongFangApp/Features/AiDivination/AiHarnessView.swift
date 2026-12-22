@@ -112,7 +112,7 @@ struct AiNativeFields: View {
             NavigationStack {
                 DatePicker(field.label, selection: $date, displayedComponents: field.type == "date" ? [.date] : field.type == "time" ? [.hourAndMinute] : [.date, .hourAndMinute])
                     .datePickerStyle(.wheel).labelsHidden().environment(\.locale, Locale(identifier: "zh_CN")).environment(\.timeZone, TimeZone(secondsFromGMT: 28800) ?? .current)
-                    .navigationTitle(L10n.lookup(field.label)).navigationBarTitleDisplayMode(.inline)
+                    .workspaceTitle(L10n.lookup(field.label)).navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("确定")) { set(field, formatter(field.type).string(from: date)); dateField = nil } }; ToolbarItem(placement: .cancellationAction) { Button(L10n.text("取消")) { dateField = nil } } }
             }.appSheetSurface()
         }
@@ -139,7 +139,7 @@ struct AiClarificationView: View {
                     }.buttonStyle(.borderedProminent).disabled(!clarification.fields.allSatisfy { $0.valid(in: values) })
                     Text(L10n.text("请只填写已确认的资料，不确定时可以取消。")).font(.caption).foregroundStyle(.secondary)
                 }.padding(20)
-            }.scrollDismissesKeyboard(.interactively).background(Color.bgPrimary).navigationTitle(L10n.text("补充资料"))
+            }.scrollDismissesKeyboard(.interactively).background(Color.bgPrimary).workspaceTitle(L10n.text("补充资料"))
                 .navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("取消")) { dismiss() } } }
         }.presentationDragIndicator(.visible)
     }

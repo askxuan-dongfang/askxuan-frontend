@@ -63,7 +63,7 @@ struct GrowthView: View {
                 }
             }
         }.scrollContentBackground(.hidden).background(Color.bgPrimary)
-            .navigationTitle(L10n.lookup(readsPublicRules ? "等级权益" : "我的成长"))
+            .workspaceTitle(L10n.lookup(readsPublicRules ? "等级权益" : "我的成长"))
             .task(id: "\(auth.sessionID)-\(tab)") {
                 if !readsPublicRules { await load() }
                 if tab == "benefits", focusRules, !readsPublicRules {
@@ -344,7 +344,7 @@ private struct GrowthLearningView:View {
                     Text(L10n.text("成长值以服务端核验和每日额度为准。" )).font(.caption)
                 }.padding(20)}.onPreferenceChange(GrowthEndPreference.self){reachedEnd=$0>=0 && $0<=viewport.size.height}
             }.coordinateSpace(name:"growthViewport")
-            .navigationTitle(L10n.text("每日学习")).navigationBarTitleDisplayMode(.inline)
+            .workspaceTitle(L10n.text("每日学习")).navigationBarTitleDisplayMode(.inline)
             .toolbar{ToolbarItem(placement:.cancellationAction){Button(L10n.text("完成")){dismiss()}}}
             .task {await learn()}.onDisappear{player?.pause()}
         }

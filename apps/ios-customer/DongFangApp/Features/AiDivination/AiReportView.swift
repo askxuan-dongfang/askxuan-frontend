@@ -141,7 +141,7 @@ struct AiReportWorkspace: View {
             }.padding(20).frame(maxWidth: 760).frame(maxWidth: .infinity)
         }
         }.background(reportPaper).foregroundStyle(Color.textPrimary)
-        .navigationTitle(L10n.text("问玄 · 专题")).toolbar(.visible, for: .navigationBar)
+        .workspaceTitle(L10n.text("问玄 · 专题")).toolbar(.visible, for: .navigationBar)
         .boardVisit(.ai)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
@@ -325,7 +325,7 @@ struct AiReportLibrary: View {
                 }
                 if busy { ProgressView() } else if more && !reports.isEmpty { Button(L10n.text("加载更多")) { Task { await load() } } }
             }.padding(16).frame(maxWidth: 880)
-        }.background(reportPaper).foregroundStyle(reportGreen).navigationTitle(L10n.text("我的报告")).navigationBarTitleDisplayMode(.inline)
+        }.background(reportPaper).foregroundStyle(reportGreen).workspaceTitle(L10n.text("我的报告")).navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .task { if reports.isEmpty { await load() } }
     }

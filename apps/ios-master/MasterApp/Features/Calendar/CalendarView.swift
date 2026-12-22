@@ -151,16 +151,8 @@ struct CalendarView: View {
             .padding(.bottom, AppSpacing.xl)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("日程日历"))
-        .navigationBarTitleDisplayMode(.inline)
+        .workspaceTitle(L10n.text("日程管理"), identifier: "calendar.title")
         .toolbar(.visible, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(L10n.text("日程日历")).font(AppTypography.navigation).foregroundStyle(Color.textPrimary)
-                    .accessibilityIdentifier("calendar.title")
-            }
-        }
-
         .task { await viewModel.load() }
         .refreshable { await viewModel.load() }
     }

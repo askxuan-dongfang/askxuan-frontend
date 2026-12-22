@@ -71,7 +71,7 @@ struct EarningsView: View {
                 } else { ProgressView(L10n.text("正在读取钱包…")) }
             }
         }.scrollContentBackground(.hidden).background(Color.bgPrimary)
-        .navigationTitle(L10n.text("我的钱包")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+        .workspaceTitle(L10n.text("我的钱包")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink("定价") { PricingView() } } }
         .onChange(of: mode) { _, _ in page = 1 }
         .confirmationDialog(L10n.text("确认模拟提现"), isPresented: Binding(get: { payout != nil }, set: { if !$0 { payout = nil } }), presenting: payout) { row in
@@ -131,7 +131,7 @@ private struct EarningsHistoryView: View {
                     }
                 }
             }
-        }.navigationTitle(L10n.text("收入流水")).navigationBarTitleDisplayMode(.inline)
+        }.workspaceTitle(L10n.text("收入流水")).navigationBarTitleDisplayMode(.inline)
         .task(id: key) { await load() }.refreshable { revision += 1 }
     }
     @MainActor private func load() async {

@@ -102,7 +102,7 @@ struct ProfileView: View {
         .softScrollEdge(.bottom)
         .background(Color.bgPrimary)
         .toolbar(showsBackButton ? .visible : .hidden, for: .navigationBar)
-        .navigationTitle(L10n.lookup(showsBackButton ? L10n.text("个人主页") : ""))
+        .workspaceTitle(L10n.lookup(showsBackButton ? L10n.text("个人主页") : ""))
         .task { await viewModel.load() }
         .refreshable { await viewModel.load() }
     }

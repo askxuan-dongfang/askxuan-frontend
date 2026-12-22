@@ -189,3 +189,44 @@ html .menu-navigation .ax-work-mark { margin: 0; }
   outline: var(--wx-focus);
   outline-offset: -2px;
 }
+
+/* The current route owns the title. The shell has one shared place for it. */
+html .ax-admin-shell .ax-admin-header {gap:12px;min-height:var(--admin-header-height);height:auto;padding-block:6px;box-shadow:none}
+html .ax-admin-shell .ax-admin-header__left {display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0}
+html .ax-admin-shell .ax-admin-header .ax-admin-nav-toggle {flex:none;min-width:44px;min-height:44px}
+html .ax-admin-shell .ax-admin-header .ax-admin-header-back {
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:44px;min-height:44px;margin:0;flex:none;
+  border-radius:50%;background:var(--wx-field);color:var(--wx-jade);text-decoration:none;
+}
+html .ax-admin-shell .ax-admin-page-name {min-width:0;max-width:100%;flex:0 1 auto}
+#admin-page-heading:not(:has(h1)) {display:none}
+#admin-page-heading:has(h1) + .ax-page-fallback {display:none}
+html .ax-admin-shell #admin-page-heading h1,
+html .ax-admin-shell .ax-page-fallback {
+  font:600 clamp(17px,1.4vw,21px)/1.36 var(--font-sans,system-ui);
+  color:var(--wx-ink);letter-spacing:0;overflow-wrap:anywhere;
+  margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+}
+html .ax-admin-shell .ax-admin-main .aui-page-header.aui-page-header--tools {
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-end;
+  border:0;padding:0;gap:8px 14px;flex-wrap:wrap;
+  margin-block:0 var(--admin-section-gap);
+}
+html .ax-admin-shell .aui-page-header--tools .aui-page-header__main {flex:1 1 15rem}
+html .ax-admin-shell .aui-page-header--tools .aui-page-header__subtitle {margin:0}
+html .ax-admin-shell .aui-page-header--tools .aui-page-header__actions {min-width:0;flex-wrap:wrap}
+html .ax-admin-shell .ops-page-head:has(> .ops-heading-actions:only-child) {justify-content:flex-end}
+@media(max-width:767px) {
+  html .ax-admin-shell .ax-admin-header {padding-inline:10px;gap:6px}
+  html .ax-admin-shell .ax-admin-header__left {gap:5px}
+  html .ax-admin-shell .ax-admin-header__right {flex:none;gap:4px}
+  html .ax-admin-shell .ax-admin-main .aui-page-header.aui-page-header--tools {justify-content:flex-start;gap:8px}
+  html .ax-admin-shell .aui-page-header--tools .aui-page-header__actions {justify-content:flex-start}
+  html .ax-admin-shell .ax-admin-header__meta, html .ax-admin-shell .ax-admin-header__right .layout__user-name {display:none}
+}
+
+/* Standalone detail views keep their own return control unless the shell provides it. */
+.ax-admin-content:has(.ax-admin-header-back) .aui-page-header .ax-local-back {display:none}
+.ax-admin-content:has(.ax-admin-header-back) .aui-page-header__actions > .ax-local-back:first-child + .el-button {margin-inline-start:0}
+.ax-admin-content:has(.ax-admin-header-back) .aui-page-header__actions:has(> .ax-local-back:only-child) {display:none}

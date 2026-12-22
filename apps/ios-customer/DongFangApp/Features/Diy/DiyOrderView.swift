@@ -54,13 +54,7 @@ struct DiyOrderView: View {
         }
         .background(Color.bgPrimary)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(L10n.text("确认订单"))
-                    .font(AppTypography.reading.weight(.semibold))
-                    .foregroundStyle(Color.accentDefault)
-            }
-        }
+        .workspaceTitle(L10n.text("确认订单"))
         .alert(L10n.text("提示"), isPresented: .init(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
@@ -538,10 +532,10 @@ private struct DiyPaymentFlowView: View {
             .padding(AppSpacing.lg)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("支付结果"))
+        .workspaceTitle(L10n.text("支付结果"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(L10n.text("关闭")) { dismiss() }
             }
         }
@@ -745,7 +739,7 @@ private struct DiyOrderResultDetailView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("订单详情"))
+        .workspaceTitle(L10n.text("订单详情"))
         .navigationBarTitleDisplayMode(.inline)
     }
 

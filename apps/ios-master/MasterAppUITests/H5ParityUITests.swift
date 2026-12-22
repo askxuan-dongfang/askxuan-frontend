@@ -34,7 +34,7 @@ import XCTest
     private func calendar(_ app: XCUIApplication) throws {
         let entry = app.buttons["设置日程"]
         XCTAssertTrue(entry.waitForExistence(timeout: 20)); reveal(entry, in: app); entry.tap()
-        XCTAssertTrue(app.navigationBars["日程日历"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["日程管理"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["calendar.title"].isHittable)
         capture(app, "master-calendar-navigation-title")
         let day = app.buttons["calendar.day." + (try required("TEMPLE_OPS_DATE"))]

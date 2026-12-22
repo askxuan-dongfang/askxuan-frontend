@@ -101,7 +101,7 @@ struct BlessingTasksView: View {
             taskList
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("加持任务"))
+        .workspaceTitle(L10n.text("加持任务"))
         .navigationBarTitleDisplayMode(.large)
 
         .task { await viewModel.load() }

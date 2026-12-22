@@ -377,7 +377,7 @@ struct AppearanceSettingsView: View {
             .padding(16)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("外观与语言"))
+        .workspaceTitle(L10n.text("外观与语言"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }

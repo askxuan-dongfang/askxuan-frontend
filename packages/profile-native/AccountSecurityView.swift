@@ -121,7 +121,7 @@ struct AccountSecurityView: View {
         }
         .task { if account == nil { await load() } }
         .tint(Color.brandDefault)
-        .navigationTitle(L10n.text("账号与安全"))
+        .workspaceTitle(L10n.text("账号与安全"))
         .navigationBarTitleDisplayMode(.inline)
 
     }
@@ -165,7 +165,7 @@ private struct RenameView: View {
         .disabled(busy)
         .scrollDismissesKeyboard(.interactively)
         .navigationBarBackButtonHidden(busy)
-        .navigationTitle(L10n.text("修改用户名"))
+        .workspaceTitle(L10n.text("修改用户名"))
     }
 
     private func save() async {
@@ -213,7 +213,7 @@ private struct PasswordChangeView: View {
         .disabled(busy)
         .scrollDismissesKeyboard(.interactively)
         .navigationBarBackButtonHidden(busy)
-        .navigationTitle(L10n.text("修改密码"))
+        .workspaceTitle(L10n.text("修改密码"))
     }
 
     private func save() async {

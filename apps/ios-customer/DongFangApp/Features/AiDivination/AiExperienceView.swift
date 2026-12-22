@@ -49,7 +49,7 @@ struct AiExperienceView: View {
                     }
                 }
             }.padding(18).frame(maxWidth: 760).frame(maxWidth: .infinity)
-        }.background(Color.bgPrimary).navigationTitle(L10n.lookup(skill == "naming" ? L10n.text("姓名灵感") : L10n.text("比较两个选择")))
+        }.background(Color.bgPrimary).workspaceTitle(L10n.lookup(skill == "naming" ? L10n.text("姓名灵感") : L10n.text("比较两个选择")))
             .navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .scrollDismissesKeyboard(.interactively)
     }

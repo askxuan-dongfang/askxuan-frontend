@@ -654,7 +654,7 @@ struct MasterProfileView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color.bgPrimary.ignoresSafeArea())
-            .navigationTitle(L10n.text("确认咨询"))
+            .workspaceTitle(L10n.text("确认咨询"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

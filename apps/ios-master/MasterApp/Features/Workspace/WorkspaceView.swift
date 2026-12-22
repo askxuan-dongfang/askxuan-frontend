@@ -647,7 +647,7 @@ struct MediaStudioView: View {
         .scrollContentBackground(.hidden).background(Color.bgPrimary)
         .disabled(viewModel.isWorking || viewModel.isUploading)
         .overlay { if viewModel.isWorking { ProgressView(L10n.text("正在处理…")).padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.lg)) } }
-        .navigationTitle(L10n.text("内容与直播"))
+        .workspaceTitle(L10n.text("内容与直播"))
         .task {
             await viewModel.loadCapabilities()
             await viewModel.loadPosts()

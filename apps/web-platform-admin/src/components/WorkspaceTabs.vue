@@ -1,65 +1,73 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
+import { ArrowDown } from '@element-plus/icons-vue'
 import type { Destination } from '@/router/platformMenu'
 
-defineProps<{items: Destination[]; label: string}>()
+defineProps<{items: Destination[]; label: string; inline?: boolean}>()
 const route = useRoute()
+const open = ref(false)
 const rail = ref<HTMLElement>()
-
-function isActive(path: string) {
-  const current = route.path.replace(/\/$/, '')
-  return current === path || (current === '/ai/agent' && path === '/ai')
-}
-
 watch(() => route.path, async () => {
   await nextTick()
   const nav = rail.value
   const selected = nav?.querySelector<HTMLElement>('[aria-current=page]')
-  if (!nav || !selected || nav.scrollWidth <= nav.clientWidth) return
-  nav.scrollLeft = selected.offsetLeft + (selected.offsetWidth - nav.clientWidth) / 2
-}, {immediate: true, flush: 'post'})
+  if (nav && selected && nav.scrollWidth > nav.clientWidth)
+    nav.scrollLeft = selected.offsetLeft + (selected.offsetWidth - nav.clientWidth) / 2
+}, { immediate:true, flush:'post' })
+const path = computed(() => route.path.replace(/\/$/, '') === '/ai/agent' ? '/ai' : route.path.replace(/\/$/, ''))
 </script>
 <template>
-  <nav ref="rail" class="workspace-tabs" :aria-label="$t(label)">
-    <RouterLink v-for="{path, title} in items" :key="path" :to="path"
-      :aria-current="isActive(path) ? 'page' : undefined">{{ $t(title) }}</RouterLink>
+  <nav v-if="inline" class="editor-sections" ref="rail" :aria-label="$t(label)">
+    <RouterLink v-for="item in items" :key="item.path" :to="item.path"
+      :aria-current="path === item.path ? 'page' : undefined">{{ $t(item.title) }}</RouterLink>
   </nav>
+  <el-dropdown v-else trigger="click" placement="bottom-start" @visible-change="open=$event">
+    <button class="workspace-switcher" type="button" :aria-label="$t(label)" :title="$t(label)" :aria-expanded="open">
+      <el-icon><ArrowDown /></el-icon>
+    </button>
+    <template #dropdown>
+      <el-dropdown-menu class="workspace-tabs" :aria-label="$t(label)">
+        <el-dropdown-item v-for="item in items" :key="item.path" :class="{ 'is-current': path === item.path }">
+          <RouterLink :to="item.path" :aria-current="path === item.path ? 'page' : undefined">{{ $t(item.title) }}</RouterLink>
+        </el-dropdown-item>
+      </el-dropdown-menu>
+    </template>
+  </el-dropdown>
 </template>
 <style scoped>
-.workspace-tabs {
-  min-width: 0;
-  display: flex;
-  position: relative;
-  gap: 24px;
-  padding: var(--admin-page-padding);
-  padding-block: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  overscroll-behavior-inline: contain;
-  border-bottom: 1px solid var(--wx-rule);
+.editor-sections {
+  display:flex; gap:6px; position:relative; align-items:center;
+  padding:10px var(--admin-page-padding) 0; max-width:100%; min-width:0;
+  overflow:auto; overscroll-behavior-inline:contain; scrollbar-width:thin;
 }
-.workspace-tabs a {
-  display: flex;
-  align-items: center;
-  flex: none;
-  white-space: nowrap;
-  padding-block: 8px;
-  transition: color 140ms ease, border-color 140ms ease;
-  min-height: var(--wx-hit);
-  text-decoration: none;
-  font: var(--wx-body);
-  color: var(--wx-secondary);
-  border-bottom: 2px solid transparent;
+.editor-sections a {
+  flex:none; display:inline-flex; align-items:center; min-height:44px;
+  font:var(--wx-body); color:var(--wx-secondary); border-radius:9px;
+  text-decoration:none; padding:6px 12px;
 }
-.workspace-tabs a[aria-current=page] { color: var(--wx-jade); font-weight: 600; border-color: currentColor; }
-.workspace-tabs a:hover { color: var(--wx-jade); }
-.workspace-tabs a:focus-visible { outline: var(--wx-focus); outline-offset: -3px; }
-@media (max-width: 640px) {
-  .workspace-tabs { gap: 0 14px; }
-  .workspace-tabs a { font: var(--wx-note); }
+.editor-sections a[aria-current=page] {color:var(--wx-jade);background:var(--wx-active-bg);font-weight:600}
+.editor-sections a:focus-visible { outline:var(--wx-focus);outline-offset:-3px }
+@media (max-width:767px) {
+  .editor-sections {padding-block-start:4px;gap:2px}
+  .editor-sections a {padding-inline:9px}
 }
-@media (prefers-reduced-motion: reduce) {
-  .workspace-tabs a { transition: none; }
+.workspace-switcher {
+  appearance:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  min-width:36px;
+  margin-inline-start:-6px;
+  border:0;
+  background:none;
+  color:var(--wx-jade);
+  cursor:pointer;
 }
+.workspace-switcher[aria-expanded=true] .el-icon { transform:rotate(180deg) }
+.workspace-tabs {max-height:min(70dvh,440px);overflow:auto}
+.workspace-tabs :deep(.el-dropdown-menu__item) {padding:0}
+.workspace-tabs a {display:flex;align-items:center;min-height:44px;padding:8px 16px;width:100%;color:inherit;text-decoration:none}
+.workspace-tabs a[aria-current=page] {font-weight:600;background:var(--wx-active-bg);color:var(--wx-jade)}
 </style>

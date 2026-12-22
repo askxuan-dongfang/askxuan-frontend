@@ -133,7 +133,7 @@ onMounted(async () => {
 <template>
   <div class="df-page" v-loading="loading">
     <PageHeader :title="$t(pageTitle)" :subtitle="$t(pageSubtitle)">
-      <el-button class="ax-desktop-only" :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
+      <el-button class="ax-desktop-only ax-local-back" :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
       <CatalogTranslationButton v-if="masterId && auth.can('temple.people.write') && !loading && !saving" :key="masterId" :api="catalogTranslations" kind="master" :record-id="masterId" />
       <el-button class="ax-desktop-only" type="primary" :icon="Check" :loading="saving" @click="handleSubmit">{{ $t("保存") }}</el-button>
     </PageHeader>

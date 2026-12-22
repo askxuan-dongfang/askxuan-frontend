@@ -2,7 +2,7 @@
 //  TopNavBar.swift
 //  DongFangApp
 //
-//  DFTopNavBar 通用顶部导航栏：毛玻璃 + 返回 + 居中标题。
+//  DFTopNavBar 通用顶部导航栏：返回、标题和页面操作共用一行。
 //
 
 import SwiftUI
@@ -24,39 +24,31 @@ struct DFTopNavBar<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if showsBackButton {
                 BackButton()
             } else {
                 leading
-                    .frame(width: 44, height: 44)
+                Image(title == "东方珠作" ? "brand-atelier" : "brand-logo").resizable().scaledToFit()
+                    .frame(width: 26, height: 26)
+                    .accessibilityHidden(true)
             }
-
-            Spacer()
-
-            HStack(spacing: 8) {
-                if !showsBackButton || title == "东方珠作" {
-                    Image(title == "东方珠作" ? "brand-atelier" : "brand-logo").resizable().scaledToFit()
-                        .frame(width: 26, height: 26).accessibilityHidden(true)
-                }
-                Text(L10n.lookup(title)).font(AppTypography.navigation)
-                    .foregroundStyle(Color.accentDefault).lineLimit(1)
-            }
-
-            Spacer()
-
+            Text(L10n.lookup(title))
+                .font(AppTypography.navigation)
+                .foregroundStyle(Color.textPrimary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
             trailing
-                .frame(width: 44, height: 44)
+                .frame(minWidth: Trailing.self == EmptyView.self ? 0 : 44, minHeight: 44)
+                .layoutPriority(1)
         }
-        .padding(.horizontal, AppSpacing.lg)
-        .frame(height: AppSpacing.navTop)
-        .liquidGlassBackground(0.85)
+        .padding(.leading, showsBackButton ? 6 : AppSpacing.lg)
+        .padding(.trailing, AppSpacing.lg)
+        .frame(minHeight: max(44, AppSpacing.navTop))
+        .liquidGlassBackground(0.9)
         .background(NativeNavigationBridge(isRoot: !showsBackButton).frame(width: 0, height: 0))
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Color.borderDivider)
-                .frame(height: 1)
-        }
     }
 }
 
@@ -75,10 +67,9 @@ struct DFBackButton: View {
     var body: some View {
         Button { dismiss() } label: {
             Image(systemName: "chevron.left")
-                .font(.system(size: 20, weight: .regular))
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Color.accentDefault)
                 .frame(width: 44, height: 44)
-                .background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 12))
                 .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(BackPressButtonStyle())
