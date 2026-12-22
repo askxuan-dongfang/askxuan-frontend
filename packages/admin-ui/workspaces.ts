@@ -81,14 +81,27 @@ export const adminWorkspaces: AdminWorkspace[] = [
   ] }
 ]
 
+// Reuse the platform catalog. The shell still checks every leaf against the router.
+const commerceGroups = [
+  { title: '工作台', icon: 'Odometer', pages: ['dashboard'] },
+  { title: '订单中心', icon: 'Van', pages: ['orders', 'diy-orders', 'returns', 'logistics'] },
+  { title: '商品', icon: 'Shop', pages: ['products', 'categories', 'points-mall'] },
+  { title: '手串定制', icon: 'Brush', pages: ['materials', 'services'] },
+  { title: '经营报表', icon: 'TrendCharts', pages: ['reports'] },
+]
+const entries = new Map(adminWorkspaces.flatMap(group => group.children.map(item => [item.path, item] as const)))
+export const shopWorkspaces: AdminWorkspace[] = commerceGroups.map(({ title, icon, pages }) => ({
+  title, icon, direct: pages.length === 1, children: pages.map(page => entries.get('/commerce/' + page)!),
+}))
+
 export function activeWorkspacePath(path: string): string {
+  path = path.replace(/\/$/, '')
   if (path.startsWith('/ai/')) {
-    const normalized = path.replace(/\/$/, '')
-    if (normalized === '/ai/report-pricing') return normalized
-    if (['/ai/evaluations', '/ai/comparison', '/ai/feedback'].includes(normalized)) return '/ai/debug'
-    if (['/ai/errors', '/ai/consumption'].includes(normalized)) return '/ai/runs'
-    if (['/ai/connections', '/ai/releases', '/ai/safety'].includes(normalized) || normalized.startsWith('/ai/connections/')) return '/ai/connections/models'
-    return aiWorkspaceItems.some(item => item.path === normalized) ? normalized : '/ai'
+    if (path === '/ai/report-pricing') return path
+    if (['/ai/evaluations', '/ai/comparison', '/ai/feedback'].includes(path)) return '/ai/debug'
+    if (['/ai/errors', '/ai/consumption'].includes(path)) return '/ai/runs'
+    if (['/ai/connections', '/ai/releases', '/ai/safety'].includes(path) || path.startsWith('/ai/connections/')) return '/ai/connections/models'
+    return aiWorkspaceItems.some(item => item.path === path) ? path : '/ai'
   }
   if (path.startsWith('/temple/detail/')) return '/temple/list'
   if (path.startsWith('/master/detail/') || path === '/master/create') return '/master/list'

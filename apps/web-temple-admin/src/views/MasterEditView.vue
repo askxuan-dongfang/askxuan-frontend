@@ -140,7 +140,7 @@ onMounted(async () => {
 
     <div class="df-card edit-card">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="92px" class="edit-form" @submit.prevent="handleSubmit">
-        <el-row :gutter="20">
+        <el-row class="profile-fields">
           <el-col :xs="24" :sm="12">
             <el-form-item :label='$t("法号")' prop="dharmaName">
               <el-input v-model="form.dharmaName" :placeholder='$t("如 释永信")' />
@@ -209,6 +209,11 @@ onMounted(async () => {
 .affiliation-scope-note{font-size:12px;line-height:1.7;color:var(--color-text-tertiary);margin:12px 0 0}
 .edit-card {
   padding: 22px 24px;
+}
+.profile-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 20px; }
+.profile-fields > .el-col { max-width: none; min-width: 0; grid-column: 1 / -1; }
+@media (min-width: 768px) {
+  .profile-fields > .el-col-sm-12 { grid-column: auto; }
 }
 .edit-form {
   max-width: 900px;

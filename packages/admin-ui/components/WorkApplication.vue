@@ -37,4 +37,61 @@ onMounted(load)
 </form><details v-if="history.length"><summary>{{ $t("申请记录") }}</summary><p v-for="(event,i) in history" :key="i">{{$t(event.at)}} · {{$t(({save:'保存草稿',submit:'提交审核',approved:'审核通过',rejected:'退回补充'} as Record<string,string>)[event.action])}} {{$t(event.note)}}</p></details></template>
 <div class="work-actions"><button type="button" :disabled="busy" @click="load">{{ $t("刷新进度") }}</button><button type="button" :disabled="busy" @click="emit('exit')">{{ $t("退出并返回登录") }}</button></div>
 </section></template>
-<style scoped>.work-application{max-width:720px;margin:24px auto;padding:24px;color:var(--admin-text,#24443d);background:var(--admin-surface,#fffdf8);border: 0;border-radius:16px}.work-application header p,.work-application small{color:var(--admin-text-secondary,#66736d);line-height:1.7}.work-application h1{font-size:24px}.work-application fieldset{border:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.work-application label{display:grid;gap:8px;font-size:14px}.work-application input,.work-application select,.work-application textarea{width:100%;min-width:0;box-sizing:border-box;padding:11px;font:inherit;color:inherit;background:var(--admin-bg,#f8f7f2);border:1px solid var(--admin-border,#ccc);border-radius:8px}.work-application :deep(.provider-affiliation){grid-column:1/-1}.work-application label:has(textarea),.work-application label:has([type=file]){grid-column:1/-1}.work-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}.work-application button{min-height:44px;padding:8px 16px;border:0;border-radius:8px;color:inherit;background:var(--admin-bg,#f8f7f2);cursor:pointer}.work-application button[type=submit]{background:var(--admin-primary,#28574c);color:#fff}.work-application :disabled{opacity:.6;cursor:default}.work-application :focus-visible{outline:2px solid var(--admin-primary,#28574c);outline-offset:3px}.work-application [role=alert]{color:#b53d32}.review-note{padding:14px;border-left:3px solid #a87a3b;background:var(--admin-bg,#f8f7f2)}@media(max-width:540px){.work-application{margin:12px;padding:20px}.work-application fieldset{grid-template-columns:1fr}}</style>
+<style scoped>
+.work-application {
+  max-width: 720px;
+  margin: 24px auto;
+  padding: 24px;
+  color: var(--wx-ink);
+  background: var(--wx-surface);
+  border: 1px solid var(--wx-rule);
+  border-radius: var(--wx-corner);
+  overflow-wrap: anywhere;
+}
+.work-application header { padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--wx-rule); }
+.work-application header p, .work-application small { color: var(--wx-secondary); font: var(--wx-note); }
+.work-application h1 { margin-block: 6px; }
+.work-application fieldset {
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 18px;
+}
+.work-application label { display: grid; gap: 8px; min-width: 0; font: var(--wx-body); }
+.work-application :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--wx-hit);
+  box-sizing: border-box;
+  padding: 9px 12px;
+  font: var(--wx-body);
+  color: inherit;
+  background: var(--wx-field);
+  border: 1px solid var(--wx-field-edge);
+  border-radius: var(--wx-corner);
+}
+.work-application :deep(.provider-affiliation),
+.work-application label:has(textarea, [type=file]) { grid-column: 1/-1; }
+.work-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.work-application button {
+  min-height: var(--wx-hit);
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--wx-corner);
+  color: var(--wx-jade);
+  background: var(--wx-field);
+  cursor: pointer;
+}
+.work-application button[type=submit] { background: var(--wx-action); color: var(--wx-on-action); }
+.work-application :disabled { opacity: .65; cursor: default; }
+.work-application :focus-visible { outline: var(--wx-focus); outline-offset: 2px; }
+.work-application [role=alert] { color: var(--wx-alert); }
+.review-note { padding: 14px; border-left: 3px solid var(--wx-gold); background: var(--wx-field); }
+@media (max-width: 540px) {
+  .work-application { margin: 0; padding: 16px 16px max(16px,env(safe-area-inset-bottom)); border: 0; border-radius: 0; background: none; }
+  .work-application fieldset { grid-template-columns: minmax(0,1fr); }
+  .work-actions button { flex: 1 1 auto; }
+}
+</style>

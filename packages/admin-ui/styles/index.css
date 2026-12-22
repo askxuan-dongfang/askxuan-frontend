@@ -6,8 +6,8 @@
 /* 问玄东方三管理台共享作业主题与响应式壳层。 */
 /* Keep the shared theme above component CSS loaded by lazy routes. */
 html:root {
-  --admin-sidebar-width: 232px;
-  --admin-sidebar-collapsed-width: 72px;
+  --admin-sidebar-width: 244px;
+  --admin-sidebar-collapsed-width: 96px;
   --admin-header-height: 64px;
   --admin-content-max: 1680px;
   --admin-bg: var(--color-bg-primary);
@@ -283,8 +283,7 @@ a:focus-visible,
   flex: 0 0 36px;
 }
 
-.ax-admin-logo__copy,
-.ax-admin-user__copy {
+.ax-admin-logo__copy {
   min-width: 0;
   transition: opacity var(--admin-transition);
 }
@@ -310,114 +309,12 @@ a:focus-visible,
   white-space: nowrap;
 }
 
-.ax-admin-menu-scroll,
-.ax-admin-menu {
-  min-height: 0;
-  flex: 1;
-}
-
-.ax-admin-menu-scroll {
-  display: flex;
-  flex-direction: column;
-}
-
-.ax-admin-menu {
-  padding: 10px 8px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  border-right: 0 !important;
-}
-
-.ax-admin-menu .el-menu-item,
-.ax-admin-menu .el-sub-menu__title {
-  height: 44px;
-  margin: 2px 0;
-  border-radius: 8px;
-  color: var(--admin-sidebar-text);
-  line-height: 44px;
-}
-
-.ax-admin-menu .el-menu-item:hover,
-.ax-admin-menu .el-sub-menu__title:hover {
-  color: var(--admin-sidebar-title) !important;
-  background: rgba(var(--admin-accent-rgb),0.08) !important;
-}
-
-.ax-admin-menu .el-menu-item.is-active {
-  color: var(--admin-sidebar-title) !important;
-  background: var(--admin-sidebar-active) !important;
-  box-shadow: inset 3px 0 0 var(--admin-primary);
-  font-weight: var(--type-weight-semibold);
-}
-
-.ax-admin-menu__section {
-  padding: 14px 12px 4px;
-  overflow: hidden;
-  color: var(--admin-sidebar-muted);
-  font-size: var(--type-size-micro);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.ax-admin-version {
-  padding: 12px 18px;
-  overflow: hidden;
-  color: var(--admin-sidebar-muted);
-  font-size: var(--type-size-micro);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border-top: 1px solid rgba(var(--admin-accent-rgb),0.1);
-}
-
-.ax-admin-sidebar__footer {
-  padding: 14px 16px;
-  border-top: 1px solid rgba(var(--admin-accent-rgb),0.12);
-}
-
 .ax-admin-user {
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
   color: var(--admin-sidebar-text);
-}
-
-.ax-admin-user__avatar {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--admin-accent);
-  color: var(--color-text-on-accent);
-  font-weight: var(--type-weight-semibold);
-}
-
-.ax-admin-user__name,
-.ax-admin-user__role {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ax-admin-user__name {
-  color: var(--admin-sidebar-title);
-  font-size: var(--type-size-label);
-  font-weight: var(--type-weight-semibold);
-}
-
-.ax-admin-user__role {
-  margin-top: 1px;
-  color: var(--admin-sidebar-muted);
-  font-size: var(--type-size-micro);
-}
-
-.ax-admin-user__action {
-  margin-left: auto;
-  color: var(--admin-sidebar-text);
-  cursor: pointer;
 }
 
 .ax-admin-header {
@@ -651,16 +548,6 @@ a:focus-visible,
   -webkit-backdrop-filter: blur(2px);
 }
 
-.ax-admin-shell.is-collapsed .ax-admin-logo__copy,
-.ax-admin-shell.is-collapsed .ax-admin-user__copy,
-.ax-admin-shell.is-collapsed .ax-admin-user__action,
-.ax-admin-shell.is-collapsed .ax-admin-menu__section,
-.ax-admin-shell.is-collapsed .ax-admin-version {
-  width: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
 .df-page,
 .dfx-page,
 .dashboard,
@@ -885,11 +772,7 @@ a:focus-visible,
     transition: opacity var(--motion-duration-standard) var(--motion-ease), visibility 0s;
   }
 
-  .ax-admin-logo__copy,
-  .ax-admin-user__copy,
-  .ax-admin-user__action,
-  .ax-admin-menu__section,
-  .ax-admin-version {
+  .ax-admin-logo__copy {
     width: auto !important;
     opacity: 1 !important;
     pointer-events: auto;
@@ -1226,30 +1109,6 @@ html:root {
   --admin-focus-ring: 0 0 0 3px color-mix(in srgb, var(--admin-primary) 16%, transparent);
   --admin-overlay-shadow: 0 24px 80px rgba(var(--admin-shadow-rgb), .24), 0 4px 14px rgba(var(--admin-shadow-rgb), .12);
 }
-.ax-admin-menu .el-menu-item {
-  position: relative;
-  border: 1px solid transparent;
-}
-.ax-admin-menu .el-menu-item::before {
-  position: absolute;
-  inset: 50% auto auto 4px;
-  width: 3px;
-  height: 18px;
-  content: '';
-  border-radius: 999px;
-  background: var(--admin-accent);
-  opacity: 0;
-  transform: translateY(-50%) scaleY(.4);
-}
-.ax-admin-menu .el-menu-item.is-active {
-  border-color: color-mix(in srgb, var(--admin-primary) 14%, transparent);
-  box-shadow: none;
-}
-.ax-admin-menu .el-menu-item.is-active::before { opacity: 1; transform: translateY(-50%) scaleY(1); }
-.ax-admin-menu .el-menu-item.is-active > .el-icon { color: var(--admin-accent); }
-.ax-admin-menu .el-sub-menu.is-opened > .el-sub-menu__title { color: var(--admin-sidebar-title); }
-.ax-admin-menu .el-menu-item:focus-visible,
-.ax-admin-menu .el-sub-menu__title:focus-visible { outline-offset: -3px; }
 .ax-admin-sidebar__close {
   display: flex;
   align-items: center;

@@ -146,10 +146,10 @@ onMounted(() => {
     <PageHeader
       :title='$t("商品列表")'
     >
-      <template #extra>
+      <template v-if="canWrite" #extra>
         <el-button
           type="primary"
-          :disabled="!canWrite" @click="router.push('/commerce/products/edit')"
+          @click="router.push('/commerce/products/edit')"
         >
           <el-icon><Plus /></el-icon>{{ $t(" 新建商品 ") }}</el-button>
       </template>
@@ -220,15 +220,15 @@ onMounted(() => {
             <strong>{{ $t(formatMoney(row.price)) }}</strong
             ><StatusTag :status="row.status" domain="product" />
           </div>
-          <div class="catalog-preview-actions">
+          <div v-if="canWrite" class="catalog-preview-actions">
             <el-button
               text
               type="primary"
-              :disabled="!canWrite" @click="router.push(`/commerce/products/edit/${row.id}`)"
+              @click="router.push(`/commerce/products/edit/${row.id}`)"
               >{{ $t("编辑展示") }}</el-button
             ><el-button
               text
-              :disabled="!canWrite || busyIds.includes(row.id)"
+              :disabled="busyIds.includes(row.id)"
               @click="
                 handleStatusChange(
                   row,
@@ -285,13 +285,13 @@ onMounted(() => {
           </template>
         </el-table-column>
         <el-table-column :label='$t("创建时间")' prop="createTime" width="180" />
-        <el-table-column :label='$t("操作")' width="220" fixed="right">
+        <el-table-column v-if="canWrite" :label='$t("操作")' width="220" fixed="right">
           <template #default="{ row }">
             <el-button
               text
               type="primary"
               size="small"
-              :disabled="!canWrite" @click="router.push(`/commerce/products/edit/${row.id}`)"
+              @click="router.push(`/commerce/products/edit/${row.id}`)"
               >{{ $t("编辑") }}</el-button
             >
             <el-button
@@ -299,7 +299,7 @@ onMounted(() => {
               text
               type="success"
               size="small"
-              :disabled="!canWrite || busyIds.includes(row.id)"
+              :disabled="busyIds.includes(row.id)"
               @click="handleStatusChange(row, 'on_shelf')"
               >{{ $t("上架") }}</el-button
             >
@@ -308,7 +308,7 @@ onMounted(() => {
               text
               type="warning"
               size="small"
-              :disabled="!canWrite || busyIds.includes(row.id)"
+              :disabled="busyIds.includes(row.id)"
               @click="handleStatusChange(row, 'off_shelf')"
               >{{ $t("下架") }}</el-button
             >
@@ -316,7 +316,7 @@ onMounted(() => {
               text
               type="danger"
               size="small"
-              :disabled="!canWrite" @click="handleDelete(row)"
+              @click="handleDelete(row)"
               >{{ $t("删除") }}</el-button
             >
           </template>
@@ -353,7 +353,7 @@ onMounted(() => {
         </template>
       </MobileTaskList>
 
-      <div class="pager" :class="{ 'ax-desktop-only': viewMode === 'table' }">
+      <div v-if="total > 0 || (query.page || 1) > 1" class="pager" :class="{ 'ax-desktop-only': viewMode === 'table' }">
         <el-pagination
           v-model:current-page="query.page"
           v-model:page-size="query.size"

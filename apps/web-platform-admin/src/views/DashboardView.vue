@@ -1,5 +1,5 @@
 <template>
-  <div class="dfx-page dashboard operations-overview">
+  <div class="dfx-page dashboard operations-overview" :aria-busy="loading">
     <PageHeader :title='$t("平台总览")'>
       <template v-if="!compact" #actions>
         <el-button :loading="loading" @click="loadDashboard">{{ $t("刷新数据") }}</el-button>
@@ -30,18 +30,22 @@
         </div>
       </section>
     </div>
-    <MobileWorkLinks v-if="compact" class="operations-overview__mobile-links" title="常用入口" :items="visibleShortcuts" compact />
+    <MobileWorkLinks v-if="compact || !auth.roles.includes('platform_super')" class="operations-overview__mobile-links" title="常用入口" :items="visibleShortcuts" compact />
 
     <template v-if="!compact">
       <div class="dashboard__charts">
         <section class="chart-card">
           <h2 class="chart-card__title">{{ $t("结算明细") }}</h2>
-          <div v-if="overview" ref="pieRef" class="chart-card__body"></div>
+          <div v-if="loading && !overview" class="chart-card__state">{{ $t("加载中") }}</div>
+          <div v-else-if="overview && !hasIncome" class="chart-card__state">{{ $t("暂无数据") }}</div>
+          <div v-else-if="overview" ref="pieRef" class="chart-card__body"></div>
           <div v-else class="chart-card__state">{{ $t("收入数据未加载") }}</div>
         </section>
         <section class="chart-card">
           <h2 class="chart-card__title">{{ $t("审核队列状态") }}</h2>
-          <div v-if="audit" ref="barRef" class="chart-card__body"></div>
+          <div v-if="loading && !audit" class="chart-card__state">{{ $t("加载中") }}</div>
+          <div v-else-if="audit && !hasReviews" class="chart-card__state">{{ $t("暂无数据") }}</div>
+          <div v-else-if="audit" ref="barRef" class="chart-card__body"></div>
           <div v-else class="chart-card__state">{{ $t("审核数据未加载") }}</div>
         </section>
       </div>
@@ -108,9 +112,18 @@ const shortcuts = [
 const visibleTodos = computed(() => todos.value.filter(({ path }) => canAccessRoute(router.resolve(path), auth.roles, auth.access)))
 const visibleShortcuts = computed(() => shortcuts.filter(({ path }) => canAccessRoute(router.resolve(path), auth.roles, auth.access)))
 
+const hasIncome = computed(() => {
+  const data = overview.value
+  return data && [data.templeIncome, data.masterIncome, data.shopIncome, data.commissionIncome].some(value => Number(value) > 0)
+})
+
+const hasReviews = computed(() => {
+  const data = audit.value
+  return data && [data.pendingCount, data.approvedCount, data.rejectedCount].some(value => Number(value) > 0)
+})
+
 function renderPie() {
   if (!pieRef.value) return
-  pieChart?.dispose()
   pieChart = echarts.init(pieRef.value)
   const o = overview.value
   pieChart.setOption(withAdminChartTheme({
@@ -137,7 +150,6 @@ function renderPie() {
 
 function renderBar() {
   if (!barRef.value) return
-  barChart?.dispose()
   barChart = echarts.init(barRef.value)
   const a = audit.value
   barChart.setOption(withAdminChartTheme({
@@ -168,6 +180,9 @@ async function loadDashboard() {
   loading.value = true
   loadIssueCount.value = 0
   failedModules.value = []
+  pieChart?.dispose()
+  barChart?.dispose()
+  pieChart = barChart = null
   overview.value = null
   audit.value = null
   Object.keys(stats).forEach((key) => { stats[key] = '—' })
@@ -258,7 +273,7 @@ function refreshChartAppearance() {
 }
 .chart-card__body { height: 266px; }
 .chart-card__state {
-  min-height: 180px;
+  min-height: 104px;
   display: grid;
   place-items: center;
   color: var(--admin-text-secondary);

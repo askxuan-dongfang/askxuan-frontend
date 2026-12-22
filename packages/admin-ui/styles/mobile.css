@@ -35,7 +35,7 @@
     --admin-sidebar-text: var(--admin-text-secondary);
     --admin-sidebar-title: var(--admin-text);
     --admin-sidebar-active: var(--el-color-primary-light-9);
-    width: min(340px, calc(100vw - 28px)) !important;
+    width: min(412px, calc(100vw - 20px)) !important;
     max-width: none;
     background: var(--admin-surface);
     border-right: 1px solid var(--admin-border);
@@ -61,12 +61,6 @@
     place-items: center;
     color: var(--admin-text-secondary);
   }
-  .ax-admin-menu-search { margin: 12px 16px 4px; }
-  .ax-admin-menu-search .el-input__wrapper { min-height: 44px; }
-  .ax-admin-menu-search .el-input__inner { font-size: 16px; }
-  .ax-admin-menu-empty { padding: 16px; color: var(--admin-text-secondary); font-size: 14px; }
-  .ax-admin-menu { overscroll-behavior-y: contain; padding: 4px 12px; }
-  .ax-admin-menu :is(.el-menu-item, .el-sub-menu__title) { min-height: 46px; border-radius: 6px; font-size: 15px; }
   .ax-admin-drawer-preferences {
     flex: none;
     display: grid;

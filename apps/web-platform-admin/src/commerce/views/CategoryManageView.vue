@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useAuthStore } from '@/stores/auth'
+import { hasPlatformPermission } from '@/router/access'
 import { ElMessage, ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../../packages/localization/language'
 
@@ -9,6 +11,8 @@ import PageHeader from "@/components/PageHeader.vue";
 import { categoryApi, type CategorySaveParams } from "@/commerce/api/category";
 import type { ProductCategory } from "@/commerce/types";
 
+const auth = useAuthStore()
+const canWrite = computed(() => hasPlatformPermission(auth.roles, auth.access, 'platform.products.write', ['platform_super', 'shop_admin']))
 const loading = ref(false);
 const list = ref<ProductCategory[]>([]);
 const total = ref(0);
@@ -124,7 +128,7 @@ onMounted(() => {
       :title='$t("分类管理")'
       :subtitle='$t("分类名称与排列顺序会同步到 H5 与 iOS 商城")'
     >
-      <template #extra>
+      <template v-if="canWrite" #extra>
         <el-button type="primary" @click="openCreate()">
           <el-icon><Plus /></el-icon>{{ $t(" 新建分类 ") }}</el-button>
       </template>
@@ -154,7 +158,7 @@ onMounted(() => {
         <el-table-column :label='$t("父级 ID")' prop="parentId" width="120" />
         <el-table-column :label='$t("排序")' prop="sort" width="100" />
         <el-table-column label="ID" prop="id" width="100" />
-        <el-table-column :label='$t("操作")' width="220" fixed="right">
+        <el-table-column v-if="canWrite" :label='$t("操作")' width="220" fixed="right">
           <template #default="{ row }">
             <el-button text type="primary" size="small" @click="openCreate(row)"
               >{{ $t("新增子分类") }}</el-button
@@ -176,7 +180,7 @@ onMounted(() => {
     </div>
 
     <!-- 新建 / 编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="$t(dialogTitle)" width="480px" append-to-body>
+    <el-dialog v-if="canWrite" v-model="dialogVisible" :title="$t(dialogTitle)" width="480px" append-to-body>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item :label='$t("名称")' prop="name">
           <el-input v-model="form.name" :placeholder='$t("请输入分类名称")' />

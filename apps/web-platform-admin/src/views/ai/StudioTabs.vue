@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {useRoute} from 'vue-router'
-const route=useRoute()
+import { useRoute } from 'vue-router'
+const route = useRoute()
 defineProps<{items:string[][];label:string}>()
 </script>
 <template>
@@ -9,10 +9,29 @@ defineProps<{items:string[][];label:string}>()
   </nav>
 </template>
 <style scoped>
-.studio-tabs{display:flex;gap:4px 20px;align-items:center;flex-wrap:wrap;margin:0 0 18px;border-bottom:1px solid var(--el-border-color-lighter)}
-.studio-tabs a{display:flex;align-items:center;min-height:44px;text-decoration:none;font-size:14px;font-weight:500;color:var(--el-text-color-regular);border-bottom:3px solid transparent;padding:0 2px}
-.studio-tabs a[aria-current=page]{color:var(--el-color-primary);font-weight:650;border-bottom-color:currentColor}
-.studio-tabs a:hover{color:var(--el-color-primary)}
-.studio-tabs a:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:3px}
-@media(max-width:550px){.studio-tabs{gap:0 12px}.studio-tabs a{font-size:13px}}
+.studio-tabs {
+  display: flex;
+  gap: 0 20px;
+  flex-wrap: wrap;
+  margin-block-end: var(--admin-section-gap);
+  border-bottom: 1px solid var(--wx-rule);
+}
+.studio-tabs a {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: var(--wx-hit);
+  text-decoration: none;
+  font: var(--wx-body);
+  color: var(--wx-secondary);
+  border-bottom: 2px solid transparent;
+}
+.studio-tabs a[aria-current=page] { color: var(--wx-jade); font-weight: 600; border-color: currentColor; }
+.studio-tabs a:hover { color: var(--wx-jade); }
+.studio-tabs a:focus-visible { outline: var(--wx-focus); outline-offset: -3px; }
+@media (max-width: 640px) {
+  .studio-tabs { gap: 0 14px; }
+  .studio-tabs a { font: var(--wx-note); }
+  .studio-tabs:has(a:nth-child(5)) { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
 </style>
