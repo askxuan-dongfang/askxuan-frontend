@@ -469,3 +469,36 @@ test('a reservation only displays an active saving, then drops it on the next pr
   await expect(offer).toHaveCount(0);
   await expect(page.locator('.service-reservation')).toContainText('68');
 });
+
+test('DIY refresh shares the title row, preserves the filter and distinguishes unpaid orders', async ({page}) => {
+  await setup(page,'customer')
+  const statuses:string[]=[]
+  await page.route('**/api/v1/diy/orders?**', async route=>{
+    const status=new URL(route.request().url()).searchParams.get('status')||''
+    statuses.push(status)
+    const paid={id:4,designId:1,orderNo:'DIY-A',paymentStatus:'success',status:'pending_review',totalFee:98}
+    await route.fulfill({json:{code:0,data:{list:[paid,{...paid,id:5,orderNo:'DIY-B',paymentStatus:'pending'}]}}})
+  })
+  await page.goto('/c/diy/orders')
+  await expect(page.getByText('已付款，待商城核对款式、用料和价格，确认后开始制作。')).toBeVisible()
+  await expect(page.getByText('付款后，平台将核对款式、用料和价格。')).toBeVisible()
+  const refresh=page.getByRole('button',{name:'刷新进度',exact:true})
+  for(const width of [320,443,768,1024,1440]){
+    await page.setViewportSize({width,height:860})
+    const title=page.locator(width<900?'.order-center-page .flow-nav h1':'.order-center-content h1')
+    await expect(title).toBeVisible()
+    await expect(refresh).toHaveCount(1)
+    const a=(await refresh.boundingBox())!,b=(await title.boundingBox())!
+    expect(a.x).toBeGreaterThanOrEqual(b.x+b.width)
+    expect(a.height).toBeGreaterThanOrEqual(44)
+    expect(Math.abs(a.y+a.height/2-b.y-b.height/2)).toBeLessThan(3)
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
+  }
+  await page.setViewportSize({width:443,height:860})
+  await page.getByRole('button',{name:'待处理',exact:true}).click()
+  await expect.poll(()=>statuses.at(-1)).toBe('pending_review')
+  const n=statuses.length
+  await refresh.click()
+  await expect.poll(()=>statuses.length).toBe(n+1)
+  expect(statuses.at(-1)).toBe('pending_review')
+})
