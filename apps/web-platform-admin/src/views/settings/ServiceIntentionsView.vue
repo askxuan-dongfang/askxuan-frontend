@@ -18,7 +18,7 @@ const rowKey = (r: Row) => `${r.kind}:${r.id}:${r.serviceCode}`
 onMounted(load)
 </script>
 <template>
-  <section class="dfx-page service-intentions"><PageHeader :title='$t("心愿与服务关联")' :subtitle='$t("七个心愿入口保持固定。新服务自动继承标准规则；提供者可单独调整，手动空选表示不进入心愿页。上下架与资质校验仍然生效。")' />
+  <section class="dfx-page service-intentions"><PageHeader :title='$t("心愿与服务")' :subtitle='$t("七个心愿入口保持固定。新服务自动继承标准规则；提供者可单独调整，手动空选表示不进入心愿页。上下架与资质校验仍然生效。")' />
     <el-alert v-if="error" :title="$t(error)" type="error" :closable="false"/><el-button v-if="error" @click="load">{{ $t("重试") }}</el-button>
     <div class="dfx-card"><el-tabs v-model="tab"><el-tab-pane :label='$t("标准服务规则")' name="rule"/><el-tab-pane :label='$t("提供者服务")' name="provider"/></el-tabs>
     <el-input v-model="keyword" clearable :placeholder='$t("搜索名称、编码或服务")' style="max-width:360px;margin-bottom:16px"/>

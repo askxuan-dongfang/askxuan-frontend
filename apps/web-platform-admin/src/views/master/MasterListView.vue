@@ -1,6 +1,6 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("法师列表")'>
+    <PageHeader :title="$t($route.meta.platformTitle || '法师列表')">
       <template #actions>
         <el-button v-if="isSuper" type="primary" @click="router.push('/master/create')">{{ $t("新增独立执业大师") }}</el-button>
         <el-button :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>

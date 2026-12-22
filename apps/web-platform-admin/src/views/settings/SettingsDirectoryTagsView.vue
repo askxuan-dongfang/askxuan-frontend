@@ -14,7 +14,7 @@ const filtered=computed(()=>list.value.filter(t=>t.group===selected.value))
 const form=reactive<DirectoryTag>({beliefCode:'',code:'',group:'tradition',name:'',value:'',sort:100,status:'enabled'})
 async function load(){loading.value=true;error.value='';try{list.value=(await getDirectoryTags()).list}catch(e){error.value=e instanceof Error?e.message:'加载失败'}finally{loading.value=false}}
 function open(row?:DirectoryTag){creating.value=!row;Object.assign(form,{beliefCode:''},row||{code:'',group:selected.value,name:'',value:'',sort:100,status:'enabled'});saveError.value='';visible.value=true}
-async function save(){if(saving.value)return;if(!form.name.trim()||!form.value.trim()||!/^[a-z][a-z0-9_]{2,31}$/.test(form.code)){saveError.value='请填写名称、匹配值及 3—32 位有效编码';return}if(form.group==='tradition'&&!form.beliefCode){saveError.value='请选择所属信仰类型';return}saving.value=true;saveError.value='';try{await saveDirectoryTag({...form,beliefCode:form.group==='tradition'?form.beliefCode:''},creating.value);visible.value=false;ElMessage.success(uiText('筛选标签已保存'));await load()}catch(e){saveError.value=e instanceof Error?e.message:'保存失败'}finally{saving.value=false}}
+async function save(){if(saving.value)return;if(!form.name.trim()||!form.value.trim()||!/^[a-z][a-z0-9_]{2,31}$/.test(form.code)){saveError.value='请填写名称、匹配值及 3—32 位有效编码';return}if(form.group==='tradition'&&!form.beliefCode){saveError.value='请选择所属信仰类型';return}saving.value=true;saveError.value='';try{await saveDirectoryTag({...form,beliefCode:form.group==='tradition'?form.beliefCode:''},creating.value);visible.value=false;ElMessage.success(uiText('资料标签已保存'));await load()}catch(e){saveError.value=e instanceof Error?e.message:'保存失败'}finally{saving.value=false}}
 onMounted(load)
 </script>
 <template>

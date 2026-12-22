@@ -1,12 +1,12 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("提现审核与收支汇总")'>
+    <PageHeader :title="$t(split ? (activeTab === 'report' ? '收支汇总' : '提现审核') : '提现审核与收支汇总')">
       <template #actions>
-        <el-button :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>
+        <el-button v-if="activeTab === 'withdrawal' || report" :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>
       </template>
     </PageHeader>
 
-    <el-alert :title='$t("真实打款通道尚未接入")' :description='$t("当前仅支持提现审核。审核通过不会发起转账或将提现标记为成功。")' type="info" :closable="false" show-icon class="capability-note" />
+    <el-alert v-if="activeTab === 'withdrawal'" :title='$t("真实打款通道尚未接入")' :description='$t("当前仅支持提现审核。审核通过不会发起转账或将提现标记为成功。")' type="info" :closable="false" show-icon class="capability-note" />
 
     <div v-if="loadError" class="ax-page-feedback is-error" role="alert">
       <div class="ax-page-feedback__copy"><div class="ax-page-feedback__title">{{ $t((activeTab === 'withdrawal' ? $t('提现审核队列加载失败') : $t('收支汇总加载失败'))) }}</div><div class="ax-page-feedback__description">{{ $t("资金数据状态未知，请重新加载后再审核。") }}</div></div>
@@ -14,8 +14,8 @@
     </div>
 
     <div class="dfx-card table-wrap">
-      <el-tabs v-model="activeTab" @tab-change="loadData">
-        <el-tab-pane :label='$t("提现审核")' name="withdrawal">
+      <el-tabs :class="{ 'single-finance-view': split }" v-model="activeTab" @tab-change="loadData">
+        <el-tab-pane :label='$t("提现审核")' name="withdrawal" v-if="!split || activeTab === 'withdrawal'">
           <div class="filter-bar">
             <el-select v-model="wQuery.applicantType" :placeholder='$t("申请方")' clearable style="width: 140px" @change="onWSearch">
               <el-option :label='$t("寺院")' value="temple" />
@@ -75,7 +75,7 @@
           </MobileTaskList>
         </el-tab-pane>
 
-        <el-tab-pane :label='$t("收支汇总")' name="report">
+        <el-tab-pane :label='$t("收支汇总")' name="report" v-if="!split || activeTab === 'report'">
           <div class="filter-bar">
             <el-date-picker v-model="dateRange" type="daterange" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD" style="width: 320px" />
             <el-button type="primary" :icon="Search" @click="loadReport">{{ $t("生成报表") }}</el-button>
@@ -111,14 +111,17 @@ import { getWithdrawals, auditWithdrawal, getFinanceReports } from '@/api/financ
 import { formatDate, formatMoney, maskBankCard } from '@/utils/format'
 import type { Withdrawal, FinanceReport } from '@/types'
 
+import { useRoute } from 'vue-router'
+const route = useRoute()
 const auth=useAuthStore()
+const split = computed(() => auth.roles.includes('platform_super'))
 const canWrite=computed(()=>hasPlatformPermission(auth.roles,auth.access,'platform.finance.write',['platform_super']))
 
-const activeTab = ref('withdrawal')
+const activeTab = ref(route.name === 'PlatformSummary' ? 'report' : 'withdrawal')
 const loading = ref(false)
 const loadError = ref(false)
 
-const wQuery = reactive({ applicantType: '', status: '', page: 1, size: 20 })
+const wQuery = reactive({ applicantType: route.query.applicantType === 'master' ? 'master' : '', status: '', page: 1, size: 20 })
 const wList = ref<Withdrawal[]>([])
 const wTotal = ref(0)
 
@@ -191,7 +194,7 @@ async function loadData() {
   else if (report.value) await loadReport()
 }
 
-onMounted(loadWithdrawals)
+onMounted(loadData)
 </script>
 
 <style scoped>
@@ -226,4 +229,8 @@ onMounted(loadWithdrawals)
 @media (max-width: 767px) {
   .report-cards { grid-template-columns: minmax(0, 1fr); }
 }
+</style>
+
+<style scoped>
+.single-finance-view > :deep(.el-tabs__header) { display: none; }
 </style>

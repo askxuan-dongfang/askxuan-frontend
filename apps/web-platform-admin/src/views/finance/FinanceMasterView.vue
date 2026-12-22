@@ -1,7 +1,8 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("法师结算")' :subtitle='$t("法师结算单与提现记录")'>
+    <PageHeader :title="$t('法师结算')" :subtitle="$t(split ? '法师结算单查询与确认' : '法师结算单与提现记录')">
       <template #actions>
+        <router-link v-if="split" to="/finance/reconcile?applicantType=master">{{ $t('法师提现记录') }}</router-link>
         <el-button :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>
       </template>
     </PageHeader>
@@ -12,7 +13,7 @@
     </div>
 
     <div class="dfx-card table-wrap">
-      <el-tabs v-model="activeTab" @tab-change="loadData">
+      <el-tabs :class="{ 'single-finance-view': split }" v-model="activeTab" @tab-change="loadData">
         <el-tab-pane :label='$t("结算单")' name="settlement">
           <div class="filter-bar">
             <el-select v-model="sQuery.status" :placeholder='$t("状态")' clearable style="width: 140px" @change="loadData">
@@ -64,7 +65,7 @@
           </MobileTaskList>
         </el-tab-pane>
 
-        <el-tab-pane :label='$t("提现记录")' name="withdrawal">
+        <el-tab-pane :label='$t("提现记录")' name="withdrawal" v-if="!split">
           <div class="filter-bar">
             <el-select v-model="wQuery.status" :placeholder='$t("状态")' clearable style="width: 160px" @change="loadData">
               <el-option :label='$t("待审核")' value="pending" />
@@ -124,6 +125,7 @@ import { formatDate, formatMoney, maskBankCard } from '@/utils/format'
 import type { Settlement, Withdrawal } from '@/types'
 
 const auth=useAuthStore()
+const split = computed(() => auth.roles.includes('platform_super'))
 const canWrite=computed(()=>hasPlatformPermission(auth.roles,auth.access,'platform.finance.write',['platform_super']))
 
 const activeTab = ref('settlement')
@@ -184,4 +186,8 @@ onMounted(loadData)
   color: var(--color-text-tertiary);
   font-size: var(--type-size-caption);
 }
+</style>
+
+<style scoped>
+.single-finance-view > :deep(.el-tabs__header) { display: none; }
 </style>

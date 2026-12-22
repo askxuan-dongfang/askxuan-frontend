@@ -1,18 +1,5 @@
 import type {AgentConfig, AgentWorkspace, InputField} from '@/api/agentOperations'
 
-export const settingTabs = [
-  ['/ai/connections/models','模型库'],['/ai/connections/search','联网搜索'],['/ai/connections/quota','问答额度与积分'],
-  ['/ai/safety','安全与内容限制'],['/ai/releases','配置历史'],['/ai/connections/legacy','连接与运行参数'],
-]
-export const studioTabs = [
-  ['/ai/agent','人设与模型'],['/ai/dialogue','对话策略'],['/ai/context','知识与记忆'],
-]
-export const testingTabs = [
-  ['/ai/debug','单次试答'],['/ai/evaluations','批量评测'],['/ai/comparison','效果对比'],['/ai/feedback','问题反馈'],
-]
-export const monitorTabs = [
-  ['/ai/runs','对话与工具'],['/ai/errors','异常分析'],['/ai/consumption','用量与成本'],
-]
 export function pendingSections(form:AgentConfig,saved:AgentConfig){
   const sections:{label:string;keys:(keyof AgentConfig)[]}[]=[
     {label:'人设与模型',keys:['name','instruction','model','maxOutputTokens']},

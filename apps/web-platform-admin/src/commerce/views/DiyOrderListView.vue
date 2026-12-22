@@ -4,7 +4,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessageBox } from '@/i18n'
 import { t } from '../../../../../packages/localization/language'
 import { useAuthStore } from '@/stores/auth'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { usePhoneViewport } from '../../../../../packages/admin-ui/phone-viewport'
 import PageHeader from '@/components/PageHeader.vue'
 import { diyOrderApi, displayOrderStatus, type DiyOrderListParams } from '@/commerce/api/diyOrder'
@@ -57,6 +57,7 @@ async function changePolicy() {
 
 const phone = usePhoneViewport()
 const router = useRouter()
+const route = useRoute()
 const loading = ref(false)
 const loadError = ref('')
 const list = ref<DiyOrder[]>([])
@@ -119,6 +120,7 @@ function handleSizeChange(s: number) {
 }
 
 onMounted(() => {
+  query.status = statusOptions.find(option => option.value === route.query.status)?.value || ''
   void readPolicy()
   loadList()
 })
@@ -126,7 +128,7 @@ onMounted(() => {
 
 <template>
   <div class="page-wrap">
-    <PageHeader :title='$t("DIY 订单")' :subtitle="$t('付款后核对款式、用料和价格，通过后进入制作。')">
+    <PageHeader :title="$t($route.meta.platformTitle || 'DIY 订单')" :subtitle="$t('付款后核对款式、用料和价格，通过后进入制作。')">
       <template v-if="showPolicy" #actions>
         <div class="review-policy">
           <div>

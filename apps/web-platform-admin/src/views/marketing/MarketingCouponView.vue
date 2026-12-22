@@ -1,6 +1,6 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title='$t("优惠券管理")' :subtitle='$t("优惠券发放与状态管理")'>
+    <PageHeader :title="$t($route.meta.platformTitle || '优惠券管理')" :subtitle='$t("优惠券发放与状态管理")'>
       <template #actions>
         <el-button type="primary" :icon="Plus" @click="openCreate">{{ $t("新建优惠券") }}</el-button>
         <el-button :icon="Refresh" @click="loadData">{{ $t("刷新") }}</el-button>

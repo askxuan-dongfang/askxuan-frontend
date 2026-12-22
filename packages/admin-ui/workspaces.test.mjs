@@ -10,6 +10,7 @@ function compile(source,bindings={}){
  const exports={};new Function('exports','require',js)(exports,name=>bindings[name]??{});return exports
 }
 const {adminWorkspaces,activeWorkspacePath,workspaceForPath,workspaceItemForPath,agentCenterSections}=compile(read('./workspaces.ts'))
+const platform=compile(read('../../apps/web-platform-admin/src/router/platformMenu.ts'))
 const {canAccessRoute,defaultRoute}=compile(read('../../apps/web-platform-admin/src/router/access.ts'))
 const {agentCenterRoutes}=compile(read('../../apps/web-platform-admin/src/router/agentCenter.ts'),{'@/views/ai/centerNavigation':{agentCenterSections}})
 const {commerceRoutes}=compile(read('../../apps/web-platform-admin/src/commerce/routes.ts'))
@@ -19,7 +20,37 @@ const js=ts.transpileModule(definitions,{compilerOptions:{target:ts.ScriptTarget
 const routes=new Function('commerceRoutes','agentCenterRoutes','defaultRoute','useAuthStore','Layout',js+'\nreturn routes')(commerceRoutes,agentCenterRoutes,defaultRoute,()=>({roles:['platform_super']}),{})
 const router=createRouter({history:createMemoryHistory(),routes})
 const visible=roles=>adminWorkspaces.flatMap(group=>group.children.filter(item=>!item.pending&&canAccessRoute(router.resolve(item.path),roles)).map(item=>item.path))
-test('task workspaces preserve existing targets and separate operations, finance and AI',()=>{
+test('super admin menu covers nine groups and all 44 daily destinations without duplicate links',()=>{
+ const {platformGroups,platformItem}=platform
+ assert.deepEqual(platformGroups.map(g=>[g.title,g.children.length]), [
+   ['工作台',3],['机构与用户',3],['订单与履约',6],['商品与手串',4],['审核与治理',5],
+   ['财务中心',5],['运营中心',6],['AI 开发中心',7],['系统设置',5],
+ ])
+ const items=platformGroups.flatMap(g=>g.children)
+ const paths=items.flatMap(item=>(item.pages || [item]).map(p=>p.path))
+ for(const link of items.flatMap(item=>item.shortcuts || [])){
+   assert.ok(canAccessRoute(router.resolve(link.path),['platform_super']))
+   assert.ok(!canAccessRoute(router.resolve(link.path),['shop_admin']))
+ }
+ assert.equal(items.length,44)
+ assert.equal(new Set(paths).size,paths.length)
+ for(const path of paths){
+   const route=router.resolve(path)
+   assert.equal(route.matched.at(-1)?.path,path)
+   assert.ok(canAccessRoute(route,['platform_super']),path)
+   assert.ok(platformItem(path))
+ }
+ for(const route of router.getRoutes().filter(r=>!r.redirect&&!r.children.length&&!r.path.includes(':')&&!['/login','/access-denied','/master/create','/marketing/growth'].includes(r.path))){
+   assert.ok(platformItem(route.path),route.path)
+ }
+ assert.ok(!platformItem('/marketing/growth'))
+ for(const path of ['/finance/payments','/finance/summary','/audit/bracelets','/commerce/points-orders']){
+   for(const role of ['shop_admin','platform_service','temple_admin','operator']){
+     assert.equal(canAccessRoute(router.resolve(path),[role],{clientId:'platform-admin',authzScope:'platform',permissions:['platform.diy.read','platform.points.read','platform.finance.read']}),false,path)
+   }
+ }
+})
+test('existing role catalog retains its independent navigation and permission boundaries',()=>{
  assert.deepEqual(adminWorkspaces.map(g=>g.title),['工作台','机构与人员','服务与履约','商城与 DIY','审核与治理','财务中心','运营中心','AI 开发中心','基础标准','系统与权限'])
  const ai=adminWorkspaces.find(g=>g.title==='AI 开发中心')
  assert.ok(!ai.direct)
@@ -70,13 +101,17 @@ test('shell preserves commerce page titles independently of workspace menu label
   '../../../../packages/admin-ui/navigation':{useAdminNavigation:()=>({mobile:ref(false),drawerOpen:ref(false)})},
   '../../../../packages/admin-ui/workspaces':{adminWorkspaces,activeWorkspacePath,workspaceForPath,workspaceItemForPath},
   '@/router/access':{canAccessRoute,defaultRoute},
+  '@/router/platformMenu':platform,
   '@/stores/auth':{useAuthStore:()=>({roles:['platform_super'],userInfo:{}})}
  })
  for(const route of JSON.parse(read('../../scripts/commerce-routes.json'))){
   routeState.path=route.path.replace('/:id?','/1').replace('/:id','/1')
   routeState.meta={title:route.title}
   assert.equal(router.resolve(routeState.path).meta.title,route.title,route.path)
-  assert.equal(shell.pageParent.value,workspaceForPath(routeState.path).title,route.path)
+  const target=platform.platformItem(routeState.path) || platform.platformItem(activeWorkspacePath(routeState.path))
+  const owner=platform.platformGroups.find(g=>g.children.includes(target))
+  assert.ok(owner,route.path)
+  assert.equal(shell.pageParent.value,owner.title,route.path)
  }
 })
 
@@ -92,7 +127,7 @@ test('each leaf page retains its own title after the shell title is removed',()=
   assert.equal(title,true,route.path+' must have a page title')
   pages++
  }
- assert.equal(pages,82)
+ assert.equal(pages,86)
  assert.equal(router.resolve('/marketing/garden').meta.title,'问玄·十方')
  assert.equal(router.resolve('/marketing/garden').meta.superOnly,true)
  assert.deepEqual(router.resolve('/marketing/garden').meta.roles,['platform_super'])

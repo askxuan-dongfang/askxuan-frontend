@@ -12,6 +12,8 @@ import StatusTag from '@/components/StatusTag.vue'
 import { materialApi, type MaterialListParams, type StudioMaterial } from '@/commerce/api/material'
 import { formatMoney, materialCategoryLabel } from '@/commerce/utils/format'
 
+import { useAuthStore } from '@/stores/auth'
+const auth = useAuthStore()
 const router = useRouter()
 const showDesigns = ref(false)
 const loading = ref(false)
@@ -116,13 +118,13 @@ onMounted(() => {
 
 <template>
   <div class="page-wrap">
-    <PageHeader :title='$t("DIY 材料列表")' :subtitle='$t("这里是 H5 与 iOS 的权威材料、样式、价格和库存来源")'>
+    <PageHeader :title="$t($route.meta.platformTitle || 'DIY 材料列表')" :subtitle='$t("这里是 H5 与 iOS 的权威材料、样式、价格和库存来源")'>
       <template #extra>
         <el-button type="primary" @click="router.push('/commerce/materials/edit')">
           <el-icon><Plus /></el-icon>{{ $t(" 新建材料 ") }}</el-button>
       </template>
     </PageHeader>
-    <el-radio-group v-model="showDesigns" style="margin:0 0 20px"><el-radio-button :value="false">{{ $t("材料与素材") }}</el-radio-button><el-radio-button :value="true">{{ $t("设计广场管理") }}</el-radio-button></el-radio-group>
+    <el-radio-group v-if="!auth.roles.includes('platform_super')" v-model="showDesigns" style="margin:0 0 20px"><el-radio-button :value="false">{{ $t("材料与素材") }}</el-radio-button><el-radio-button :value="true">{{ $t("设计广场管理") }}</el-radio-button></el-radio-group>
     <DiyDesignManager v-if="showDesigns"/>
     <template v-else>
 

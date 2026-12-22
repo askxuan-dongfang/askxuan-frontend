@@ -18,12 +18,15 @@ import client from '@/api/client'
 import ImageUploader from '@/components/ImageUploader.vue'
 interface Product { id:number; name:string; category:string; description:string; image:string; pointsPrice:number; stock:number; status:string; version:number }
 interface Order { id:number; orderNo:string; productName:string; quantity:number; pointsTotal:number; status:string; receiver:string; mobile:string; address:string; carrier:string; trackingNo:string; createdAt:string }
+import { useRoute } from 'vue-router'
+const route = useRoute()
 const auth = useAuthStore()
+const split = computed(() => auth.roles.includes('platform_super'))
 const canTranslate = computed(() => hasPlatformPermission(auth.roles, auth.access, 'platform.points.write', ['platform_super', 'shop_admin']))
 const keyword=ref(''), status=ref(''), loaded=ref(false)
 const products=ref<Product[]>([]), orders=ref<Order[]>([])
 const report=reactive({productCount:0,orderCount:0,pointsSpent:0,pendingCount:0})
-const tab=ref('products'), page=ref(1), busy=ref(false), error=ref(''), editing=ref(false), shipping=ref<Order|null>(null)
+const tab=ref(route.name === 'PlatformPointsOrders' ? 'orders' : 'products'), page=ref(1), busy=ref(false), error=ref(''), editing=ref(false), shipping=ref<Order|null>(null)
 const form=reactive<Product>({id:0,name:'',category:'',description:'',image:'',pointsPrice:1,stock:0,status:'draft',version:0})
 const shipment=reactive({carrier:'',trackingNo:''})
 const labels:Record<string,string>={draft:'草稿',on_sale:'上架',off_sale:'下架',pending:'待发货',shipped:'已发货',completed:'已完成',cancelled:'已取消'}
@@ -55,14 +58,17 @@ async function cancel(o:Order){try{await ElMessageBox.confirm((uiText("取消 ")
 function openShip(o:Order){shipping.value=o;shipment.carrier='';shipment.trackingNo=''}
 async function ship(){if(!shipping.value||!shipment.carrier.trim()||!shipment.trackingNo.trim()){ElMessage.error(uiText('请填写物流公司和运单号'));return}busy.value=true;try{await client.post(`/admin/points/orders/${shipping.value.id}/ship`,shipment);shipping.value=null;await load()}catch(e){ if (isAdminSessionExpired(e)) return;error.value=e instanceof Error?e.message:'操作失败';ElMessage.error(uiText(error.value))}finally{busy.value=false}}
 function switchTab(){page.value=1;status.value='';keyword.value='';void load()}
-onMounted(load)
+onMounted(() => {
+  if (tab.value === 'orders' && route.query.status === 'pending') status.value = 'pending'
+  void load()
+})
 </script>
 <template>
   <div class="page-wrap points-page">
-    <PageHeader :title='$t("积分商城")' :subtitle='$t("独立商品、库存与兑换订单；使用积分兑换，报表独立计算。")'><el-button :loading="busy" @click="load">{{ $t("刷新数据") }}</el-button></PageHeader>
+    <PageHeader :title="$t(split ? (tab === 'orders' ? '积分兑换单' : '积分商品') : '积分商城')" :subtitle='$t("独立商品、库存与兑换订单；使用积分兑换，报表独立计算。")'><router-link v-if="split" :to="tab === 'orders' ? '/commerce/points-mall' : '/commerce/points-orders'">{{ $t(tab === 'orders' ? '积分商品' : '积分兑换单') }}</router-link><el-button :loading="busy" @click="load">{{ $t("刷新数据") }}</el-button></PageHeader>
     <div class="metrics"><StatCard :label='$t("积分商品")' :value="loaded?report.productCount:'—'"/><StatCard :label='$t("兑换订单")' :value="loaded?report.orderCount:'—'"/><StatCard :label='$t("已兑换积分（扣除取消）")' :value="loaded?report.pointsSpent:'—'"/><StatCard :label='$t("待发货")' :value="loaded?report.pendingCount:'—'"/></div>
     <el-alert v-if="error" :title="$t(error)" type="error" show-icon :closable="false"/>
-    <div class="df-card"><el-tabs v-model="tab" @tab-change="switchTab"><el-tab-pane name="products" :label='$t("积分商品")'/><el-tab-pane name="orders" :label='$t("兑换订单")'/></el-tabs>
+    <div class="df-card"><el-tabs v-if="!split" v-model="tab" @tab-change="switchTab"><el-tab-pane name="products" :label='$t("积分商品")'/><el-tab-pane name="orders" :label='$t("兑换订单")'/></el-tabs>
     <div class="toolbar"><el-input v-model="keyword" clearable :placeholder='$t("搜索商品、分类或兑换单号")' :aria-label='$t("积分商城搜索")' style="max-width:300px" @keyup.enter="page=1;load()"/><el-select v-model="status" clearable :placeholder='$t("全部状态")' style="width:160px" @change="page=1;load()"><el-option v-for="key in (tab==='products'?['draft','on_sale','off_sale']:['pending','shipped','completed','cancelled'])" :key="key" :label="$t(labels[key])" :value="key"/></el-select><el-button @click="page=1;load()">{{ $t("查询") }}</el-button><el-button v-if="tab==='products'" type="primary" @click="edit()">{{ $t("新增积分商品") }}</el-button><el-button :loading="busy" @click="load">{{ $t("刷新") }}</el-button></div>
     <el-table v-if="tab==='products'" :data="products" v-loading="busy" :empty-text='$t("暂无积分商品，请新增商品后上架")'>
       <el-table-column :label='$t("商品")' min-width="220"><template #default="{row}"><div class="product-cell"><img v-if="row.image" :src="row.image" alt=""/><div><strong>{{$t(row.name)}}</strong><small>{{$t((row.category || $t('未分类')))}}</small></div></div></template></el-table-column><el-table-column prop="category" :label='$t("独立分类")' min-width="100"/><el-table-column prop="pointsPrice" :label='$t("积分价格")' width="100"/><el-table-column prop="stock" :label='$t("库存")' width="90"/><el-table-column :label='$t("状态")' width="90"><template #default="{row}">{{$t(labels[row.status])}}</template></el-table-column>

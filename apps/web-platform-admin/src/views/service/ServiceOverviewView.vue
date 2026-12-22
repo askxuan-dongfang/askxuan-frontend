@@ -1,6 +1,6 @@
 <template>
   <div class="dfx-page service-overview">
-    <PageHeader :title="$t('服务监管')" :subtitle="$t('全平台预约、即时咨询与履约记录')">
+    <PageHeader :title="$t('预约与咨询')" :subtitle="$t('全平台预约、即时咨询与履约记录')">
       <template #actions><el-button :loading="current.loading" @click="load(active)">{{ $t('刷新') }}</el-button></template>
     </PageHeader>
 
