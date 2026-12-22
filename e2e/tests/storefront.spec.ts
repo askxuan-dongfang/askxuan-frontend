@@ -359,13 +359,15 @@ test("admin edit previews exact customer fields and preserves freight on save", 
   expect(saved[0].tags).toBe(product.tags);
   expect(saved[0].categoryId).toBe(9);
 });
-test("admin failed detail disables save", async ({ page }) => {
-  await adminFixture(page, true);
+test("admin failed detail keeps retry available and prevents saving", async ({ page }) => {
+  const writes = await adminFixture(page, true);
   await page.goto(admin + "/commerce/products/edit/1");
   await expect(
     page.getByText("商品加载失败，请重试后再编辑，避免覆盖已有数据。"),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "保存修改" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "保存修改" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "重新加载" })).toBeVisible();
+  expect(writes).toEqual([]);
 });
 test("slow previous search cannot overwrite newer results", async ({
   page,
@@ -373,10 +375,12 @@ test("slow previous search cannot overwrite newer results", async ({
   await fixtures(page);
   await page.goto(h5 + "/c/shop");
   await expect(page.locator(".store-product")).toHaveCount(20);
+  let sendOlder!: () => void;
+  const olderQuery = new Promise<void>((resolve) => { sendOlder = resolve; });
   await page.route("**/api/v1/products?**", async (route) => {
     const q = new URL(route.request().url()).searchParams.get("keyword");
     if (q === "旧") {
-      await new Promise((r) => setTimeout(r, 600));
+      await olderQuery;
       return route.fulfill({
         json: {
           code: 0,
@@ -407,14 +411,22 @@ test("slow previous search cannot overwrite newer results", async ({
     search = page
       .locator(".store-search")
       .getByRole("button", { name: "搜索", exact: true });
+  const older = page.waitForRequest(req => new URL(req.url()).searchParams.get("keyword") === "旧");
   await input.fill("旧");
   await search.click();
+  const request = await older;
   await input.fill("新");
   await search.click();
-  await expect(page.locator(".store-product")).toContainText("新查询商品");
-  await page.waitForTimeout(700);
-  await expect(page.locator(".store-product")).toContainText("新查询商品");
-  await expect(page.locator(".store-product")).toHaveCount(1);
+  const results = page.locator(".store-product");
+  // The previous grid stays inert until its replacement is ready.
+  await expect(results).toHaveCount(1);
+  await expect(results).toContainText("新查询商品");
+  const finished = page.waitForEvent("requestfinished", req => req === request);
+  sendOlder();
+  await finished;
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(results).toHaveCount(1);
+  await expect(results).toContainText("新查询商品");
 });
 for (const width of [390, 1440])
   test(`admin catalog modes and category preview ${width}`, async ({
@@ -949,4 +961,26 @@ test('mobile sorting, cancel, combined filters and reset preserve the keyword', 
   expect(request().has('tag')||request().has('inStock')).toBe(false);
   await page.getByRole('button',{name:'最新',exact:true}).click();
   await expect.poll(()=>request().get('sort')).toBe('newest');
+});
+
+test("all order categories move to the desktop rail and back without losing the selected page", async ({ page }) => {
+  await fixtures(page);
+  await page.setViewportSize({ width: 1502, height: 840 });
+  await page.goto(h5 + "/c/diy/orders");
+  const section = page.locator(".order-center-sections");
+  const active = section.locator('[aria-current="page"]');
+  for (const title of ["手串订单", "服务订单", "商城订单"]) {
+    await section.getByRole("link", {name: title, exact: true}).click();
+    await expect(active).toHaveText(title);
+    await expect(page.locator(".order-center-content > h1")).toHaveText(title);
+    const rail = await section.boundingBox();
+    const main = await page.locator(".order-center-content").boundingBox();
+    expect(rail!.x + rail!.width).toBeLessThan(main!.x);
+  }
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(page.locator(".order-center-page .flow-nav h1")).toHaveText("订单中心");
+  await expect(active).toHaveText("商城订单");
+  await expect(page.locator(".order-center-rail")).toHaveCount(0);
+  await expect(section.getByRole("link")).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
