@@ -62,11 +62,13 @@ export function devoteeFace(head, look, style, skin, hair, trim, gem, border) {
     honey = new T.Color('#e3976a'),
     p = new T.Color()
   for (let i = 0; i < face.points.length; i += 3) {
-    const [x, y, z] = face.points.slice(i, i + 3)
+    const x = face.points[i],
+      y = face.points[i + 1],
+      z = face.points[i + 2]
     const flush = Math.exp(-(((Math.abs(x) - 0.238) / 0.105) ** 2 + ((y + 0.131) / 0.047) ** 2))
     p.set(skin).lerp(honey, y > 0.114 ? 0.085 : 0)
     if (z > 0 && cheeks) p.lerp(rose, 0.8 * flush)
-    face.colors.splice(i, 3, p.r, p.g, p.b)
+    p.toArray(face.colors, i)
   }
   for (const s of [-1, 1]) {
     face.bead(0.427 * s, -0.074, 0.008, 0.078, 0.086, 0.072, skin, 15, 10)

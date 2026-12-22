@@ -57,10 +57,15 @@ export async function decodeSurface(item, buffer) {
   const sculpted = stride === 8
   if (sculpted !== !!item.sculpted) throw Error('造像格式不匹配')
   const v = new Uint16Array(count * stride),
-    f = new Uint32Array(elements)
+    f = count <= 65535 ? new Uint16Array(elements) : new Uint32Array(elements)
   await MeshoptDecoder.ready
   MeshoptDecoder.decodeVertexBuffer(new Uint8Array(v.buffer), count, stride * 2, new Uint8Array(buffer, 32, split))
-  MeshoptDecoder.decodeIndexBuffer(new Uint8Array(f.buffer), elements, 4, new Uint8Array(buffer, 32 + split))
+  MeshoptDecoder.decodeIndexBuffer(
+    new Uint8Array(f.buffer),
+    elements,
+    f.BYTES_PER_ELEMENT,
+    new Uint8Array(buffer, 32 + split),
+  )
   const xyz = new Float32Array(3 * count),
     detail = new Uint8Array(count)
   const color = new Uint8Array(count * 3)
@@ -101,13 +106,36 @@ export async function decodeSurface(item, buffer) {
   return mesh
 }
 
+// Start downloads together, then unpack one model per frame, including the offline fallback.
+const ready = []
+function nextSurface() {
+  while (ready.length) {
+    const { signal, resolve } = ready.shift()
+    resolve()
+    if (!signal.aborted) break
+  }
+  if (ready.length) requestAnimationFrame(nextSurface)
+}
 export async function getSurface(entry, quality, signal) {
-  if (window.bronzePack?.[entry.id])
-    return decodeSurface(entry, Uint8Array.from(atob(window.bronzePack[entry.id]), (c) => c.charCodeAt(0)).buffer)
-  const filename = entry.id + '-' + quality + '.bin'
-  const res = await fetch(new URL('./bronzes/' + filename, location.href), { signal })
-  if (!res.ok) throw Error('暂时无法载入造像')
-  return decodeSurface(entry, await res.arrayBuffer())
+  const packed = window.bronzePack?.[entry.id]
+  let bytes
+  try {
+    if (!packed) {
+      const filename = entry.id + '-' + quality + '.bin'
+      const res = await fetch(new URL('./bronzes/' + filename, location.href), { signal })
+      if (!res.ok) throw Error('暂时无法载入造像')
+      bytes = await res.arrayBuffer()
+    }
+  } finally {
+    if (typeof requestAnimationFrame === 'function' && !signal.aborted)
+      await new Promise((resolve) => {
+        if (!ready.length) requestAnimationFrame(nextSurface)
+        ready.push({ signal, resolve })
+      })
+  }
+  if (signal.aborted) throw signal.reason
+  if (packed) bytes = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0)).buffer
+  return decodeSurface(entry, bytes)
 }
 
 // The measured relief catches the key light. The rotating view changes the reflection, not the gilding.
