@@ -127,7 +127,7 @@ onMounted(() => {
   <div class="page-wrap" v-loading="loading">
     <PageHeader :title='$t("DIY 订单详情")' :subtitle='$t("查看 DIY 订单、审核 / 制作完成 / 发货")'>
       <template #extra>
-        <el-button @click="router.push('/commerce/diy-orders')">{{ $t("返回列表") }}</el-button>
+        <el-button class="ax-local-back" @click="router.push('/commerce/diy-orders')">{{ $t("返回列表") }}</el-button>
         <template v-if="detail && canManage">
           <el-button
             v-if="displayOrderStatus(detail) === 'pending_review'"

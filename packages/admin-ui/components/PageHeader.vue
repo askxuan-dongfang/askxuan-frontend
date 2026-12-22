@@ -1,11 +1,17 @@
 <script setup lang="ts">
+import { inject } from 'vue'
+const inBar = inject('adminPageBar', false)
 defineProps<{ title: string; subtitle?: string }>()
 </script>
 
 <template>
-  <header class="aui-page-header">
-    <div class="aui-page-header__main">
-      <h1 class="aui-page-header__title">{{ $t(title) }}</h1>
+  <Teleport v-if="inBar" defer to="#admin-page-heading">
+    <h1 :title="$t(title)">{{ $t(title) }}</h1>
+  </Teleport>
+  <header v-if="!inBar || subtitle || $slots.actions || $slots.extra || $slots.default"
+    class="aui-page-header" :class="{ 'aui-page-header--tools': inBar }">
+    <div v-if="!inBar || subtitle" class="aui-page-header__main">
+      <h1 v-if="!inBar" class="aui-page-header__title">{{ $t(title) }}</h1>
       <p v-if="subtitle" class="aui-page-header__subtitle">{{ $t(subtitle) }}</p>
     </div>
     <div

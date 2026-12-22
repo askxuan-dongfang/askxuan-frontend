@@ -5,7 +5,7 @@ import { t as uiText } from '../../../../packages/localization/language'
 import AdminMenu from '../../../../packages/admin-ui/components/AdminMenu.vue'
 import BrandLogo from '../../../../packages/admin-ui/components/BrandLogo.vue'
 import AppearanceSelector from '../../../../packages/admin-ui/components/AppearanceSelector.vue'
-import { computed, ref } from 'vue'
+import { computed, provide, ref } from 'vue'
 import MyWorkAccount from '../../../../packages/admin-ui/components/MyWorkAccount.vue'
 import { templeMenu, activeTempleMenu } from '@/navigation'
 import { useAdminNavigation } from '../../../../packages/admin-ui/navigation'
@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/auth'
 
 import { ArrowDown, ArrowLeft, Close, Expand, Fold } from '@element-plus/icons-vue'
 
+provide('adminPageBar', true)
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -105,21 +106,13 @@ async function handleLogout() {
               <Fold v-else />
             </el-icon>
           </button>
-          <div>
-            <nav class="ax-admin-header__eyebrow" :aria-label="$t('面包屑')">
-              <router-link v-if="mobile && listLink" :to="listLink.path" class="ax-admin-header-back">
-                <el-icon aria-hidden="true"><ArrowLeft /></el-icon><span>{{ $t(listLink.title) }}</span>
-              </router-link>
-              <span v-else-if="mobile">{{ auth.templeName || $t("寺院管理台") }}</span>
-              <template v-else>
-                <span>{{ $t(pageGroup?.title || '寺院管理台') }}</span>
-                <template v-if="pageItem && pageItem.title !== pageGroup?.title">
-                  <span class="workspace-separator" aria-hidden="true">/</span>
-                  <router-link v-if="listLink" :to="listLink.path">{{ $t(listLink.title) }}</router-link>
-                  <strong v-else>{{ $t(pageItem.title) }}</strong>
-                </template>
-              </template>
-            </nav>
+          <router-link v-if="listLink" :to="listLink.path" class="ax-admin-header-back"
+            :title="$t(listLink.title)" :aria-label="$t('返回') + ' ' + $t(listLink.title)">
+            <el-icon aria-hidden="true"><ArrowLeft /></el-icon>
+          </router-link>
+          <div class="ax-admin-page-name">
+            <div id="admin-page-heading" />
+            <span class="ax-page-fallback">{{ $t(pageItem?.title || pageGroup?.title || '寺院管理台') }}</span>
           </div>
         </div>
 

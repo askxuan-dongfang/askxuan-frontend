@@ -6,7 +6,7 @@ import { adminWorkspaces, shopWorkspaces, activeWorkspacePath } from '../../../.
 import AdminMenu from '../../../../packages/admin-ui/components/AdminMenu.vue'
 import BrandLogo from '../../../../packages/admin-ui/components/BrandLogo.vue'
 import AppearanceSelector from '../../../../packages/admin-ui/components/AppearanceSelector.vue'
-import { computed, ref } from 'vue'
+import { computed, provide, ref } from 'vue'
 import MyWorkAccount from '../../../../packages/admin-ui/components/MyWorkAccount.vue'
 import { useAdminNavigation } from '../../../../packages/admin-ui/navigation'
 import { useRoute, useRouter } from 'vue-router'
@@ -16,6 +16,7 @@ import WorkspaceTabs from '@/components/WorkspaceTabs.vue'
 import { canAccessRoute, defaultRoute } from '@/router/access'
 import { useAuthStore } from '@/stores/auth'
 
+provide('adminPageBar', true)
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -128,21 +129,15 @@ async function onCommand(cmd: string) {
               <Fold v-else />
             </el-icon>
           </button>
-          <div>
-            <nav class="ax-admin-header__eyebrow" :aria-label="$t('面包屑')">
-              <router-link v-if="mobile && listLink" :to="listLink.path" class="ax-admin-header-back">
-                <el-icon aria-hidden="true"><ArrowLeft /></el-icon>
-                <span>{{ $t(listLink.title) }}</span>
-              </router-link>
-              <template v-else>
-                <span>{{ $t(pageParent) }}</span>
-                <template v-if="!mobile && !listLink && pageList && pageList.title !== pageParent">
-                  <span class="workspace-separator" aria-hidden="true">/</span><strong>{{ $t(pageList.title) }}</strong>
-                </template>
-                <template v-if="listLink"> / <router-link :to="listLink.path">{{ $t(listLink.title) }}</router-link></template>
-              </template>
-            </nav>
+          <router-link v-if="listLink" :to="listLink.path" class="ax-admin-header-back"
+            :title="$t(listLink.title)" :aria-label="$t('返回') + ' ' + $t(listLink.title)">
+            <el-icon aria-hidden="true"><ArrowLeft /></el-icon>
+          </router-link>
+          <div class="ax-admin-page-name">
+            <div id="admin-page-heading" />
+            <span class="ax-page-fallback">{{ $t(pageList?.title || pageParent) }}</span>
           </div>
+          <WorkspaceTabs v-if="current && pageList?.pages?.length" :items="pageList.pages" :label="pageList.title" />
         </div>
 
         <div class="ax-admin-header__right">
@@ -168,7 +163,6 @@ async function onCommand(cmd: string) {
       </header>
 
       <main class="ax-admin-main">
-        <WorkspaceTabs v-if="current && pageList?.pages?.length" :items="pageList.pages" :label="pageList.title" />
         <router-view :key="route.name === 'PlatformPointsOrders' || route.name === 'PlatformSummary' ? route.name : undefined" />
       </main>
     </section>

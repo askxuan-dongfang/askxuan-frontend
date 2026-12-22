@@ -2,10 +2,10 @@
 //  MasterTopNavBar.swift
 //  MasterApp
 //
-//  MasterTopNavBar 通用顶部导航栏：毛玻璃 + 返回 + 居中标题。
+//  MasterTopNavBar 通用顶部导航栏：返回、标题和页面操作共用一行。
 //  对齐 C 端 DFTopNavBar 设计，使用法师端 design tokens。
 //  标题字体使用 AppTypography.navigation 语义角色。
-//  背景延伸至状态栏（ignoresSafeArea(.top)），内容 HStack 固定 44pt 高度。
+//  背景延伸至状态栏（ignoresSafeArea(.top)），内容高度随动态字体扩展。
 //
 
 import SwiftUI
@@ -27,39 +27,31 @@ struct MasterTopNavBar<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if showsBackButton {
                 BackButton()
             } else {
                 leading
-                    .frame(width: 44, height: 44)
+                Image("brand-logo").resizable().scaledToFit()
+                    .frame(width: 26, height: 26)
+                    .accessibilityHidden(true)
             }
-
-            Spacer()
-
-            HStack(spacing: 8) {
-                if !showsBackButton {
-                    Image("brand-logo").resizable().scaledToFit()
-                        .frame(width: 26, height: 26).accessibilityHidden(true)
-                }
-                Text(L10n.lookup(title)).font(AppTypography.navigation)
-                    .foregroundStyle(Color.accentDefault).lineLimit(1)
-            }
-
-            Spacer()
-
+            Text(L10n.lookup(title))
+                .font(AppTypography.navigation)
+                .foregroundStyle(Color.textPrimary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
             trailing
-                .frame(width: 44, height: 44)
+                .frame(minWidth: Trailing.self == EmptyView.self ? 0 : 44, minHeight: 44)
+                .layoutPriority(1)
         }
-        .padding(.horizontal, AppSpacing.lg)
-        .frame(height: AppSpacing.navTop)
-        .liquidGlassBackground(0.85)
+        .padding(.leading, showsBackButton ? 6 : AppSpacing.lg)
+        .padding(.trailing, AppSpacing.lg)
+        .frame(minHeight: max(44, AppSpacing.navTop))
+        .liquidGlassBackground(0.9)
         .background(NativeNavigationBridge(isRoot: !showsBackButton).frame(width: 0, height: 0))
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Color.borderDivider)
-                .frame(height: 1)
-        }
     }
 }
 
@@ -71,10 +63,9 @@ private struct BackButton: View {
             dismiss()
         } label: {
             Image(systemName: "chevron.left")
-                .font(.system(size: 20, weight: .regular))
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Color.accentDefault)
                 .frame(width: 44, height: 44)
-                .background(Color.bgSecondary, in: RoundedRectangle(cornerRadius: 12))
                 .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(BackPressButtonStyle())

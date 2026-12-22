@@ -564,7 +564,7 @@ struct CommunityPostDetailView: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
-        .navigationTitle(L10n.text("大师广场"))
+        .workspaceTitle(L10n.text("大师广场"))
         .task { await load() }
     }
 
@@ -661,7 +661,7 @@ private struct CommunityVideoFeedView: View {
             .scrollTargetBehavior(.paging)
         }
         .background(.black)
-        .navigationTitle(L10n.text("视频"))
+        .workspaceTitle(L10n.text("视频"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -710,7 +710,7 @@ private struct MediaPlaybackView: View {
             }
         }
         .padding()
-        .navigationTitle(L10n.text("短视频"))
+        .workspaceTitle(L10n.text("短视频"))
         .task {
             do {
                 media = try await APIClient.shared.request(.mediaDetail(mediaId))
@@ -751,7 +751,7 @@ private struct LiveViewerView: View {
             if !sendState.isEmpty { Text(L10n.lookup(sendState)).font(AppTypography.caption).foregroundStyle(.secondary) }
         }
         .padding()
-        .navigationTitle(L10n.lookup(room.title))
+        .workspaceTitle(L10n.lookup(room.title))
     }
 }
 

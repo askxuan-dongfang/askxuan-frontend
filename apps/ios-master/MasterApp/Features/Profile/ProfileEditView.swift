@@ -186,7 +186,7 @@ struct ProfileEditView: View {
         }
         .background(Color.bgPrimary)
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(L10n.text(skillsOnly ? "专长管理" : "编辑资料"))
+        .workspaceTitle(L10n.text(skillsOnly ? "专长管理" : "编辑资料"))
         .navigationBarTitleDisplayMode(.inline)
 
         .interactiveDismissDisabled(viewModel.isSaving)

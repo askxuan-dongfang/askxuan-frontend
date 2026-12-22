@@ -1,9 +1,9 @@
 <template>
   <div class="dfx-page">
-    <PageHeader :title="$t(($t('寺院详情 · ') + String((detail?.temple?.name || '')) + $t('')))" :subtitle='$t("寺院基础信息 / 图册 / 服务项目")'>
+    <PageHeader :title="detail?.temple?.name ? $t('寺院详情 · ') + detail.temple.name : $t('寺院详情')" :subtitle='$t("寺院基础信息 / 图册 / 服务项目")'>
       <template #actions>
         <CatalogTranslationButton v-if="detail && canWriteTemple" :key="detail.temple.id" :api="catalogTranslations" kind="temple" :record-id="detail.temple.id" />
-        <el-button :icon="ArrowLeft" @click="$router.back()">{{ $t("返回") }}</el-button>
+        <el-button class="ax-local-back" :icon="ArrowLeft" @click="$router.back()">{{ $t("返回") }}</el-button>
       </template>
     </PageHeader>
 

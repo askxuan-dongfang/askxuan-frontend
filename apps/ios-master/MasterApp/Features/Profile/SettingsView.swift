@@ -96,7 +96,7 @@ struct SettingsView: View {
             .padding(.bottom, AppSpacing.xl)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("设置"))
+        .workspaceTitle(L10n.text("设置"))
         .navigationBarTitleDisplayMode(.large)
 
         .alert(L10n.text("确认退出登录？"), isPresented: $showLogoutConfirm) {

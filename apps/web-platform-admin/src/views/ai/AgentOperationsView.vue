@@ -373,6 +373,7 @@ function showDebug(row: DebugRun) {
 const topicCode = ref('')
 const mobilePreview = ref(false)
 const photo = ref('')
+const inBar = inject('adminPageBar', false)
 const heading = computed(() => platformItem(route.path)?.title || String(route.meta.title))
 const changes = computed(() => form.value && baseline.value && dirty.value ? pendingSections(form.value, JSON.parse(baseline.value)) : [])
 const strategies = ['先说结论，再解释依据。','缺少关键资料时，每次只追问一个问题。','先解释专业术语，再给一个生活中的例子。','涉及古籍时，列出可核对的书名与出处。']
@@ -517,7 +518,8 @@ onBeforeUnmount(() => { disposed = true; if (onlineTimer) clearTimeout(onlineTim
 <template>
   <div class="dfx-page agent-ops" :class="{ 'is-config': tab === 'config' }" v-loading="loading">
     <header class="ops-page-head">
-      <h1>{{ $t(heading) }}</h1>
+      <Teleport v-if="inBar" defer to="#admin-page-heading"><h1 :title="$t(heading)">{{ $t(heading) }}</h1></Teleport>
+      <h1 v-else>{{ $t(heading) }}</h1>
       <section v-if="workspace && form" class="ops-context" :aria-label='$t("智能体状态")'>
         <dl>
           <div v-if="workspace.runtimeMode && ['debug', 'versions', 'runs'].includes(tab)">

@@ -100,7 +100,7 @@ onMounted(() => {
   <div class="page-wrap" v-loading="loading">
     <PageHeader :title='$t("退货详情")' :subtitle='$t("查看退货申请、执行审核与退款")'>
       <template #extra>
-        <el-button @click="router.push('/commerce/returns')">{{ $t("返回列表") }}</el-button>
+        <el-button class="ax-local-back" @click="router.push('/commerce/returns')">{{ $t("返回列表") }}</el-button>
         <template v-if="detail"><el-button v-if="detail.status==='return_shipping'" type="primary" @click="receiveReturn">{{ $t("确认收到退货") }}</el-button>
           <el-button
             v-if="detail.status === 'pending_review'"

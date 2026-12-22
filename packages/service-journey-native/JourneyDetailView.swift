@@ -7,7 +7,7 @@ struct JourneyDetailView: View {
   let bookingId: String
   var body: some View {
     ScrollView { JourneyRecordPanel(bookingId: bookingId).padding(16) }
-      .background(Color.bgPrimary).navigationTitle(L10n.lookup(JourneyHost.provider ? L10n.text("服务履约") : L10n.text("我的服务记录")))
+      .background(Color.bgPrimary).workspaceTitle(L10n.lookup(JourneyHost.provider ? L10n.text("服务履约") : L10n.text("我的服务记录")))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {

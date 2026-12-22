@@ -106,7 +106,7 @@ struct GrowthRulesView: View {
                 }
             }
             Section { HStack { Button(L10n.text("上一页")) { page -= 1; history = nil }.disabled(page == 1 || loading); Spacer(); Button(L10n.text("下一页")) { page += 1; history = nil }.disabled(history?.hasMore != true || loading) } }
-        }.scrollContentBackground(.hidden).background(Color.bgPrimary).navigationTitle(L10n.text("成长规则与历史版本"))
+        }.scrollContentBackground(.hidden).background(Color.bgPrimary).workspaceTitle(L10n.text("成长规则与历史版本"))
             .task(id: "\(page)|\(phase)") {
                 guard phase == .active else { return }
                 while !Task.isCancelled { await load(); do { try await Task.sleep(for: .seconds(15)) } catch { return } }

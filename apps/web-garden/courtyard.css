@@ -865,3 +865,25 @@ html:not(:lang(zh)) #hallActions.glass button {
     flex: 1 1 39%;
   }
 }
+
+/* Keep navigation at the edge of the scene and group each dialog's title with Back. */
+#panel:not(.printing) .panelHead {
+  align-items:center; gap:6px;
+  min-height:52px; padding:4px 10px 4px 16px;
+  box-shadow:none; border-bottom:0;
+}
+#panel:not(.printing) .panelHead:has(#libraryBack:not([hidden])) { padding-inline-start:8px }
+#panel:not(.printing) .panelHead h1 {
+  flex:1; min-width:0; text-align:start; margin:0;
+  font:600 17px/1.35 system-ui,sans-serif; letter-spacing:0;
+}
+#panel:not(.printing) .panelHead h1::before { display:none }
+#panel:not(.printing) .panelHead button { flex:none; min-width:44px; min-height:44px }
+#panel:not(.printing) .panelHead #libraryBack {font:400 26px/1 system-ui,sans-serif}
+#panel:not(.printing) .panelHead #libraryBack:not([hidden]) {display:inline-flex;align-items:center;justify-content:center}
+body:not(.office) #backHome:not([hidden]) {width:44px;min-width:44px;height:44px;min-height:44px;flex:none;padding:0;align-items:center}
+body:not(.office) #backHome:not([hidden]) span {display:none}
+body:not(.office) #backHome:not([hidden]) svg {width:19px;height:19px}
+@media (max-height:480px) {
+  #panel:not(.printing) .panelHead {min-height:44px;padding-block:0}
+}

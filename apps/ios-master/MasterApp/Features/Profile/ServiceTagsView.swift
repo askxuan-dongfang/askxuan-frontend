@@ -50,7 +50,7 @@ struct ServiceTagsView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("服务标签"))
+        .workspaceTitle(L10n.text("服务标签"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

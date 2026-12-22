@@ -188,7 +188,7 @@ struct AiReportExampleView: View {
                 NavigationLink("开始生成个人报告", value: AiNativeRoute.topic(example.code)).buttonStyle(.borderedProminent)
                 ShareLink(item: example.title + "\n\n" + example.content) { Label(L10n.text("分享示例正文"), systemImage: "square.and.arrow.up") }
             }.padding(20).frame(maxWidth: 760).frame(maxWidth: .infinity)
-        }.background(Color.bgPrimary).navigationTitle(L10n.text("示例报告")).navigationBarTitleDisplayMode(.inline)
+        }.background(Color.bgPrimary).workspaceTitle(L10n.text("示例报告")).navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar)
     }
 }
@@ -201,7 +201,7 @@ struct AiReportTopicEntry: View {
             if let topic { AiReportWorkspace(topic: topic) }
             else { VStack(spacing: 16) { if error.isEmpty { ProgressView(L10n.text("正在加载专题…")) } else { Text(L10n.lookup(error)); Button(L10n.text("重试")) { Task { await load() } } } }.task { await load() } }
         }.requireAuth(title: L10n.text("登录后生成个人报告"), subtitle: L10n.text("请确认自己的资料后开始，示例不会用于个人测算"))
-        .navigationTitle(L10n.text("专题资料")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+        .workspaceTitle(L10n.text("专题资料")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
         .boardVisit(.ai)
     }
     private func load() async {

@@ -127,7 +127,7 @@ struct BookingDetailView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("预约详情"))
+        .workspaceTitle(L10n.text("预约详情"))
         .navigationBarTitleDisplayMode(.inline)
 
         .task { await viewModel.load() }

@@ -34,7 +34,7 @@ struct GrowthProviderView: View {
                     }.padding(.vertical, 5)
                 }
             }
-        }.scrollContentBackground(.hidden).background(Color.bgPrimary).navigationTitle(L10n.text("成长优惠参与")).task(id: phase) { guard phase == .active else { return }; while !Task.isCancelled { await load(); do { try await Task.sleep(for: .seconds(15)) } catch { return } } }.refreshable { await load() }
+        }.scrollContentBackground(.hidden).background(Color.bgPrimary).workspaceTitle(L10n.text("成长优惠参与")).task(id: phase) { guard phase == .active else { return }; while !Task.isCancelled { await load(); do { try await Task.sleep(for: .seconds(15)) } catch { return } } }.refreshable { await load() }
     }
     @MainActor private func load() async {
         busy = true; error = nil; defer { busy = false }

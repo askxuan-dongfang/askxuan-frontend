@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, inject, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { type Home, request, useWork, jobName } from './shifang/api'
 import Overview from './shifang/Overview.vue'
@@ -9,6 +9,7 @@ import Ledger from './shifang/Ledger.vue'
 import Voices from './shifang/Voices.vue'
 import Governance from './shifang/Governance.vue'
 import './shifang/studio.css'
+const inBar = inject('adminPageBar', false)
 const router = useRouter(),
   route = useRoute()
 const groups = [
@@ -105,7 +106,8 @@ onBeforeUnmount(() => clearInterval(timer))
   <div class="sf-console">
     <header class="sf-header">
       <div>
-        <h1>{{ $t('问玄·十方') }}</h1>
+        <Teleport v-if="inBar" defer to="#admin-page-heading"><h1>{{ $t('问玄·十方') }}</h1></Teleport>
+        <h1 v-else>{{ $t('问玄·十方') }}</h1>
         <small v-if="home"
           >{{ jobName[home.job] }}　·　{{ home.maintenance ? '维护中' : '已发布' }} v{{ home.version }}</small
         >

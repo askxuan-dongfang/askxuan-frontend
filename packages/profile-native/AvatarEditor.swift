@@ -198,7 +198,7 @@ private struct AvatarCropView: View {
                     Button(L10n.lookup(saving ? L10n.text("正在保存…") : savesImmediately ? L10n.text("保存头像") : L10n.text("使用这张照片")), action: export).buttonStyle(.borderedProminent).tint(Color.brandDefault).frame(minHeight: 44)
                 }.padding(20).disabled(saving)
             }
-            .background(Color.bgPrimary).navigationTitle(L10n.text("调整头像")).navigationBarTitleDisplayMode(.inline)
+            .background(Color.bgPrimary).workspaceTitle(L10n.text("调整头像")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("取消")) { dismiss() }.disabled(saving) } }
         }.presentationDetents([.large]).interactiveDismissDisabled(saving)
     }

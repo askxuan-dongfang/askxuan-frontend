@@ -222,7 +222,7 @@ struct JourneyCenterView: View {
         }
       }.padding(16)
     }.background(Color.bgPrimary).foregroundStyle(Color.textPrimary).tint(Color.brandDefault)
-      .navigationTitle(L10n.lookup(JourneyHost.provider ? L10n.text("履约工作台") : L10n.text("服务进度"))).navigationBarTitleDisplayMode(
+      .workspaceTitle(L10n.lookup(JourneyHost.provider ? L10n.text("履约工作台") : L10n.text("服务进度"))).navigationBarTitleDisplayMode(
         .inline
       )
       .task(id: requestKey) { await load() }.refreshable { await load() }

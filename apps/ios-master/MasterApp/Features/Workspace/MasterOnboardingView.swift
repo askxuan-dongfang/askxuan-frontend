@@ -160,7 +160,7 @@ struct MasterOnboardingView: View {
      Button(L10n.text("刷新进度")) {Task{await load()}}.disabled(busy)
      Button(L10n.text("退出并返回登录")) {auth.logout()}.disabled(busy)
     }
-   }.navigationTitle(L10n.text("大师认证")).task{await load();await loadCatalog()}
+   }.workspaceTitle(L10n.text("大师认证")).task{await load();await loadCatalog()}
     .alert(L10n.text("确认信仰流派变更"), isPresented: Binding(get: { pendingBelief != nil }, set: { if !$0 { pendingBelief = nil } }), presenting: pendingBelief) { value in
      Button(L10n.text("更换并保留已选项")) { application?.profile.belief = value;pendingBelief = nil }
      Button(L10n.text("取消"), role: .cancel) { pendingBelief = nil }

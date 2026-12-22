@@ -101,7 +101,7 @@ struct WalletView: View {
             Section { Text(L10n.text("钱包余额与真实消费分别记账。积分与功德值独立记录。")).font(.caption).foregroundStyle(.secondary) }
         }
         .scrollContentBackground(.hidden).background(Color.bgPrimary)
-        .navigationTitle(L10n.text("我的钱包")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+        .workspaceTitle(L10n.text("我的钱包")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
         .onChange(of: mode) { _, _ in page = 1 }
         .onChange(of: filter) { _, _ in page = 1 }
         .task(id: requestKey) { await load() }
@@ -227,7 +227,7 @@ private struct NativeCashier: View {
                     Button(L10n.lookup(busy ? L10n.text("正在确认…") : channel == "mock" ? L10n.text("确认演示支付") : L10n.text("\(demo ? L10n.text("模拟支付") : L10n.text("确认支付")) ¥\(CashAPI.money(amount))"))) { Task { await pay() } }.disabled(busy || stale || (channel == balanceChannel && !canBalance)).accessibilityIdentifier("cashier-confirm")
                     NavigationLink("查看钱包与充值") { CashBalanceView().onDisappear { Task { await refreshQuote() } } }.disabled(busy)
                 } footer: { Text(L10n.lookup(demo ? L10n.text("扣减测试余额，不收取真实费用。退款退回测试余额。") : L10n.text("余额支付的退款退回钱包，充值款可申请原路退回。"))) }
-            }.navigationTitle(L10n.text("确认支付")).navigationBarTitleDisplayMode(.inline)
+            }.workspaceTitle(L10n.text("确认支付")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("取消")) { finish(.failure(APIError.serverError(409, "订单已保留，可稍后继续支付"))) }.disabled(busy) } }
         }.task { await refreshQuote() }
     }
@@ -298,7 +298,7 @@ struct CashBalanceView: View {
                     if r.status == "success", (data?.availableCents ?? 0) > 0 { Button(L10n.text("申请原路退回")) { refund = r }.disabled(busy) }
                 } }
             }
-        }.navigationTitle(L10n.text("钱包余额")).navigationBarTitleDisplayMode(.inline)
+        }.workspaceTitle(L10n.text("钱包余额")).navigationBarTitleDisplayMode(.inline)
             .task(id: page) { await load() }.refreshable { await load() }
             .onChange(of: amount) { _, _ in requestID = UUID().uuidString }
             .onChange(of: channel) { _, _ in requestID = UUID().uuidString }

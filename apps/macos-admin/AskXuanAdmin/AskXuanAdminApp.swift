@@ -11,6 +11,7 @@ struct AskXuanAdminApp: App {
                 .frame(minWidth: 720, minHeight: 540)
         }
         .defaultSize(width: 1380, height: 900)
+        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandGroup(after: .appSettings) {

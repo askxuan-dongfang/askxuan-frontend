@@ -416,7 +416,7 @@ struct RewardsView: View {
                 }.scrollContentBackground(.hidden).refreshable { await load() }
             }
         }.background(Color.bgPrimary)
-        .navigationTitle(L10n.lookup(embedded ? (tab < 2 ? L10n.text("积分中心") : L10n.text("积分记录")) : L10n.text("积分活动"))).navigationBarTitleDisplayMode(.inline)
+        .workspaceTitle(L10n.lookup(embedded ? (tab < 2 ? L10n.text("积分中心") : L10n.text("积分记录")) : L10n.text("积分活动"))).navigationBarTitleDisplayMode(.inline)
         .task(id: "\(tab)-\(page)-\(auth.userId)") { await load() }
         .onChange(of: tab) { _, _ in page = 1; selectedWheel = nil }
         .sheet(item: $redemption) { RewardRedemptionSheet(order: $0) }
@@ -531,7 +531,7 @@ struct RewardDetailView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.lookup(embedded ? L10n.text("积分中心") : detail?.campaign.kind == "wheel" ? L10n.text("幸运转盘") : L10n.text("奖品详情"))).navigationBarTitleDisplayMode(.inline)
+        .workspaceTitle(L10n.lookup(embedded ? L10n.text("积分中心") : detail?.campaign.kind == "wheel" ? L10n.text("幸运转盘") : L10n.text("奖品详情"))).navigationBarTitleDisplayMode(.inline)
         .task(id: "\(id)-\(auth.userId)") {
             await load()
             while !Task.isCancelled { do { try await Task.sleep(for: .seconds(15)) } catch { return }; if !busy { await load() } }
@@ -705,7 +705,7 @@ struct RewardPrizeSheet: View {
                 Section {
                     Text(L10n.lookup(prize.instructions.isEmpty ? (prize.kind == "physical" ? L10n.text("中奖后在“我的奖品”填写收货地址。") : L10n.text("中奖后在“我的奖品”查看兑换凭证。")) : prize.instructions)).font(.subheadline)
                 }
-            }.scrollContentBackground(.hidden).background(Color.bgPrimary).navigationTitle(L10n.text("奖品详情")).navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(Color.bgPrimary).workspaceTitle(L10n.text("奖品详情")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("关闭")) { dismiss() } } }
         }.tint(Color.accentDefault)
     }
@@ -750,7 +750,7 @@ private struct RewardWheelInfoSheet: View {
                     }
                     Text(L10n.lookup(L10n.text("可多次抽奖，每次成功参与扣除 \(c.pointsCost) 积分，无论是否中奖均不退回；失败不扣分，重复请求不重复扣分。") + (c.hasFixedOdds ? L10n.text("活动期间按公示的固定概率抽取。") : L10n.text("本期沿用原有规则，以上为下一次抽奖的即时概率。")) + L10n.text("扇区大小不代表中奖概率。"))).font(AppTypography.caption).foregroundStyle(.secondary)
                 }
-            }.navigationTitle(L10n.lookup(records ? L10n.text("抽奖记录") : L10n.text("活动规则"))).navigationBarTitleDisplayMode(.inline)
+            }.workspaceTitle(L10n.lookup(records ? L10n.text("抽奖记录") : L10n.text("活动规则"))).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("关闭")) { dismiss() } } }
         }.tint(Color.accentDefault)
     }
@@ -800,7 +800,7 @@ struct RewardClaimSheet:View {
     @State private var address=""
     @State private var busy=false
     @State private var error:String?
-    var body:some View { NavigationStack { Form { Section(L10n.lookup(order.prizeName)) { Text(L10n.text("平台包邮，填写地址后进入待发货。")).font(.subheadline);Text(L10n.lookup(order.code)).font(AppTypography.caption) };Section(L10n.text("收货信息")) { TextField(L10n.text("收货人"),text:$receiver).textContentType(.name);TextField(L10n.text("联系电话"),text:$mobile).keyboardType(.phonePad).textContentType(.telephoneNumber);TextField(L10n.text("省市区、街道与门牌号"),text:$address,axis:.vertical).textContentType(.fullStreetAddress).lineLimit(3...5) }.disabled(busy);if let error {Text(L10n.lookup(error)).foregroundStyle(.red)};Section { Text(L10n.text("提交后请等待平台发货，请先核对地址和联系电话。")).font(AppTypography.caption);Button(L10n.lookup(busy ? L10n.text("提交中…") : L10n.text("确认地址，等待发货"))) {Task{await submit()}}.disabled(busy||receiver.trimmingCharacters(in:.whitespaces).isEmpty||mobile.count<6||address.count<5) } }.navigationTitle(L10n.text("领奖地址")).navigationBarTitleDisplayMode(.inline).toolbar {ToolbarItem(placement:.cancellationAction){Button(L10n.text("稍后填写")){dismiss()}.disabled(busy)}}.interactiveDismissDisabled(busy) } }
+    var body:some View { NavigationStack { Form { Section(L10n.lookup(order.prizeName)) { Text(L10n.text("平台包邮，填写地址后进入待发货。")).font(.subheadline);Text(L10n.lookup(order.code)).font(AppTypography.caption) };Section(L10n.text("收货信息")) { TextField(L10n.text("收货人"),text:$receiver).textContentType(.name);TextField(L10n.text("联系电话"),text:$mobile).keyboardType(.phonePad).textContentType(.telephoneNumber);TextField(L10n.text("省市区、街道与门牌号"),text:$address,axis:.vertical).textContentType(.fullStreetAddress).lineLimit(3...5) }.disabled(busy);if let error {Text(L10n.lookup(error)).foregroundStyle(.red)};Section { Text(L10n.text("提交后请等待平台发货，请先核对地址和联系电话。")).font(AppTypography.caption);Button(L10n.lookup(busy ? L10n.text("提交中…") : L10n.text("确认地址，等待发货"))) {Task{await submit()}}.disabled(busy||receiver.trimmingCharacters(in:.whitespaces).isEmpty||mobile.count<6||address.count<5) } }.workspaceTitle(L10n.text("领奖地址")).navigationBarTitleDisplayMode(.inline).toolbar {ToolbarItem(placement:.cancellationAction){Button(L10n.text("稍后填写")){dismiss()}.disabled(busy)}}.interactiveDismissDisabled(busy) } }
     @MainActor private func submit()async {busy=true;error=nil;defer{busy=false};do{let _:PointsActionResult=try await APIClient.shared.request(.rewardClaim(order.id,RewardAddressRequest(receiver:receiver.trimmingCharacters(in:.whitespacesAndNewlines),mobile:mobile.trimmingCharacters(in:.whitespacesAndNewlines),address:address.trimmingCharacters(in:.whitespacesAndNewlines))));dismiss()}catch{self.error=error.localizedDescription}}
 }
 
@@ -831,7 +831,7 @@ struct RewardRedemptionSheet: View {
                     } else if let error { Text(L10n.lookup(error)).foregroundStyle(.red); Button(L10n.text("重新读取")) { Task { await load() } } }
                     else { ProgressView(L10n.text("正在读取…")) }
                 }
-            }.navigationTitle(L10n.lookup(order.prizeKind == "code" ? L10n.text("兑换码") : L10n.text("兑换券"))).navigationBarTitleDisplayMode(.inline)
+            }.workspaceTitle(L10n.lookup(order.prizeKind == "code" ? L10n.text("兑换码") : L10n.text("兑换券"))).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("关闭")) { dismiss() } } }
                 .task { await load() }
         }.tint(Color.accentDefault)

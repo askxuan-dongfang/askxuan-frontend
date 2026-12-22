@@ -263,7 +263,7 @@ struct ShopProductDetailView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("商品详情"))
+        .workspaceTitle(L10n.text("商品详情"))
         .boardVisit(.shop, action: .product)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -431,7 +431,7 @@ struct ShopCartView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("购物车"))
+        .workspaceTitle(L10n.text("购物车"))
         .boardVisit(.shop)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
@@ -529,7 +529,7 @@ struct ShopCheckoutView: View {
             }
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("确认订单"))
+        .workspaceTitle(L10n.text("确认订单"))
         .boardVisit(.shop)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showResult) {
@@ -664,7 +664,7 @@ struct ShopPaymentResultView: View {
             Spacer()
         }
         .padding(.horizontal, AppSpacing.xl).background(Color.bgPrimary)
-        .navigationTitle(L10n.text("支付结果")).navigationBarTitleDisplayMode(.inline)
+        .workspaceTitle(L10n.text("支付结果")).navigationBarTitleDisplayMode(.inline)
     }
 
     private func resultRow(_ label: String, _ value: String) -> some View {
@@ -710,7 +710,7 @@ struct ShopOrderListView: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color.bgPrimary).navigationTitle(L10n.text("商城订单")).navigationBarTitleDisplayMode(.inline)
+        .background(Color.bgPrimary).workspaceTitle(L10n.text("商城订单")).navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }.refreshable { await viewModel.load(status: selectedStatus) }
     }
 
@@ -772,7 +772,7 @@ struct ShopOrderDetailView: View {
             } else if busy {ProgressView()} else {Text(L10n.text("订单详情尚未加载"))}
             if let errorMessage {Text(L10n.lookup(errorMessage)).foregroundStyle(.red)}
             Button(L10n.text("刷新订单进度")){Task{await load()}}.disabled(busy)
-        }.scrollContentBackground(.hidden).background(Color.bgPrimary).navigationTitle(L10n.text("订单详情")).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Color.bgPrimary).workspaceTitle(L10n.text("订单详情")).navigationBarTitleDisplayMode(.inline)
         .task{await load()}.refreshable{await load()}
         .alert(L10n.text("确认已收到商品？"),isPresented:$confirmReceipt){Button(L10n.text("返回"),role:.cancel){};Button(L10n.text("确认收货")){Task{await act("confirm")}}}
     }
