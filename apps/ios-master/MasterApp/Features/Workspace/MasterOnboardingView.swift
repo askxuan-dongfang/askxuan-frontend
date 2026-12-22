@@ -115,12 +115,24 @@ struct MasterOnboardingView: View {
     } header: {Text(L10n.text("独立大师认证"))}
     if application != nil && application?.status != "approved" {
      Section(L10n.text("认证资料")) {
-      TextField(L10n.text("对外称呼／法名"),text:field(\.name))
-      TextField(L10n.text("本人姓名"),text:field(\.legalName))
-      TextField(L10n.text("联系电话"),text:field(\.contact)).keyboardType(.phonePad)
-      TextField(L10n.text("所在地区"),text:field(\.region))
-      TextField(L10n.text("身份／职务"),text:field(\.position))
-      TextField(L10n.text("个人介绍与服务专长"),text:field(\.description),axis:.vertical).lineLimit(3...6)
+      AccountInput(title: L10n.text("对外称呼／法名")) {
+       TextField("",text:field(\.name)).accessibilityLabel(L10n.text("对外称呼／法名")).frame(minHeight: 40)
+      }
+      AccountInput(title: L10n.text("本人姓名")) {
+       TextField("",text:field(\.legalName)).accessibilityLabel(L10n.text("本人姓名")).frame(minHeight: 40)
+      }
+      AccountInput(title: L10n.text("联系电话")) {
+       TextField("",text:field(\.contact)).keyboardType(.phonePad).accessibilityLabel(L10n.text("联系电话")).frame(minHeight: 40)
+      }
+      AccountInput(title: L10n.text("所在地区")) {
+       TextField("",text:field(\.region)).accessibilityLabel(L10n.text("所在地区")).frame(minHeight: 40)
+      }
+      AccountInput(title: L10n.text("身份／职务")) {
+       TextField("",text:field(\.position)).accessibilityLabel(L10n.text("身份／职务")).frame(minHeight: 40)
+      }
+      AccountInput(title: L10n.text("个人介绍与服务专长")) {
+       TextField("",text:field(\.description),axis:.vertical).lineLimit(3...6).accessibilityLabel(L10n.text("个人介绍与服务专长")).frame(minHeight: 40)
+      }
      }.disabled(busy || !editable)
      affiliationSection
      Section(L10n.text("身份证明及从业资质")) {

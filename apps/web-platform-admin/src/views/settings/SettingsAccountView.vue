@@ -76,13 +76,15 @@
       </MobileTaskList>
     </div>
 
-    <el-dialog v-model="dialog.visible" :title="$t((dialog.isEdit ? $t('编辑账号') : $t('新建账号')))" width="520px" append-to-body>
-      <el-form label-width="90px">
+    <el-dialog v-model="dialog.visible" :title="$t((dialog.isEdit ? $t('编辑账号') : $t('新建账号')))" width="min(520px, calc(100vw - 32px))" append-to-body destroy-on-close
+      :close-on-click-modal="false" :close-on-press-escape="!dialog.loading" :show-close="!dialog.loading"
+      @closed="dialog.form.password = ''; saveError = ''">
+      <el-form label-position="top" :disabled="dialog.loading" @submit.prevent="submit">
         <el-form-item :label='$t("登录账号")'>
           <el-input v-model="dialog.form.account" :disabled="dialog.isEdit" :placeholder='$t("请输入唯一登录账号")' />
         </el-form-item>
         <el-form-item v-if="!dialog.isEdit" :label='$t("初始密码")'>
-          <el-input v-model="dialog.form.password" type="password" show-password :placeholder='$t("请输入初始密码")' />
+          <el-input v-model="dialog.form.password" autocomplete="new-password" type="password" show-password :placeholder='$t("请输入初始密码")' />
         </el-form-item>
         <el-form-item :label='$t("显示名称")'>
           <el-input v-model="dialog.form.name" :placeholder='$t("请输入管理员姓名或岗位名称")' />
@@ -113,7 +115,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialog.visible = false" data-quiet-action="cancel">{{ $t("取消") }}</el-button>
+        <p v-if="saveError" role="alert" class="account-save-error">{{ $t(saveError) }}</p>
+        <el-button :disabled="dialog.loading" @click="dialog.visible = false" data-quiet-action="cancel">{{ $t("取消") }}</el-button>
         <el-button type="primary" :loading="dialog.loading" @click="submit">{{ $t("保存") }}</el-button>
       </template>
     </el-dialog>
@@ -203,8 +206,11 @@ function validForm() {
   return true
 }
 
+const saveError = ref('')
 async function submit() {
-  if (!validForm()) { ElMessage.warning(uiText('请填写当前角色所需的完整信息')); return }
+  if (dialog.loading) return
+  saveError.value = ''
+  if (!validForm()) { saveError.value = '请填写当前角色所需的完整信息'; return }
   dialog.loading = true
   try {
     const payload = { name: dialog.form.name, roleId: dialog.form.roleId, templeId: dialog.form.templeId, masterId: dialog.form.masterId, shopId: dialog.form.shopId }
@@ -213,6 +219,8 @@ async function submit() {
     ElMessage.success((dialog.isEdit ? uiText('账号已更新') : uiText('账号已创建')))
     dialog.visible = false
     loadData()
+  } catch (error) {
+    saveError.value = error instanceof Error ? error.message : '保存失败'
   } finally { dialog.loading = false }
 }
 
@@ -258,4 +266,8 @@ onMounted(async () => {
 .mobile-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .mobile-actions :deep(.el-button + .el-button) { margin-left: 0; }
 .scope-note{color:var(--color-text-secondary);margin-bottom:16px}
+</style>
+
+<style scoped>
+.account-save-error { text-align:start; margin:0 0 12px; font:var(--wx-note); color:var(--wx-alert); }
 </style>

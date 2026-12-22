@@ -2,8 +2,7 @@
 import { ElMessage } from '@/i18n'
 import { t as uiText } from '../../../../packages/localization/language'
 
-import AccountLogin from '../../../../packages/admin-ui/components/AccountLogin.vue'
-import LoginLayout from '../../../../packages/admin-ui/components/LoginLayout.vue'
+import WorkLoginPage from '../../../../packages/admin-ui/components/WorkLoginPage.vue'
 import {onMounted} from 'vue'
 
 import {useRouter,useRoute} from 'vue-router'
@@ -15,7 +14,8 @@ async function login(account:string,password:string,proof:{captchaId:string;capt
 function complete(){const next=typeof route.query.redirect==='string'?route.query.redirect:'';router.replace(next.startsWith('/')&&!next.startsWith('//')&&!next.includes(String.fromCharCode(92))&&!next.startsWith('/login')?next:defaultRoute(auth.roles,auth.access))}
 </script>
 <template>
-  <LoginLayout identity="platform">
-    <AccountLogin :login="login" @success="complete" />
-  </LoginLayout>
+  <WorkLoginPage :login="login" @success="complete">
+    <h1>{{ $t('问玄东方') }}</h1>
+    <p>{{ $t('统一运营管理台 · 平台与商城') }}</p>
+  </WorkLoginPage>
 </template>

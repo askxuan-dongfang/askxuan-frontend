@@ -139,7 +139,7 @@ onMounted(async () => {
     </PageHeader>
 
     <div class="df-card edit-card">
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="92px" class="edit-form" @submit.prevent="handleSubmit">
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="edit-form" @submit.prevent="handleSubmit">
         <el-row class="profile-fields">
           <el-col :xs="24" :sm="12">
             <el-form-item :label='$t("法号")' prop="dharmaName">
@@ -215,8 +215,13 @@ onMounted(async () => {
 @media (min-width: 768px) {
   .profile-fields > .el-col-sm-12 { grid-column: auto; }
 }
-.edit-form {
-  max-width: 900px;
+.edit-form { max-width:900px; }
+.edit-form :deep(.el-input__wrapper),.edit-form :deep(.el-select__wrapper) { min-height:44px; }
+.edit-form :deep(.el-form-item__label) { color:var(--wx-secondary); }
+.edit-form :deep(.el-input__inner),.edit-form :deep(.el-textarea__inner) { font-size:16px; }
+@media(max-width:640px) {
+ .edit-card { padding:16px; }
+ .edit-form :deep(.el-col) { flex:0 0 100%; max-width:100%; }
 }
 .tag-input {
   display: flex;

@@ -1449,6 +1449,7 @@ struct ProfileEditView: View {
     @State private var birthday = ""
     @State private var region = ""
     @State private var bio = ""
+    @State private var loaded = false
     @State private var isLoading = false
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -1457,13 +1458,20 @@ struct ProfileEditView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: AppSpacing.lg) {
-                avatarSection
-                infoSection.disabled(isSaving || isLoading)
-                Spacer(minLength: AppSpacing.xl)
+                if loaded {
+                    avatarSection
+                    infoSection.disabled(isSaving)
+                    Spacer(minLength: AppSpacing.xl)
+                } else if let errorMessage, !isLoading {
+                    Text(errorMessage).foregroundStyle(Color.textSecondary)
+                    Button(L10n.text("重试")) { Task { await loadProfile() } }
+                        .frame(minHeight: 44)
+                }
             }
             .padding(.horizontal, AppSpacing.lg)
             .padding(.top, AppSpacing.md)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(Color.bgPrimary)
         .navigationTitle(L10n.text("个人资料"))
         .navigationBarTitleDisplayMode(.inline)
@@ -1472,16 +1480,16 @@ struct ProfileEditView: View {
                 Button(L10n.lookup(isSaving ? L10n.text("保存中") : L10n.text("保存"))) {
                     Task { await saveProfile() }
                 }
-                .disabled(isSaving || isLoading || nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(!loaded || isSaving || isLoading || nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .navigationBarBackButtonHidden(isSaving)
-        .task { await loadProfile() }
+        .task { if !loaded { await loadProfile() } }
         .overlay {
             if isLoading { ProgressView().tint(Color.accentDefault) }
         }
         .alert(L10n.text("提示"), isPresented: .init(
-            get: { errorMessage != nil || savedMessage != nil },
+            get: { loaded && (errorMessage != nil || savedMessage != nil) },
             set: {
                 if !$0 {
                     errorMessage = nil
@@ -1505,11 +1513,14 @@ struct ProfileEditView: View {
             HStack {
                 Text(L10n.text("用户名"))
                 Spacer()
-                ProfileUsername()
+                NavigationLink { AccountSecurityView() } label: {
+                    HStack { ProfileUsername(); Image(systemName: "chevron.right").font(.caption) }
+                }.accessibilityLabel(L10n.text("账号与安全"))
             }.padding(AppSpacing.md)
             divider
             editRow(label: L10n.text("昵称"), value: $nickname)
             divider
+            if !mobile.isEmpty {
             HStack {
                 Text(L10n.text("手机号"))
                     .font(AppTypography.body)
@@ -1521,6 +1532,7 @@ struct ProfileEditView: View {
             }
             .padding(AppSpacing.md)
             divider
+            }
             HStack {
                 Text(L10n.text("性别"))
                     .font(AppTypography.body)
@@ -1584,10 +1596,12 @@ struct ProfileEditView: View {
 
     @MainActor
     private func loadProfile() async {
+        errorMessage = nil
         isLoading = true
         defer { isLoading = false }
         do {
             let profile: UserProfile = try await APIClient.shared.request(.userProfile)
+            loaded = true
             nickname = profile.nickname
             avatarDraft.url = profile.avatar
             mobile = profile.mobile

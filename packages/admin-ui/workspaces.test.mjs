@@ -89,7 +89,6 @@ test('each leaf page retains its own title after the shell title is removed',()=
   assert.ok(source,route.path+' must resolve to a reviewed page component')
   const template=readVue(source).split('<template')[1]||''
   const title=/<PageHeader\b|<h[12]\b/.test(template)||(/<GrowthOperations\b/.test(template)&&/<h1\b/.test(read('../growth/GrowthOperations.vue')))
-    || (/<LoginLayout\b/.test(template) && /<h1\b/.test(read('./components/LoginLayout.vue')))
   assert.equal(title,true,route.path+' must have a page title')
   pages++
  }

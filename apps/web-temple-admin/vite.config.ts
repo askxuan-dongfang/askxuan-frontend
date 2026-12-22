@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     port: 5174,
+    fs: { allow: [__dirname, path.resolve(__dirname, '../../packages')] },
     proxy: {
       // 网关统一入口：/api → http://localhost:8080
       '/api': {

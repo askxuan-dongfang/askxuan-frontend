@@ -24,7 +24,7 @@ node scripts/sync-admin-ui-components.mjs --write
 
 ## 角色与两级导航
 
-两个后台共用 `LoginLayout.vue`、`AdminMenu.vue`、`MenuEntries.vue` 和 `styles/navigation.css`。登录、入驻和操作权限仍由各应用管理。
+两个后台共用 `WorkLoginPage.vue`、`AdminMenu.vue`、`MenuEntries.vue` 和 `styles/navigation.css`。登录、入驻和操作权限仍由各应用管理。
 
 - 总管使用十个工作区。平台客服与自定义岗位按路由授权显示。商城管理员使用工作台、订单中心、商品、手串定制和经营报表五组。寺院沿用七组本寺业务。
 - 先过滤权限，再计算当前项、搜索结果和面包屑。详情和编辑页定位到所属列表。从带查询参数的列表进入详情时，页头返回链接保留列表条件。

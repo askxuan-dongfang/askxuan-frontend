@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ElMessageBox } from '@/i18n'
+import { ElMessage, ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../packages/localization/language'
 
 import { adminWorkspaces, shopWorkspaces, activeWorkspacePath } from '../../../../packages/admin-ui/workspaces'
 import AdminMenu from '../../../../packages/admin-ui/components/AdminMenu.vue'
 import BrandLogo from '../../../../packages/admin-ui/components/BrandLogo.vue'
 import AppearanceSelector from '../../../../packages/admin-ui/components/AppearanceSelector.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import MyWorkAccount from '../../../../packages/admin-ui/components/MyWorkAccount.vue'
 import { useAdminNavigation } from '../../../../packages/admin-ui/navigation'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -16,6 +17,13 @@ import { useAuthStore } from '@/stores/auth'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const accountOpen = ref(false)
+function finishRecovery() {
+  accountOpen.value = false
+  ElMessage.success(uiText('密码已更新，请重新登录'))
+  auth.logout()
+  void router.replace('/login')
+}
 const { collapsed, mobile, drawerOpen, sidebarRef, toggleRef, toggleNavigation, closeNavigation } = useAdminNavigation(() => route.fullPath)
 
 const homePath = computed(() => defaultRoute(auth.roles, auth.access))
@@ -136,12 +144,16 @@ async function onCommand(cmd: string) {
             </button>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item @click="accountOpen = true">{{ $t('我的账号') }}</el-dropdown-item>
                 <el-dropdown-item v-if="menuGroups.length" command="dashboard">{{ $t("返回工作台") }}</el-dropdown-item>
                 <el-dropdown-item divided command="logout">{{ $t("退出登录") }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
         </div>
+        <MyWorkAccount v-model="accountOpen" :workspace="shopWorkspace ? '商城管理台' : '平台管理台'"
+          :nickname="auth.userInfo?.nickname" :avatar="auth.userInfo?.avatar" :account="auth.userInfo?.mobile"
+          @recovered="finishRecovery" />
       </header>
 
       <main class="ax-admin-main">
