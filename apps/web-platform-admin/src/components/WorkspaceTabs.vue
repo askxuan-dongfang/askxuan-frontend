@@ -1,22 +1,34 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowDown } from '@element-plus/icons-vue'
 import type { Destination } from '@/router/platformMenu'
 
-const props = defineProps<{items: Destination[]; label: string}>()
+defineProps<{items: Destination[]; label: string; inline?: boolean}>()
 const route = useRoute()
 const open = ref(false)
+const rail = ref<HTMLElement>()
+watch(() => route.path, async () => {
+  await nextTick()
+  const nav = rail.value
+  const selected = nav?.querySelector<HTMLElement>('[aria-current=page]')
+  if (nav && selected && nav.scrollWidth > nav.clientWidth)
+    nav.scrollLeft = selected.offsetLeft + (selected.offsetWidth - nav.clientWidth) / 2
+}, { immediate:true, flush:'post' })
 const path = computed(() => route.path.replace(/\/$/, '') === '/ai/agent' ? '/ai' : route.path.replace(/\/$/, ''))
 </script>
 <template>
-  <el-dropdown trigger="click" placement="bottom-start" @visible-change="open=$event">
+  <nav v-if="inline" class="editor-sections" ref="rail" :aria-label="$t(label)">
+    <RouterLink v-for="item in items" :key="item.path" :to="item.path"
+      :aria-current="path === item.path ? 'page' : undefined">{{ $t(item.title) }}</RouterLink>
+  </nav>
+  <el-dropdown v-else trigger="click" placement="bottom-start" @visible-change="open=$event">
     <button class="workspace-switcher" type="button" :aria-label="$t(label)" :title="$t(label)" :aria-expanded="open">
       <el-icon><ArrowDown /></el-icon>
     </button>
     <template #dropdown>
       <el-dropdown-menu class="workspace-tabs" :aria-label="$t(label)">
-        <el-dropdown-item v-for="item in props.items" :key="item.path" :class="{ 'is-current': path === item.path }">
+        <el-dropdown-item v-for="item in items" :key="item.path" :class="{ 'is-current': path === item.path }">
           <RouterLink :to="item.path" :aria-current="path === item.path ? 'page' : undefined">{{ $t(item.title) }}</RouterLink>
         </el-dropdown-item>
       </el-dropdown-menu>
@@ -24,6 +36,22 @@ const path = computed(() => route.path.replace(/\/$/, '') === '/ai/agent' ? '/ai
   </el-dropdown>
 </template>
 <style scoped>
+.editor-sections {
+  display:flex; gap:6px; position:relative; align-items:center;
+  padding:10px var(--admin-page-padding) 0; max-width:100%; min-width:0;
+  overflow:auto; overscroll-behavior-inline:contain; scrollbar-width:thin;
+}
+.editor-sections a {
+  flex:none; display:inline-flex; align-items:center; min-height:44px;
+  font:var(--wx-body); color:var(--wx-secondary); border-radius:9px;
+  text-decoration:none; padding:6px 12px;
+}
+.editor-sections a[aria-current=page] {color:var(--wx-jade);background:var(--wx-active-bg);font-weight:600}
+.editor-sections a:focus-visible { outline:var(--wx-focus);outline-offset:-3px }
+@media (max-width:767px) {
+  .editor-sections {padding-block-start:4px;gap:2px}
+  .editor-sections a {padding-inline:9px}
+}
 .workspace-switcher {
   appearance:none;
   display:inline-flex;

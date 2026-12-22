@@ -137,7 +137,7 @@ async function onCommand(cmd: string) {
             <div id="admin-page-heading" />
             <span class="ax-page-fallback">{{ $t(pageList?.title || pageParent) }}</span>
           </div>
-          <WorkspaceTabs v-if="current && pageList?.pages?.length" :items="pageList.pages" :label="pageList.title" />
+          <WorkspaceTabs v-if="current && pageList?.pages?.length && pageParent !== 'AI 开发中心'" :items="pageList.pages" :label="pageList.title" />
         </div>
 
         <div class="ax-admin-header__right">
@@ -163,6 +163,8 @@ async function onCommand(cmd: string) {
       </header>
 
       <main class="ax-admin-main">
+        <WorkspaceTabs v-if="current && pageList?.pages?.length && pageParent === 'AI 开发中心'"
+          inline :items="pageList.pages" :label="pageList.title" />
         <router-view :key="route.name === 'PlatformPointsOrders' || route.name === 'PlatformSummary' ? route.name : undefined" />
       </main>
     </section>
