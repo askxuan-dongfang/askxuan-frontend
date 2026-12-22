@@ -2186,3 +2186,18 @@ body:has(#panel[open]) #objectCredit,
 #content .gift-receipt .gift-heading {padding-inline:0;min-height:58px}
 #content .gift-form .grid label {min-width:0}
 #content .gift-form input,#content .gift-form select {max-width:100%;box-sizing:border-box}
+
+#content .garden-account-form { gap:16px; margin:12px auto; width:min(100%,420px); }
+#content .editor.garden-account-form label { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; padding:0; font-weight:500; }
+#content .garden-account-form input { width:100%; min-width:0; min-height:48px; font-size:16px; }
+#content .garden-account-form .primary { width:100%; min-height:48px; }
+#content .garden-pass { display:flex; gap:8px; margin-top:7px; }
+#content .garden-pass button { flex:none; width:auto; min-height:48px; padding-inline:14px; margin:0; }
+#content .garden-account-form :focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+#content .garden-account-title { display:grid; gap:4px; min-width:0; padding:8px 0 16px; overflow-wrap:anywhere; }
+#content .garden-account-title strong { font:600 20px/1.4 var(--serif); }
+#content .visitor-invite > button { min-height:48px; }
+@media (prefers-reduced-motion:no-preference) {
+  #content :is(.garden-account-form,.garden-account-title,.visitor-invite) { animation:garden-account-in .18s ease-out; }
+  @keyframes garden-account-in { from { opacity:0; transform:translateY(6px); } }
+}

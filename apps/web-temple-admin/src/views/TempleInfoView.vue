@@ -94,7 +94,8 @@ onMounted(async () => {
 
     <div class="info-grid">
       <div class="df-card info-form">
-        <el-form :disabled="!auth.can('temple.profile.write')" ref="formRef" :model="form" label-width="92px" label-position="right">
+        <h2 class="temple-account-title">{{ $t('基本资料') }}</h2>
+        <el-form :disabled="saving || !auth.can('temple.profile.write')" ref="formRef" :model="form" label-position="top" @submit.prevent>
           <el-form-item :label='$t("寺院名称")' prop="name" required>
             <el-input v-model="form.name" :placeholder='$t("请输入寺院名称")' />
           </el-form-item>
@@ -146,6 +147,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.temple-account-title { margin:0 0 20px; font:var(--wx-name); }
+.info-form :deep(.el-form-item__label) { color:var(--wx-secondary); }
+.info-form :deep(.el-input__wrapper),.info-form :deep(.el-select__wrapper) { min-height:44px; }
+.info-form :deep(.el-input__inner),.info-form :deep(.el-textarea__inner) { font-size:16px; }
 .info-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);

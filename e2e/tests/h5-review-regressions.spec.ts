@@ -73,6 +73,104 @@ test('pricing edits a description and links to the actual service fee editor', a
   await page.getByRole('link', { name: '设置服务价格', exact: true }).click(); await expect(page).toHaveURL(/\/m\/service-tags$/);
 });
 
+async function authOptions(page: Page) {
+  await page.route('**/api/v1/auth/options', route => route.fulfill({ json: { code: 0, data: { emailEnabled: true, agreementVersion: 'fixture' } } }));
+  await page.route('**/api/v1/auth/captcha', route => route.fulfill({ json: { code: 0, data: { id: 'local-captcha', image: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>', expiresIn: 60 } } }));
+}
+
+for (const role of ['c', 'm']) {
+  test('account entry clears sensitive fields and remembers email — ' + role, async ({ page }) => {
+    await setup(page);
+    await authOptions(page);
+    await page.setViewportSize({ width: 320, height: 680 });
+    await page.goto('/' + role + '/login');
+    const account = page.getByLabel('邮箱／用户名', { exact: true });
+    await account.fill('reader@example.test');
+    const password = page.getByLabel('密码', { exact: true });
+    await password.fill('local-input');
+    await page.getByRole('button', { name: '显示密码' }).click();
+    await expect(password).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: '忘记密码' }).click();
+    await expect(page.getByLabel('邮箱', { exact: true })).toHaveValue('reader@example.test');
+    await expect(page.getByLabel('新密码', { exact: true })).toHaveValue('');
+    await page.getByRole('button', { name: '返回登录' }).click();
+    await expect(password).toHaveAttribute('type', 'password');
+    await expect(password).toHaveValue('');
+    await expect(account).toHaveValue('reader@example.test');
+    await page.getByRole('button', { name: role === 'c' ? '邮箱注册' : '独立大师注册' }).click();
+    await expect(page.getByLabel('用户名', { exact: true })).toBeVisible();
+    if (role === 'm') {
+      await page.getByRole('button', { name: '返回登录' }).click();
+      await page.getByRole('button', { name: '寺院分配账号激活' }).click();
+      await expect(page.getByRole('button', { name: '验证邮箱并激活' })).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  });
+}
+
+test('account entry fits the English system option on small screens', async ({ page }) => {
+  await setup(page);
+  await authOptions(page);
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto('/c/login');
+  await page.locator('.account-preferences .language-settings select').selectOption('en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  const select = page.locator('.account-appearance select');
+  await select.selectOption('system');
+  const fits = await select.evaluate(async (el: HTMLSelectElement) => {
+    await document.fonts.ready;
+    const style = getComputedStyle(el);
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.font = style.fontSize + ' ' + style.fontFamily;
+    return ctx.measureText(el.selectedOptions[0].text).width + parseFloat(style.paddingLeft) + 24 <= el.clientWidth;
+  });
+  expect(fits).toBeTruthy();
+});
+
+test('account profile protects a draft and catches password mismatch', async ({ page }) => {
+  await setup(page, 'customer');
+  await page.route('**/api/v1/users/profile', route => route.fulfill({ json: { code: 0, data: { nickname: '静心', gender: 'unknown', region: '杭州' } } }));
+  await page.route('**/api/v1/auth/account', route => route.fulfill({ json: { code: 0, data: { username: 'reader88', usernameChangeDays: 30, emailVerified: true } } }));
+  await page.goto('/c/profile');
+  const header = page.locator('.profile-overview');
+  await expect(header).toContainText('@reader88');
+  await expect(header).not.toContainText(/用户\s*ID/i);
+  await header.getByRole('button', { name: '编辑资料' }).click();
+  const region = page.getByLabel('地区', { exact: true });
+  await region.fill('苏州');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await expect(region).toHaveValue('苏州');
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await page.getByRole('button', { name: '放弃修改', exact: true }).click();
+  await header.getByRole('button', { name: '账号与安全' }).click();
+  await page.getByRole('button', { name: '修改密码', exact: true }).click();
+  await page.getByLabel('新密码', { exact: true }).fill('test-input-one');
+  await page.getByLabel('确认新密码', { exact: true }).fill('test-input-two');
+  await expect(page.getByText('两次输入的新密码不一致')).toBeVisible();
+  await expect(page.getByRole('button', { name: '确认修改' })).toBeDisabled();
+});
+
+test('account profile separates master credentials from specialty edits', async ({ page }) => {
+  await setup(page, 'master');
+  const profile = { dharmaName: '明觉', authStatus: 'approved', manageBy: 'platform', bio: '法师简介', avatar: '', specialties: [] };
+  let payload: unknown;
+  await page.route('**/api/v1/admin/masters/profile', async route => {
+    if (route.request().method() === 'PUT') payload = route.request().postDataJSON();
+    await route.fulfill({ json: { code: 0, data: profile } });
+  });
+  await page.goto('/m/profile');
+  await page.getByRole('button', { name: '专长管理' }).click();
+  const dialog = page.getByRole('dialog', { name: '专长管理' });
+  await expect(dialog.getByLabel('个人简介')).toHaveCount(0);
+  await dialog.getByRole('button', { name: '祈福' }).click();
+  await dialog.getByRole('button', { name: '保存修改' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(payload).toEqual({ specialties: ['祈福'] });
+  await page.getByRole('button', { name: '个人资料' }).click();
+  await expect(page.getByLabel('个人简介')).toHaveValue('法师简介');
+});
+
 test('guest login resumes the design across refresh without overwriting the account draft', async ({ page }) => {
   await setup(page);
   const accountDraft = JSON.stringify({ version: 1, beads: [bead, { ...bead, slotId: 'account-2' }], name: '账号原有草稿', wristSize: 180, allowance: 8 });
@@ -83,8 +181,7 @@ test('guest login resumes the design across refresh without overwriting the acco
     }
   }, { bead, accountDraft });
   await page.route('**/api/v1/diy/materials', route => route.fulfill({ json: { code: 0, data: { list: [material] } } }));
-  await page.route('**/api/v1/auth/options', route => route.fulfill({ json: { code: 0, data: { emailEnabled: true, agreementVersion: 'fixture' } } }));
-  await page.route('**/api/v1/auth/captcha', route => route.fulfill({ json: { code: 0, data: { id: 'local-captcha', image: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>', expiresIn: 60 } } }));
+  await authOptions(page);
   await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { code: 0, data: { accessToken: token('customer'), refreshToken: 'fixture', userInfo: { userId: 7, nickname: '本地测试' } } } }));
   await page.goto('/c/diy/editor'); await expect(page.locator('.studio-stage-top small')).toHaveText('1 / 60 颗');
   await page.getByRole('button', { name: '保存设计', exact: true }).click(); await expect(page).toHaveURL(/\/c\/login\?redirect=/);

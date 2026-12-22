@@ -22,8 +22,14 @@ struct SettingsView: View {
                         settingRow(icon: "person.circle", title: L10n.text("当前账号"),
                                    value: authStore.nickname ?? "法师", tint: .accentDefault)
                         Divider().background(Color.borderDivider)
-                        settingRow(icon: "number", title: L10n.text("法师 ID"),
-                                   value: authStore.masterId ?? "—", tint: .brandDefault)
+                        NavigationLink { AccountSecurityView() } label: {
+                            HStack {
+                                Label(L10n.text("账号与安全"), systemImage: "lock.shield")
+                                Spacer()
+                                ProfileUsername()
+                                Image(systemName: "chevron.right").font(.footnote)
+                            }.frame(minHeight: 48)
+                        }.foregroundStyle(Color.textPrimary)
                     }
                 }
 

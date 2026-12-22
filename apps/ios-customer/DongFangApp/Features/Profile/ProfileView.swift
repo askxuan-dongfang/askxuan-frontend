@@ -51,10 +51,8 @@ struct ProfileView: View {
 
     /// 系统功能：纯导航入口（无数据）
     private let systemItems: [(icon: String, title: String)] = [
-        ("person", "个人资料"),
         ("bell", "消息通知"),
         ("circle.lefthalf.filled", "外观与语言"),
-        ("lock.shield", "账号安全"),
         ("info.circle", "关于问玄东方")
     ]
 
@@ -77,60 +75,38 @@ struct ProfileView: View {
 
     // MARK: - 未登录：登录引导
     private var guestContent: some View {
-        VStack(spacing: 32) {
-            Spacer()
-
-            // 品牌 Logo
-            VStack(spacing: 16) {
-                Image("brand-logo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 104, height: 104)
-                    .accessibilityHidden(true)
-
-                Text(L10n.text("问玄东方"))
-                    .font(AppTypography.title(24))
-                    .foregroundStyle(Color.accentDefault)
-
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(spacing: 14) {
+                    Image("brand-logo").resizable().scaledToFit().frame(width: 56, height: 56)
+                        .accessibilityHidden(true)
+                    Text(L10n.text("问玄东方")).font(AppTypography.title(24)).foregroundStyle(Color.textPrimary)
+                }
                 Text(L10n.text("登录后即可管理您的预约、订单和地址"))
-                    .font(AppTypography.body)
-                    .foregroundStyle(Color.textTertiary)
-            }
-
-            VStack(spacing: 12) {
-                NavigationLink(value: AuthRoute.login) {
-                    Text(L10n.text("立即登录 / 注册"))
-                        .font(AppTypography.reading.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(
-                            LinearGradient(
-                                colors: [Color.brandDefault, Color.brandLight],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .cornerRadius(AppRadius.md)
-                }
-
+                    .font(AppTypography.body).foregroundStyle(Color.textSecondary)
+                HStack(spacing: 12) {
+                    NavigationLink(value: AuthRoute.login) {
+                        Text(L10n.text("登录")).frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Color.brandDefault, in: RoundedRectangle(cornerRadius: AppRadius.md))
+                            .foregroundStyle(.white)
+                    }.accessibilityIdentifier("立即登录 / 注册")
+                    NavigationLink { LoginView(register: true) } label: {
+                        Text(L10n.text("注册")).frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Color.brandDefault.opacity(0.1), in: RoundedRectangle(cornerRadius: AppRadius.md))
+                            .foregroundStyle(Color.brandDefault)
+                    }
+                }.font(.body.weight(.semibold))
                 NavigationLink { AppearanceSettingsView() } label: {
-                    Label(L10n.text("外观与语言"), systemImage: "circle.lefthalf.filled")
-                        .font(AppTypography.body)
-                        .foregroundStyle(Color.accentDefault)
-                        .padding(.vertical, 8)
-                }
-
-                Text(L10n.text("新用户可通过邮箱验证创建账户"))
-                    .font(AppTypography.caption)
-                    .foregroundStyle(Color.textTertiary)
+                    HStack {
+                        Label(L10n.text("外观与语言"), systemImage: "circle.lefthalf.filled")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote)
+                    }.frame(minHeight: 52).padding(.horizontal, 16).appCardSurface()
+                }.foregroundStyle(Color.textPrimary)
             }
-            .padding(.horizontal, 40)
-
-            Spacer()
-            Spacer()
+            .padding(.horizontal, AppSpacing.lg).padding(.top, 48)
+            .frame(maxWidth: 520).frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - 已登录：完整个人中心
@@ -206,15 +182,13 @@ struct ProfileView: View {
                     ProfileUsername()
                 }
 
-                Spacer()
-
-                NavigationLink { ProfileEditView() } label: {
-                    HStack(spacing: 3) { Text(L10n.text("编辑资料")); Image(systemName: "chevron.right") }
-                        .font(AppTypography.caption).foregroundStyle(Color.accentDefault).frame(minHeight: 44)
-                }.buttonStyle(CardPressButtonStyle())
+                Spacer(minLength: 0)
             }
             .padding(.top, 18)
             .padding(.bottom, AppSpacing.lg)
+
+            ProfileQuickActions(editTitle: L10n.text("编辑资料")) { ProfileEditView() }
+                .padding(.bottom, AppSpacing.lg)
 
             // 统计行
             HStack(spacing: 0) {
@@ -448,10 +422,8 @@ struct ProfileView: View {
     @ViewBuilder
     private func systemDestination(_ title: String) -> some View {
         switch title {
-        case "个人资料": ProfileEditView()
         case "消息通知": NotificationSettingsView()
         case "外观与语言": AppearanceSettingsView()
-        case "账号安全": AccountSecurityView()
         default: AboutView()
         }
     }

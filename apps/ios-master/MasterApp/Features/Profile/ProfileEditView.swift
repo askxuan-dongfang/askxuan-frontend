@@ -29,18 +29,17 @@ final class ProfileEditViewModel: ObservableObject {
         self.pricing = profile?.pricing ?? ""
     }
 
-    func save() async {
+    func save(skillsOnly: Bool) async {
         guard !isSaving else { return }
         isSaving = true
         message = nil
         do {
-            let avatarURL = try await avatarDraft.resolve()
-            let req = MasterProfileUpdateRequest(
-                bio: bio,
-                specialties: specialties,
-                avatar: avatarURL,
-                pricing: pricing
-            )
+            var req = MasterProfileUpdateRequest(specialties: specialties)
+            if !skillsOnly {
+                req.bio = bio
+                req.avatar = try await avatarDraft.resolve()
+                req.pricing = pricing
+            }
             let _: MasterProfile = try await apiClient.request(.masterProfileUpdate(req))
             message = "资料已保存"
         } catch let error as APIError {
@@ -55,103 +54,116 @@ final class ProfileEditViewModel: ObservableObject {
 struct ProfileEditView: View {
     let profile: MasterProfile?
     let editAvatar: Bool
+    let skillsOnly: Bool
     @StateObject private var viewModel: ProfileEditViewModel
     @Environment(\.dismiss) private var dismiss
     // 特性 3：iOS 26+ 富文本编辑 —— AttributedString 支持加粗/斜体/下划线
+    @State private var initialized = false
     @State private var bioAttributed: AttributedString = AttributedString()
 
-    init(profile: MasterProfile?, editAvatar: Bool = false) {
+    init(profile: MasterProfile?, editAvatar: Bool = false, skillsOnly: Bool = false) {
         self.profile = profile
         self.editAvatar = editAvatar
+        self.skillsOnly = skillsOnly
         _viewModel = StateObject(wrappedValue: ProfileEditViewModel(profile: profile))
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: AppSpacing.lg) {
-                MasterCard(padding: AppSpacing.lg) {
-                    AvatarPhotoField(draft: viewModel.avatarDraft, disabled: viewModel.isSaving, initialOpen: editAvatar)
-                }
-                if let profile {
+                if !skillsOnly {
+                    MasterCard(padding: AppSpacing.lg) {
+                        AvatarPhotoField(draft: viewModel.avatarDraft, disabled: viewModel.isSaving, initialOpen: editAvatar)
+                    }
+                    if let profile {
+                        MasterCard(padding: AppSpacing.md) {
+                            VStack(spacing: 12) {
+                                LabeledContent(L10n.text("用户名")) { ProfileUsername() }
+                                LabeledContent(L10n.text("法号"), value: profile.dharmaName)
+                                LabeledContent(L10n.text("职位"), value: profile.position)
+                                Text(L10n.text("身份资料由认证记录维护")).font(.caption).foregroundStyle(Color.textSecondary)
+                            }.foregroundStyle(Color.textPrimary)
+                        }
+                    }
+
+                    // 简介
                     MasterCard(padding: AppSpacing.md) {
-                        VStack(spacing: 12) {
-                            LabeledContent(L10n.text("法号"), value: profile.dharmaName)
-                            LabeledContent(L10n.text("职位"), value: profile.position)
-                            Text(L10n.text("身份资料由认证记录维护")).font(.caption).foregroundStyle(Color.textSecondary)
-                        }.foregroundStyle(Color.textPrimary)
-                    }
-                }
-
-                // 简介
-                MasterCard(padding: AppSpacing.md) {
-                    VStack(alignment: .leading, spacing: AppSpacing.md) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "text.alignleft")
-                                .font(AppTypography.body)
-                                .foregroundStyle(.accentDefault)
-                            Text(L10n.text("个人简介"))
-                                .font(.cardTitle)
-                                .foregroundStyle(.textPrimary)
-                        }
-                        // 特性 3：iOS 26+ 富文本编辑 + 格式化工具栏
-                        if #available(iOS 26.0, *) {
-                            RichTextToolbar(attributedText: $bioAttributed)
-                            TextEditor(text: $bioAttributed)
-                                .font(AppTypography.body)
-                                .foregroundStyle(.textPrimary)
-                                .frame(minHeight: 100)
-                                .padding(AppSpacing.sm)
-                                .background(Color.bgTertiary)
-                                .cornerRadius(AppRadius.md)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: AppRadius.md)
-                                        .stroke(Color.borderDefault, lineWidth: 1)
-                                )
-                        } else {
-                            TextEditor(text: $viewModel.bio)
-                                .font(AppTypography.body)
-                                .foregroundStyle(.textPrimary)
-                                .frame(minHeight: 100)
-                                .padding(AppSpacing.sm)
-                                .background(Color.bgTertiary)
-                                .cornerRadius(AppRadius.md)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: AppRadius.md)
-                                        .stroke(Color.borderDefault, lineWidth: 1)
-                                )
+                        VStack(alignment: .leading, spacing: AppSpacing.md) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "text.alignleft")
+                                    .font(AppTypography.body)
+                                    .foregroundStyle(.accentDefault)
+                                Text(L10n.text("个人简介"))
+                                    .font(.cardTitle)
+                                    .foregroundStyle(.textPrimary)
+                            }
+                            // 特性 3：iOS 26+ 富文本编辑 + 格式化工具栏
+                            if #available(iOS 26.0, *) {
+                                RichTextToolbar(attributedText: $bioAttributed)
+                                TextEditor(text: $bioAttributed)
+                                    .font(AppTypography.body)
+                                    .foregroundStyle(.textPrimary)
+                                    .frame(minHeight: 100)
+                                    .padding(AppSpacing.sm)
+                                    .background(Color.bgTertiary)
+                                    .cornerRadius(AppRadius.md)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: AppRadius.md)
+                                            .stroke(Color.borderDefault, lineWidth: 1)
+                                    )
+                            } else {
+                                TextEditor(text: $viewModel.bio)
+                                    .font(AppTypography.body)
+                                    .foregroundStyle(.textPrimary)
+                                    .frame(minHeight: 100)
+                                    .padding(AppSpacing.sm)
+                                    .background(Color.bgTertiary)
+                                    .cornerRadius(AppRadius.md)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: AppRadius.md)
+                                            .stroke(Color.borderDefault, lineWidth: 1)
+                                    )
+                            }
                         }
                     }
                 }
-
                 MasterCard(padding: AppSpacing.md) {
                     ProfileSpecialtyPicker(selection: $viewModel.specialties)
                 }
 
-                // 定价
-                MasterCard(padding: AppSpacing.md) {
-                    VStack(alignment: .leading, spacing: AppSpacing.md) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "tag")
+                if !skillsOnly {
+                    // 定价
+                    MasterCard(padding: AppSpacing.md) {
+                        VStack(alignment: .leading, spacing: AppSpacing.md) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "tag")
+                                    .font(AppTypography.body)
+                                    .foregroundStyle(.accentDefault)
+                                Text(L10n.text("定价说明"))
+                                    .font(.cardTitle)
+                                    .foregroundStyle(.textPrimary)
+                            }
+                            TextEditor(text: $viewModel.pricing)
                                 .font(AppTypography.body)
-                                .foregroundStyle(.accentDefault)
-                            Text(L10n.text("定价说明"))
-                                .font(.cardTitle)
                                 .foregroundStyle(.textPrimary)
+                                .frame(minHeight: 80)
+                                .padding(AppSpacing.sm)
+                                .background(Color.bgTertiary)
+                                .cornerRadius(AppRadius.md)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: AppRadius.md)
+                                        .stroke(Color.borderDefault, lineWidth: 1)
+                                )
                         }
-                        TextEditor(text: $viewModel.pricing)
-                            .font(AppTypography.body)
-                            .foregroundStyle(.textPrimary)
-                            .frame(minHeight: 80)
-                            .padding(AppSpacing.sm)
-                            .background(Color.bgTertiary)
-                            .cornerRadius(AppRadius.md)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: AppRadius.md)
-                                    .stroke(Color.borderDefault, lineWidth: 1)
-                            )
                     }
                 }
-
+            }
+            .disabled(viewModel.isSaving)
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.bottom, AppSpacing.xl)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: AppSpacing.sm) {
                 if let msg = viewModel.message {
                     Text(L10n.lookup(msg))
                         .font(AppTypography.caption)
@@ -161,25 +173,27 @@ struct ProfileEditView: View {
 
                 PrimaryButton(title: L10n.text("保存资料"), icon: "checkmark.circle.fill",
                               isLoading: viewModel.isSaving) {
-                    // 特性 3：保存前将 AttributedString 转回 String
                     if #available(iOS 26.0, *) {
                         viewModel.bio = String(bioAttributed.characters)
                     }
-                    Task { await viewModel.save() }
+                    Task { await viewModel.save(skillsOnly: skillsOnly) }
                 }
             }
             .disabled(viewModel.isSaving)
             .padding(.horizontal, AppSpacing.pageHorizontal)
-            .padding(.bottom, AppSpacing.xl)
+            .padding(.vertical, AppSpacing.sm)
+            .background(.regularMaterial)
         }
         .background(Color.bgPrimary)
-        .navigationTitle(L10n.text("编辑资料"))
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle(L10n.text(skillsOnly ? "专长管理" : "编辑资料"))
         .navigationBarTitleDisplayMode(.inline)
 
         .interactiveDismissDisabled(viewModel.isSaving)
         .navigationBarBackButtonHidden(viewModel.isSaving)
         .onAppear {
-            // 特性 3：初始化 AttributedString
+            guard !initialized else { return }
+            initialized = true
             if #available(iOS 26.0, *) {
                 bioAttributed = AttributedString(viewModel.bio)
             }

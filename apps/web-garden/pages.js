@@ -610,35 +610,52 @@ export function pages({
       await refreshLights()
       return dispatch('account')
     }
+    if (k === 'togglePass') {
+      const input = $('#content .garden-account-form input[name=pass]')
+      if (!input) return
+      input.type = input.type === 'password' ? 'text' : 'password'
+      $('#content [data-act=togglePass]').textContent = input.type === 'password' ? '显示' : '隐藏'
+      return
+    }
     if (k === 'signin' || k === 'signup' || k === 'setup') {
+      const editor = $('#content .garden-account-form')
+      if (!editor || editor.getAttribute('aria-busy') === 'true' || !editor.reportValidity()) return
       const f = form()
-      const { user } = await call(k, { name: f.name.trim(), pass: f.pass })
-      await refreshLights()
-      if (officeReturn === 'studio' && user.scope == null)
-        return open(
-          '访客账号',
-          note('该账号未分配管理权限。请先由平台管理员指定所属寺院。') +
-            b('account', '查看账号') +
-            b('signout', '退出账号'),
-        )
-      return dispatch(k === 'setup' ? 'studio' : officeReturn)
+      const submit = editor.querySelector('button.primary')
+      const label = submit.textContent
+      editor.setAttribute('aria-busy', 'true')
+      submit.disabled = true
+      submit.textContent = '正在处理…'
+      try {
+        const { user } = await call(k, { name: f.name.trim(), pass: f.pass })
+        await refreshLights()
+        if (officeReturn === 'studio' && user.scope == null)
+          return open(
+            '访客账号',
+            note('该账号未分配管理权限。请先由平台管理员指定所属寺院。') +
+              b('account', '查看账号') +
+              b('signout', '退出账号'),
+          )
+        return dispatch(k === 'setup' ? 'studio' : officeReturn)
+      } finally {
+        editor.removeAttribute('aria-busy')
+        submit.disabled = false
+        submit.textContent = label
+      }
     }
     if (k === 'auth' || k === 'enrollLogin' || k === 'studioInit') {
       const mode = k === 'studioInit' ? 'setup' : k === 'enrollLogin' ? 'signup' : 'signin'
       return open(
         mode === 'setup' ? '设置首位寺院管理员' : mode === 'signup' ? '注册独立账号' : '独立站登录',
-        asForm(
-          field('name', '账号名', 'maxlength="24" autocomplete="username"') +
-            field(
-              'pass',
-              '口令',
-              'type="password" maxlength="96" autocomplete="' +
-                (mode === 'signin' ? 'current-password' : 'new-password') +
-                '" placeholder="至少 8 个字符"',
-            ) +
-            primary(mode, mode === 'setup' ? '创建寺院管理员' : mode === 'signin' ? '登录' : '注册'),
-        ) +
-          '<small>仅用于本寺院，不要使用其他服务的口令。</small>' +
+        '<form class="editor garden-account-form">' +
+          field('name', '账号名', 'required maxlength="24" autocomplete="username" autocapitalize="none"') +
+          '<div><label for="garden-password">口令</label><div class="garden-pass">' +
+          '<input id="garden-password" name="pass" type="password" required minlength="8" maxlength="96" autocomplete="' +
+          (mode === 'signin' ? 'current-password' : 'new-password') + '">' +
+          b('togglePass', '显示') + '</div></div>' +
+          (mode === 'signin' ? '' : '<small>至少 8 个字符，仅用于本寺院。</small>') +
+          primary(mode, mode === 'setup' ? '创建寺院管理员' : mode === 'signin' ? '登录' : '注册') +
+          '</form>' +
           (mode === 'setup' || officeReturn === 'studio'
             ? ''
             : b(mode === 'signin' ? 'enrollLogin' : 'auth', mode === 'signin' ? '创建独立账号' : '已有账号')),
@@ -701,13 +718,9 @@ export function pages({
     if (k === 'account') {
       return open(
         host ? '问玄账号' : '独立账号',
-        note(
-          '<strong>' +
-            safe(user.name) +
-            '</strong><small>' +
-            (admin ? '平台管理员' : user.scope != null ? gardens[user.scope].title + ' · 寺务人员' : '寺院访客') +
-            '</small>',
-        ) +
+        '<header class="garden-account-title"><strong>' + safe(user.name) +
+          '</strong><small>' + (admin ? '平台管理员' : user.scope != null ? safe(gardens[user.scope].title) + ' · 寺务人员' : '寺院访客') +
+          '</small></header>' +
           list([
             ['mine', '账号记录'],
             ['family', '常用姓名'],

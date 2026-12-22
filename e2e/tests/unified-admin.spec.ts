@@ -10,15 +10,15 @@ function pageHeading(view: string, title: string, path: string, width = 1280) {
  return ({'MaterialListView.vue':'DIY 材料列表','ServiceEditView.vue':'维护历史附加服务'} as Record<string,string>)[view]||title
 }
 
-function token(role: string) { return 'e30.'+Buffer.from(JSON.stringify({userId:9901,roles:[role],clientId:role==='shop_admin'?'shop-admin':'platform-admin',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.fixture' }
+function token(role: string) { return 'e30.'+Buffer.from(JSON.stringify({userId:9901,roles:[role],clientId:role==='shop_admin'?'shop-admin':role==='temple_admin'?'temple-admin':'platform-admin',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.fixture' }
 async function session(page: Page, role='platform_super', legacy=false) {
- await page.addInitScript(({value,legacy})=>{
+ await page.addInitScript(({value,legacy,temple})=>{
   if(sessionStorage.getItem('seeded'))return
   sessionStorage.setItem('seeded','1')
-  const key=legacy?'shop':'platform'
+  const key=temple?'temple':legacy?'shop':'platform'
   localStorage.setItem(`df_${key}_admin_token`,value)
   localStorage.setItem(`df_${key}_admin_user`,JSON.stringify({userId:9901,nickname:'迁移验收管理员'}))
- },{value:token(role),legacy})
+ },{value:token(role),legacy,temple:role==='temple_admin'})
 }
 const baseData={id:1,list:[],items:[],total:0,page:1,size:20,status:'enabled',preferenceTags:[],permissions:[],roles:[],images:[],skus:[],tags:[],salesTrend:[],topProducts:[],totalSales:0,totalOrders:0,avgOrderValue:0,refundRate:0,trend:[],records:[],logs:[],content:[],totalIncome:0,commissionIncome:0,templeIncome:0,masterIncome:0,shopIncome:0,pendingWithdraw:0,pendingCount:0,approvedCount:0,rejectedCount:0}
 async function fixture(page: Page) {
@@ -27,6 +27,7 @@ async function fixture(page: Page) {
   let data:any={...baseData}
   if(path.includes('/marketing/rewards/campaigns/'))data={campaign:{id:1,title:'迁移测试活动',kind:'pool',status:'draft'},winners:[]}
   else if(path.includes('/marketing/rewards/')||path.startsWith('/api/v1/admin/points/'))data=path.endsWith('/report')?{}:[]
+  if(path.endsWith('/auth/access'))data={...data,templeCode:'TEST',templeName:'示例寺院'}
   if(path.endsWith('/auth/roles')||path.endsWith('/auth/permissions'))data={list:[]}
   await route.fulfill({json:{code:0,message:'controlled migration fixture',data}})
  })
@@ -241,3 +242,43 @@ for(const kind of ['categories','materials'])test(`write: ${kind} creation prese
   expect(saved).toMatchObject({name:'迁移材料',unit:'颗',category:'main_bead'})
  }
 })
+
+for (const area of ['admin', 'temple']) {
+ test('account entry keeps registration scoped and protects the reset form — ' + area, async ({ page }) => {
+  await fixture(page)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto(origin + '/' + area + '/login')
+  await page.getByLabel('邮箱／用户名', { exact: true }).fill('staff@example.test')
+  await page.getByLabel('密码', { exact: true }).fill('local-input')
+  await page.getByRole('button', { name: '显示密码' }).click()
+  await expect(page.getByLabel('密码', { exact: true })).toHaveAttribute('type', 'text')
+  await page.getByRole('button', { name: '忘记密码' }).click()
+  await expect(page.getByLabel('已验证邮箱')).toHaveValue('staff@example.test')
+  await expect(page.getByLabel('新密码', { exact: true })).toHaveValue('')
+  await page.getByRole('button', { name: '返回登录' }).click()
+  const register = page.getByRole('button', { name: '注册账号 · 申请寺院入驻' })
+  if (area === 'temple') {
+   await register.click()
+   await expect(page.getByLabel('用户名', { exact: true })).toBeVisible()
+  } else await expect(register).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
+ })
+}
+
+for (const role of ['platform_super', 'shop_admin', 'temple_admin']) {
+ test('account menu opens email recovery without leaving the workspace — ' + role, async ({ page }) => {
+  await session(page, role)
+  await fixture(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(origin + (role === 'temple_admin' ? '/temple/settings' : role === 'shop_admin' ? '/admin/commerce/dashboard' : '/admin/dashboard'))
+  await page.locator('.ax-admin-header__right .el-dropdown').click()
+  await page.getByText('我的账号', { exact: true }).click()
+  const panel = page.getByRole('dialog')
+  await expect(panel).toContainText('迁移验收管理员')
+  if (role === 'temple_admin') await expect(panel).toContainText('示例寺院')
+  await panel.getByRole('button', { name: '通过邮箱重置密码' }).click()
+  await expect(panel.getByLabel('新密码', { exact: true })).toBeVisible()
+  await panel.getByRole('button', { name: '返回', exact: true }).click()
+  await expect(panel.getByText('登录账号')).toBeVisible()
+ })
+}

@@ -50,10 +50,6 @@ struct ProfileView: View {
     @StateObject private var viewModel = ProfileViewModel()
 
     private let menuItems: [ProfileMenuItem] = [
-        ProfileMenuItem(icon: "person.fill", label: L10n.text("个人资料"),
-                     iconColor: .accentDefault,
-                     iconBgColor: Color.accentDefault.opacity(0.12),
-                     extra: nil),
         ProfileMenuItem(icon: "star.fill", label: L10n.text("专长管理"),
                      iconColor: Color(hex: "5B7AAA"),
                      iconBgColor: Color(hex: "5B7AAA").opacity(0.12),
@@ -90,11 +86,6 @@ struct ProfileView: View {
                             .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.lg).contentShape(Rectangle())
                     }
                     Divider().padding(.leading, AppSpacing.lg)
-                    NavigationLink { AccountSecurityView() } label: {
-                        Label(L10n.text("账号与安全"), systemImage: "lock.shield")
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.lg).contentShape(Rectangle())
-                    }
-                    Divider().padding(.leading, AppSpacing.lg)
                     NavigationLink { GrowthProviderView().id(AuthStore.shared.sessionID) } label: {
                         Label(L10n.text("成长优惠参与"), systemImage: "leaf")
                             .frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.lg).contentShape(Rectangle())
@@ -120,57 +111,39 @@ struct ProfileView: View {
 
     private var profileCard: some View {
         VStack(spacing: 0) {
-            // 头像
-            AvatarPhotoButton(url: viewModel.profile?.avatar ?? "", size: 72) { url in
-                let updated: MasterProfile = try await APIClient.shared.request(.masterProfileUpdate(MasterProfileUpdateRequest(avatar: url)))
-                viewModel.profile = updated
-            }.disabled(viewModel.profile == nil)
-
-            // 名字
-            Text(L10n.lookup(viewModel.profile?.dharmaName ?? L10n.text("法师资料")))
-                .font(.pageTitle)
-                .foregroundStyle(.textPrimary)
-                .padding(.top, AppSpacing.md)
-
-            ProfileUsername()
-
-            // 寺院 + 已认证 badge
-            HStack(spacing: AppSpacing.sm) {
-                Text(L10n.lookup(viewModel.profile?.manageBy == "platform" ? L10n.text("独立执业") : viewModel.profile?.templeId.isEmpty == false ? L10n.text("寺院纳管") : L10n.text("未关联寺院")))
-                    .font(AppTypography.caption)
-                    .foregroundStyle(.textSecondary)
-                HStack(spacing: 4) {
-                    Image(systemName: "star.fill")
-                        .font(AppTypography.micro)
-                        .foregroundStyle(.accentDefault)
-                    Text(L10n.lookup(viewModel.profile?.authStatusText ?? L10n.text("未认证")))
-                        .font(.micro)
-                        .foregroundStyle(.accentDefault)
+            HStack(spacing: AppSpacing.lg) {
+                AvatarPhotoButton(url: viewModel.profile?.avatar ?? "", size: 68) { url in
+                    let updated: MasterProfile = try await APIClient.shared.request(.masterProfileUpdate(MasterProfileUpdateRequest(avatar: url)))
+                    viewModel.profile = updated
                 }
-                .padding(.horizontal, AppSpacing.sm)
-                .padding(.vertical, 2)
-                .background(
-                    LinearGradient(colors: [Color.accentDefault.opacity(0.2),
-                                             Color.accentDefault.opacity(0.1)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppRadius.sm)
-                        .stroke(Color.accentDefault.opacity(0.3), lineWidth: 1)
-                )
-                .cornerRadius(AppRadius.sm)
-            }
-            .padding(.top, AppSpacing.sm)
+                .disabled(viewModel.profile == nil)
 
-            // 角色
-            Text(L10n.lookup(viewModel.profile?.position ?? ""))
-                .font(AppTypography.caption)
-                .foregroundStyle(.textSecondary)
-                .padding(.top, 4)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(viewModel.profile?.dharmaName ?? L10n.text("法师资料"))
+                        .font(.pageTitle).foregroundStyle(Color.textPrimary)
+                    ProfileUsername()
+                    if let profile = viewModel.profile {
+                        Text([L10n.text(profile.manageBy == "platform" ? "独立执业" : profile.templeId.isEmpty ? "未关联寺院" : "寺院纳管"), profile.position]
+                            .filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(AppTypography.caption).foregroundStyle(Color.textSecondary)
+                        Label(L10n.lookup(profile.authStatusText), systemImage: "person.text.rectangle")
+                            .font(AppTypography.caption).foregroundStyle(Color.accentDefault)
+                    } else if viewModel.isLoading {
+                        ProgressView()
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            if let message = viewModel.errorMessage {
+                Text(L10n.lookup(message)).font(.footnote).foregroundStyle(Color.stateError)
+                Button(L10n.text("重试")) { Task { await viewModel.load() } }.frame(minHeight: 44)
+            }
+            ProfileQuickActions(editTitle: L10n.text("个人资料"), enabled: viewModel.profile != nil) {
+                ProfileEditView(profile: viewModel.profile)
+            }
+            .padding(.top, AppSpacing.lg)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
-        .padding(.horizontal, AppSpacing.lg)
+        .padding(AppSpacing.lg)
         .appCardSurface(cornerRadius: AppRadius.lg)
         .padding(.horizontal, AppSpacing.lg)
         .padding(.top, AppSpacing.lg)
@@ -183,6 +156,7 @@ struct ProfileView: View {
             ForEach(menuItems.indices, id: \.self) { index in
                 let item = menuItems[index]
                 menuRow(item, isLast: index == menuItems.count - 1, index: index)
+                    .disabled(index == 0 && viewModel.profile == nil)
             }
         }
         .appCardSurface()
@@ -244,18 +218,16 @@ struct ProfileView: View {
     private func menuDestination(for index: Int) -> some View {
         switch index {
         case 0:
-            ProfileEditView(profile: viewModel.profile)
+            ProfileEditView(profile: viewModel.profile, skillsOnly: true)
         case 1:
-            ProfileEditView(profile: viewModel.profile)
-        case 2:
             ServiceTagsView()
-        case 3:
+        case 2:
             PricingView()
-        case 4:
+        case 3:
             EarningsView()
-        case 5:
+        case 4:
             ReviewsView()
-        case 6:
+        case 5:
             SettingsView()
         default:
             EmptyView()

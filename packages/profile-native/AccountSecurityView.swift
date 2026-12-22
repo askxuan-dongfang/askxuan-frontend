@@ -41,6 +41,38 @@ struct ProfileUsername: View {
     }
 }
 
+struct ProfileQuickActions<Editor: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let editTitle: String
+    var enabled = true
+    @ViewBuilder let editor: () -> Editor
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            NavigationLink(destination: editor) {
+                action(editTitle, icon: "person.crop.circle")
+            }.disabled(!enabled)
+            NavigationLink { AccountSecurityView() } label: {
+                action(L10n.text("账号与安全"), icon: "lock.shield")
+            }
+        }
+        .buttonStyle(CardPressButtonStyle())
+    }
+
+    private func action(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.subheadline.weight(.medium))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Color.textPrimary)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(Color.bgTertiary, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+    }
+}
+
 struct AccountSecurityView: View {
     @EnvironmentObject private var auth: AuthStore
     @State private var account: LoginAccount?
@@ -51,6 +83,8 @@ struct AccountSecurityView: View {
         Form {
             Section {
                 if let account {
+                    Label(account.emailVerified == true ? L10n.text("已验证邮箱") : L10n.text("邮箱未验证"), systemImage: "envelope")
+                        .foregroundStyle(Color.textSecondary).font(.callout)
                     NavigationLink {
                         RenameView(account: account) { self.account = $0 }
                     } label: {
@@ -114,9 +148,11 @@ private struct RenameView: View {
                 LabeledContent(L10n.text("下次可修改时间")) { Text(date.formatted(date: .abbreviated, time: .shortened)) }
             } else {
                 Section {
-                    TextField(L10n.text("新用户名"), text: $name)
-                        .textContentType(.username).keyboardType(.asciiCapable)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    AccountInput(title: L10n.text("新用户名")) {
+                        TextField("", text: $name).accessibilityLabel(L10n.text("新用户名"))
+                            .textContentType(.username).keyboardType(.asciiCapable).accountFieldSurface()
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
                 } footer: {
                     Text(L10n.text("4–32 位英文字母或数字，以字母开头，不区分大小写"))
                     Text(L10n.text("修改后需等待 \(account.usernameChangeDays) 天才能再次修改，昵称保持不变。"))
@@ -127,6 +163,7 @@ private struct RenameView: View {
             }
         }
         .disabled(busy)
+        .scrollDismissesKeyboard(.interactively)
         .navigationBarBackButtonHidden(busy)
         .navigationTitle(L10n.text("修改用户名"))
     }
@@ -159,18 +196,22 @@ private struct PasswordChangeView: View {
     var body: some View {
         Form {
             Section {
-                SecureField(L10n.text("当前密码"), text: $current).textContentType(.password)
-                SecureField(L10n.text("新密码"), text: $next).textContentType(.newPassword)
-                SecureField(L10n.text("确认新密码"), text: $confirmation).textContentType(.newPassword)
+                AccountPasswordField(title: L10n.text("当前密码"), password: $current, current: true)
+                AccountPasswordField(title: L10n.text("新密码"), password: $next)
+                AccountPasswordField(title: L10n.text("确认新密码"), password: $confirmation)
+                if !confirmation.isEmpty && confirmation != next {
+                    Text(L10n.text("两次输入的新密码不一致")).font(.footnote).foregroundStyle(Color.stateError)
+                }
             } footer: {
                 Text(L10n.text("12–128 个字符，可使用密码管理器生成"))
                 Text(L10n.text("修改成功后，所有设备都需要重新登录。"))
             }
             if let errorMessage { Text(L10n.lookup(errorMessage)).foregroundStyle(Color.stateError) }
             Button(busy ? L10n.text("保存中…") : L10n.text("确认修改")) { Task { await save() } }
-                .frame(minHeight: 48).disabled(current.isEmpty || next.isEmpty || confirmation.isEmpty)
+                .frame(minHeight: 48).disabled(current.isEmpty || next.isEmpty || confirmation != next)
         }
         .disabled(busy)
+        .scrollDismissesKeyboard(.interactively)
         .navigationBarBackButtonHidden(busy)
         .navigationTitle(L10n.text("修改密码"))
     }

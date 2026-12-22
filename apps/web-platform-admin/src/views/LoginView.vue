@@ -2,9 +2,7 @@
 import { ElMessage } from '@/i18n'
 import { t as uiText } from '../../../../packages/localization/language'
 
-import AccountLogin from '../../../../packages/admin-ui/components/AccountLogin.vue'
-import AppearanceSelector from '../../../../packages/admin-ui/components/AppearanceSelector.vue'
-import BrandLogo from '../../../../packages/admin-ui/components/BrandLogo.vue'
+import WorkLoginPage from '../../../../packages/admin-ui/components/WorkLoginPage.vue'
 import {onMounted} from 'vue'
 
 import {useRouter,useRoute} from 'vue-router'
@@ -16,125 +14,8 @@ async function login(account:string,password:string,proof:{captchaId:string;capt
 function complete(){const next=typeof route.query.redirect==='string'?route.query.redirect:'';router.replace(next.startsWith('/')&&!next.startsWith('//')&&!next.includes(String.fromCharCode(92))&&!next.startsWith('/login')?next:defaultRoute(auth.roles,auth.access))}
 </script>
 <template>
-  <div class="login">
-    <div class="login__bg">
-      <div class="login__orb login__orb--1"></div>
-      <div class="login__orb login__orb--2"></div>
-      <div class="login__grid"></div>
-    </div>
-
-    <div class="login__panel dfx-card">
-      <div class="login__brand">
-        <BrandLogo class="login__seal" identity="platform" :label='$t("问玄东方统一运营管理台")' />
-        <h1 class="login__title dfx-serif">{{ $t("问玄东方") }}</h1>
-        <p class="login__subtitle">{{ $t("统一运营管理台 · 平台与商城") }}</p>
-      </div>
-
-      <AccountLogin :login="login" @success="complete" />
-    </div>
-    <footer class="login__preferences"><AppearanceSelector class="ax-appearance-login" /></footer>
-  </div>
+  <WorkLoginPage :login="login" @success="complete">
+    <h1>{{ $t('问玄东方') }}</h1>
+    <p>{{ $t('统一运营管理台 · 平台与商城') }}</p>
+  </WorkLoginPage>
 </template>
-<style scoped>
-.login {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  box-sizing: border-box;
-  padding: max(40px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
-  min-height: 100dvh;
-  overflow-x: hidden;
-  background: var(--color-bg-primary);
-}
-.login__bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-}
-.login__orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.35;
-}
-.login__orb--1 {
-  width: 480px;
-  height: 480px;
-  background: var(--color-brand);
-  top: -120px;
-  left: -80px;
-}
-.login__orb--2 {
-  width: 420px;
-  height: 420px;
-  background: var(--color-accent-dark);
-  bottom: -100px;
-  right: -60px;
-}
-.login__grid {
-  position: absolute;
-  inset: 0;
-  background-image: linear-gradient(rgba(var(--admin-accent-rgb),0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(var(--admin-accent-rgb),0.04) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-.login__panel {
-  position: relative;
-  z-index: 1;
-  width: min(400px, 100%);
-  box-sizing: border-box;
-  margin: auto 0;
-  padding: 44px 40px 36px;
-  background: var(--admin-surface);
-  border: 1px solid var(--admin-border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--admin-shadow-md);
-}
-.login__brand {
-  text-align: center;
-  margin-bottom: 32px;
-}
-.login__seal {
-  display: inline-block;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 16px;
-}
-.login__title {
-  margin: 0;
-  font-size: var(--type-size-hero);
-  font-weight: var(--type-weight-semibold);
-  color: var(--admin-text);
-  letter-spacing: 4px;
-}
-.login__subtitle {
-  margin: 6px 0 0;
-  font-size: var(--type-size-label);
-  color: var(--admin-text-secondary);
-  letter-spacing: 2px;
-}
-.login__preferences {
-  position: relative;
-  z-index: 1;
-  width: min(400px, 100%);
-}
-@media (max-width: 767px) {
-  .login { justify-content: center; }
-  .login__bg { display: none; }
-  .login__panel { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-  .login__brand {
-    display: grid;
-    grid-template-columns: 40px 1fr;
-    align-items: center;
-    gap: 2px 12px;
-    margin-bottom: 24px;
-    text-align: start;
-  }
-  .login__seal { grid-row: span 2; width: 40px; height: 40px; margin: 0; }
-  .login__title { font: 650 26px/1.25 var(--font-sans); letter-spacing: 0; }
-  .login__subtitle { margin: 0; letter-spacing: 0; }
-  .login :deep(.identity-primary) { color: var(--color-text-on-brand); }
-}
-</style>
