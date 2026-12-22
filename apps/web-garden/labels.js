@@ -41,7 +41,19 @@ const casting = [
   'Aktifkan goncang|Matikan goncang|Bunyi hidup|Bunyi mati|Goncang atau tekan di bawah|Benarkan sensor gerakan|Menunggu sensor|Goncang perlahan sekali|Tiada kebenaran. Tekan untuk cabut|Tiada data. Tekan untuk cabut|Mencabut…|Cabut batang dan baling blok|Cabut batang|Baling blok sahaja|Cabut lagi|Baling blok|Kembali ke bekas|Topik|Soalan|Pilihan, tidak dihantar|Untuk renungan, bukan ramalan.|Baling blok sebelum membaca.|Aman|Kesihatan|Pelajaran|Kerjaya|Cinta|Keluarga|Kenangan',
   'I-on ang pag-alog|I-off ang pag-alog|May tunog|Walang tunog|Ialog o pindutin sa ibaba|Payagan ang motion sensor|Naghihintay ng sensor|Ialog nang marahan nang isang beses|Walang pahintulot. Pindutin para bumunot|Walang datos. Pindutin para bumunot|Bumubunot…|Bunot at paghagis|Bumunot|Ihagis lang|Bumunot muli|Ihagis ang bloke|Bumalik sa sisidlan|Paksa|Tanong|Opsyonal, hindi ipapadala|Para sa pagninilay, hindi sa panghuhula.|Ihagis muna ang bloke bago basahin.|Kapayapaan|Kalusugan|Pag-aaral|Karera|Pag-ibig|Pamilya|Alaala',
 ].map(line => line.split('|'))
+const libraryText = {
+  '返回祈福堂': ['返回祈福堂', 'Back to the prayer hall'],
+  '祈福时间': ['祈福時間', 'Prayer time'],
+  '游园与活动': ['遊園與活動', 'Explore and join events'],
+  '殿堂与小景': ['殿堂與小景', 'Halls and landmarks'],
+  '心愿与记录': ['心願與紀錄', 'Wishes and records'],
+  '账号与说明': ['帳號與說明', 'Account and help'],
+  '供奉 · 模拟体验，不扣款': ['供奉 · 模擬體驗，不扣款', 'Offerings · Simulation, no charge'],
+  '供奉 · 测试付款': ['供奉 · 測試付款', 'Offerings · Test payment'],
+  '当前设备无法预览人物': ['目前裝置無法預覽人物', 'Avatar preview unavailable on this device'],
+}
 export function label(str, lang) {
+  if (lang && Object.hasOwn(libraryText, str)) return libraryText[str][lang === 1 ? 0 : 1]
   const cast = casting[0].indexOf(str)
   if (cast !== -1) return casting[lang]?.[cast] ?? str
   if (!lang) return str

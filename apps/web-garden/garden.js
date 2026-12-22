@@ -273,12 +273,17 @@ function stop() {
   if (me.pose === 'walk' || me.pose === 'carry') me.pose = local.carry ? 'tile' : 'idle'
 }
 let oracle
+const libraryBack = $('#libraryBack')
+let libraryReturn = ''
 function dismissOracle() {
   oracle?.dispose()
   oracle = undefined
 }
 panel.addEventListener('close', () => {
-  if (!panel.open) dismissOracle()
+  if (!panel.open) {
+    dismissOracle()
+    libraryReturn = ''
+  }
 })
 function panelView(title, html) {
   dismissOracle()
@@ -288,6 +293,8 @@ function panelView(title, html) {
   panel.classList.toggle('wardrobe', title === '我的形象')
   panel.classList.remove('printing')
   content.innerHTML = html
+  const library = content.querySelector('[data-library]')
+  libraryBack.hidden = !libraryReturn || !!library
   panel.classList.toggle(
     'devotion',
     !!content.querySelector(
@@ -297,6 +304,13 @@ function panelView(title, html) {
   localize(panel, local.lang)
   if (!panel.open) panel.showModal()
   panel.scrollTop = 0
+  if (library && libraryReturn) {
+    const trigger = [...library.querySelectorAll('[data-act]')].find(el => el.dataset.act === libraryReturn)
+    const section = trigger?.closest('details')
+    if (section) section.open = true
+    trigger?.focus()
+    libraryReturn = ''
+  }
 }
 function showAction(text, act) {
   const el = $('#focusAction')
@@ -983,7 +997,7 @@ function enter(id) {
         const menu = content.querySelector('.rite-menu')
         if (panel.open && menu?.querySelector('[data-act=unavailable]')) {
           const fresh = document.createElement('template')
-          fresh.innerHTML = wishMenu(halls, offeringProducts, activeHall?.id ?? 0)
+          fresh.innerHTML = wishMenu(halls, offeringProducts, activeHall?.id ?? 0, catalogMode)
           menu.lastElementChild.replaceWith(fresh.content.firstChild.lastElementChild)
           localize(menu.lastElementChild, local.lang)
         }
@@ -1837,12 +1851,22 @@ function field(label, key, items, chosen) {
 }
 let studio
 function previewLook() {
-  if (!renderer) {
-    $('#mirror').innerHTML = landscape(site)
-    return
-  }
+  // The reading view has no world renderer. Only create the small preview when dressing.
+  const mirror = $('#mirror')
   if (!studio) {
-    const shot = new T.WebGLRenderer({ alpha: true, antialias: true })
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
+    if (!context) {
+      const note = document.createElement('p')
+      note.textContent = label('当前设备无法预览人物', local.lang)
+      const selection = document.createElement('small')
+      selection.textContent = [...content.querySelectorAll('.looks select')]
+        .map(el => el.selectedOptions[0]?.textContent).filter(Boolean).join(' · ')
+      mirror.replaceChildren(note, selection)
+      mirror.classList.add('mirror-unavailable')
+      return
+    }
+    const shot = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
     shot.setSize(512, 528, false)
     const backdrop = new T.Scene()
     const eye = new T.PerspectiveCamera(32, 320 / 330, 0.1, 25)
@@ -1907,7 +1931,7 @@ function fit() {
   panelView(
     '我的形象',
     '<div id="mirror">' +
-      (renderer ? button('portrait', '留影', 'snap') + button('turn', '看背面', 'turn') : '') +
+      button('portrait', '留影', 'snap') + button('turn', '看背面', 'turn') +
       '</div>' +
       '<div class="presetRow">' +
       sets
@@ -2953,7 +2977,7 @@ function act(command) {
     return
   }
   if (k === 'wish')
-    return panelView('祈愿', wishMenu(halls, host?.payments ? offeringProducts : null, activeHall?.id ?? 0))
+    return panelView('祈愿', wishMenu(halls, host?.payments ? offeringProducts : null, activeHall?.id ?? 0, catalogMode))
   return extras(command)
 }
 const journal = practiceJournal({
@@ -2991,7 +3015,7 @@ const extras = pages({
   button,
   primary,
   go: act,
-  state: () => ({ site, region, stats }),
+  state: () => ({ site, region, stats, catalogMode }),
   remember,
   save,
   restore: (snapshot) => {
@@ -3042,6 +3066,7 @@ document.addEventListener('click', (e) => {
     $('#dailyActions').hidden = true
     $('#dock [data-act=practice]')?.setAttribute('aria-expanded', 'false')
   }
+  if (control?.closest('[data-library]')) libraryReturn = control.dataset.act
   if (control) act(control.dataset.act)
   if (e.target === panel && !(host && office)) panel.close()
 })

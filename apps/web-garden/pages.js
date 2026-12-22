@@ -161,7 +161,7 @@ export function pages({
   async function dispatch(cmd) {
     const [k, arg] = cmd.split(':'),
       n = Number(arg),
-      { site, region, stats } = state()
+      { site, region, stats, catalogMode } = state()
     const office = [
       'voiceBoard',
       'voiceSetup',
@@ -194,6 +194,8 @@ export function pages({
     if (shop && k.startsWith('gift')) return shop(k, arg)
     if (k === 'library') {
       const info = siteMode ? (await call('open')).sites.find((o) => o.site === site) : null
+      const section = (title, items) =>
+        '<details><summary>' + title + '</summary>' + list(items) + '</details>'
       return open(
         '祈福堂',
         landscape(site) +
@@ -205,28 +207,31 @@ export function pages({
           safe(info?.intro || '从一盏灯开始，选一条今天想走的路。') +
           '</p>' +
           (info?.notice ? note(safe(info.notice)) : '') +
+          '<div data-library>' +
           list([
             ['wish', '祈愿'],
-            ['bless', '为谁祈愿'],
-            ['spaces', '十二处小景'],
-            ['wall', '心愿墙'],
             ['oracle', '摇签与掷筊'],
+            ['bless', '为谁祈愿'],
             ['calendar', '节令日历'],
+          ]) +
+          section('游园与活动', [
+            ['spaces', '殿堂与小景'],
             ['reader', '游园指南'],
             ['events', '寺院活动'],
             ['circles', '同行小组'],
+          ]) +
+          section('心愿与记录', [
+            ['wall', '心愿墙'],
             ['remembrance', '追思册'],
-            ['account', host ? '问玄账号' : '独立账号'],
             ...(shop
-              ? [
-                  ['gift', '随喜供养'],
-                  ['giftHistory', '供奉记录'],
-                ]
-              : host
-                ? []
-                : [['trial', '模拟订单']]),
+              ? [['gift', '随喜供养'], ['giftHistory', '供奉记录']]
+              : host ? [] : [['trial', '模拟订单']]),
+          ]) +
+          section('账号与说明', [
+            ['account', host ? '问玄账号' : '独立账号'],
             ['policy', '隐私与说明'],
           ]) +
+          '</div>' +
           primary('map', '回到地图'),
       )
     }
@@ -235,7 +240,10 @@ export function pages({
         '隐私与说明',
         note(
           host
-            ? '这里是问玄·十方。仅供文化体验，园区暂未开放收款。'
+            ? !shop ? '这里是问玄·十方。仅供文化体验，园区暂未开放收款。'
+              : catalogMode === 'mock' ? '日常祈愿免费。供奉为模拟体验，不扣款。'
+              : catalogMode === 'stripe_test' ? '日常祈愿免费。供奉使用测试付款。'
+              : '日常祈愿免费。供奉金额以付款确认页为准。'
             : '问玄·十方展示虚拟寺院。内容是文化体验，不承诺现实效果。所有数字商品均为本机模拟，不会扣款。',
         ) +
           '<p>本机祈愿簿与偏好保存在当前浏览器。账号记录需登录后查看。只有自己主动提交至心愿墙的内容才进入审核，持链接可见的分享可随时撤回。</p><p>请勿填写真实身份证明、财务信息或私人病历。公开墙可举报，登录后可撤回、删除个人记录及导出本机祈愿簿。</p>' +
@@ -243,7 +251,7 @@ export function pages({
             ['export', '导出本机祈愿簿'],
             ['mine', '管理账号记录'],
             ['feedback', '意见反馈'],
-            ['library', '返回书房'],
+            ...($('#libraryBack')?.hidden === false ? [] : [['library', '返回祈福堂']]),
           ]),
       )
     if (k === 'export' || k === 'exportCSV') {
@@ -872,7 +880,8 @@ export function pages({
         asForm(
           (make
             ? field('title', '名称', 'maxlength="24"') +
-              field('minute', region.city + '时间', 'type="time" value="20:00"')
+              field('minute', '祈福时间', 'type="time" value="20:00"') +
+              '<small class="circle-time">' + safe(new Intl.DateTimeFormat('zh-CN', { timeZone: region.zone, timeZoneName: 'long' }).formatToParts(new Date()).find(part => part.type === 'timeZoneName')?.value || region.zone) + '</small>'
             : field('code', '邀请码', 'maxlength="8"')) +
             primary(make ? 'createCircle' : 'join', make ? '创建' : '加入'),
         ),

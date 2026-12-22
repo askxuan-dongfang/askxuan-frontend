@@ -15,7 +15,7 @@ export function resumePrayer(value, halls) {
   return hall && halls[Number(hall[1])] ? value : ''
 }
 
-export function wishMenu(halls, products, active = 0) {
+export function wishMenu(halls, products, active = 0, mode = 'mock') {
   const memorial = memorialHall(halls)
   const row = (action, title, note) =>
     '<button type="button" class="rite-cell" data-act="' +
@@ -66,7 +66,7 @@ export function wishMenu(halls, products, active = 0) {
       row('memorial:' + memorial.id, '追思堂', memorial.title),
     ]) +
     group(
-      '供奉',
+      !products?.length ? '供奉' : mode === 'mock' ? '供奉 · 模拟体验，不扣款' : mode === 'stripe_test' ? '供奉 · 测试付款' : '供奉',
       Object.entries(names).map(([key, title]) => {
         const note = products ? priceLabel(products, key) : '需登录问玄'
         if (!products?.some((p) => p.category === key)) return row('unavailable', title, note)
