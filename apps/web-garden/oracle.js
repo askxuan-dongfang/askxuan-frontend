@@ -37,10 +37,20 @@ function jar() {
 
 export function oracleControls() {
   return jar() + `<div class="oracle-choices">
-    <button type="button" class="oracle-arm" aria-pressed="false"></button>
-    <button type="button" class="oracle-audio"></button>
+    <button type="button" class="oracle-arm" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><g transform="rotate(18 12 12)"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></g><path d="M4 6 2 11m18 7 2-5"/></svg>
+      <span></span>
+    </button>
+    <button type="button" class="oracle-audio">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2.8v6h2.7l5.5 5Z"/>
+        <path class="audible" d="M15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/><path class="muted" d="m15 9 6 6m0-6-6 6"/></svg>
+      <span></span>
+    </button>
     </div><small class="oracle-status" role="status"></small>
-    <button type="button" class="primary oracle-cast">摇一支签</button>`
+    <div class="oracle-actions">
+      <button type="button" class="oracle-blocks" data-act="blocks">只掷筊</button>
+      <button type="button" class="primary oracle-cast">摇一支签</button>
+    </div>`
 }
 
 export function mountOracle(root, local, complete) {
@@ -50,7 +60,7 @@ export function mountOracle(root, local, complete) {
   const cast = root.querySelector('.oracle-cast')
   const hint = root.querySelector('.oracle-status')
   const status = {
-    off:'可摇动手机，也可点下方按钮',
+    off:'',
     asking:'请允许访问运动传感器',
     waiting:'正在等待传感器',
     ready:'轻摇手机一次，抽出一支签',
@@ -62,12 +72,12 @@ export function mountOracle(root, local, complete) {
   let timer
   function renderSound() {
     sound.setAttribute('aria-pressed', String(soundEnabled()))
-    sound.textContent = t(soundEnabled() ? '音效开' : '音效关')
+    sound.querySelector('span').textContent = t(soundEnabled() ? '音效开' : '音效关')
   }
   function render(state) {
     active = ['asking','waiting','ready'].includes(state)
     arm.setAttribute('aria-pressed', String(active))
-    arm.textContent = t(active ? '关闭摇一摇' : '开启摇一摇')
+    arm.querySelector('span').textContent = t(active ? '关闭摇一摇' : '开启摇一摇')
     hint.textContent = t(status[state])
   }
   const sensor = watchShake(() => draw(true), render)
@@ -85,6 +95,13 @@ export function mountOracle(root, local, complete) {
       if (root.isConnected && root.closest('dialog')?.open) complete(topic,moving)
     },moving ? 480 : 0)
   }
+  const question = root.querySelector('[name=question]')
+  question.oninput = () => {
+    question.style.height = 'auto'
+    question.style.height = question.scrollHeight + 2 + 'px'
+  }
+  // Localized placeholders may wrap on small screens. Use the same sizing as an entered question.
+  question.oninput()
   render('off')
   renderSound()
   arm.onclick = () => {
