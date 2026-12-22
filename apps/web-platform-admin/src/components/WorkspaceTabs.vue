@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import type { DropdownInstance } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import type { Destination } from '@/router/platformMenu'
 
 defineProps<{items: Destination[]; label: string; inline?: boolean}>()
 const route = useRoute()
+const router = useRouter()
+const menu = ref<DropdownInstance>()
 const open = ref(false)
 const rail = ref<HTMLElement>()
 watch(() => route.path, async () => {
@@ -22,14 +25,16 @@ const path = computed(() => route.path.replace(/\/$/, '') === '/ai/agent' ? '/ai
     <RouterLink v-for="item in items" :key="item.path" :to="item.path"
       :aria-current="path === item.path ? 'page' : undefined">{{ $t(item.title) }}</RouterLink>
   </nav>
-  <el-dropdown v-else trigger="click" placement="bottom-start" @visible-change="open=$event">
+  <el-dropdown v-else ref="menu" trigger="click" placement="bottom-start"
+    @visible-change="open=$event" @command="router.push($event)">
     <button class="workspace-switcher" type="button" :aria-label="$t(label)" :title="$t(label)" :aria-expanded="open">
       <el-icon><ArrowDown /></el-icon>
     </button>
     <template #dropdown>
       <el-dropdown-menu class="workspace-tabs" :aria-label="$t(label)">
-        <el-dropdown-item v-for="item in items" :key="item.path" :class="{ 'is-current': path === item.path }">
-          <RouterLink :to="item.path" :aria-current="path === item.path ? 'page' : undefined">{{ $t(item.title) }}</RouterLink>
+        <el-dropdown-item v-for="item in items" :key="item.path" :command="item.path" :class="{ 'is-current': path === item.path }">
+          <RouterLink :to="item.path" :aria-current="path === item.path ? 'page' : undefined"
+            tabindex="-1" @click.stop="menu?.handleClose()">{{ $t(item.title) }}</RouterLink>
         </el-dropdown-item>
       </el-dropdown-menu>
     </template>

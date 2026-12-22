@@ -58,6 +58,32 @@ for(const m of migration) test(`legacy deep link ${m.legacy}`,async({page})=>{
  expect(await page.evaluate(()=>localStorage.getItem('df_shop_admin_token'))).toBeNull()
  expect(await page.evaluate(()=>!!localStorage.getItem('df_platform_admin_token'))).toBeTruthy()
 })
+for (const width of [390, 1366]) {
+ test('workspace switcher navigates once and closes at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 })
+  await session(page)
+  await fixture(page)
+  const products = origin + '/admin/commerce/products'
+  const categories = origin + '/admin/commerce/categories'
+  await page.goto(products)
+  const trigger = page.locator('.workspace-switcher')
+  const menu = page.locator('.workspace-tabs:visible')
+  await trigger.click()
+  await menu.getByRole('link', { name: '商品分类' }).click()
+  await expect(page).toHaveURL(categories)
+  await expect(menu).toHaveCount(0)
+  for (const [key, name, url] of [['Enter', '商品列表', products], ['Space', '商品分类', categories]]) {
+   await trigger.click()
+   const item = menu.getByRole('menuitem', { name })
+   await item.focus()
+   await page.keyboard.press(key)
+   await expect(page).toHaveURL(url)
+   await expect(menu).toHaveCount(0)
+  }
+  await page.goBack()
+  await expect(page).toHaveURL(products)
+ })
+}
 test('shop role cannot access platform functions and keeps valid session',async({page})=>{
  await session(page,'shop_admin');await fixture(page)
  for(const path of ['/settings/account','/finance/overview','/marketing/rewards','/temple/list']){
