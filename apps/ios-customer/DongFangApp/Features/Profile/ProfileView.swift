@@ -53,6 +53,7 @@ struct ProfileView: View {
     private let systemItems: [(icon: String, title: String)] = [
         ("bell", "消息通知"),
         ("circle.lefthalf.filled", "外观与语言"),
+        ("lock.shield", "账号与安全"),
         ("info.circle", "关于问玄东方")
     ]
 
@@ -175,20 +176,29 @@ struct ProfileView: View {
                     authStore.updateCachedProfile(nickname: updated.nickname, avatar: updated.avatar, mobile: updated.mobile)
                 }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(viewModel.displayName)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Color.textPrimary)
-                    ProfileUsername()
+                NavigationLink { ProfileEditView() } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(viewModel.displayName)
+                                .font(.headline)
+                                .foregroundStyle(Color.textPrimary)
+                            Image(systemName: "pencil")
+                                .font(.subheadline)
+                                .foregroundStyle(Color.textSecondary)
+                                .accessibilityHidden(true)
+                        }
+                        ProfileUsername()
+                    }
+                    .frame(minHeight: 48, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(CardPressButtonStyle())
+                .accessibilityHint(L10n.text("编辑资料"))
 
                 Spacer(minLength: 0)
             }
             .padding(.top, 18)
             .padding(.bottom, AppSpacing.lg)
-
-            ProfileQuickActions(editTitle: L10n.text("编辑资料")) { ProfileEditView() }
-                .padding(.bottom, AppSpacing.lg)
 
             // 统计行
             HStack(spacing: 0) {
@@ -424,6 +434,7 @@ struct ProfileView: View {
         switch title {
         case "消息通知": NotificationSettingsView()
         case "外观与语言": AppearanceSettingsView()
+        case "账号与安全": AccountSecurityView()
         default: AboutView()
         }
     }

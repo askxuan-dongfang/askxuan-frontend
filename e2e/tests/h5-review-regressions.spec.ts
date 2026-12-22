@@ -122,7 +122,7 @@ test('account entry fits the English system option on small screens', async ({ p
     const style = getComputedStyle(el);
     const ctx = document.createElement('canvas').getContext('2d')!;
     ctx.font = style.fontSize + ' ' + style.fontFamily;
-    return ctx.measureText(el.selectedOptions[0].text).width + parseFloat(style.paddingLeft) + 24 <= el.clientWidth;
+    return ctx.measureText(el.selectedOptions[0].text).width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) <= el.clientWidth;
   });
   expect(fits).toBeTruthy();
 });
@@ -135,7 +135,11 @@ test('account profile protects a draft and catches password mismatch', async ({ 
   const header = page.locator('.profile-overview');
   await expect(header).toContainText('@reader88');
   await expect(header).not.toContainText(/用户\s*ID/i);
-  await header.getByRole('button', { name: '编辑资料' }).click();
+  await expect(header.locator('.profile-quick-actions')).toHaveCount(0);
+  await expect(header.getByRole('button', { name: '账号与安全' })).toHaveCount(0);
+  const settings = page.locator('.profile-menu-row').filter({ hasText: '外观与语言' });
+  await expect(settings.locator('+ button')).toHaveText('账号与安全');
+  await header.getByText('@reader88', { exact: true }).click();
   const region = page.getByLabel('地区', { exact: true });
   await region.fill('苏州');
   await page.keyboard.press('Escape');
@@ -143,12 +147,17 @@ test('account profile protects a draft and catches password mismatch', async ({ 
   await expect(region).toHaveValue('苏州');
   await page.getByRole('button', { name: '取消', exact: true }).click();
   await page.getByRole('button', { name: '放弃修改', exact: true }).click();
-  await header.getByRole('button', { name: '账号与安全' }).click();
+  await page.getByRole('button', { name: '账号与安全', exact: true }).click();
   await page.getByRole('button', { name: '修改密码', exact: true }).click();
   await page.getByLabel('新密码', { exact: true }).fill('test-input-one');
   await page.getByLabel('确认新密码', { exact: true }).fill('test-input-two');
   await expect(page.getByText('两次输入的新密码不一致')).toBeVisible();
   await expect(page.getByRole('button', { name: '确认修改' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect(page.locator('.profile-desktop-settings .language-settings + button')).toHaveText('账号与安全');
+  await header.getByText('静心', { exact: true }).click();
+  await expect(page.getByLabel('昵称', { exact: true })).toHaveValue('静心');
 });
 
 test('account profile separates master credentials from specialty edits', async ({ page }) => {

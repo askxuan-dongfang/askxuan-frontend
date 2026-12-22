@@ -56,13 +56,31 @@ defineEmits<{ success: [] }>()
 .work-console { min-width:0; background:var(--wx-surface); border-radius:16px; padding:32px; }
 .work-console :deep(.ax-preferences) { margin-top:22px; padding-top:16px; border-top:1px solid var(--wx-rule); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
 .work-console :deep(.ax-appearance) {
-  width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:4px;
+  width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:6px;
   padding:0; border:0; background:none; font:var(--wx-note); color:var(--wx-secondary);
 }
 .work-console :deep(.ax-appearance svg),.work-console :deep(.ax-appearance [aria-hidden=true]) { display:none; }
 .work-console :deep(.ax-appearance select) {
-  width:100%; max-width:none; min-width:0; min-height:44px; padding-inline:8px;
+  grid-area:2 / 1; box-sizing:border-box; -webkit-appearance:none; appearance:none;
+  width:100%; max-width:none; min-width:0; min-height:44px; padding-inline:13px 38px;
   font:var(--wx-body); border:1px solid var(--wx-rule); background:var(--wx-surface); border-radius:var(--wx-corner);
+}
+.work-console :deep(.ax-appearance)::after {
+  content:""; grid-area:2 / 1; place-self:center end; margin-inline-end:11px;
+  width:18px; height:18px; pointer-events:none; color:var(--wx-secondary); background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 9 12 15.5 18.5 9' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.work-console :deep(.ax-appearance:focus-within select) { border-color:var(--wx-jade); }
+.work-console :deep(.ax-appearance:has(select:open))::after { color:var(--wx-jade); transform:rotate(180deg); }
+@media (hover:hover) {
+  .work-console :deep(.ax-appearance:hover select) { border-color:var(--wx-jade); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .work-console :deep(.ax-appearance)::after { transition:transform var(--wx-fast) var(--wx-curve); }
+}
+@media (forced-colors:active) {
+  .work-console :deep(.ax-appearance select) { appearance:auto; padding-inline-end:4px; }
+  .work-console :deep(.ax-appearance)::after { display:none; }
 }
 @media(max-width:799px) {
  .work-entrance { align-items:start; }
