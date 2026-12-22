@@ -589,6 +589,20 @@
     margin-top: 3px;
   }
 }
+/* Allow the last region's longer name to stay visible on narrow phones. */
+@media (max-width: 414px) and (orientation: portrait) {
+  #bronzeView .bv-areas { flex-wrap:wrap; gap:4px; margin-inline:0 }
+  #bronzeView .bv-areas button,
+  #bronzeView .bv-areas button:last-child {
+    flex:1 1 calc(25% - 3px);
+    min-width:0;
+    min-height:36px;
+    padding:2px;
+    font-size:13px;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+}
 @media (max-width: 360px) {
   #bronzeView .bv-areas button {
     font-size: 12px;

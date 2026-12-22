@@ -582,7 +582,6 @@ body:has(#panel[open]) #others {
 #panel.devotion #content .gift-nav button.primary {
   font: 600 14px/1.4 system-ui;
   min-height: 44px;
-  flex: 1 1 auto;
 }
 
 /* Pilgrim journal, prayer lights, and synchronized reading */
