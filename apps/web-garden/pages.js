@@ -16,7 +16,7 @@ const safe = (s) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 const note = (s) => '<div class="note">' + s + '</div>'
-const str = (ts) => new Date(ts).toLocaleDateString('zh-CN')
+const str = (ts) => ts?new Date(ts).toLocaleDateString('zh-CN'):'时间未记录'
 function field(name, label, attr = 'type="text" maxlength="60"') {
   return '<label>' + label + '<input name="' + name + '" ' + attr + '></label>'
 }
@@ -686,7 +686,7 @@ export function pages({
                     '<b>' +
                       safe(e.title) +
                       '</b><p>' +
-                      safe(e.start.replace('T', ' ')) +
+                      safe(e.start.replace('T', ' ')) + (e.description?'<br>'+safe(e.description):'')+
                       ' · ' +
                       e.capacity +
                       ' 人</p>' +
@@ -1232,7 +1232,7 @@ export function pages({
           ) +
           '</details>' +
           '<details id="roll"><summary>报名名册 · ' +
-          roster.length +
+          roster.filter(row=>row.status==='待确认').length +
           '</summary>' +
           rosterTable +
           list([
@@ -1241,7 +1241,7 @@ export function pages({
           ]) +
           '</details>' +
           '<details><summary>公开审核与举报 · ' +
-          pending.length +
+          pending.filter(row=>row.status==='pending'||row.reports>0).length +
           '</summary>' +
           (review || '<p>暂无待处理内容</p>') +
           '</details>' +

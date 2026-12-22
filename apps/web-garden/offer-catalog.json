@@ -1,0 +1,209 @@
+[
+  {
+    "sku": "support_3",
+    "title": "支持问玄·十方 · 三元",
+    "category": "support",
+    "amountCents": 300,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "support_10",
+    "title": "支持问玄·十方 · 十元",
+    "category": "support",
+    "amountCents": 1000,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "support_30",
+    "title": "支持问玄·十方 · 三十元",
+    "category": "support",
+    "amountCents": 3000,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "fruit",
+    "title": "鲜果",
+    "category": "offering",
+    "amountCents": 199,
+    "days": 7,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "flowers",
+    "title": "鲜花",
+    "category": "offering",
+    "amountCents": 199,
+    "days": 7,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "tea",
+    "title": "清茶",
+    "category": "offering",
+    "amountCents": 99,
+    "days": 7,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "lamp_month",
+    "title": "长明灯 · 30 天",
+    "category": "lamp",
+    "amountCents": 499,
+    "days": 30,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "lamp_year",
+    "title": "长明灯 · 1 年",
+    "category": "lamp",
+    "amountCents": 2999,
+    "days": 365,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "golden",
+    "title": "金灯笼",
+    "category": "lantern",
+    "amountCents": 299,
+    "days": 90,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "incense",
+    "title": "高香",
+    "category": "incense",
+    "amountCents": 99,
+    "days": 1,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "bell",
+    "title": "祈福钟",
+    "category": "bell",
+    "amountCents": 99,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "memory_year",
+    "title": "追思牌位 · 1 年",
+    "category": "memory",
+    "amountCents": 1999,
+    "days": 365,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "memory_decade",
+    "title": "追思牌位 · 10 年",
+    "category": "memory",
+    "amountCents": 9900,
+    "days": 3650,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "han",
+    "title": "织锦汉服",
+    "category": "outfit",
+    "amountCents": 299,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "kimono",
+    "title": "织锦和服",
+    "category": "outfit",
+    "amountCents": 299,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "hanbok",
+    "title": "织锦韩服",
+    "category": "outfit",
+    "amountCents": 299,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "thai",
+    "title": "织锦泰装",
+    "category": "outfit",
+    "amountCents": 299,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "aodai",
+    "title": "织锦奥黛",
+    "category": "outfit",
+    "amountCents": 299,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "sari",
+    "title": "织锦纱丽",
+    "category": "outfit",
+    "amountCents": 299,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "kebaya",
+    "title": "织锦可峇雅",
+    "category": "outfit",
+    "amountCents": 299,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "rosewood",
+    "title": "紫檀佛珠",
+    "category": "beads",
+    "amountCents": 199,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "rudraksha",
+    "title": "金刚菩提佛珠",
+    "category": "beads",
+    "amountCents": 199,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  },
+  {
+    "sku": "bronze",
+    "title": "铜木鱼",
+    "category": "wood",
+    "amountCents": 199,
+    "days": 0,
+    "enabled": true,
+    "venues": []
+  }
+]

@@ -1,3 +1,4 @@
+import { display } from './directory.js'
 import { regionalHalls } from './temples.js'
 import { historyVolumes } from './history-volumes.js'
 import { loadAltar, studio } from './altar-model.js'
@@ -66,7 +67,7 @@ export function openMuseum(id = 4358, standalone = false, visit) {
     <div class="bv-toolbar">${icon('minus', '缩小')}${icon('plus', '放大')}${icon('spin', '转到背面')}${icon('home', '恢复正面')}<button data-op="face">面部</button></div>
    </div>
    <section class="bv-panel">
-    <div class="bv-areas" role="group" aria-label="选择地区">${countries.map((name, i) => '<button data-area="' + i + '">' + name + '</button>').join('')}</div>
+    <div class="bv-areas" role="group" aria-label="选择地区">${(devotional && display.areas.length ? display.areas.map(a=>a.title) : countries).map((name, i) => '<button data-area="' + i + '">' + name + '</button>').join('')}</div>
     <div class="bv-overline"><span class="bv-number"></span><span class="bv-origin"></span></div>
     <div class="bv-row"><div><h1></h1><div class="bv-size"></div></div><div class="bv-arrows">${icon('back', '上一尊')}${icon('next', '下一尊')}</div></div>
     <p class="bv-intro"></p>${devotional && visit ? '<button class="bv-visit" data-op="visit">前往此殿</button>' : ''}
@@ -195,10 +196,12 @@ export function openMuseum(id = 4358, standalone = false, visit) {
       $('.bv-intro').textContent = entry.note
       $('.bv-credit').textContent =
         '造像依据 · ' + entry.city + ' ' + entry.reference + ' · ' + (entry.image ? '照片参照' : '图式创作')
-      $('.bv-link').href = entry.source
+      $('.bv-link').hidden = !entry.source
+      $('.bv-link').href = entry.source||''
+
       $('.bv-link').textContent = '殿堂资料 ↗'
       $('.bv-mesh').hidden = entry.referenceURL === entry.source
-      $('.bv-mesh').href = entry.referenceURL
+      $('.bv-mesh').href = entry.referenceURL||''
       $('.bv-mesh').textContent = '背景资料 ↗'
       $('.bv-rights').hidden = true
       $('.bv-notice').textContent = '问玄原创示意，未按实物测绘。'
@@ -277,8 +280,8 @@ export function openMuseum(id = 4358, standalone = false, visit) {
     }
     $('.bv-panel').scrollTop = 0
     if (devotional) {
-      const sculpture = await loadAltar(entry.study, 'detail', controller.signal)
-      if (!sculpture) return
+      const sculpture = await loadAltar(entry.model ?? entry.study, 'detail', controller.signal)
+      if (!sculpture) {if(!controller.signal.aborted)status.textContent='模型暂时不可用';return}
       object = sculpture
       scene.add(object)
       canvas.dataset.sculpture = entry.study

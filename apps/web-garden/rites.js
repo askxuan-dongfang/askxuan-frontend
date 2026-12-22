@@ -12,10 +12,11 @@ export function resumePrayer(value, halls) {
   if (value === 'lightWish') return value
   const hall =
     /^(?:giftRegistry:|memorial:|giftPick:(?:lamp|offering|support|incense|bell|lantern)\.)([0-5])$/.exec(value)
-  return hall && halls[Number(hall[1])] ? value : ''
+  return hall && halls[Number(hall[1])] && !halls[Number(hall[1])].hidden ? value : ''
 }
 
 export function wishMenu(halls, products, active = 0, mode = 'mock') {
+  halls=halls.filter(h=>!h.hidden)
   const memorial = memorialHall(halls)
   const row = (action, title, note) =>
     '<button type="button" class="rite-cell" data-act="' +
@@ -152,10 +153,10 @@ export function offeringForm({
   const place = halls[hall].title
   const options = {
     lamp: ['点一盏长明灯', '在' + place + '的灯架供一盏莲花灯。普通灯与长明灯分开保留。'],
-    offering: ['供奉供品', '供品陈列在' + place + '的供桌上，保留七天。'],
-    incense: ['上一炷高香', '在院中香炉上一炷高香，燃香时间为 24 小时。'],
+    offering: ['供奉供品', '供品陈列在' + place + '的供桌上陈列。'],
+    incense: ['上一炷高香', '在香炉上一炷高香。'],
     bell: ['敲响祈福钟', '付款后鸣钟一次。选择全寺可见，其他访客也能听见钟声、看到回向。'],
-    lantern: ['挂一盏金灯笼', '金灯笼挂在本院许愿树上，保留 90 天。'],
+    lantern: ['挂一盏金灯笼', '金灯笼挂在本区许愿树上。'],
     memory: ['追思堂', '为离开的亲友或爱宠留一段思念。'],
   }
   const [title, description] = options[category] || [selected.title, '选择后可在「我的陈列」中使用。']
@@ -166,14 +167,7 @@ export function offeringForm({
     : ''
   const optionsHTML = choices
     .map((p) => {
-      const label =
-        p.category === 'offering'
-          ? p.title + ' · 7 天'
-          : p.category === 'incense'
-            ? '高香 · 24 小时'
-            : p.category === 'lantern'
-              ? '金灯笼 · 90 天'
-              : p.title
+      const label = p.title+(p.days && !p.title.includes(p.days+' 天') ? ' · '+p.days+' 天' : '')
       return (
         '<label class="rite-price"><input type="radio" name="sku" aria-label="' +
         safe(label) +
@@ -216,7 +210,7 @@ export function offeringForm({
     '</span></button></div>'
   const where = selectHall
     ? '<label>陈列位置<select name="hall">' +
-      halls
+      halls.filter(h=>!h.hidden)
         .map(
           (h) => '<option value="' + h.id + '"' + (h.id === hall ? ' selected' : '') + '>' + h.title + '</option>',
         )

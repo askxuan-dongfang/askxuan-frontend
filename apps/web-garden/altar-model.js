@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bronzeSTL } from '../../packages/shifang/mesh.mjs'
 import legacy from './design/courtyard-statues.json' with { type: 'json' }
 import packed from './design/altars.json' with { type: 'json' }
 import { getSurface } from './bronze.js'
@@ -85,6 +86,16 @@ export function placeOnAltar(mesh) {
   mesh.scale.setScalar(Math.min(2.055 / size.y, 2.64 / size.x, 1.49 / size.z))
 }
 export async function loadAltar(study, quality, signal, original) {
+  if(study.startsWith('stl-')){
+    const data=await fetch(new URL('./sculpture/'+study,location.href),{signal})
+      .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+    if(!data||signal.aborted)return null
+    const mesh=new T.Mesh(bronzeSTL(T,data),studio)
+    mesh.userData={carved:true,face:{x:0,y:0.75,zoom:3},edition:'stl'}
+    mesh.castShadow=true
+    if(quality==='hall')placeOnAltar(mesh)
+    return mesh
+  }
   const asset = surfaceFor(study)
   const geometry = await getSurface(asset, quality, signal).catch(() => null)
   if (signal.aborted) {

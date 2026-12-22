@@ -4,10 +4,10 @@ import { offeringForm } from './rites.js'
 import { gardens, layouts, hallCount } from './guide.js'
 
 const groups = [
-  ['offering', '鲜果、花与清茶', '七日陈列'],
-  ['lamp', '长明灯', '三十天或一年'],
-  ['lantern', '金灯笼', '许愿树上九十天'],
-  ['incense', '高香', '一昼夜'],
+  ['offering', '供品', '查看可用供品'],
+  ['lamp', '长明灯', '选择点灯时长'],
+  ['lantern', '金灯笼', '挂在许愿树上'],
+  ['incense', '高香', '香炉敬香'],
   ['bell', '祈福钟', '鸣钟一次'],
   ['memory', '追思牌位', '亲人或爱宠'],
   ['outfit', '七地织锦', '七款常驻装束'],
@@ -159,7 +159,8 @@ export function offeringPages({
         const { sku = arg, anonymous, hall: chosen, ...details } = values
         if (anonymous) details.by = alias()
         if (details.remind) details.remind = true
-        const payload = { sku, site, hall: Number(chosen ?? draft.hall), details }
+        const payload = { sku, site, hall: Number(chosen ?? draft.hall), details,version:draft.version }
+        if(!draft.allowed.some(p=>p.sku===sku&&p.halls.includes(payload.hall)))throw Error('此殿暂不提供所选项目，请重新选择')
         if (draft.body !== JSON.stringify(payload)) {
           draft.body = JSON.stringify(payload)
           draft.id = crypto.randomUUID()
@@ -207,7 +208,11 @@ export function offeringPages({
         }[command]
         key = 'giftHistory'
       }
-      const { products, orders } = await reload()
+      const { products:catalog, orders,limits={},version=0 } = await reload()
+      const products=catalog.map(p=>({...p,halls:layouts[site].slice(0,hallCount(site))
+        .filter(h=>!h.hidden&&(!limits[p.sku]?.length||limits[p.sku].includes(gardens[site].chapels?.[h.id]?.venue)))
+        .map(h=>h.id)})).filter(p=>p.halls.length)
+      if(version>1 && version!==globalThis.shifangDirectory?.version && ['giftChoose','giftPick'].includes(key))throw Error('目录已更新，请刷新后重新选择')
       if (state().site !== site) return
       const selected = orders.find((o) => o.orderNo === arg)
       const owned = liveOrders(orders, mode)
@@ -281,13 +286,12 @@ export function offeringPages({
       if (key === 'giftChoose' || key === 'giftPick') {
         const isDirect = key === 'giftPick'
         const [type, number] = arg.split('.')
-        const item = isDirect ? products.find((p) => p.category === type) : products.find((p) => p.sku === arg)
-        if (!item) throw Error('该项暂不可用')
-        const halls = layouts[site].slice(0, hallCount(site))
-        const dest = isDirect ? Number(number) : hall
-        if (!halls[dest]) throw Error('请重新选择殿堂')
-        const choices = wearable(item) ? [item] : products.filter((p) => p.category === item.category)
-        draft = { site, hall: dest }
+        const item = isDirect ? products.find(p=>p.category===type&&p.halls.includes(Number(number))) : products.find(p=>p.sku===arg)
+        if(!item)throw Error('此殿暂未开放该项')
+        const dest=isDirect?Number(number):item.halls.includes(hall)?hall:item.halls[0]
+        const halls=layouts[site].slice(0,hallCount(site)).map(h=>({...h,hidden:!item.halls.includes(h.id)}))
+        const choices=wearable(item)?[item]:products.filter(p=>p.category===item.category&&p.halls.includes(dest))
+        draft={site,hall:dest,version,allowed:choices}
         const prompt = offeringForm({
           category: item.category,
           choices,
@@ -306,6 +310,11 @@ export function offeringPages({
         if (item.category === 'support') return
         form.onchange = () => {
           const selected = choices.find((p) => p.sku === form.elements.sku.value)
+          if(form.elements.hall){
+            const menu=form.elements.hall
+            for(const option of menu.options)option.disabled=!selected.halls.includes(Number(option.value))
+            if(!selected.halls.includes(Number(menu.value)))menu.value=String(dest)
+          }
           form.querySelector('[data-total]').textContent = '¥' + (selected.amountCents / 100).toFixed(2)
           if (form.elements.anonymous) form.elements.by.disabled = form.elements.anonymous.checked
           if (form.elements.remind) {
@@ -354,7 +363,7 @@ export function offeringPages({
             .filter(([category]) => products.some((p) => p.category === category))
             .map(([category, title, note]) =>
               b(
-                category === 'support' ? 'giftPick:support.0' : 'gift:' + category,
+                category === 'support' ? 'giftPick:support.'+products.find(p=>p.category==='support').halls[0] : 'gift:' + category,
                 entry(category, title, note),
                 'gift-choice',
               ),

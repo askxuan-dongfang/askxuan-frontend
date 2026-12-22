@@ -1,3 +1,4 @@
+import {gardens} from './guide.js'
 import { celebration } from './seasons.js'
 
 const sutra = [
@@ -21,16 +22,16 @@ const blessing = [
   '愿所遇皆得安宁',
 ]
 export const lineMs = 5000
-export const linesFor = (site) => (site === 22 ? blessing : sutra)
+export const linesFor = (site) => ((gardens[site]?.chant??(site===22?'blessing':'sutra'))==='blessing'?blessing:sutra)
 export function liturgy(site, zone, now) {
   const date = new Date(now)
   const festival = celebration(zone, date)
   const localMinute = Number(date.toLocaleString('en-GB', { timeZone: zone, minute: '2-digit' }))
   const offset = localMinute * 60000 + date.getUTCSeconds() * 1000 + date.getUTCMilliseconds()
-  const duration = festival.live ? 20 * 60000 : 5 * 60000
+  const duration = (festival.live ? gardens[site]?.festival??20 : gardens[site]?.minutes??5)*60000
   const lines = linesFor(site)
   return {
-    title: site === 22 ? '平安祈愿文' : '心经节选',
+    title: lines===blessing ? '平安祈愿文' : '心经节选',
     occasion: festival.live ? festival.name : '整点共诵',
     festival: festival.live,
     active: offset < duration,

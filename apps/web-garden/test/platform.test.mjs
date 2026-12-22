@@ -65,6 +65,14 @@ test('问玄统一身份、权限、档案、模型和同游', async (t) => {
   await post('manage', {}, 'manager', user, 403)
   await post('manage', {}, 'staff', admin, 403)
   await post('manage', {}, 'manager', admin)
+  assert.equal((await post('opsAccess', {}, 'staff', admin)).granted, false)
+  await post('opsGrant', { site: 21, account: '19', job: 'review' }, 'manager', admin)
+  assert.equal((await post('opsAccess', {}, 'staff', admin)).granted, true)
+  assert.equal((await post('opsHome', {}, 'staff', admin)).rooms.length, 1)
+  await post('opsRecords', { site: 22 }, 'staff', admin, 400)
+  await post('opsLedger', {}, 'staff', admin, 400)
+  await post('opsGrant', { site: 21, account: '19', job: 'remove' }, 'manager', admin)
+  await post('opsHome', {}, 'staff', admin, 400)
   for (const action of [
     'setup',
     'signup',

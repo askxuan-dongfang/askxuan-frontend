@@ -3,6 +3,7 @@ import { gardens, visitorSite } from './guide.js'
 
 export function practiceBook(db) {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS sf_closed_circles(code TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS practice_profiles(owner TEXT PRIMARY KEY,zone TEXT NOT NULL,gear TEXT NOT NULL DEFAULT '{}');
     CREATE TABLE IF NOT EXISTS practice_days(owner TEXT,day TEXT,kind TEXT,n INTEGER,PRIMARY KEY(owner,day,kind));
     CREATE TABLE IF NOT EXISTS practice_batches(owner TEXT,id TEXT,received INTEGER,PRIMARY KEY(owner,id));
@@ -11,7 +12,7 @@ export function practiceBook(db) {
   const rows = db.prepare('SELECT day,kind,n FROM practice_days WHERE owner=?')
   const increment = db.prepare(`INSERT INTO practice_days VALUES(?,?,?,?)
     ON CONFLICT(owner,day,kind) DO UPDATE SET n=n+excluded.n`)
-  const groups = db.prepare('SELECT c.code,c.site FROM circles c JOIN members m ON c.code=m.code WHERE m.person=?')
+  const groups = db.prepare('SELECT c.code,c.site FROM circles c JOIN members m ON c.code=m.code WHERE m.person=? AND NOT EXISTS(SELECT 1 FROM sf_closed_circles x WHERE x.code=c.code)')
   const attendance = db.prepare('INSERT OR IGNORE INTO presence(code,person,activityDay) VALUES(?,?,?)')
   function read(owner, site, now) {
     const info = profile.get(owner)
