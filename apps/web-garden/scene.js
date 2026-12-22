@@ -13,7 +13,7 @@ const block = new T.BoxGeometry(1, 1, 1)
 const post = new T.CylinderGeometry(0.5, 0.5, 1, 16)
 const cone = new T.ConeGeometry(0.5, 1, 10)
 const skirt = new T.CylinderGeometry(0.32, 0.5, 1, 20)
-const eave = new T.CylinderGeometry(0.29, 0.707, 1, 4, Math.PI / 4)
+const eave = new T.CylinderGeometry(0.29, 0.707, 1, 4, 1, false, Math.PI / 4)
 const disk = new T.CylinderGeometry(0.5, 0.5, 1, 32)
 const band = new T.TorusGeometry(0.48, 0.023, 6, 40)
 export const shapes = { globe, block, post, skirt, cone, oct, disk, band, eave }
@@ -27,8 +27,28 @@ function mat(color, lit = false) {
     )
   return mats.get(key)
 }
+// Keep only transforms and colours for fixed parts. They never need individual meshes.
+const batches = new WeakMap()
+function beginBatch(root) {
+  batches.set(root, new Map())
+}
 export function part(root, geo, c, x, y, z, w, h, d, lit = false) {
-  const node = new T.Mesh(geo, mat(c, lit))
+  const material = mat(c, lit)
+  const buckets = batches.get(root)
+  if (buckets) {
+    const key = geo.id * 2 + Number(lit)
+    if (!buckets.has(key)) buckets.set(key, { geo, lit, parts: [] })
+    const placement = {
+      root,
+      position: new T.Vector3(x, y, z),
+      scale: new T.Vector3(w, h, d),
+      rotation: new T.Euler(),
+      color: material.color,
+    }
+    buckets.get(key).parts.push(placement)
+    return placement
+  }
+  const node = new T.Mesh(geo, material)
   node.position.set(x, y, z)
   node.scale.set(w, h, d)
   node.castShadow = node.receiveShadow = !lit
@@ -37,33 +57,56 @@ export function part(root, geo, c, x, y, z, w, h, d, lit = false) {
 }
 function group(parent, x = 0, y = 0, z = 0) {
   const obj = new T.Group()
+  if (batches.has(parent)) batches.set(obj, batches.get(parent))
   obj.position.set(x, y, z)
   parent.add(obj)
   return obj
 }
-function batch(root) {
-  root.updateMatrixWorld(true)
-  const buckets = new Map()
-  root.traverse((o) => {
-    if (!o.isMesh || o.userData.carved || o.material.map || !o.material.color) return
-    const key = o.geometry.id + ':' + o.material.type
-    if (!buckets.has(key)) buckets.set(key, [])
-    buckets.get(key).push(o)
-  })
-  for (const chunks of buckets.values()) {
-    const inst = new T.InstancedMesh(
-      chunks[0].geometry,
-      mat('#ffffff', !!chunks[0].material.isMeshBasicMaterial),
-      chunks.length,
-    )
-    inst.castShadow = inst.receiveShadow = !inst.material.isMeshBasicMaterial
-    chunks.forEach((node, i) => {
-      inst.setMatrixAt(i, node.matrixWorld)
-      inst.setColorAt(i, node.material.color)
-      node.removeFromParent()
-    })
-    root.add(inst)
+// A single large instance spans the whole courtyard, even when only one hall is in view.
+// Split only expensive sets, keeping a hall and its eaves together in roughly 14 m cells.
+function cells(geo, parts) {
+  if (parts.length * (geo.index?.count ?? geo.attributes.position.count) < 300000) return [parts]
+  const areas = new Map(),
+    center = new T.Vector3()
+  for (const node of parts) {
+    center.copy(node.position).applyMatrix4(node.root.matrixWorld)
+    const key = Math.round(center.x / 14) + '/' + Math.round(center.z / 14)
+    if (!areas.has(key)) areas.set(key, [])
+    areas.get(key).push(node)
   }
+  return areas.values()
+}
+function finishBatch(root) {
+  root.updateMatrixWorld(true)
+  const matrix = new T.Matrix4(),
+    rotation = new T.Quaternion()
+  for (const { geo, lit, parts } of batches.get(root).values()) {
+    for (const chunk of cells(geo, parts)) {
+      const inst = new T.InstancedMesh(geo, mat('#ffffff', lit), chunk.length)
+      inst.castShadow = inst.receiveShadow = !lit
+      chunk.forEach((node, i) => {
+        matrix.compose(node.position, rotation.setFromEuler(node.rotation), node.scale)
+        inst.setMatrixAt(i, matrix.premultiply(node.root.matrixWorld))
+        inst.setColorAt(i, node.color)
+      })
+      root.add(inst)
+    }
+  }
+  // Keep live groups (signs, glow sprites and pending altars) in the scene tree.
+  function release(group) {
+    batches.delete(group)
+    for (let i = group.children.length - 1; i >= 0; i--) {
+      const child = group.children[i]
+      if (!batches.has(child)) continue
+      release(child)
+      if (!child.children.length && !child.userData.pendingAltar) group.remove(child)
+    }
+  }
+  release(root)
+}
+function clearBatch(root) {
+  for (const child of root.children) if (child.isInstancedMesh) child.dispose()
+  root.clear()
 }
 function sign(parent, text, w, y, z, ground = '#16342f') {
   const canvas = document.createElement('canvas')
@@ -187,7 +230,7 @@ function bar3(obj, start, end, r, color, lit = false) {
   const delta = b.clone().sub(a),
     center = a.lerp(b, 0.5)
   const piece = part(obj, post, color, ...center.toArray(), r, delta.length(), r, lit)
-  piece.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize())
+  piece.rotation.setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize()))
   return piece
 }
 function blossom(obj, x, y, z, s, c) {
@@ -820,6 +863,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
   let seed = v.style * 1583 + v.index * 373 + 91
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const root = group(scene)
+  beginBatch(root)
   const avenueLamps = [-9.7, -1.1, 7.5]
   const sky = night
       ? ['#132445', '#413761', '#272e57', '#283f6b', '#123452', '#553253', '#254356'][v.style]
@@ -1079,6 +1123,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
   const shrines = []
   for (const p of places.slice(0, v.chapels?.length ?? 6)) pavilion(root, p, v, shrines)
   const gate = new T.Group()
+  beginBatch(gate)
   let bellPivot
   for (const i of [6, 9, 11, 12, 13]) {
     const p = places[i],
@@ -1100,6 +1145,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
     }
     if (i === 6) {
       bellPivot = group(g, 0, 2.58, 0)
+      batches.delete(bellPivot)
       part(bellPivot, bellForm, '#975e32', 0, -1.44, 0, 1.14, 1.14, 1.14)
       part(bellPivot, post, '#50301a', 0, -0.85, 0, 0.09, 1.84, 0.09)
       part(bellPivot, globe, '#67452c', 0, -1.49, 0, 0.28, 0.28, 0.28)
@@ -1226,8 +1272,6 @@ export function courtyard(scene, v, night, low, weather = 0) {
       )
     part(g, v.style === 6 ? stupa : stone, v.pillar, 0, 0.55, 0, 1, 1.46, 1)
   }
-  const bellHome = bellPivot.parent
-  bellPivot.removeFromParent()
   // Bronze censer beside the processional path.
   const vessel = group(root, burner.x, 0, burner.z)
   part(vessel, block, '#aa967b', 0, 0.105, 0, 1.88, 0.21, 1.58)
@@ -1255,14 +1299,13 @@ export function courtyard(scene, v, night, low, weather = 0) {
     part(vessel, oct, '#ddb85f', 0.781 * Math.sin(a), 1.119, 0.781 * Math.cos(a), 0.074, 0.117, 0.074)
   }
   stoneWalk(root, places[0].z + 3.91, night, v.style)
-  batch(root)
+  finishBatch(root)
   // The entrance can be between the orbit camera and the visitor. Keep its geometry switchable.
+  finishBatch(gate)
   const gateBounds = new T.Box3().setFromObject(gate)
   gateBounds.max.y += 1.35
   const intersection = new T.Vector3()
-  batch(gate)
   root.add(gate)
-  bellHome.add(bellPivot)
   const gallery = group(root),
     display = group(root)
   let bellStart = -Infinity
@@ -1356,8 +1399,8 @@ export function courtyard(scene, v, night, low, weather = 0) {
   root.add(motes)
   const lanternFestival = group(root)
   lanternFestival.visible = false
-  const lights = group(root),
-    progress = group(root)
+  const lights = group(root)
+  let lightLayout
   const drops = new T.BufferGeometry()
   const dropPos = new Float32Array(weather ? (low ? 1250 : 3500) * 6 : 0)
   const dropLen = weather === 1 ? 0.27 : 0.044
@@ -1576,17 +1619,16 @@ export function courtyard(scene, v, night, low, weather = 0) {
     festival(live) {
       lanternFestival.visible = live
       if (!live || lanternFestival.children.length) return
+      beginBatch(lanternFestival)
       for (let i = 0; i < 10; i++) {
         const a = (i * Math.PI) / 5
         lotus(lanternFestival, lamp.x + 1.54 * Math.cos(a), 0.2, lamp.z + 1.54 * Math.sin(a), 0.42)
       }
-      batch(lanternFestival)
+      finishBatch(lanternFestival)
     },
     lightRecords(records, selected) {
-      gallery.traverse((node) => {
-        if (node.isInstancedMesh) node.dispose()
-      })
-      gallery.clear()
+      clearBatch(gallery)
+      beginBatch(gallery)
       halo.visible = false
       const show = records.slice(0, 40)
       const focus = records.find((e) => e.id === selected)
@@ -1641,7 +1683,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
           halo.visible = true
         }
       }
-      batch(gallery)
+      finishBatch(gallery)
     },
     incense(count, light = true) {
       incenseSticks.forEach((stick, i) => (stick.visible = i < count))
@@ -1665,8 +1707,8 @@ export function courtyard(scene, v, night, low, weather = 0) {
         o.scale.set(r, r, 0.19)
       })
       flame.opacity = (night ? 0.64 : 0.52) + Math.sin(t * 2.7) * 0.037
-      if (weather) {
-        const dy = Math.min(0.1, t - previous) * (weather === 1 ? 8.2 : 1.9)
+      if (weather && t !== previous) {
+        const dy = T.MathUtils.clamp(t - previous, 0, 0.1) * (weather === 1 ? 8.2 : 1.9)
         previous = t
         for (let i = 1; i < dropPos.length; i += 6) {
           dropPos[i] = (dropPos[i] - dy + 16) % 16
@@ -1681,9 +1723,17 @@ export function courtyard(scene, v, night, low, weather = 0) {
       motes.position.y = 0.31 * Math.sin(t * 0.78)
     },
     items(n, tiles, wishes = 0, hallLamps = []) {
-      lights.clear()
-      progress.clear()
-      for (let i = 0; i < Math.min(16, wishes); i++) {
+      const tags = Math.min(16, wishes),
+        floating = Math.min(24, n - hallLamps.length),
+        placed = Math.min(12, tiles)
+      const perHall = []
+      for (const { hall } of hallLamps) perHall[hall] = Math.min(20, (perHall[hall] || 0) + 1)
+      const next = [tags, floating, placed, ...perHall].join('/')
+      if (next === lightLayout) return
+      lightLayout = next
+      clearBatch(lights)
+      beginBatch(lights)
+      for (let i = 0; i < tags; i++) {
         const a = i * 2.39
         lantern(
           lights,
@@ -1728,13 +1778,14 @@ export function courtyard(scene, v, night, low, weather = 0) {
           candle.add(glow)
         }
       }
-      for (let i = 0; i < Math.min(24, n - hallLamps.length); i++) {
+      for (let i = 0; i < floating; i++) {
         const a = i * 2.4,
           r = 0.89 + (i % 3) * 0.27
         lotus(lights, lamp.x + Math.sin(a) * r, 0.14, lamp.z + Math.cos(a) * r, 0.25)
       }
-      for (let i = 0; i < Math.min(12, tiles); i++)
-        part(progress, block, v.gold, places[12].x - 1.21 + i * 0.22, 1.9, places[12].z, 0.2, 0.09, 1.8)
+      for (let i = 0; i < placed; i++)
+        part(lights, block, v.gold, places[12].x - 1.21 + i * 0.22, 1.9, places[12].z, 0.2, 0.09, 1.8)
+      finishBatch(lights)
     },
     dispose() {
       flame.dispose()

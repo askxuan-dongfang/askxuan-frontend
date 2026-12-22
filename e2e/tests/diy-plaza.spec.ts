@@ -210,7 +210,16 @@ test('saved bracelet preview fits its actual beads and honors a supplied cover',
   await expect(portrait).toBeVisible();
   const pieces=portrait.locator('[data-slot-position]');
   await expect(pieces).toHaveCount(8);
-  await expect.poll(()=>portrait.locator('symbol > image[href^="data:image/png"]').count()).toBeGreaterThan(0);
+  const previews = portrait.locator('symbol image[href^="/assets/diy/previews/"]');
+  await expect(previews.first()).toBeAttached();
+  const decoded = await previews.evaluateAll(async nodes => Promise.all(nodes.map(async node => {
+    const image = new Image();
+    image.src = node.getAttribute('href')!;
+    await image.decode();
+    return image.naturalWidth > 0 && image.naturalHeight > 0;
+  })));
+  expect(decoded.length).toBeGreaterThan(0);
+  expect(decoded.every(Boolean)).toBe(true);
   await expect(gallery.locator('canvas')).toHaveCount(0);
   const ring=await pieces.evaluateAll(nodes=>nodes.map(node=>{
     const m=(node as SVGGraphicsElement).transform.baseVal.getItem(0).matrix;

@@ -12,7 +12,7 @@ import { validCatalog, liveOrders, presentation, nextMemorial, bellListener } fr
 import { colors, paidLook } from './devotion.js'
 import { drawSlipCard, slipAction } from './slips.js'
 import { chantPlayer } from './listening.js'
-import { practiceJournal } from './journey.js'
+import { practiceJournal, deviceJournal } from './journey.js'
 import { celebration } from './seasons.js'
 import { landscape, wayfinder, makePortrait } from './illustrations.js'
 import * as T from 'three'
@@ -31,6 +31,7 @@ import {
   nearPoint,
 } from './guide.js'
 import { courtyard } from './scene.js'
+import { frameBudget } from './rendering.js'
 import { traveller } from './traveller.js'
 
 const $ = (s) => document.querySelector(s),
@@ -50,6 +51,7 @@ const gl = usePaper ? null : canvas.getContext('webgl2', { antialias: true, powe
 const renderer = gl ? new T.WebGLRenderer({ canvas, context: gl }) : null
 if (renderer) {
   renderer.shadowMap.enabled = true
+  renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = T.PCFShadowMap
 } else {
   document.body.classList.add('paper')
@@ -71,11 +73,14 @@ const local = JSON.parse(localStorage.getItem(key) || 'null') || {
   stamps: {},
   tiles: 0,
 }
-const save = () => localStorage.setItem(key, JSON.stringify(local))
+const { save, saveSoon, flush } = deviceJournal(() => localStorage.setItem(key, JSON.stringify(local)))
 const nickname = () =>
   ['松风', '烟岚', '映月', '晴川', '听澜', '见山', '清和', '素心'][Math.floor(Math.random() * 8)] +
   String(10 + Math.floor(Math.random() * 90))
-local.alias ||= nickname()
+if (!local.alias) {
+  local.alias = nickname()
+  saveSoon()
+}
 const requestedSite = Number(params.get('site') ?? local.site ?? firstRegion)
 let site
 let world,
@@ -97,7 +102,8 @@ const target = new T.Vector3(),
   view = new T.Vector3()
 let desiredDistance = distanceFor(innerWidth, innerHeight)
 let activeHall = null,
-  voiceHall = null
+  voiceHall = null,
+  hallBounds = []
 let cameraRadius = desiredDistance
 let angle = 0,
   arrivalAngle = null,
@@ -329,8 +335,12 @@ function clock() {
     : city + ' · 模拟天气'
 }
 function count() {
-  $('#presence').classList.toggle('offline', offline)
-  $('#presence').textContent = offline ? '独自礼佛' : branch + '号房 · ' + (others.size + 1) + '人'
+  const presence = $('#presence')
+  const text = offline ? '独自礼佛' : branch + '号房 · ' + (others.size + 1) + '人'
+  if (presence.textContent !== text) {
+    presence.classList.toggle('offline', offline)
+    presence.textContent = text
+  }
 }
 let audio = null,
   wind = null
@@ -408,6 +418,10 @@ function toggleAudio() {
   bar()
 }
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    journal.flush()?.catch(() => {})
+    flush()
+  }
   if (audio) {
     if (document.hidden) audio.suspend()
     else audio.resume()
@@ -420,7 +434,7 @@ function animate(pose, ms = 1300) {
   local.counts[pose] = (local.counts[pose] || 0) + 1
   const counter = document.querySelector('[data-total-action="' + pose + '"]')
   if (counter) counter.textContent = local.counts[pose]
-  save()
+  saveSoon()
   sendMove()
 }
 let earnedLook = {},
@@ -505,10 +519,15 @@ function refreshOwn() {
     () => {},
   )
 }
+let avatarLook
 function changeModel() {
   if (!renderer) return
+  const look = { ...local.look, ...ownedLook, ...earnedLook }
+  const signature = JSON.stringify([site, look])
+  if (avatarLook === signature) return
+  avatarLook = signature
   avatar?.dispose()
-  avatar = traveller(region, { ...local.look, ...ownedLook, ...earnedLook })
+  avatar = traveller(region, look)
   avatar.root.scale.setScalar(0.78)
   scene.add(avatar.root)
 }
@@ -660,7 +679,7 @@ function refreshWorld() {
   world?.dispose()
   const sky = sceneConditions()
   world = courtyard(scene, region, sky.night, local.low, sky.weather)
-  world.festival(chant.schedule().festival)
+  renderer.shadowMap.needsUpdate = true
   world.incense(incenseCount, false)
   world.offerings(decorations)
   updateLights()
@@ -701,6 +720,7 @@ let connection = 0
 window.addEventListener('pagehide', () => {
   connection++
   journal.flush()?.catch(() => {})
+  flush()
   const previous = ws
   enterSeat()
   ws = undefined
@@ -756,7 +776,6 @@ async function connect() {
       myId = packet.id
       branch = packet.branch
       chant.synchronize(packet.now)
-      clock()
       enterSeat(packet.seatKey)
       if (packet.seatKey) {
         refreshLights()
@@ -809,7 +828,7 @@ async function connect() {
       for (const [id, item] of others)
         if (!ids.has(id)) {
           item.tag.remove()
-          item.figure.dispose()
+          item.figure?.dispose()
           others.delete(id)
         }
       if (!local.hideMarkers && others.size < packet.people.length - 1 && roomReady && !panel.open) {
@@ -821,29 +840,26 @@ async function connect() {
         if (p.id === myId) continue
         const outfit = JSON.stringify(p.look)
         let other = others.get(p.id)
-        if (!other || other.outfit !== outfit) {
-          other?.tag.remove()
-          other?.figure.dispose()
-          const figure = traveller(region, p.look)
-          figure.ring.visible = false
-          figure.root.position.set(p.x, 0, p.z)
-          figure.root.scale.setScalar(0.78)
-          scene.add(figure.root)
+        if (!other) {
           const tag = document.createElement('button')
+          tag.hidden = true
           tag.className = 'visitorName'
           tag.dataset.act = 'salute:' + p.id
           tag.type = 'button'
           $('#others').append(tag)
-          other = { figure, outfit, tag }
+          other = { tag }
           others.set(p.id, other)
         }
+        other.outfit = outfit
         const incoming =
           (p.pose === 'greet' || p.pose === 'wave') &&
           other.p?.pose !== p.pose &&
           Math.hypot(p.x - me.x, p.z - me.z) < 5
         if (incoming) other.replyUntil = performance.now() + 5200
+        if (!other.p || other.p.x !== p.x || other.p.z !== p.z || other.p.pose !== p.pose || other.p.yaw !== p.yaw)
+          activeUntil = performance.now() + 700
+        if (other.p?.alias !== p.alias) other.tag.title = '向' + (p.alias || '善友') + '合掌'
         other.p = p
-        other.tag.title = '向' + (p.alias || '善友') + '合掌'
       }
       count()
     }
@@ -863,7 +879,7 @@ async function connect() {
     if (host && !guest) refreshLights()
     for (const other of others.values()) {
       other.tag.remove()
-      other.figure.dispose()
+      other.figure?.dispose()
     }
     others.clear()
     count()
@@ -888,7 +904,7 @@ function enter(id) {
   ws = null
   for (const o of others.values()) {
     o.tag.remove()
-    o.figure.dispose()
+    o.figure?.dispose()
   }
   others.clear()
   offline = true
@@ -899,12 +915,17 @@ function enter(id) {
   accountLights = []
   viewEnd = 0
   selectLayout(site)
+  hallBounds = halls.map(
+    (h) => new T.Box3(new T.Vector3(h.x - 3.4, 0, h.z - 3.4), new T.Vector3(h.x + 3.4, 5.5, h.z + 3.4)),
+  )
   region = gardens[n]
   forecast = undefined
-  local.site = n
-  local.carry = false
-  if (!local.visits.includes(site)) local.visits.push(site)
-  save()
+  if (local.site !== n || local.carry || !local.visits.includes(site)) {
+    local.site = n
+    local.carry = false
+    if (!local.visits.includes(site)) local.visits.push(site)
+    saveSoon()
+  }
   if (location.protocol !== 'file:' && !office)
     history.replaceState({}, '', base.pathname + '?site=' + n + (renderer ? '' : '&light=1'))
   host?.changeSite?.(location.search)
@@ -935,8 +956,8 @@ function enter(id) {
   $('#cues').innerHTML = places
     .map((p) => (p.hidden ? '<span hidden></span>' : button('go:' + p.id, label(p.title, local.lang))))
     .join('')
-  clock()
   refreshWorld()
+  clock()
   changeModel()
   count()
   refreshLights()
@@ -985,20 +1006,23 @@ function enter(id) {
 const pad = new T.Vector2(),
   drag = new Map()
 let padFinger,
+  padBounds,
   span = 0,
   padStart = 0,
+  activeUntil = 0,
   lastTouch = Date.now()
 for (const event of ['pointerdown', 'keydown', 'wheel'])
   window.addEventListener(
     event,
     () => {
       lastTouch = Date.now()
+      activeUntil = performance.now() + 700
     },
     { capture: true },
   )
 const disc = $('#pad')
 function steer(e) {
-  const b = disc.getBoundingClientRect()
+  const b = (padBounds ??= disc.getBoundingClientRect())
   pad
     .set(
       (e.clientX - b.left - b.width / 2) / (b.width * 0.31),
@@ -1010,6 +1034,7 @@ function steer(e) {
 }
 disc.onpointerdown = (e) => {
   stop()
+  padBounds = undefined
   padFinger = e.pointerId
   padStart = performance.now()
   disc.setPointerCapture(e.pointerId)
@@ -1197,26 +1222,32 @@ window.addEventListener('blur', () => {
   stop()
   drag.clear()
 })
+const budget = frameBudget()
 function resize() {
   if (!renderer) return
+  padBounds = undefined
   camera.aspect = innerWidth / innerHeight
   camera.fov = courtyardLens(camera.aspect, dist, 0)
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio, local.low ? 0.83 : 1.5))
-  renderer.setSize(innerWidth, innerHeight, false)
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, budget.ratio(compact.matches, local.low, devicePixelRatio))
+  last = 0
 }
 window.addEventListener('resize', resize)
-const markers = () => $('#cues').children
+const labels = $('#cues').children
 const screenPos = new T.Vector3()
 const myMarker = $('#myMarker')
 myMarker.textContent = local.alias + ' · 我'
 const camRay = new T.Ray()
 let walkSpeed = 0
 let last = 0,
-  lastPanelPaint = 0
+  lastStudio = 0,
+  lastShadow = 0,
+  lastSecond = -1
 function updateTimer() {
   if (calmSince) {
     const elapsed = Math.floor((Date.now() - calmSince) / 1000)
+    if (lastSecond === elapsed) return
+    lastSecond = elapsed
     const time = calmLength ? Math.max(0, calmLength - elapsed) : elapsed
     $('#calm span').textContent = elapsed % 10 < 4 ? '吸气' : '呼气'
     $('#calm strong').textContent =
@@ -1225,14 +1256,13 @@ function updateTimer() {
   }
 }
 function frame(now) {
-  if (document.getElementById('bronzeView')) {
-    last = now
-    requestAnimationFrame(frame)
+  requestAnimationFrame(frame)
+  if (document.hidden || document.getElementById('bronzeView')) {
+    last = lastStudio = now
     return
   }
   if (
     !panel.open &&
-    !document.hidden &&
     !calmSince &&
     !pressed.size &&
     !pad.length() &&
@@ -1245,21 +1275,29 @@ function frame(now) {
       '<p>歇一会儿，或继续在院中走走。</p>' + primary('close', '回到寺院') + button('meditate', '安静坐一会儿'),
     )
   }
-  const dt = Math.min((now - last) / 1000, 0.05)
-  last = now
   if (
     studio &&
     panel.open &&
     studio.shot.domElement.isConnected &&
     !local.still &&
-    !panel.classList.contains('printing')
+    !panel.classList.contains('printing') &&
+    now - lastStudio >= (compact.matches ? 32 : 15)
   ) {
-    studio.model.update(studio.pose, now / 1000, dt)
+    studio.model.update(studio.pose, now / 1000, Math.min((now - lastStudio) / 1000, 0.05))
+    lastStudio = now
     studio.shot.render(studio.backdrop, studio.eye)
   }
+  const moving = pressed.size || pad.lengthSq() || route.length || drag.size
+  if (moving) activeUntil = now + 500
+  const active = !!(moving || dest || arrivalAngle !== null || now < activeUntil || (!calmSince && now < poseUntil))
+  const mobile = compact.matches
+  budget.sample(now, mobile && active && !panel.open)
+  const interval = renderer ? budget.interval(active, panel.open, local.still, mobile, local.low) : 200
+  if (last && now - last < interval - 1) return
+  const dt = Math.min((now - last) / 1000, panel.open ? 0.125 : 0.05)
+  last = now
   if (!renderer) {
     updateTimer()
-    requestAnimationFrame(frame)
     return
   }
   const t = now / 1000,
@@ -1398,7 +1436,22 @@ function frame(now) {
     Math.atan2(Math.sin(me.yaw - avatar.root.rotation.y), Math.cos(me.yaw - avatar.root.rotation.y)) *
     Math.min(1, dt * 14)
   avatar.update(me.pose, local.still ? 0.5 : t, dt, local.still ? 0 : Math.hypot(me.x - lastX, me.z - lastZ))
-  for (const { p, figure } of others.values()) {
+  // Room packets update names, seats and gestures immediately. A full room can contain
+  // 19 other visitors, so create at most one new outfit on each rendered frame.
+  let dressed = false
+  for (const other of others.values()) {
+    const { p } = other
+    if (!dressed && other.renderedOutfit !== other.outfit) {
+      other.figure?.dispose()
+      other.figure = traveller(region, p.look)
+      other.figure.ring.visible = false
+      other.figure.root.position.set(p.x, 0, p.z)
+      scene.add(other.figure.root)
+      other.renderedOutfit = other.outfit
+      dressed = true
+    }
+    const { figure } = other
+    if (!figure) continue
     const beforeX = figure.root.position.x,
       beforeZ = figure.root.position.z
     const delta = p.yaw - figure.root.rotation.y
@@ -1437,8 +1490,7 @@ function frame(now) {
   view.set(Math.sin(angle) * Math.cos(slope), Math.sin(slope), Math.cos(angle) * Math.cos(slope))
   let radius = orbit.radius
   camRay.set(target, view)
-  for (const h of halls) {
-    const box = new T.Box3(new T.Vector3(h.x - 3.4, 0, h.z - 3.4), new T.Vector3(h.x + 3.4, 5.5, h.z + 3.4))
+  for (const box of hallBounds) {
     if (!box.containsPoint(target) && camRay.intersectBox(box, screenPos))
       radius = Math.min(radius, Math.max(2.45, target.distanceTo(screenPos) - 0.48))
   }
@@ -1475,7 +1527,7 @@ function frame(now) {
       p.z + size * (nz * altarDistance - nx * offset),
     )
     avatar.root.visible = false
-    for (const { figure } of others.values()) figure.root.visible = false
+    for (const { figure } of others.values()) if (figure) figure.root.visible = false
   } else if (voiceHall) {
     voiceHall = null
     avatar.root.visible = !viewEnd
@@ -1500,7 +1552,7 @@ function frame(now) {
     camera.updateProjectionMatrix()
   }
   camera.updateMatrixWorld()
-  myMarker.hidden =
+  const hideSelf =
     local.hideMarkers ||
     panel.open ||
     !avatar.root.visible ||
@@ -1510,14 +1562,15 @@ function frame(now) {
     dist > 25 ||
     !!dest ||
     !!route.length
-  if (!myMarker.hidden) {
+  if (myMarker.hidden !== hideSelf) myMarker.hidden = hideSelf
+  if (!hideSelf) {
     screenPos.copy(avatar.root.position)
     screenPos.y += bodyScale * 2.25 + 0.105
     screenPos.project(camera)
-    myMarker.style.top = Math.round(((1 - screenPos.y) * innerHeight) / 2) + 'px'
-    myMarker.style.left = Math.round(((1 + screenPos.x) * innerWidth) / 2) + 'px'
+    positionMarker(myMarker, screenPos)
   }
   for (const { figure, tag, p, replyUntil } of others.values()) {
+    if (!figure) continue
     const reply = replyUntil > now && Math.hypot(p.x - me.x, p.z - me.z) < 5
     const label =
       (p.alias || '善友') + (reply ? ' · 回礼' : p.pose === 'bow' ? ' · 礼拜' : p.pose === 'sit' ? ' · 静坐' : '')
@@ -1533,19 +1586,12 @@ function frame(now) {
       screenPos.z > 0 &&
       Math.abs(screenPos.x) < 0.89 &&
       Math.abs(screenPos.y) < 0.64
-    tag.hidden = !show
-    if (show)
-      tag.style.transform =
-        'translate(-50%,-100%) translate(' +
-        Math.round(((screenPos.x + 1) * innerWidth) / 2) +
-        'px,' +
-        Math.round(((1 - screenPos.y) * innerHeight) / 2) +
-        'px)'
+    if (tag.hidden === show) tag.hidden = !show
+    if (show) positionMarker(tag, screenPos)
   }
   world.update(local.still ? 0 : t, camRay, radius)
   let closest = null,
     min = Infinity
-  const labels = markers()
   for (const p of places) {
     if (p.hidden) continue
     const distP = Math.hypot(me.x - p.x, me.z - p.z)
@@ -1572,11 +1618,8 @@ function frame(now) {
       distP > 2.5 &&
       !panel.open &&
       (p.id !== 0 || distP < 9 || dist > 24)
-    el.style.display = visible ? '' : 'none'
-    if (visible) {
-      el.style.left = left + 'px'
-      el.style.top = top + 'px'
-    }
+    if (el.hidden === visible) el.hidden = !visible
+    if (visible) positionMarker(el, screenPos)
   }
   const chosen = closest && closest.id < 6 && min < 1.23 && !route.length ? closest : null
   activeHall = chosen
@@ -1609,11 +1652,18 @@ function frame(now) {
   else if (closest && min < 1.83) showAction(closest.title + ' · ' + closest.call, 'place:' + closest.id)
   else showAction('', '')
   updateTimer()
-  if (!panel.open || now - lastPanelPaint > 125) {
-    renderer.render(scene, camera)
-    lastPanelPaint = now
+  const ratio = budget.ratio(mobile, local.low, devicePixelRatio)
+  if (ratio !== renderer.getPixelRatio()) renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
+  if (renderer.shadowMap.needsUpdate || now - lastShadow >= (active ? 48 : 200)) {
+    renderer.shadowMap.needsUpdate = true
+    lastShadow = now
   }
-  requestAnimationFrame(frame)
+  renderer.render(scene, camera)
+}
+function positionMarker(element, point) {
+  const x = Math.round(((1 + point.x) * innerWidth) / 2)
+  const y = Math.round(((1 - point.y) * innerHeight) / 2)
+  element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`
 }
 function remember(text, kind) {
   const marker = kind ? deviceMarker(kind) : null
@@ -1626,7 +1676,7 @@ function stamp(place) {
   const stamps = (local.stamps[site] ??= [])
   if (!stamps.includes(place.id)) {
     stamps.push(place.id)
-    save()
+    saveSoon()
   }
 }
 function map() {
@@ -2253,7 +2303,7 @@ function act(command) {
     sound('wood')
     local.practice = (local.practice || 0) + 1
     $('#beats').textContent = local.practice
-    save()
+    saveSoon()
     if (local.practice === (local.goal || 108)) {
       sound('bowl')
       remember('完成 ' + local.practice + ' 声木鱼练习')
@@ -2580,6 +2630,7 @@ function act(command) {
         '</div></div>',
     )
   if (k === 'apply') {
+    const previous = sceneConditions()
     local.volume = Number($('#vol').value)
     for (const key of ['music', 'breeze', 'bowl', 'instrument', 'chantVolume'])
       local[key] = Number($('#' + key).value)
@@ -2587,12 +2638,15 @@ function act(command) {
     for (const [i, el] of [...$('#cues').children].entries())
       if (!places[i].hidden) el.textContent = label(places[i].title, local.lang)
     local.weather = Number(content.querySelector('[name=weather]').value)
-    for (const name of ['night', 'hideMarkers', 'still', 'ambient', 'low']) local[name] = $('#' + name).checked
+    for (const name of ['night', 'hideMarkers', 'still', 'ambient']) local[name] = $('#' + name).checked
+    const low = $('#low').checked
+    const qualityChanged = !!local.low !== low
+    if (qualityChanged) local.low = low
     bar()
-    clock()
     save()
-    resize()
-    refreshWorld()
+    const sky = sceneConditions()
+    if (qualityChanged || previous.night !== sky.night || previous.weather !== sky.weather) refreshWorld()
+    clock()
     close()
     return
   }
@@ -2848,6 +2902,7 @@ function act(command) {
   if (k === 'time') {
     close()
     calmSince = Date.now()
+    lastSecond = -1
     calmLength = n * 60
     me.seat = null
     for (const h of halls) {
@@ -2893,6 +2948,7 @@ function act(command) {
 const journal = practiceJournal({
   local,
   save,
+  saveSoon,
   remote: !!host && !guest && location.protocol !== 'file:' && !office,
   api,
   current: () => ({ site, zone: (region ?? gardens[firstRegion]).zone }),

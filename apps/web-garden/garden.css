@@ -173,6 +173,8 @@ header > * {
 }
 #cues button {
   position: absolute;
+  top: 0;
+  left: 0;
   padding: 5px 12px;
   min-height: 36px;
   white-space: nowrap;
@@ -183,6 +185,9 @@ header > * {
   border-radius: 18px;
   font-size: 13px;
   pointer-events: auto;
+}
+#cues button[hidden] {
+  display: none;
 }
 #cues button:after {
   content: '';
