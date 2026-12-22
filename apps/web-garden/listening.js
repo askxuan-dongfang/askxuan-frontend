@@ -129,11 +129,11 @@ export function chantPlayer({ location, api, online, ambient, volume, view, butt
         p.lines[p.index] +
         '</p><p>' +
         (hall ? hall + ' · ' : '') +
-        '每逢整点，同步诵读五分钟。节日当地晚八点共诵二十分钟。</p>' +
+        '每逢整点，同步诵读五分钟。节日当地晚八点共诵二十分钟。</p><div class="listening-actions">' +
         (active
           ? button('stopChant', '结束聆听') + button('close', '边走边听', 'primary')
-          : button('listenNow', '开始聆听', 'primary') + button('close', '稍后')) +
-        '</section>',
+          : button('close', '稍后') + button('listenNow', '开始聆听', 'primary')) +
+        '</div></section>',
     )
   }
   function play() {

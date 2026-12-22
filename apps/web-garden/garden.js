@@ -2289,17 +2289,17 @@ function act(command) {
       goal = local.goal || 108
     return panelView(
       '木鱼 · 计数',
-      '<div class="grid">' +
+      '<div class="practice-counter">' +
+        '<div class="grid counter-targets">' +
         [21, 108, 1080].map((i) => button('goal:' + i, i + ' 声', goal === i ? 'selected' : '')).join('') +
-        '<div class="passage"><span id="beats">' +
+        '</div><div class="counter-number"><span id="beats">' +
         current +
         '</span> / ' +
         goal +
         '</div>' +
         primary('beat', '敲一下') +
         '<small>点击、空格或回车。记录保存在本机。</small>' +
-        button('zero', '本轮归零') +
-        button('write', '留个愿望'),
+        '<div class="counter-tools">' + button('zero', '本轮归零') + button('write', '留个愿望') + '</div></div>',
     )
   }
   if (k === 'zero' || k === 'goal') {
