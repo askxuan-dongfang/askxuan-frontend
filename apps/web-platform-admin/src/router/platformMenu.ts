@@ -65,7 +65,7 @@ export const platformGroups: PlatformGroup[] = [
     link('/marketing/coupon', '优惠券', '优惠券管理', '发券'),
     link('/marketing/rewards', '积分活动', '积分活动与奖品', '奖池', '转盘', '抽奖', '奖品履约'),
     link('/marketing/notifications', '消息与公告', '通知', '发送记录'),
-    link('/marketing/garden', '问玄·十方', '在线祈福'),
+    link('/marketing/garden', '问玄·十方', '在线祈福', '园区', '殿堂', '造像', '共修', '供奉', '祈愿'),
   ] },
   { title: 'AI 开发中心', icon: 'Connection', children: [
     section('智能体配置', link('/ai', '人设与模型', '智能体工作台'), link('/ai/dialogue', '对话策略'), link('/ai/context', '知识与记忆'), link('/ai/safety', '安全与内容限制'), link('/ai/releases', '配置历史', '版本')),

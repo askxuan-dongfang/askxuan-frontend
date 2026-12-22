@@ -1,4 +1,5 @@
 import { wishMenu, hallBar, priceLabel, memorialHall, resumePrayer } from './rites.js'
+import {display,installDirectory,languageCodes} from './directory.js'
 import { altarStudy, firstRegion, regionalHalls, regionalTemples } from './temples.js'
 import { openMuseum } from './museum-view.js'
 import { historyVolumes } from './history-volumes.js'
@@ -82,8 +83,11 @@ if (!local.alias) {
   local.alias = nickname()
   saveSoon()
 }
+const localDirectory=globalThis.shifangDirectory
+if(localDirectory)installDirectory(localDirectory,languageCodes[local.lang||0])
 const requestedSite = Number(params.get('site') ?? local.site ?? firstRegion)
 let site
+let remoteRevision=display.version
 let world,
   avatar,
   region,
@@ -775,6 +779,7 @@ async function connect() {
   socket.onmessage = (e) => {
     if (socket !== ws) return
     const packet = JSON.parse(e.data)
+    if(packet.kind==='catalog'){remoteRevision=packet.version;if(remoteRevision!==display.version)toast('殿堂信息已更新，请刷新后查看')}
     if (packet.kind === 'refreshLights') refreshLights()
     if (packet.kind === 'refreshOffering') {
       syncDisplays()
@@ -907,7 +912,9 @@ async function connect() {
     }
     others.clear()
     count()
+    if(event.code===4003){toast('本次同游已由管理员结束');return}
     if (event.code === 4004) {
+      if (display.version !== remoteRevision) {location.reload();return}
       toast('寺院暂时休整，请切换院落')
       siteList()
       return
@@ -1717,7 +1724,7 @@ function map() {
     '<div class="map-route">' +
       wayfinder(region, me, seen) +
       '<div class="destinations"><div class="hall-choices">' +
-      halls.map(toHall).join('') +
+      halls.filter(h=>!h.hidden).map(toHall).join('') +
       '</div>' +
       '<div class="place-choices">' +
       locations.map((p) => button('go:' + p.id, p.title)).join('') +
@@ -1988,7 +1995,7 @@ function fitValues() {
   return Object.fromEntries([...content.querySelectorAll('select')].map((s) => [s.name, Number(s.value)]))
 }
 function siteList() {
-  showRegion(region.style)
+  showRegion(region.area??region.style)
 }
 function showRegion(style) {
   const tabs = regionalHalls
@@ -2005,11 +2012,12 @@ function showRegion(style) {
     '</div>'
   const list = regionalTemples[style]
     .map(
-      ({ title, city, halls }) =>
-        '<h3>' + title + '<small>' + city + '</small></h3>' + halls.map(hallRow).join(''),
+      ({ title, city, halls, intro, notice }) =>
+        '<h3>' + title + '<small>' + city + '</small></h3>' + (intro?'<p>'+intro+'</p>':'')+(notice?'<p>'+notice+'</p>':'') + halls.map(hallRow).join(''),
     )
     .join('')
-  panelView('选择殿堂', '<div class="chapel-tabs">' + tabs + '</div><div class="chapel-list">' + list + '</div>')
+  const banners=display.banners.filter(b=>b.start<=Date.now()&&b.end>Date.now()&&(!b.venue||regionalTemples[style].some(v=>v.id===b.venue))).map(b=>'<h3>'+b.title+'</h3><p>'+b.text+'</p>').join('')
+  panelView('选择殿堂', banners+'<div class="chapel-tabs">' + tabs + '</div><div class="chapel-list">' + list + '</div>')
 }
 function attend(entry) {
   if (panel.open) panel.close()
@@ -2137,7 +2145,7 @@ function act(command) {
     const key = k === 'study' ? val : altarStudy(region, hall, figureFor(site, hall).index)?.study
     stop()
     if (panel.open) panel.close()
-    openMuseum(key ?? regionalHalls[region.style][0].study, false, attend)
+    openMuseum(key ?? regionalHalls[region.area??region.style][0].study, false, attend)
     return
   }
   if (k === 'collection') {
@@ -2169,6 +2177,7 @@ function act(command) {
   if (k === 'switchLanguage') {
     local.lang = n
     save()
+    if(localDirectory){location.reload();return}
     bar()
     quickCount = -1
     for (const [i, el] of [...$('#cues').children].entries())
@@ -2188,7 +2197,7 @@ function act(command) {
   if (k === 'unavailable') return toast(host?.payments ? '供奉项目暂不可用' : '请从问玄登录后使用')
   if (k === 'lightHall') {
     const hall = halls[n]
-    if (!hall) return
+    if (!hall||hall.hidden) return
     close()
     net('lamp', n)
     animate('greet', 1600)
@@ -2669,7 +2678,9 @@ function act(command) {
     local.volume = Number($('#vol').value)
     for (const key of ['music', 'breeze', 'bowl', 'instrument', 'chantVolume'])
       local[key] = Number($('#' + key).value)
+    const previousLanguage=local.lang
     local.lang = Number(content.querySelector('[name=lang]').value)
+    if(localDirectory&&local.lang!==previousLanguage){save();location.reload();return}
     for (const [i, el] of [...$('#cues').children].entries())
       if (!places[i].hidden) el.textContent = label(places[i].title, local.lang)
     local.weather = Number(content.querySelector('[name=weather]').value)
@@ -3086,11 +3097,11 @@ else if (params.get('view') === 'listen' && !office) act('listen')
 else if (params.get('view') === 'self' && !office) act('self')
 else if (params.get('view') === 'voices' && !office) act('voices')
 else if (params.get('view') === 'halls' && !office && renderer) {
-  const chosen = regionalHalls[region.style].find(
+  const chosen = regionalHalls[region.area??region.style].find(
     (entry) => entry.site === site && entry.study === params.get('study'),
   )
   act(chosen ? 'study:' + chosen.study : 'sanctuary')
-} else if (params.has('hall') && !office && site === requestedSite && halls[Number(params.get('hall'))])
+} else if (params.has('hall') && !office && site === requestedSite && halls[Number(params.get('hall'))]&&!halls[Number(params.get('hall'))].hidden)
   walk(halls[Number(params.get('hall'))])
 else if (['history', 'bronzes'].includes(params.get('view')) && !office) act('collection')
 else if (initialPath === '/studio') act('studio')

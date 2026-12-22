@@ -42,12 +42,27 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     undefined,
     undefined,
     (site, event = { kind: 'refreshLights' }) => {
-      for (const [name, room] of rooms) if (name.startsWith(site + '-')) send(room, event)
+      for (const [name, room] of rooms) if (name.startsWith(site + '-')) {
+        send(room,event)
+        if (event.kind==='catalog' && !data.active(site))for(const p of room.values())p.ws.close(4004,'closed')
+      }
     },
     hosting,
     (user, site, key) => {
       const seat = seats.get(key)
       if (seat && seat.user === user && seat.site === site) return seat
+    },
+    (site,id)=>{
+      const list=[]
+      for(const [name,room] of rooms){
+        const [key,branch]=name.split('-').map(Number)
+        if(id&&key===site&&room.has(id)){
+          room.get(id).ws.close(4003,'moderation')
+          return true
+        }
+        list.push({site:key,branch,count:room.size,connections:[...room.values()].map(v=>({id:v.guest.id,alias:v.guest.alias,guest:v.touring}))})
+      }
+      return id?false:list
     },
   )
   const liveWorld = (key) => {
@@ -65,6 +80,12 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const path = req.url.split('?')[0]
+    const asset=path.match(/^\/sculpture\/(stl-[a-f0-9-]+)$/)
+    if(asset){
+      const bytes=data.ops.pub.mesh(asset[1])
+      if(!bytes)return res.writeHead(404).end()
+      return res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'private,max-age=300'}).end(bytes)
+    }
     const reading = /^\/recitation\/(heart-[0-9]|prayer-[0-5])\.mp3$/.test(path)
     if (reading || /^\/bronzes\/\d{3,7}-(hall|detail)\.bin$/.test(path)) {
       const file = createReadStream('dist' + path)
@@ -80,9 +101,18 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
       return
     }
     if (path === '/api') return data.route(req, res)
+    if (path === '/studio' && hosting?.platform && data.ops.pub.version()>1 && req.headers.host===new URL(hosting.platform.adminOrigin).host){
+      // Preserve direct bookmarks; the hosted workbench now lives in the console.
+      return res.writeHead(302,{Location:'/admin/marketing/garden'}).end()
+    }
     if (!['/', '/studio', '/reading'].includes(path)) {
       res.writeHead(404).end()
       return
+    }
+    if(path!=='/studio'&&data.ops.pub.active().maintenance){
+      const note=data.ops.pub.active().message||'当前正在维护，请稍后再来。'
+      res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'})
+      return res.end('<!doctype html><meta name="viewport" content="width=device-width"><main style="padding:12%;font:18px/1.8 serif"><h1>问玄·十方</h1>'+note+'<p><a href="/c/" target="_top">返回首页</a></p></main>')
     }
     const page = typeof html === 'function' ? html() : html
     if (hosting?.platform) {
@@ -98,8 +128,9 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     const target = path === '/studio' ? '/admin/marketing/garden' : hosting?.path
     const input = Buffer.isBuffer(page) ? page : Buffer.from(page)
     let entry = pages.get(target)
-    if (!entry || !entry.input.equals(input)) {
-      const body = hosting?.platform
+    const revision=data.ops.pub.version()
+    if (!entry || entry.revision!==revision || !entry.input.equals(input)) {
+      let body = hosting?.platform
         ? Buffer.from(
             input
               .toString('utf8')
@@ -111,7 +142,11 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
               ),
           )
         : input
-      entry = { input, body, tag: 'W/"' + createHash('sha256').update(body).digest('hex') + '"' }
+      if(path!=='/studio'&&revision>1){
+        const config=JSON.stringify(data.ops.pub.catalog()).replaceAll('<','\\u003c')
+        body=Buffer.from(body.toString().replace('<head>',()=>'<head><script>window.shifangDirectory='+config+'</script>'))
+      }
+      entry = { input, body, revision, tag: 'W/"' + createHash('sha256').update(body).digest('hex') + '"' }
       pages.set(target, entry)
     }
     // Only the visitor shell is shared across visits. Player state stays in the live API.
@@ -172,7 +207,9 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     }
   }, 5000)
   sweep.unref()
+  let stopped=false
   server.on('close', () => {
+    stopped=true
     hosting?.platform?.speech?.close()
     clearInterval(sweep)
     data.close()
@@ -194,7 +231,7 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     const key = Number(new URL(req.url, 'http://localhost').searchParams.get('site'))
     if (!gardens[key] || !data.active(key)) return ws.close(4004, 'closed')
     let branch = 1
-    while (rooms.get(key + '-' + branch)?.size >= 20) branch++
+    while (rooms.get(key + '-' + branch)?.size >= (gardens[key].capacity||20)) branch++
     const name = key + '-' + branch
     if (!rooms.has(name)) rooms.set(name, new Map())
     const room = rooms.get(name)
@@ -212,6 +249,8 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     let baseLook = {}
     const visitor = { ws, guest, slot, teacup: null, touring }
     room.set(id, visitor)
+    const joinedAt=Date.now()
+    data.ops.visit(key,ticket?.user)
     ws.send(
       JSON.stringify({
         kind: 'welcome',
@@ -356,7 +395,7 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
         if (d.kind === 'lamp') {
           const expires = Date.now() + 86400000
           if (d.hall == null) world.lamps.push(expires)
-          else if (Number.isInteger(d.hall) && d.hall >= 0 && d.hall < hallCount(key))
+          else if (Number.isInteger(d.hall) && d.hall >= 0 && d.hall < hallCount(key) && !layouts[key][d.hall].hidden)
             world.hallLamps.push({ hall: d.hall, expires })
           else return
         }
@@ -389,6 +428,9 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
     ws.on('close', () => {
       if (seatKey) seats.delete(seatKey)
       room.delete(id)
+      if(stopped)return
+      data.ops.stat(key,'staySeconds',Math.max(0,Math.round((Date.now()-joinedAt)/1000)))
+      data.ops.stat(key,'departures')
       if (visitor.teacup) setAside()
       if (!room.size) rooms.delete(name)
       else snapshot()

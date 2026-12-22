@@ -1,6 +1,6 @@
 import type { RouteLocationResolved, RouteLocationNormalized } from 'vue-router'
 
-export interface PlatformAccess { authzScope: string; clientId: string; permissions: string[] }
+export interface PlatformAccess { authzScope: string; clientId: string; permissions: string[]; gardenGranted?: boolean }
 const fixedRoles = ['platform_super', 'platform_service', 'shop_admin', 'temple_admin', 'master', 'customer', 'temple_applicant', 'master_applicant']
 export function isDelegatedPlatform(roles: string[], access?: PlatformAccess | null): boolean {
   return access?.authzScope === 'platform' && access.clientId === 'platform-admin' && roles.length === 1 && !fixedRoles.includes(roles[0])
@@ -14,6 +14,7 @@ export function hasPlatformPermission(roles: string[], access: PlatformAccess | 
 export function canAccessRoute(route: Pick<RouteLocationResolved | RouteLocationNormalized, 'matched'>, roles: string[], access?: PlatformAccess | null): boolean {
   const delegated = isDelegatedPlatform(roles, access)
   return route.matched.length > 0 && route.matched.every(record => {
+    if(record.meta.gardenScope && access?.gardenGranted && access.authzScope==='platform'&&access.clientId==='platform-admin'&&(roles.includes('platform_service')||delegated&&access.permissions.includes('platform.marketing.read'))) return true
     if (record.meta.superOnly) return roles.includes('platform_super')
     if (record.meta.platformShell && delegated) return true
     if (record.meta.emptyAccess && delegated) return true

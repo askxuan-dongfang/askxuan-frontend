@@ -357,7 +357,13 @@ function altar(g, p, v, shrines) {
   const center = group(g, 0, 1.348, -0.575)
   const pending = new AbortController()
   center.userData.pendingAltar = pending
-  const model = study?.study ?? legacyFigures[role]
+  if(study?.pose){
+    const [x,y,z,yaw,scale]=study.pose
+    center.position.add(new T.Vector3(x,y,z))
+    center.rotation.y=yaw*Math.PI/180
+    center.scale.setScalar(scale)
+  }
+  const model = study?.model ?? study?.study ?? legacyFigures[role]
   const slot = (shrines[p.id] = { center, model })
   loadAltar(model, 'hall', pending.signal, study ? undefined : () => statue(role, v.style, v.index)).then(
     (mesh) => {
@@ -1121,7 +1127,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
     }
   }
   const shrines = []
-  for (const p of places.slice(0, v.chapels?.length ?? 6)) pavilion(root, p, v, shrines)
+  for (const p of places.slice(0, v.chapels?.length ?? 6)) if (!p.hidden) pavilion(root, p, v, shrines)
   const gate = new T.Group()
   beginBatch(gate)
   let bellPivot
@@ -1357,6 +1363,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
     aura.add(a)
   }
   for (const p of places.slice(0, v.chapels?.length ?? 6)) {
+    if(p.hidden) continue
     const a = new T.Sprite(flame)
     const scale = p.id === 0 ? 1.14 : 0.87
     const r = Math.hypot(p.x, p.z)
@@ -1365,6 +1372,7 @@ export function courtyard(scene, v, night, low, weather = 0) {
     aura.add(a)
   }
   for (const p of places.slice(0, v.chapels?.length ?? 6)) {
+    if(p.hidden) continue
     const angle = Math.atan2(-p.x, -p.z),
       scale = p.id === 0 ? 1.14 : 0.87
     for (const side of [-1, 1]) {

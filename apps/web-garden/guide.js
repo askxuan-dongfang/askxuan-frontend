@@ -124,8 +124,9 @@ for (const temple of prayerRooms) {
 // Resolve old visitor links by region without changing the IDs on saved records.
 export function visitorSite(id) {
   const garden = gardens[id]
-  if (!garden) return firstRegion
-  return garden.chapels ? id : regionalHalls[garden.style][0].site
+  if (!garden) return regionalHalls[0]?.[0]?.site ?? firstRegion
+  if(garden.chapels&&!garden.closed)return id
+  return regionalHalls.find(group=>group.some(h=>gardens[h.site].style===garden.style))?.[0]?.site ?? regionalHalls[0]?.[0]?.site ?? firstRegion
 }
 
 export const hallCount = (site) => gardens[site].chapels?.length ?? 6
@@ -329,7 +330,7 @@ export function layoutFor(v) {
     }
     if (v.chapels && id < 6) {
       const chapel = v.chapels[id]
-      if (!chapel) return { id, x, z, hidden: true, title: '', kind: 'unused' }
+      if (!chapel||chapel.closed) return { id, x, z, hidden: true, title: '', kind: 'unused' }
       return {
         id,
         x,

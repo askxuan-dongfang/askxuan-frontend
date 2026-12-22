@@ -21,8 +21,11 @@
 
 从桌面左上角的「返回首页」或手机左上角的「首页」可在当前标签页回到问玄主站。直接打开分享链接也可使用。管理端和独立演示页不显示此入口。
 
-- 首页虚拟园区、旧路径 /c/quiet 和 /yunxiu/ 共用 H5 登录。/yunxiu/reading 支持图文浏览。运营中心的 /admin/marketing/garden 只对问玄平台超级管理员开放。独立站的本机开发账号和旧试单接口在托管版禁用。
-- 运行端包含 dist/index.html、服务端模块、platform.mjs 和 ws 依赖。指定 GARDEN_STORE、PORT、GARDEN_PUBLIC_URL（用户端 HTTPS 目录，含末尾斜线）、GARDEN_ADMIN_ORIGIN（管理端 HTTPS 来源）、GARDEN_PLATFORM_API（问玄网关来源，回环或 HTTPS）。缺项时不能以托管模式启动。
+- 首页虚拟园区、旧路径 /c/quiet 和 /yunxiu/ 共用 H5 登录。/yunxiu/reading 支持图文浏览。运营中心的 /admin/marketing/garden 由平台超级管理员管理。平台客服或具备运营读取权限的自定义岗位还须获十方分区授权才能处理可见范围内的任务。独立站的本机开发账号和旧试单接口在托管版禁用。
+- 托管版工作台直接渲染在总后台，配套接口沿用 /yunxiu/api。开发用 /studio 仅供旧环境测试。前端构建时保留仓库 packages/shifang 下的共享网格解码模块。
+- 发布目录保留稳定的分区和殿位编号。SQLite 保存草稿、历史版本、活动、反馈处置、统计、岗位和日志。发布成功后下一次进入十方读取新配置。模型预览与绑定支持内置造像和 Y 轴向上、最大 1.5 MB 的二进制 STL。
+- 托管时服务会在 GARDEN_STORE 同级目录生成 published/checkout.json。只将这个目录只读挂入支付服务，设置 ASKXUAN_GARDEN_POLICY 为其中的文件路径。未配置的环境仍使用固定目录。发布前检查 23 档初始价格与原收款服务一致。
+- 运行端包含 dist/index.html、服务端模块、platform.mjs、operations.mjs、publishing.mjs、directory.js、offer-catalog.json、design/altars.json 和 ws 依赖。指定 GARDEN_STORE、PORT、GARDEN_PUBLIC_URL（用户端 HTTPS 目录，含末尾斜线）、GARDEN_ADMIN_ORIGIN（管理端 HTTPS 来源）、GARDEN_PLATFORM_API（问玄网关来源，回环或 HTTPS）。缺项时不能以托管模式启动。
 - 用户端由 H5 接管 /yunxiu/ 和 /yunxiu/reading。反代 /yunxiu/park/ 到园区服务根目录，保留外部 Host、Origin 和 WebSocket Upgrade。管理端仅代理 /yunxiu/park/studio。两端都将 /yunxiu/api 转给园区 /api，转发 Authorization，不转发站点 Cookie。旧 /yunxiu/studio 跳转统一管理台。停用旧入口口令和初始化码。
 - 除游客入场外，园区接口通过问玄 /api/v1/auth/access 复核角色和编号。实时连接使用仅限该寺院、一次有效的短期入场凭证。游记按问玄身份保存。随喜供养使用问玄统一收银台。服务端定价、校验归属、保存期限和付款状态。
 - 语音祈愿跟随问玄管理台「模型与连接 → 默认用途 → 聊天」，只对已登录信众开放。以寺院和殿位设置角色语气、开关和中文音色。模型不可用时如实提示，不切换连接。上游未产生令牌而拒绝服务时，归还该次每日免费提问额度，保留每分钟请求限制。

@@ -12,7 +12,7 @@ export function platform(api, adminOrigin) {
   const passes = new Map()
   return {
     adminOrigin: admin.origin,
-    async authorize(req, signal) {
+    async authorize(req, signal, action = '') {
       const managing = req.headers.origin === admin.origin
       const authorization = req.headers.authorization
       if (!authorization?.startsWith('Bearer ')) return { status: 401 }
@@ -32,6 +32,14 @@ export function platform(api, adminOrigin) {
       const { data, code } = await gatewayCall('auth/access')
       if ([40101, 40102, 40103, 40105].includes(code)) return { status: 401, code }
       if (code !== 0 && code !== 40301) return { status: 503 }
+      const delegated =
+        managing &&
+        action.startsWith('ops') &&
+        Array.isArray(data?.roles) &&
+        data.roles.length === 1 &&
+        !['platform_super', 'shop_admin', 'temple_admin', 'customer', 'master'].includes(data.roles[0]) &&
+        (data.roles[0] === 'platform_service' ||
+          (Array.isArray(data.permissions) && data.permissions.includes('platform.marketing.read')))
       const role = managing ? 'platform_super' : 'customer'
       if (
         code ||
@@ -39,20 +47,59 @@ export function platform(api, adminOrigin) {
         !Number.isSafeInteger(data.userId) ||
         data.userId < 1 ||
         !Array.isArray(data.roles) ||
-        !data.roles.includes(role) ||
+        (!delegated && !data.roles.includes(role)) ||
         (managing && data.authzScope !== 'platform')
       )
         return { status: 403 }
       return {
         user: {
-          id: role + ':' + data.userId,
+          id: (delegated ? 'operator' : role) + ':' + data.userId,
           name: managing ? '问玄管理员' : '问玄用户',
-          scope: managing ? -1 : null,
+          scope: delegated ? -2 : managing ? -1 : null,
+        },
+        async ledger(query, body) {
+          const data = await gatewayCall('payments/reconciliation?view=shifang&' + query, body)
+          if (data.code !== 0) throw new RangeError(data.message || '暂时无法核对十方订单')
+          return data.data
         },
         async garden() {
           const reply = await gatewayCall('payments/garden')
           if (reply.code !== 0 || !Array.isArray(reply.data?.orders)) throw new RangeError('暂时无法确认供奉记录')
           return reply.data.orders.filter((order) => (order.mode ?? 'mock') === (reply.data.mode ?? 'mock'))
+        },
+        async trial(input, config) {
+          const w = await gatewayCall('ai/admin/agent')
+          const data = w.data
+          if (w.code !== 0 || !data?.draft?.skills) throw new RangeError('请先在 AI 开发中心配置模型和技能')
+          const skill =
+            data.draft.skills.find((s) => s.code === 'general' && s.enabled) ??
+            data.draft.skills.find((s) => s.enabled)
+          if (!skill) throw new RangeError('请先启用一项问答技能')
+          const role = figureFor(input.site, input.hall)
+          const preview = {
+            ...data.draft,
+            instruction: [role.place, config.name, role.guide, config.prompt, '温和简明，控制在三十五字以内。']
+              .filter(Boolean)
+              .join('。'),
+          }
+          const first = await gatewayCall('ai/admin/agent/debug', {
+            revision: data.revision,
+            kind: data.runtimeMode === 'harness' ? 'harness' : 'classic',
+            skillCode: skill.code,
+            question: input.text,
+            inputs: {},
+            preview,
+          })
+          let result = first.data
+          if (first.code !== 0 || !result?.id) throw new RangeError('平台试答未启动，请检查模型与技能设置')
+          for (let i = 0; i < 45 && result?.status === 'running'; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 850))
+            if (signal.aborted) throw new RangeError('已停止等待试答')
+            result = (await gatewayCall('ai/admin/agent/debug/' + encodeURIComponent(result.id))).data
+          }
+          if (!result?.result && !result?.clarification)
+            throw new RangeError('试答暂无结果，请到测试与评测查看记录')
+          return { text: result.result || result.clarification }
         },
         async ask(input, config) {
           const role = figureFor(input.site, input.hall)

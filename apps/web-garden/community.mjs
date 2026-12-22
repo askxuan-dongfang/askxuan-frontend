@@ -1,3 +1,5 @@
+import { operations } from './operations.mjs'
+import { dirname, join } from 'node:path'
 import { liturgyAudio } from './chant.js'
 import { practiceBook } from './practice.mjs'
 import { colors, paidLook } from './devotion.js'
@@ -25,6 +27,7 @@ export function community(
   notify = () => {},
   hosting = null,
   membership = () => undefined,
+  activity = () => [],
 ) {
   const shared = hosting?.platform
   const defaults = {
@@ -59,6 +62,7 @@ export function community(
     CREATE TABLE IF NOT EXISTS names(id TEXT PRIMARY KEY,owner TEXT,alias TEXT, UNIQUE(owner,alias));
     CREATE TABLE IF NOT EXISTS feedback(id TEXT PRIMARY KEY,site INTEGER,body TEXT);
   `)
+  const ops=operations(db,now,shared,loadWorld,notify,activity,shared&&file!==':memory:'?join(dirname(file),'published'):null)
   const practice = practiceBook(db)
   const chant = liturgyAudio(shared?.speech)
   const run = (sql, ...p) => db.prepare(sql).run(...p)
@@ -71,13 +75,17 @@ export function community(
     )
   }
   function active(site) {
-    return get('SELECT enabled FROM sites WHERE site=?', site)?.enabled !== 0
+    return !ops.paused(site) && get('SELECT enabled FROM sites WHERE site=?', site)?.enabled !== 0
   }
   function handle(input, cookie, signal = new AbortController().signal, identity) {
     const { action, site = 0, id } = input,
       ts = now()
     check(Number.isInteger(site) && gardens[site])
     const token = cookie?.match(/(?:^|; *)yx_sid=([a-f0-9]+)/)?.[1] || ''
+    if(shared&&identity?.user?.scope===-2&&!action.startsWith('ops'))check(false,'此岗位仅能处理已获授权的十方工作')
+    if (shared && (action.startsWith('ops') || ['directory','saveDraft','discard','restoreVersion','publishVersion','model','uploadModel'].includes(action))) {
+      return ops.handle(input,identity,signal)
+    }
     if (shared) {
       if (action === 'tour' && !identity?.user) {
         check(gardens[site].chapels && active(site), '请选一座开放的殿堂')
@@ -146,7 +154,7 @@ export function community(
       user,
       ready: !!shared || !!get('SELECT id FROM people WHERE scope=-1'),
       sites: list('SELECT * FROM sites'),
-      events: list('SELECT * FROM events WHERE site=? AND open=1 ORDER BY start', site),
+      events: ops.listEvents(site,true).reverse(),
     })
     if (['voiceInfo', 'setVoice', 'ask', 'listen', 'speak', 'talk'].includes(action)) {
       const h = input.hall
@@ -154,6 +162,7 @@ export function community(
       const role = figureFor(site, h)
       const read = (s, k) =>
         JSON.parse(get('SELECT settings FROM casting WHERE site=? AND hall=?', s, k)?.settings || '{}')
+      if (shared && ['talk','ask'].includes(action))check(!gardens[site].chapels?.[h]?.closed,'此殿暂时休整')
       if (action === 'setVoice') {
         check(admin, '仅平台管理员可修改模型')
         const global = input.global === true
@@ -178,19 +187,20 @@ export function community(
       }
       const globalSettings = read(-1, -1),
         overrides = read(site, h)
+      if(shared&&action==='setVoice')ops.pub.audit(user.id,'调整语音回应',input.global===true?0:site,input.global===true?'全局':h)
       const config = { ...defaults, name: role.name, ...globalSettings, ...overrides }
       if (shared) {
         if (action === 'talk') {
           check(shared.speech?.ready, '请稍后再使用语音祈愿。')
           check(active(site) && config.enabled, '当前殿堂暂未开放语音。')
-          return spokenReply(shared.speech, identity, input, role, config, signal)
+          return ops.timed(site,()=>spokenReply(shared.speech, identity, input, role, config, signal))
         }
         if (action === 'ask') {
           check(active(site) && config.enabled, '当前角色暂不开放')
-          return identity.ask({ ...input, site }, config)
+          return ops.timed(site,()=>identity.ask({ ...input, site }, config))
         }
         return {
-          enabled: active(site) && config.enabled,
+          enabled: active(site) && !gardens[site].chapels?.[h]?.closed && config.enabled,
           name: config.name,
           chat: true,
           templeVoice: !!shared.speech?.ready,
@@ -427,6 +437,7 @@ export function community(
       )
       if (kind === '心愿') run('INSERT INTO wish_details(post,color,room) VALUES(?,?,?)', postId, color, room)
       if (room) notify(site)
+      ops.stat(site,kind)
       return { id: postId }
     }
     if (action === 'resolve' || action === 'withdraw' || action === 'remove') {
@@ -454,6 +465,7 @@ export function community(
           id,
         )
       }
+      if(action==='resolve')ops.stat(post.site,'fulfilled')
       if (['public', 'room'].includes(post.status)) notify(post.site)
       return { ok: true }
     }
@@ -479,7 +491,7 @@ export function community(
     }
     if (action === 'join') {
       const code = text(input.code, 8).toUpperCase()
-      check(get('SELECT code FROM circles WHERE code=?', code), '未找到这个同行小组')
+      check(get('SELECT code FROM circles WHERE code=? AND NOT EXISTS(SELECT 1 FROM sf_closed_circles WHERE code=?)', code,code), '未找到这个同行小组')
       run('INSERT OR IGNORE INTO members VALUES(?,?)', code, owner)
       return { code }
     }
@@ -490,6 +502,7 @@ export function community(
         owner,
       )
       check(c, '请先加入')
+      if(action!=='leave')check(!get('SELECT code FROM sf_closed_circles WHERE code=?',id),'共修小组已暂停')
       if (action === 'leave') {
         run('DELETE FROM members WHERE person=? AND code=?', owner, id)
         if (!get('SELECT code FROM members WHERE code=?', id)) run('DELETE FROM circles WHERE code=?', id)
@@ -531,7 +544,7 @@ export function community(
       })
     }
     if (action === 'enroll') {
-      const event = get('SELECT * FROM events WHERE id=? AND open=1', id)
+      const event = ops.listEvents(site,true).find(row=>row.id===id)
       check(event && active(event.site) && event.site === site, '报名已关闭')
       const alias = text(input.alias, 30)
       const used = get("SELECT count(*) n FROM enrollment WHERE event=? AND status IN ('待确认','确认')", id).n
@@ -557,7 +570,7 @@ export function community(
       return {
         feedback: list('SELECT body FROM feedback WHERE site=?', site),
         pending: list(
-          "SELECT id,kind,signature,body,status,(SELECT gratitude FROM wish_details WHERE post=p.id) gratitude,(SELECT count(*) FROM flags f WHERE f.post=p.id) AS reports FROM posts p WHERE site=? AND (status IN ('pending','public') OR (status='room' AND EXISTS(SELECT 1 FROM flags WHERE post=p.id))) AND expires>? ORDER BY reports DESC,created DESC",
+          "SELECT id,kind,signature,body,status,created,finished,expires,(SELECT gratitude FROM wish_details WHERE post=p.id) gratitude,(SELECT count(*) FROM flags f WHERE f.post=p.id) AS reports FROM posts p WHERE site=? AND (status IN ('pending','public') OR (status='room' AND EXISTS(SELECT 1 FROM flags WHERE post=p.id))) AND expires>? ORDER BY reports DESC,created DESC",
           site,
           ts,
         ),
@@ -599,6 +612,7 @@ export function community(
           .slice(0, 120),
         input.enabled ? 1 : 0,
       )
+      if(shared){ops.pub.update();ops.pub.audit(user.id,'分区资料',site)}
       return { ok: true }
     }
     if (action === 'event') {
@@ -608,11 +622,13 @@ export function community(
       const date = text(input.start, 19)
       check(/^\d{4}-\d{2}-\d{2}T\d\d:\d\d$/.test(date) && Number.isFinite(Date.parse(date)), '请填活动时间')
       run('INSERT INTO events VALUES(?,?,?,?,?,1)', newId(), site, text(input.title, 60), date, cap)
+      if(shared)ops.pub.audit(user.id,'创建活动',site)
       return { ok: true }
     }
     if (action === 'toggleEvent') {
       check(managed)
       run('UPDATE events SET open=1-open WHERE id=? AND site=?', id, site)
+      if(shared)ops.pub.audit(user.id,'调整活动',site,id)
       return { ok: true }
     }
     if (action === 'approve' || action === 'reject') {
@@ -627,6 +643,7 @@ export function community(
         ).changes,
         '该申请已处理',
       )
+      if(shared)ops.pub.audit(user.id,action,site,id)
       return { ok: true }
     }
     if (action === 'publish' || action === 'hide') {
@@ -640,6 +657,7 @@ export function community(
       )
       check(result.changes, '无法操作这条记录')
       run('DELETE FROM flags WHERE post=?', id)
+      if(shared)ops.pub.audit(user.id,action,site,id)
       notify(site)
       return { ok: true }
     }
@@ -683,7 +701,7 @@ export function community(
     check(false, '未知操作')
   }
   return {
-    handle,
+    handle,ops,
     saveWorld,
     loadWorld,
     active,
@@ -724,7 +742,7 @@ export function community(
         check(body && typeof body.action === 'string')
         const guestVisit =
           shared && body.action === 'tour' && req.headers.origin === hosting.origin && !req.headers.authorization
-        const identity = guestVisit ? undefined : await shared?.authorize(req, controller.signal)
+        const identity = guestVisit ? undefined : await shared?.authorize(req, controller.signal,body.action)
         if (identity?.status)
           return respond(identity.status, {
             code: identity.code,
