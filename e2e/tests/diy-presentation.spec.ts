@@ -166,7 +166,7 @@ test('compact material cards show the full price and size on one line', async ({
       if(layout.gridWidth>=359)expect(layout.columns,diagnostic).toBeGreaterThanOrEqual(4);
       else if(layout.gridWidth>=268)expect(layout.columns,diagnostic).toBeGreaterThanOrEqual(3);
     }
-    await classic?.evaluate(style=>style.remove());
+    await classic?.evaluate(style => style.parentNode?.removeChild(style));
   }
   await first.click();
   await expect(first).toContainText('×1');
@@ -279,7 +279,7 @@ test('DIY gravity materials preserve editing and toolbar access across phone wid
       await expect(undo).toBeFocused();
       expect(await undo.evaluate(button => parseFloat(getComputedStyle(button).outlineWidth))).toBeGreaterThanOrEqual(2);
       await expect(viewport.locator('.studio-history').getByRole('button', { name: '重做', exact: true })).toBeVisible();
-      await classicStyle?.evaluate(style => style.remove());
+      await classicStyle?.evaluate(style => style.parentNode?.removeChild(style));
     }
   }
   expect(fixture.errors).toEqual([]);
@@ -537,7 +537,7 @@ test('authored part categories, dimensions and multi-material generated models d
   await page.getByRole('button',{name:'全部',exact:true}).click();
   await expect(page.locator('.studio-materials>button')).toHaveCount(3);
   await page.getByRole('button',{name:'添加名称含流苏的普通珠',exact:true}).click();
-  await page.getByRole('button',{name:'动态挂件',exact:true}).click();
+  await page.getByRole('button',{name:'挂件',exact:true}).click();
   await expect(page.locator('.studio-materials>button')).toHaveCount(3);
   await page.getByRole('button',{name:'添加生成的刚性挂件',exact:true}).click();
   await page.getByRole('button',{name:'添加模板柔性挂件',exact:true}).click();
@@ -588,7 +588,10 @@ test('material rail restores individual bead categories and keeps authored hangi
   await page.route('**/api/v1/diy/materials?*', route => route.fulfill({ json: { code: 0, data: { list: catalog, total: catalog.length } } }));
   await page.goto('/c/diy/editor');
   const rail = page.getByRole('group', { name: '材料分类' });
-  await expect(rail.getByRole('button')).toHaveText(['正在使用', '全部', '主珠', '隔珠', '佛头', '三通', '动态挂件', '绳线']);
+  const roles = rail.getByRole('group', { name: '材料作用' });
+  const usedOnly = rail.getByRole('button', { name: '正在使用', exact: true });
+  await expect(roles.getByRole('button')).toHaveText(['全部', '主珠', '隔珠', '佛头', '三通', '挂件', '绳线']);
+  await expect(usedOnly).toHaveAttribute('aria-pressed', 'false');
   const cards = page.locator('.studio-materials>button');
   await expect(cards).toHaveCount(8);
   for (const [label, material] of [['主珠', '分类主珠'], ['隔珠', '分类隔珠'], ['佛头', '分类佛头'], ['三通', '分类三通'], ['绳线', '分类绳线']]) {
@@ -596,13 +599,21 @@ test('material rail restores individual bead categories and keeps authored hangi
     await expect(cards).toHaveCount(1);
     await expect(cards.first()).toHaveAttribute('aria-label', '添加' + material);
   }
-  await rail.getByRole('button', { name: '动态挂件', exact: true }).click();
+  await roles.getByRole('button', { name: '挂件', exact: true }).click();
   await expect(cards).toHaveCount(3);
   for (const label of ['添加自定义动态佛头', '添加分类流苏', '添加分类吊坠']) await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '添加分类绳线', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '添加自定义动态佛头', exact: true }).click();
-  await rail.getByRole('button', { name: '正在使用', exact: true }).click();
+  await usedOnly.click();
+  await expect(usedOnly).toHaveAttribute('aria-pressed', 'true');
+  await expect(roles.getByRole('button', { name: '挂件' })).toHaveAttribute('aria-pressed', 'true');
   await expect(cards).toHaveCount(1);
+  await roles.getByRole('button', { name: '佛头', exact: true }).click();
+  await expect(cards).toHaveCount(0);
+  await roles.getByRole('button', { name: '全部', exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await usedOnly.click();
+  await expect(cards).toHaveCount(8);
   await expect(page.locator('.studio-stage-top small')).toHaveText('1 / 60 颗');
   await expect.poll(() => page.evaluate(() => {
     const draft = JSON.parse(localStorage.getItem('diy-studio-draft-v1:guest:new') || 'null');
