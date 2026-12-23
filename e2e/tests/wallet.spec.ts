@@ -125,6 +125,7 @@ test('wallet failed bill load preserves unknown total and supports retry',async(
  const state=await setup(page);state.fail=true;await page.goto('/c/records');await expect(page.getByRole('alert')).toContainText('暂时无法读取账单');await expect(billTotal(page)).toHaveText('—');state.fail=false;await page.getByRole('button',{name:'重新加载',exact:true}).click();await expect(billTotal(page)).toHaveText('¥0.00');
 });
 for(const malformed of ['missing account','missing money','invalid reward'] as const)test(`creator wallet isolates ${malformed} and recovers`,async({page})=>{
+ await page.setViewportSize({width:1280,height:850});
  const state=await setup(page);const valid=emptyCreatorWallet();
  state.creatorData=malformed==='missing account'?{}:malformed==='missing money'?{...valid,account:{heldCents:0,paidCents:0}}:{...valid,rewards:[null]};
  await page.goto('/c/records');const creator=page.getByRole('region',{name:'创作收益'});
@@ -136,6 +137,7 @@ for(const malformed of ['missing account','missing money','invalid reward'] as c
  await expect(creator.getByRole('button',{name:'申请提现',exact:true})).toBeDisabled();
 });
 test('creator refund debt remains visible and cannot be withdrawn',async({page})=>{
+ await page.setViewportSize({width:1280,height:850});
  const state=await setup(page);state.creatorData={...emptyCreatorWallet(),account:{availableCents:-100,heldCents:0,paidCents:0}};
  await page.goto('/c/records');const creator=page.getByRole('region',{name:'创作收益'});
  await expect(creator.getByText('¥-1.00',{exact:true})).toBeVisible();await expect(creator.getByRole('alert')).toContainText('退款奖励待抵扣');
@@ -223,3 +225,27 @@ for (const width of [320, 390, 1366]) {
     expect(state.payments).toHaveLength(0);
   });
 }
+
+for (const width of [320, 390]) test('mobile ledger prioritises bills, keeps earnings actions separate at ' + width, async ({page}) => {
+  await page.setViewportSize({width, height: 740});
+  const state = await setup(page);
+  state.creatorData = {...emptyCreatorWallet(), account: {availableCents: 3500, heldCents: 0, paidCents: 0}};
+  await page.goto('/c/records?mode=mock');
+  const first = page.locator('.wallet-entry summary').first();
+  await expect(first).toBeInViewport();
+  await expect(page.getByRole('region', {name:'创作收益'})).toHaveCount(0);
+  await page.getByRole('link', {name:'创作收益', exact:true}).click();
+  const earnings = page.getByRole('region', {name:'创作收益'});
+  await expect(earnings).toBeVisible();
+  await expect(billTotal(page)).toHaveCount(0);
+  await earnings.getByText('奖励规则', {exact:true}).click();
+  await expect(earnings.getByText(/新订单奖励/)).toBeVisible();
+  await earnings.getByRole('button', {name:'申请提现', exact:true}).click();
+  await expect(earnings.getByLabel('银行卡号')).toBeVisible();
+  await expect(earnings.getByRole('button', {name:'确认申请'})).toBeEnabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await earnings.getByRole('button',{name:'取消'}).click();
+  await page.goBack();
+  await expect(first).toBeInViewport();
+  await expect(billTotal(page)).toHaveText('¥100.01');
+});

@@ -14,13 +14,13 @@ for (const width of [390, 1440]) {
   await page.route('**/api/v1/admin/temples/masters?**', route=>route.fulfill({json:{code:0,data:{list:[{id:'MASTER_TEST',dharmaName:'测试法师'}],total:1}}}))
   await page.goto('http://127.0.0.1:5388/temple/team')
   await expect(page).toHaveURL(/\/temple\/settings$/)
-  await expect(page.locator('main')).toContainText('机构与账号')
+  await expect(page.locator('#admin-page-heading h1')).toHaveText('机构与账号')
   await expect(page.locator('body')).not.toContainText('岗位与成员')
   await expect(page.locator('body')).not.toContainText('管理岗位与成员')
   await page.goto('http://127.0.0.1:5388/temple/schedules')
   await expect(page.getByRole('button',{name:'保存排班',exact:true})).toBeVisible()
   await page.goto('http://127.0.0.1:5388/temple/masters/accounts')
-  await expect(page.locator('main')).toContainText('账号分配')
+  await expect(page.locator('#admin-page-heading h1')).toHaveText('大师账号分配')
   expect(staffRequests).toEqual([])
  })
 }
@@ -237,7 +237,8 @@ test('temple phone workbench opens pending bookings and keeps the filter on retu
   await page.goto('http://127.0.0.1:5388/temple/dashboard')
   const pending = page.getByRole('link', { name: /待确认预约/ })
   await expect(pending).toHaveText(/待确认预约\s*1/)
-  await expect(page.locator('.ax-admin-header')).toContainText('明心寺')
+  await expect(page.locator('.temple-workspace .current-temple')).toBeInViewport()
+  await expect(page.locator('.temple-workspace .current-temple')).toHaveText('明心寺')
   await pending.click()
   await expect(page).toHaveURL(/\/bookings\?status=pending$/)
   await page.getByRole('link', { name: /寺院参访/ }).click()
@@ -431,7 +432,7 @@ for (const width of [320, 812, 1024, 1440]) {
     await seedPlatformAdmin(page,'platform_super','管理台验收专用长昵称'.repeat(5))
     await page.route('**/admin/marketing/rewards/campaigns**', route => route.fulfill({json:{code:0,data:[]}}))
     await page.goto('http://127.0.0.1:5388/admin/marketing/rewards')
-    await expect(page.locator('main h1').first()).toBeVisible()
+    await expect(page.locator('#admin-page-heading h1')).toHaveText('积分活动')
     await page.addStyleTag({content:'html:root { font-size: 20px !important; }'})
     if (width < 992) await page.getByRole('button',{name:'打开主导航'}).click()
     if (width === 1024) await page.getByRole('button',{name:'展开主导航'}).click()
@@ -449,5 +450,36 @@ for (const width of [320, 812, 1024, 1440]) {
       await page.keyboard.press('Escape')
       await expect(page.locator('.ax-admin-nav-toggle')).toBeFocused()
     }
+  })
+}
+
+for (const width of [320, 430]) {
+  test(`financial overview keeps totals paired before the demo ledger at ${width}`, async ({page}) => {
+    await page.setViewportSize({width, height: 760})
+    await page.emulateMedia({reducedMotion:'reduce'})
+    const identity = await seedPlatformAdmin(page)
+    await page.route('**/api/v1/**', async route => {
+      if (await fulfillPlatformAdminAccess(route,identity)) return
+      if (route.request().url().endsWith('/platform/demo')) {
+        const data = {totals:{receivedCents:1200,refundedCents:15,paidCents:0},commissionCents:105,settlements:[]}
+        return route.fulfill({json:{code:0,data}})
+      }
+      const data = route.request().url().includes('/finance/overview')
+        ? {totalIncome:12543.5,templeIncome:5600,masterIncome:1500,shopIncome:3210,commissionIncome:3.5,pendingWithdraw:3}
+        : {list:[],total:0}
+      await route.fulfill({json:{code:0,data}})
+    })
+    await page.goto('http://127.0.0.1:5388/admin/finance/overview')
+    const values = page.locator('main .stat-row .aui-stat-card__value')
+    await expect(values).toHaveCount(6)
+    await expect(values.first()).toHaveText('¥12,543.50')
+    const tops = await values.evaluateAll(items => items.map(item=>Math.round(item.getBoundingClientRect().top)))
+    expect(new Set(tops).size).toBe(3)
+    const toggle=page.locator('main details.config-card summary')
+    await expect(toggle).toBeInViewport()
+    await toggle.click()
+    await expect(page.locator('main details.config-card')).toHaveJSProperty('open', true)
+    await expect(page.locator('details.config-card .summary-grid').first()).toContainText('¥12.00')
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   })
 }

@@ -12,6 +12,7 @@ import { formatMoney } from '@/utils/format'
 import type { TempleReportResp } from '@/types'
 import { useAuthStore } from '@/stores/auth'
 
+const settlementMoney = new Intl.NumberFormat('zh-CN', {style: 'currency', currency: 'CNY'}).format
 const tab = ref('bookings')
 const loading = ref(false)
 let generation = 0
@@ -189,7 +190,7 @@ function refreshChartAppearance() {
         range-separator="至"
         start-placeholder="开始日期"
         end-placeholder="结束日期"
-        style="width: 280px"
+        class="report-dates"
       />
       <el-button :icon="Refresh" type="primary" @click="load">{{ $t("查询") }}</el-button>
     </div>
@@ -200,10 +201,10 @@ function refreshChartAppearance() {
     </div>
 
     <div class="stat-grid" v-if="report">
-      <StatCard :title="$t('预约合同总额')" :value="formatMoney(report.revenueStats.contractCents / 100)" :icon="Wallet" tone="accent" />
+      <StatCard :title="$t('预约合同总额')" :value="settlementMoney(report.revenueStats.contractCents / 100)" :icon="Wallet" tone="accent" />
       <StatCard :title="$t('有效预约数')" :value="report.revenueStats.bookingCount" :icon="Calendar" tone="brand" :suffix='$t("单")' />
-      <StatCard :title="$t('寺院服务费与随喜')" :value="formatMoney(report.revenueStats.templeCents / 100)" :icon="DataAnalysis" tone="success" />
-      <StatCard :title="$t('法师执行费')" :value="formatMoney(report.revenueStats.masterCents / 100)" :icon="Wallet" />
+      <StatCard :title="$t('寺院服务费与随喜')" :value="settlementMoney(report.revenueStats.templeCents / 100)" :icon="DataAnalysis" tone="success" />
+      <StatCard :title="$t('法师执行费')" :value="settlementMoney(report.revenueStats.masterCents / 100)" :icon="Wallet" />
       <StatCard :title='$t("已完成数")'  :value="report.revenueStats.completedCount" :icon="CircleCheck" tone="warning" :suffix='$t("单")' />
     </div>
 
@@ -239,6 +240,7 @@ function refreshChartAppearance() {
 </template>
 
 <style scoped>
+.report-dates { width: 280px; }
 .report-filters{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
 .stat-grid {
   display: grid;

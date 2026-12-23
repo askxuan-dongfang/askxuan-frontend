@@ -215,7 +215,7 @@ function refreshChartAppearance() {
 
     <!-- 筛选 -->
     <div class="df-card filter-bar">
-      <el-form inline @submit.prevent="handleSearch">
+      <el-form class="report-range" inline @submit.prevent="handleSearch">
         <el-form-item :label='$t("时间范围")'>
           <el-date-picker
             v-model="dateRange"
@@ -243,10 +243,10 @@ function refreshChartAppearance() {
 
     <!-- 指标卡片 -->
     <div class="stat-grid" v-if="report">
-      <StatCard :label='$t("总销售额")' :value="formatMoney(report.totalSales)" change="统计区间内" color="primary" icon="Money" />
-      <StatCard :label='$t("总订单数")' :value="report.totalOrders" change="统计区间内" color="success" icon="List" />
-      <StatCard :label='$t("客单价")' :value="formatMoney(report.avgOrderValue)" change="平均" color="accent" icon="Coin" />
-      <StatCard :label='$t("退货率")' :value="`${(report.refundRate * 100).toFixed(2)}%`" :up="false" change="越低越好" color="warning" icon="RefreshLeft" />
+      <StatCard :label='$t("总销售额")' :value="formatMoney(report.totalSales)" color="primary" icon="Money" />
+      <StatCard :label='$t("总订单数")' :value="report.totalOrders" color="success" icon="List" />
+      <StatCard :label='$t("客单价")' :value="formatMoney(report.avgOrderValue)" color="accent" icon="Coin" />
+      <StatCard :label='$t("退货率")' :value="`${(report.refundRate * 100).toFixed(2)}%`" color="warning" icon="RefreshLeft" />
     </div>
 
     <!-- 销售趋势 -->
@@ -272,8 +272,6 @@ function refreshChartAppearance() {
     <div v-if="report" class="df-card mobile-report-summary">
       <div class="chart-header"><h3>{{ $t("经营图表摘要") }}</h3></div>
       <div class="summary-list">
-        <div><span>{{ $t("区间销售额") }}</span><b>{{ $t(formatMoney(report.totalSales)) }}</b></div>
-        <div><span>{{ $t("区间订单数") }}</span><b>{{ $t(report.totalOrders) }}{{ $t(" 单") }}</b></div>
         <div><span>{{ $t("趋势数据点") }}</span><b>{{ $t(report.salesTrend.length) }}{{ $t(" 个") }}</b></div>
         <div><span>{{ $t("Top 商品") }}</span><b>{{ report.topProducts[0]?.productName || $t('暂无') }}</b></div>
       </div>

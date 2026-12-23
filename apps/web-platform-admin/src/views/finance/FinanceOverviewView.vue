@@ -14,6 +14,15 @@
       <el-button :loading="loading" @click="loadData">{{ $t("重新加载") }}</el-button>
     </div>
 
+    <div class="stat-row">
+      <StatCard :label='$t("平台总收入")' :value="overview?.totalIncome == null ? '—' : formatMoney(overview.totalIncome)" icon="Money" icon-color="#C8A96E" />
+      <StatCard :label='$t("寺院结算")' :value="overview?.templeIncome == null ? '—' : formatMoney(overview.templeIncome)" icon="OfficeBuilding" icon-color="#C45A3C" />
+      <StatCard :label='$t("法师结算")' :value="overview?.masterIncome == null ? '—' : formatMoney(overview.masterIncome)" icon="Avatar" icon-color="#B5453A" />
+      <StatCard :label='$t("商城结算")' :value="overview?.shopIncome == null ? '—' : formatMoney(overview.shopIncome)" icon="ShoppingCart" icon-color="#5B8C5A" />
+      <StatCard :label='$t("平台抽成")' :value="overview?.commissionIncome == null ? '—' : formatMoney(overview.commissionIncome)" icon="Coin" icon-color="#D4A843" />
+      <StatCard :label='$t("待审提现")' :value="overview?.pendingWithdraw ?? '—'" icon="Wallet" icon-color="#D4735A" :suffix="overview ? ' 笔' : ''" />
+    </div>
+
     <details class="dfx-card config-card" @toggle="onDemoToggle">
       <summary>{{ $t("模拟钱包资金 · 独立测试账目") }}</summary>
       <p>{{ $t("测试余额订单的收款、退款、分账与模拟提现，不计入正式财务概览。") }}</p>
@@ -22,32 +31,12 @@
       <el-table v-if="demoWallet" :data="demoWallet.settlements"><el-table-column prop="number" :label='$t("结算单")'/><el-table-column prop="sourceNo" :label='$t("业务单")'/><el-table-column :label='$t("应结金额")'><template #default="{row}">{{$t(demoMoney(row.netCents))}}</template></el-table-column><el-table-column prop="status" :label='$t("状态")'/></el-table>
       <el-button :loading="demoLoading" @click="loadDemo">{{ $t("刷新测试账目") }}</el-button>
     </details>
-    <div class="stat-row">
-      <StatCard :label='$t("平台总收入")' :value="overview?.totalIncome ?? '—'" icon="Money" icon-color="#C8A96E" :prefix="overview ? '¥' : ''" />
-      <StatCard :label='$t("寺院结算")' :value="overview?.templeIncome ?? '—'" icon="OfficeBuilding" icon-color="#C45A3C" :prefix="overview ? '¥' : ''" />
-      <StatCard :label='$t("法师结算")' :value="overview?.masterIncome ?? '—'" icon="Avatar" icon-color="#B5453A" :prefix="overview ? '¥' : ''" />
-      <StatCard :label='$t("商城结算")' :value="overview?.shopIncome ?? '—'" icon="ShoppingCart" icon-color="#5B8C5A" :prefix="overview ? '¥' : ''" />
-      <StatCard :label='$t("平台抽成")' :value="overview?.commissionIncome ?? '—'" icon="Coin" icon-color="#D4A843" :prefix="overview ? '¥' : ''" />
-      <StatCard :label='$t("待审提现")' :value="overview?.pendingWithdraw ?? '—'" icon="Wallet" icon-color="#D4735A" :suffix="overview ? ' 笔' : ''" />
-    </div>
-
     <div class="charts-row desktop-finance-chart">
       <div class="dfx-card chart-card">
         <div class="section-title">{{ $t("收入构成") }}</div>
         <div v-if="overview" ref="pieRef" class="chart-body" :aria-label='$t("收入构成图表")'></div>
         <div v-else class="chart-unavailable">{{ $t("财务汇总加载成功后显示收入构成") }}</div>
       </div>
-    </div>
-
-    <div class="dfx-card mobile-finance-summary">
-      <div class="section-title">{{ $t("收入构成摘要") }}</div>
-      <div v-if="overview" class="summary-grid">
-        <div><span>{{ $t("寺院结算") }}</span><b>¥{{ $t(overview.templeIncome) }}</b></div>
-        <div><span>{{ $t("法师结算") }}</span><b>¥{{ $t(overview.masterIncome) }}</b></div>
-        <div><span>{{ $t("商城结算") }}</span><b>¥{{ $t(overview.shopIncome) }}</b></div>
-        <div><span>{{ $t("平台抽成") }}</span><b>¥{{ $t(overview.commissionIncome) }}</b></div>
-      </div>
-      <div v-else class="chart-unavailable">{{ $t("暂无法生成收入构成摘要") }}</div>
     </div>
 
     <!-- 抽成配置 -->
@@ -106,7 +95,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import StatCard from '@/components/StatCard.vue'
 import MobileTaskList from '@/components/MobileTaskList.vue'
 import { getFinanceOverview, getCommissionConfigs, updateCommissionConfig } from '@/api/finance'
-import { formatDate } from '@/utils/format'
+import { formatDate, formatMoney } from '@/utils/format'
 import type { FinanceOverview, CommissionConfig } from '@/types'
 
 interface ConfigRow extends CommissionConfig {
@@ -232,11 +221,6 @@ function refreshChartAppearance() {
   color: var(--color-text-tertiary);
   text-align: center;
 }
-.mobile-finance-summary {
-  display: none;
-  padding: 18px 20px;
-  margin-bottom: 20px;
-}
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -266,6 +250,7 @@ function refreshChartAppearance() {
 .config-field :deep(.el-input-number) {
   width: 100%;
 }
+details.config-card { margin-bottom: 20px; }
 .config-card {
   padding: 18px 20px;
 }
@@ -279,8 +264,8 @@ function refreshChartAppearance() {
 }
 @media (max-width: 767px) {
   .desktop-finance-chart { display: none; }
-  .mobile-finance-summary { display: block; }
+
   .config-card { padding: 14px; }
-  .summary-grid { grid-template-columns: 1fr; }
+  .summary-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); }
 }
 </style>

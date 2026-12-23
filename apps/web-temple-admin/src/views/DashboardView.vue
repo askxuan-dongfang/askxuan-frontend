@@ -100,6 +100,7 @@ function goBooking(id: string) {
 <template>
   <div class="df-page temple-workspace">
     <PageHeader :title="$t('今日工作台')">
+      <span v-if="auth.templeName" class="ax-mobile-only current-temple">{{ auth.templeName }}</span>
       <el-button :icon="Refresh" :loading="loading" @click="loadAll">{{ $t('刷新') }}</el-button>
     </PageHeader>
 
@@ -207,6 +208,8 @@ function goBooking(id: string) {
 .temple-figures dt { color: var(--admin-text-secondary); font-size: var(--type-size-caption); }
 .temple-figures dd { margin: 5px 0 0; color: var(--admin-text); font-size: var(--type-size-section); font-variant-numeric: tabular-nums; }
 .temple-figures small { padding-inline-start: .2em; font-size: var(--type-size-label); }
+.current-temple { flex: 1 1 8em; min-width: 0; font: var(--wx-body); overflow-wrap: anywhere; }
+@media (max-width: 991px) { .temple-workspace :deep(.aui-page-header__actions) { flex: 1; min-width: 0; } }
 .temple-workspace a:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 2px; }
 @media (max-width: 767px) {
   .temple-overview { grid-template-columns: minmax(0, 1fr); gap: 0; margin-block-end: 18px; }
