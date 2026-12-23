@@ -92,7 +92,7 @@ function changeSort(value: { prop?: string | null; order?: string | null }) {
         </template>
       </el-table>
     </div>
-    <div v-if="showPagination && total > 0" class="aui-data-table__pagination">
+    <div v-if="showPagination && (page > 1 || total > Math.min(size, ...pageSizes))" class="aui-data-table__pagination">
       <el-pagination
         background
         :disabled="loading"

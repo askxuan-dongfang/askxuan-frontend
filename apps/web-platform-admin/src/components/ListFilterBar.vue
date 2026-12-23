@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue'
 
-defineProps<{ filtered: boolean }>()
+defineProps<{ filtered: boolean; loading?: boolean }>()
 const emit = defineEmits<{ search: []; reset: [] }>()
 const filtersId = useId()
 const expanded = ref(false)
@@ -26,7 +26,7 @@ function dismiss(event: KeyboardEvent) {
     </el-button>
     <div :id="filtersId" class="list-filters__fields"><slot /></div>
     <div class="list-filters__actions">
-      <el-button class="list-filters__submit" type="primary" native-type="submit">{{ $t("查询") }}</el-button>
+      <el-button class="list-filters__submit" :loading="loading" type="primary" native-type="submit">{{ $t("查询") }}</el-button>
       <el-button class="list-filters__reset" text @click="expanded = false; emit('reset')">{{ $t("重置筛选") }}</el-button>
     </div>
   </form>

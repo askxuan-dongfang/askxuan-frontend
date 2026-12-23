@@ -250,11 +250,16 @@ onBeforeUnmount(() => { alive = false; clearTimeout(pollTimer); configKey.value 
       <CatalogTranslationButton v-if="savedId && detailReady && !saving" :key="savedId" :api="catalogTranslations" kind="diy-material" :record-id="savedId" />
     </PageHeader>
     <el-alert v-if="detailError" :title="$t(detailError)" type="error" :closable="false"><el-button @click="loadDetail">{{ $t('重新读取材料') }}</el-button></el-alert>
-    <ol class="authoring-steps" :aria-label='$t("材料建模流程")'><li v-for="(label, index) in ['材料建档', '实拍与尺寸', '生成或复用', '预览与挂点', '保存发布']" :key="label"><span>{{ index + 1 }}</span>{{ $t(label) }}</li></ol>
+    <nav class="authoring-steps" :aria-label="$t('材料建模流程')">
+      <a v-for="(label, index) in ['材料建档', '实拍与尺寸', '生成或复用', '预览与挂点', '保存发布']"
+         :key="label" :href="'#material-step-' + (index + 1)">
+        <span>{{ index + 1 }}</span>{{ $t(label) }}
+      </a>
+    </nav>
     <el-form ref="formRef" :model="form" :rules="rules" :disabled="!detailReady" label-position="top" @submit.prevent="handleSubmit(false)">
       <div class="authoring-columns">
         <div class="authoring-fields">
-          <section class="authoring-section" :aria-label='$t("材料建档")'>
+          <section id="material-step-1" tabindex="-1" class="authoring-section" :aria-label='$t("材料建档")'>
             <h2>{{ $t('材料建档') }}</h2>
             <el-form-item :label='$t("连接方式")'>
               <el-radio-group :model-value="studio.part" @change="choosePart"><el-radio-button value="bead">{{ $t('穿绳串接') }}</el-radio-button><el-radio-button value="hanging">{{ $t('挂件连接') }}</el-radio-button></el-radio-group>
@@ -272,13 +277,13 @@ onBeforeUnmount(() => { alive = false; clearTimeout(pollTimer); configKey.value 
               <el-form-item :label='$t("库存")' prop="stock"><el-input-number v-model="form.stock" :min="0" :precision="0" :step="1" controls-position="right" /></el-form-item>
             </div>
           </section>
-          <section class="authoring-section" :aria-label='$t("实拍与尺寸")'>
+          <section id="material-step-2" tabindex="-1" class="authoring-section" :aria-label='$t("实拍与尺寸")'>
             <h2>{{ $t('实拍与尺寸') }}</h2>
             <el-form-item :label='$t("多角度实拍")'><div v-if="!taskBusy" class="photo-input"><ImageUploader :model-value="studio.photos" :multiple="true" :limit="4" :hint='$t("同一材料的正面、背面、侧面，最多四张；每张不超过 10MB。")' @update:model-value="updatePhotos" /></div><p v-else role="status">{{ $t('生成期间保留当前实拍图，完成后可修改。') }}</p><p class="field-help">{{ $t('复用模板时可选；图生 3D 至少需要一张实拍图。') }}</p></el-form-item>
             <el-form-item :label='$t("实际尺寸（mm）")'><div class="triple-fields"><label v-for="(label, index) in dimensionLabels" :key="label"><span>{{ $t(label) }}</span><el-input-number v-model="studio.dimensionsMm[index]" :aria-label="$t(label)" :min=".5" :max="120" :precision="2" :step="1" controls-position="right" /></label></div></el-form-item>
             <el-form-item :label='$t("材料展示图")'><ImageUploader v-model="form.image" :multiple="false" /></el-form-item>
           </section>
-          <section class="authoring-section" :aria-label='$t("生成或复用模型")'>
+          <section id="material-step-3" tabindex="-1" class="authoring-section" :aria-label='$t("生成或复用模型")'>
             <h2>{{ $t('生成或复用模型') }}</h2>
             <el-form-item :label='$t("模型来源")'><el-radio-group :model-value="studio.source" :disabled="taskBusy" @change="chooseSource"><el-radio-button value="template">{{ $t('复用形状模板') }}</el-radio-button><el-radio-button value="generated">{{ $t('实拍生成 3D') }}</el-radio-button></el-radio-group></el-form-item>
             <template v-if="studio.source === 'template'"><el-form-item :label='$t("形状模板")'><el-select :model-value="studio.templateId" @change="chooseTemplate"><el-option v-for="item in visibleTemplates" :key="item.value" :label="$t(item.label)" :value="item.value" /></el-select></el-form-item><p class="field-help">{{ $t('模板是示意形状，请按实物核对尺寸。切换模板后会重新填入模板尺寸与挂点。') }}</p></template>
@@ -304,7 +309,7 @@ onBeforeUnmount(() => { alive = false; clearTimeout(pollTimer); configKey.value 
             </details>
           </section>
         </div>
-        <section class="authoring-preview authoring-section" :aria-label='$t("预览与挂点")'>
+        <section id="material-step-4" tabindex="-1" class="authoring-preview authoring-section" :aria-label='$t("预览与挂点")'>
           <h2>{{ $t('预览与挂点') }}</h2>
           <MaterialModelPreview :studio="studio" :color="form.colorHex" :finish="form.finish" :material-type="form.materialType" :texture-key="form.textureKey" :translucency="form.translucency" :material-id="savedId || undefined" :albedo-map-url="assets.albedoMapUrl" :normal-map-url="assets.normalMapUrl" :roughness-map-url="assets.roughnessMapUrl" @ready="previewReady = $event" @mount="updateMount" />
           <el-form-item :label='$t("模型朝向（度）")'><div class="triple-fields"><label v-for="(axis, index) in axes" :key="axis"><span>{{ axis }}</span><el-input-number v-model="studio.rotation[index]" :aria-label="$t('模型朝向') + ' ' + axis" :min="-180" :max="180" :step="15" controls-position="right" /></label></div><p class="field-help">{{ $t('此处调整模型实际朝向；上方拖动只改变观察视角。') }}</p></el-form-item>
@@ -317,7 +322,7 @@ onBeforeUnmount(() => { alive = false; clearTimeout(pollTimer); configKey.value 
           <el-checkbox :model-value="studio.previewConfirmed" :disabled="!previewReady" @change="confirmPreview"><span class="confirm-copy">{{ $t(studio.part === 'hanging' ? '已检查外观、尺寸、朝向与挂点' : '已检查外观、尺寸与穿绳方向') }}</span></el-checkbox><p class="field-help">{{ $t('修改模型或尺寸后，需要重新确认。') }}</p>
         </section>
       </div>
-      <div class="authoring-footer"><span>{{ $t('草稿不会出现在用户材料库中。') }}</span><div><el-button @click="handleCancel" data-quiet-action="cancel">{{ $t('取消') }}</el-button><el-button :loading="saving" :disabled="taskBusy || !detailReady" @click="handleSubmit(false)">{{ $t('保存草稿') }}</el-button><el-button type="primary" :loading="saving" :disabled="!previewReady || !studio.previewConfirmed || taskBusy || !detailReady" @click="handleSubmit(true)">{{ $t('保存并发布') }}</el-button></div></div>
+      <div id="material-step-5" tabindex="-1" class="authoring-footer"><span>{{ $t('草稿不会出现在用户材料库中。') }}</span><div><el-button @click="handleCancel" data-quiet-action="cancel">{{ $t('取消') }}</el-button><el-button :loading="saving" :disabled="taskBusy || !detailReady" @click="handleSubmit(false)">{{ $t('保存草稿') }}</el-button><el-button type="primary" :loading="saving" :disabled="!previewReady || !studio.previewConfirmed || taskBusy || !detailReady" @click="handleSubmit(true)">{{ $t('保存并发布') }}</el-button></div></div>
     </el-form>
     <el-dialog v-model="configOpen" :title='$t("图生 3D 服务")' width="min(520px, 94vw)" append-to-body @closed="configKey = ''">
       <p>{{ $t('Meshy：密钥仅保存在服务器，不会出现在材料或客户端配置中。') }}</p><el-form label-position="top"><el-form-item label="API Key"><el-input v-model="configKey" type="password" show-password autocomplete="new-password" :placeholder="$t(config?.hasApiKey ? '留空保留现有密钥' : '填写服务商 API Key')" /></el-form-item><el-form-item :label='$t("生成模型")'><el-select v-model="configModel"><el-option label="Meshy 7.1" value="meshy-7.1" /><el-option label="Meshy 6" value="meshy-6" /></el-select></el-form-item></el-form>
@@ -328,7 +333,29 @@ onBeforeUnmount(() => { alive = false; clearTimeout(pollTimer); configKey.value 
 
 <style scoped>
 .authoring-steps { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 0; margin: 0 0 28px; list-style: none; color: var(--text-secondary); font-size: var(--type-size-caption); }
-.authoring-steps li { display: flex; gap: 8px; align-items: center; }
+.authoring-steps a { display: inline-flex; gap: 6px; align-items: center; color: var(--wx-jade); min-height: 44px; }
+.authoring-steps a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.authoring-steps a:focus-visible { outline: var(--wx-focus); }
+[id^="material-step-"] { scroll-margin-top: calc(var(--admin-header-height, 56px) + 16px); }
+@media (max-width: 767px) {
+  .material-authoring .authoring-steps {
+    display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
+    gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--wx-rule);
+  }
+  .material-authoring .authoring-steps a {
+    min-width: 0; font: var(--wx-note); color: var(--wx-jade); flex-direction: column;
+    gap: 3px; align-items: center; text-align: center; text-wrap: balance; padding-block: 6px 10px;
+  }
+  .material-authoring .authoring-steps span { height: auto; font-variant-numeric: tabular-nums; color: var(--wx-gold); background: none; }
+  .material-authoring .authoring-footer { padding-top: 12px; gap: 10px; }
+  .material-authoring .authoring-footer > div {
+    width: 100%; display: grid; grid-template-columns: .8fr 1fr 1.15fr; gap: 6px;
+  }
+  .material-authoring .authoring-footer > div :deep(.el-button) {
+    margin: 0; padding: 8px 4px; min-width: 0; min-height: 44px; height: auto;
+    white-space: normal; line-height: 1.45;
+  }
+}
 .authoring-steps span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--bg-color); color: var(--color-primary); }
 .authoring-columns { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(340px, 1fr); gap: 36px; align-items: start; max-width: 1400px; }
 .authoring-section { min-width: 0; margin-bottom: 28px; }

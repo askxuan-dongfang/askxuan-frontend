@@ -56,7 +56,7 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await expect(reader.locator('#sample-chart')).toHaveCount(0);
     await expect(reader.locator('.sample-appendix .pillars')).toHaveCount(2);
     await expect.poll(()=>reader.evaluate(el=>el.scrollTop)).toBeLessThan(2);
-    await expect(reader.locator('.sample-toolbar a').last()).toHaveAttribute('href','/c/ai/topics/marriage');
+    await expect(page.getByRole('link',{name:'开始测算',exact:true})).toHaveAttribute('href','/c/ai/topics/marriage');
   });
 }
 

@@ -336,7 +336,29 @@ main > .sf-console {
     background: color-mix(in srgb, var(--sf-accent) 10%, transparent);
   }
   .sf-console nav.sf-local {
-    flex-wrap: wrap;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+  }
+  .sf-console nav.sf-local:has(> :nth-child(2):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sf-console nav.sf-local button:not(.el-button) {
+    text-wrap: balance; white-space: normal; padding: 6px 2px;
+  }
+  .sf-console .sf-catalog > .sf-line {
+    display: grid; grid-template-columns: minmax(0,1fr) auto;
+    column-gap: 12px; row-gap: 4px; padding-block: 12px;
+  }
+  .sf-console .sf-catalog > .sf-line > div { grid-column: 1; }
+  .sf-console .sf-catalog > .sf-line > .sf-warn { grid-column: 1; }
+  .sf-console .sf-catalog > .sf-line > button {
+    grid-column: 2; grid-row: 1 / span 2; align-self: center; max-width: 8em;
+  }
+  .sf-console .sf-catalog > .sf-tools > input[type=search] { flex: 1 1 100%; }
+  .sf-console .sf-catalog > .sf-tools > select { flex: 1 1 9em; min-width: 0; }
+  .sf-console .sf-tools:empty { display: none; }
+  .sf-console button.sf-link:not(.el-button),
+  .sf-console :is(.sf-tools,.sf-row) a {
+    min-height: var(--wx-hit); align-items: center; display: inline-flex;
   }
   .sf-console .sf-zones thead {
     display: none;
@@ -368,7 +390,7 @@ main > .sf-console {
     color: var(--wx-secondary);
   }
   .sf-console .sf-zones td:first-child button:not(.el-button) {
-    min-height: 42px;
+    min-height: 44px;
   }
   .sf-console .sf-zones td:nth-child(2) {
     color: var(--sf-accent);
@@ -490,4 +512,16 @@ main > .sf-console {
     grid-column: 1/-1;
     margin: 0;
   }
+}
+@media screen and (max-width: 760px) {
+  .sf-console.sf-form form > .sf-tools:has(> button:first-child + button:last-child) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    margin-bottom: 0; gap: 10px;
+  }
+  .sf-console.sf-form form > .sf-tools > button {
+    min-width: 0; padding-inline: 8px; white-space: normal;
+  }
+  .sf-console.sf-form :is(input,select,textarea) { scroll-margin-block: 16px 88px; }
+  .sf-console.sf-form .sf-fields > label:has(input[type='checkbox']) { min-height: 44px; display: flex; align-items: center; }
 }

@@ -15,8 +15,10 @@
         <el-tab-pane :label="$t('即时咨询')" name="consultations" />
       </el-tabs>
 
-      <form class="service-filters" @submit.prevent="search">
-        <el-input v-model="current.form.q" :aria-label="$t('搜索订单')" :placeholder="$t(active === 'bookings' ? '订单号、寺院、师傅或服务' : '订单号、寺院或师傅')" maxlength="100" clearable />
+      <ListFilterBar :key="active" class="service-filters" :filtered="hasFilters" :loading="current.loading" @search="search" @reset="reset">
+        <template #search>
+          <el-input v-model="current.form.q" :aria-label="$t('搜索订单')" :placeholder="$t(active === 'bookings' ? '订单号、寺院、师傅或服务' : '订单号、寺院或师傅')" maxlength="100" clearable />
+        </template>
         <el-input v-model="current.form.templeId" :aria-label="$t('寺院编码')" :placeholder="$t('寺院编码')" maxlength="64" clearable />
         <el-input v-model="current.form.masterId" :aria-label="$t('师傅编码')" :placeholder="$t('师傅编码')" maxlength="64" clearable />
         <el-select v-model="current.form.status" :aria-label="$t('业务状态')" :placeholder="$t('业务状态')" clearable>
@@ -25,13 +27,9 @@
         <el-select v-model="current.form.paymentStatus" :aria-label="$t('支付状态')" :placeholder="$t('支付状态')" clearable>
           <el-option v-for="option in paymentOptions" :key="option.value" :value="option.value" :label="$t(option.label)" />
         </el-select>
-        <el-date-picker v-model="current.form.dates" type="daterange" value-format="YYYY-MM-DD" :aria-label="$t('创建日期范围')" :start-placeholder="$t('创建开始日')" :end-placeholder="$t('创建结束日')" :range-separator="$t('至')" />
-        <div class="service-filter-actions">
-          <el-button native-type="submit" type="primary" :loading="current.loading">{{ $t('查询') }}</el-button>
-          <el-button @click="reset">{{ $t('重置') }}</el-button>
-        </div>
-      </form>
-      <p class="service-help">{{ $t('筛选查询全部订单；创建日期包含所选起止日。两个业务列表分别保存筛选和页码。') }}</p>
+        <el-date-picker class="platform-filter-wide" v-model="current.form.dates" type="daterange" value-format="YYYY-MM-DD" :aria-label="$t('创建日期范围')" :start-placeholder="$t('创建开始日')" :end-placeholder="$t('创建结束日')" :range-separator="$t('至')" />
+        <p class="service-help platform-filter-wide">{{ $t('筛选查询全部订单；创建日期包含所选起止日。两个业务列表分别保存筛选和页码。') }}</p>
+      </ListFilterBar>
 
       <div v-if="current.error" class="ax-page-feedback is-error" role="alert">
         <div class="ax-page-feedback__copy"><strong>{{ $t(current.error) }}</strong><p>{{ $t('本列表暂时不可用，另一业务列表不受影响。') }}</p></div>
@@ -107,6 +105,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
 import DataTable from '@/components/DataTable.vue'
 import { isAdminSessionExpired } from '@/api/client'
 import { downloadServiceReceipt, getServiceFulfillment, getServiceOrder, getServiceOrders, type ServiceFulfillment, type ServiceOrder, type ServiceOrderKind, type ServiceOrderQuery, type ServiceReceiptFile } from '@/api/serviceOverview'
@@ -119,6 +118,10 @@ const emptyState = (): ListState => ({ form: emptyFilters(), applied: emptyFilte
 const states = reactive<Record<ServiceOrderKind, ListState>>({ bookings: emptyState(), consultations: emptyState() })
 const active = ref<ServiceOrderKind>('bookings')
 const current = computed(() => states[active.value])
+const hasFilters = computed(() => {
+  const { status, paymentStatus, templeId, masterId, dates } = current.value.form
+  return Boolean(status || paymentStatus || templeId || masterId || dates?.length)
+})
 const route = useRoute(), router = useRouter()
 const requests: Record<ServiceOrderKind, number> = { bookings: 0, consultations: 0 }
 let alive = true
@@ -217,7 +220,20 @@ onBeforeUnmount(() => { alive = false; requests.bookings++; requests.consultatio
 </script>
 
 <style scoped>
-.service-scope-note{display:flex;align-items:flex-start;gap:12px;color:var(--admin-text-secondary);margin-bottom:16px}.service-scope-note p{margin:0;line-height:1.6}.service-card{padding:20px}.service-filters{display:grid;grid-template-columns:minmax(220px,2fr) repeat(4,minmax(125px,1fr));gap:12px}.service-filters :deep(.el-date-editor){width:100%;grid-column:span 3}.service-filter-actions{display:flex;gap:8px;grid-column:span 2;justify-content:flex-end}.service-help,.service-results{color:var(--admin-text-secondary);font-size:13px;line-height:1.65}.service-results{margin:16px 0 8px}.service-order-link,.service-provider-links a{color:var(--admin-primary);text-decoration:underline;text-underline-offset:3px}.service-overview :deep(td small),.service-facts small{color:var(--admin-text-secondary)}.service-detail{min-height:180px}.service-detail-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px;overflow-wrap:anywhere}.service-facts{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;margin-top:24px}.service-facts dt{color:var(--admin-text-secondary)}.service-facts dd{margin:0;overflow-wrap:anywhere}.service-detail-section{margin-top:28px;border-top:1px solid var(--admin-border);padding-top:16px}.service-detail-section h3{font-size:17px}.service-detail-section h4{font-size:14px;margin-top:22px}.service-history{padding-left:20px}.service-history li{margin-bottom:18px}.service-history small{display:block;margin-top:6px;color:var(--admin-text-secondary)}.service-record{padding:14px 0;border-bottom:1px solid var(--admin-border)}.service-record small{color:var(--admin-text-secondary)}.service-preserve-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.service-files{list-style:none;padding:0;margin:10px 0 0}.service-files li{display:flex;gap:12px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}.service-provider-links{display:flex;flex-wrap:wrap;gap:16px;margin-top:24px;font-size:13px}
-@media(max-width:1100px){.service-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.service-filters :deep(.el-date-editor){grid-column:span 2}.service-filter-actions{grid-column:span 2}.service-card{padding:16px}}
-@media(max-width:480px){.service-card{padding:12px}.service-filters{grid-template-columns:minmax(0,1fr)}.service-filters :deep(.el-date-editor),.service-filter-actions{grid-column:auto}.service-filter-actions{justify-content:flex-start}.service-facts{grid-template-columns:85px minmax(0,1fr)}.service-scope-note{gap:8px}.service-scope-note p{font-size:13px}}
+.service-scope-note{display:flex;align-items:flex-start;gap:12px;color:var(--admin-text-secondary);margin-bottom:16px}.service-scope-note p{margin:0;line-height:1.6}.service-card{padding:20px}.service-help,.service-results{color:var(--admin-text-secondary);font-size:13px;line-height:1.65}.service-results{margin:16px 0 8px}.service-order-link,.service-provider-links a{color:var(--admin-primary);text-decoration:underline;text-underline-offset:3px}.service-overview :deep(td small),.service-facts small{color:var(--admin-text-secondary)}.service-detail{min-height:180px}.service-detail-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px;overflow-wrap:anywhere}.service-facts{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;margin-top:24px}.service-facts dt{color:var(--admin-text-secondary)}.service-facts dd{margin:0;overflow-wrap:anywhere}.service-detail-section{margin-top:28px;border-top:1px solid var(--admin-border);padding-top:16px}.service-detail-section h3{font-size:17px}.service-detail-section h4{font-size:14px;margin-top:22px}.service-history{padding-left:20px}.service-history li{margin-bottom:18px}.service-history small{display:block;margin-top:6px;color:var(--admin-text-secondary)}.service-record{padding:14px 0;border-bottom:1px solid var(--admin-border)}.service-record small{color:var(--admin-text-secondary)}.service-preserve-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.service-files{list-style:none;padding:0;margin:10px 0 0}.service-files li{display:flex;gap:12px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}.service-provider-links{display:flex;flex-wrap:wrap;gap:16px;margin-top:24px;font-size:13px}
+@media(max-width:1100px){.service-card{padding:16px}}
+@media(max-width:480px){.service-card{padding:12px}.service-facts{grid-template-columns:85px minmax(0,1fr)}.service-scope-note{gap:8px}.service-scope-note p{font-size:13px}}
+
+.service-help { grid-column: 1 / -1; margin: 4px 0; }
+.service-filters { padding-inline: 0; }
+.service-filters :deep(.el-date-editor) { width: 100%; }
+.service-order-link, .service-provider-links a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  .service-filters :deep(.list-filters__fields) { display: contents; }
+  .service-filters .service-help { flex-basis: 100%; order: 1; }
+}
+@media (max-width: 767px) {
+  .service-overview .service-card { padding-inline: 0; background: none; border: 0; }
+  .service-scope-note { font: var(--wx-note); }
+}
 </style>

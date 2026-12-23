@@ -80,7 +80,7 @@ async function submit() {
   <div class="page-wrap">
     <PageHeader :title='$t("新增独立执业大师")' :subtitle='$t("独立执业大师（无寺庙归属），平台认证资质后分发法师端账号；用户先付费咨询再预约服务")'>
       <template #extra>
-        <el-button @click="router.push('/master/list')">{{ $t("返回列表") }}</el-button>
+        <el-button class="ax-local-back" @click="router.push('/master/list')">{{ $t("返回列表") }}</el-button>
       </template>
     </PageHeader>
 

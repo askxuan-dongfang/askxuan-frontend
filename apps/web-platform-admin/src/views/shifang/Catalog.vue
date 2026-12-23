@@ -286,7 +286,7 @@ function uploadFile() {
         ><span>有未发布草稿</span><button @click="revert()" :disabled="busy">放弃草稿</button
         ><button class="sf-primary" :disabled="busy" @click="publish">发布变更</button></template
       >
-      <span v-else class="sf-note">已发布 v{{ data.version }}</span>
+      <span v-else-if="data.version !== home.version" class="sf-note">已发布 v{{ data.version }}</span>
     </div>
     <p class="sf-note" v-if="group === 'rooms'">
       原有订单和祈愿仍按分区归档。只需暂停某一处场地时，请到「寺院与场地」调整。

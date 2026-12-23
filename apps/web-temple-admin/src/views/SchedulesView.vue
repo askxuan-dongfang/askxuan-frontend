@@ -37,12 +37,11 @@ async function loadMasters() {
 onMounted(loadMasters)
 </script>
 <template><div class="df-page schedule-page">
-<PageHeader :title="$t('排班日历')">
+<PageHeader :title="$t('排班日历')" :subtitle="$t('排班调整仅影响新预约，已有订单仍需履约。休息日及不在排班内的时段不可新约，已有冲突请从异常跟进处理。')">
   <template #actions>
     <el-button text :disabled="saving||mastersLoading" @click="mastersReady ? load() : loadMasters()">{{$t('刷新')}}</el-button>
   </template>
 </PageHeader>
-<p class="schedule-note">{{$t('排班调整仅影响新预约，已有订单仍需履约。休息日及不在排班内的时段不可新约，已有冲突请从异常跟进处理。')}}</p>
 <div class="filters roster-filters"><el-select v-model="masterCode" filterable :loading="mastersLoading" :disabled="saving||mastersLoading" :placeholder="$t('选择本寺院法师')"><el-option v-for="m in masters" :key="m.id" :value="m.id" :label="m.dharmaName"/></el-select><el-date-picker v-model="date" :disabled="saving" type="date" value-format="YYYY-MM-DD" :clearable="false"/></div>
 <div v-if="error" role="alert"><p>{{$t(error)}}</p><el-button :loading="loading || mastersLoading" @click="mastersReady ? load() : loadMasters()">{{$t('重新加载')}}</el-button></div>
 <p v-if="mastersLoading" role="status">{{$t('正在加载法师列表')}}</p>
@@ -51,7 +50,6 @@ onMounted(loadMasters)
 <template v-if="status==='available'"><div class="slots"><el-tag v-for="slot in slots" :key="slot" :closable="auth.can('temple.schedules.write')&&!saving" @close="slots=slots.filter(s=>s!==slot)">{{slot}}</el-tag></div><el-form-item :label="$t('增加时段')"><div class="filters"><el-time-select v-model="start" start="00:00" end="23:30" step="00:30"/><el-time-select v-model="end" start="00:30" end="23:30" step="00:30"/><el-button @click="addSlot">{{$t('添加')}}</el-button></div></el-form-item></template>
 <el-button v-if="auth.can('temple.schedules.write')" type="primary" :loading="saving" @click="save">{{$t('保存排班')}}</el-button></el-form></section></div></template>
 <style scoped>
-.schedule-note { max-width: 52em; font: var(--type-body); margin-block: 0; color: var(--admin-text-secondary); }
 .schedule-page :deep(.el-form-item__label) { font: var(--type-label); color: var(--admin-text); }
 .schedule-page :deep(input), .schedule-page :deep(.el-select__selected-item) { font-variant-numeric: tabular-nums; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
