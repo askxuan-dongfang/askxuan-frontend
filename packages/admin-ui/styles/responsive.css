@@ -53,3 +53,88 @@ html .el-form-item__label { flex-shrink: 0; }
   html .ax-admin-main :is(.el-input__inner, .el-textarea__inner, .el-select__input) { font-size: max(16px, 1em); }
   html :is(.el-dialog, .el-drawer) :is(.el-input__inner, .el-textarea__inner, .el-select__input) { font-size: max(16px, 1em); }
 }
+
+/* Shared detail views keep each label alongside its value, even for
+   multi-column description tables. Non-bordered and vertical tables use
+   their existing layout. */
+@media screen and (max-width: 767px) {
+  html .el-descriptions__table.is-bordered tr:has(> .el-descriptions__label + .el-descriptions__content) {
+    display: grid;
+    grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  html .el-descriptions__table.is-bordered tr:has(> .el-descriptions__label + .el-descriptions__content) > .el-descriptions__cell {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 10px 4px;
+    line-height: 1.5;
+    display: block;
+    align-content: center;
+    border: none;
+    border-block-end: 1px solid var(--wx-rule);
+    background: transparent;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html .el-descriptions__table.is-bordered tr > .el-descriptions__cell.el-descriptions__label {
+    padding-inline-end: 10px;
+    color: var(--wx-secondary);
+    font: var(--wx-note);
+  }
+  html .el-descriptions__table.is-bordered .el-descriptions__content :is(a, .el-tag) {
+    max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  }
+  html .el-descriptions__table.is-bordered .el-descriptions__content img { max-width: 100%; }
+  html .ax-admin-main :is(.detail-left,.detail-right,.detail-grid,.detail-section,.detail-info,.order-detail,.task-detail) {
+    min-inline-size: 0;
+  }
+  html .ax-admin-main .detail-grid .section { padding-inline: 0; background: none; border: 0; }
+  html .ax-admin-main .temple-booking-detail .aui-page-header__actions:has(.el-button--danger) {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    width: 100%;
+    align-items: stretch;
+    gap: 10px;
+  }
+  html .ax-admin-main .temple-booking-detail .aui-page-header__actions .el-button {
+    min-width: 0; margin: 0; height: auto;
+  }
+  html .ax-admin-main .temple-booking-detail .aui-page-header__actions .el-button--danger:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  html .ax-admin-main .aui-page-header__subtitle { margin-block: 0; line-height: 1.6; text-wrap: pretty; }
+  html .ax-admin-main .el-form-item__content :is(.el-input-number, .el-select, .el-cascader) { min-width: 0; }
+  html .ax-admin-main .el-tag.is-closable {
+    max-width: 100%; height: auto; min-height: 44px; padding-inline: 8px 0;
+    gap: 4px; white-space: normal;
+  }
+  html .ax-admin-main .el-tag.is-closable .el-tag__content { min-width: 0; overflow-wrap: anywhere; }
+  html .ax-admin-main .el-tag.is-closable .el-tag__close {
+    flex: none; width: 44px; height: 44px; margin: 0; font-size: 16px;
+  }
+  html .ax-admin-main .el-table th.is-sortable .caret-wrapper {
+    min-height: 44px; min-width: 32px; vertical-align: middle;
+  }
+  html .ax-admin-main .el-table th.is-sortable .sort-caret.ascending { top: 10px; }
+  html .ax-admin-main .el-table th.is-sortable .sort-caret.descending { bottom: 10px; }
+  html .ax-admin-main .color-field .el-color-picker__trigger { width: 44px; height: 44px; }
+  html .ax-admin-main .color-field .el-color-picker { flex: 0 0 44px; width: 44px; height: 44px; }
+  html .ax-admin-main :is(.assistant-summary a, .strategies button) {
+    min-height: 44px; display: inline-flex; align-items: center; line-height: 1.5;
+    text-align: start; max-width: 100%; white-space: normal;
+  }
+  html .ax-admin-main .agent-ops .ops-context {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  html .ax-admin-main .agent-ops .ops-context dl { flex: 1 1 9rem; width: auto; }
+  html .ax-admin-main .agent-ops .ops-context dl:has(> :only-child) { grid-template-columns: minmax(0,1fr); }
+  html .ax-admin-main .agent-ops .ops-heading-actions .el-button {
+    min-width: 44px; min-height: 44px; margin: 0;
+  }
+  html .el-drawer .ops-capability-filters { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+  html .el-drawer .ops-capability-filters .el-radio-button .el-radio-button__inner {
+    display: flex; justify-content: center; align-items: center;
+    min-height: 44px; width: 100%; padding-inline: 6px; white-space: normal;
+    border: 1px solid var(--wx-rule); box-shadow: none; border-radius: var(--wx-corner);
+  }
+}

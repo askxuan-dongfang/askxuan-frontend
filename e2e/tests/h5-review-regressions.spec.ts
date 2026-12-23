@@ -32,13 +32,13 @@ test('service tags wait for a successful read and still allow an intentional emp
     if (failed) await route.fulfill({ status: 503, json: { code: 50001, message: '目录读取失败' } });
     else await route.fulfill({ json: { code: 0, data: { list: [{ serviceCode: 'S001', price: 9.9 }] } } });
   });
-  await page.goto('/m/service-tags'); const save = page.getByRole('button', { name: '保存服务标签', exact: true });
+  await page.goto('/m/service-tags'); const save = page.getByRole('button', { name: '保存服务与价格', exact: true });
   await expect(save).toBeDisabled(); release();
   await expect(page.getByRole('alert')).toContainText('目录读取失败'); await expect(save).toBeDisabled(); expect(writes).toEqual([]);
   failed = false; await page.getByRole('button', { name: '重新加载', exact: true }).click();
   await expect(page.getByRole('spinbutton', { name: '祈福价格', exact: true })).toHaveValue('9.9');
   await page.getByRole('button', { name: '祈福', exact: true }).click(); await save.click();
-  await expect(page.getByText('服务标签已保存', { exact: true })).toBeVisible(); expect(writes).toEqual([{ tags: [] }]);
+  await expect(page.getByText('服务与价格已保存', { exact: true })).toBeVisible(); expect(writes).toEqual([{ tags: [] }]);
 });
 
 test('failed blessing pagination retries page two and tasks work from the keyboard', async ({ page }) => {
@@ -66,11 +66,11 @@ test('pricing edits a description and links to the actual service fee editor', a
     await route.fulfill({ json: { code: 0, data: { pricing: '', dharmaName: '本地师傅' } } });
   });
   await page.goto('/m/pricing');
-  const tier = page.getByRole('button', { name: '¥399 参考档位', exact: true }); await tier.focus(); await tier.press('Enter');
+  const tier = page.getByRole('button', { name: '¥399', exact: true }); await tier.focus(); await tier.press('Enter');
   await expect(tier).toHaveAttribute('aria-pressed', 'true'); await page.getByRole('button', { name: '保存说明', exact: true }).click();
   await expect(page.getByText('定价说明已保存', { exact: true })).toBeVisible();
   expect(writes).toHaveLength(1); expect(Object.keys(writes[0] as object)).toEqual(['pricing']);
-  await page.getByRole('link', { name: '设置服务价格', exact: true }).click(); await expect(page).toHaveURL(/\/m\/service-tags$/);
+  await page.getByRole('link', { name: '服务与价格', exact: true }).click(); await expect(page).toHaveURL(/\/m\/service-tags$/);
 });
 
 async function authOptions(page: Page) {
@@ -488,10 +488,20 @@ test('DIY refresh shares the title row, preserves the filter and distinguishes u
     const title=page.locator(width<900?'.order-center-page .flow-nav h1':'.order-center-content h1')
     await expect(title).toBeVisible()
     await expect(refresh).toHaveCount(1)
-    const a=(await refresh.boundingBox())!,b=(await title.boundingBox())!
-    expect(a.x).toBeGreaterThanOrEqual(b.x+b.width)
-    expect(a.height).toBeGreaterThanOrEqual(44)
-    expect(Math.abs(a.y+a.height/2-b.y-b.height/2)).toBeLessThan(3)
+    // A resize can move the actions between the phone bar and desktop
+    // column. Read both boxes during the same layout pass after fonts load.
+    await page.evaluate(async()=>{ await document.fonts.ready })
+    await expect(async () => {
+      const { a, b } = await page.evaluate(() => {
+        const heading = document.querySelector(innerWidth < 900 ? '.order-center-page .flow-nav h1' : '.order-center-content h1')
+        const action = [...document.querySelectorAll<HTMLButtonElement>('.order-center-page button')]
+          .find(item => item.textContent?.trim() === '刷新进度' || item.getAttribute('aria-label') === '刷新进度')
+        return { a: action!.getBoundingClientRect().toJSON(), b: heading!.getBoundingClientRect().toJSON() }
+      })
+      expect(a.x).toBeGreaterThanOrEqual(b.x+b.width)
+      expect(a.height).toBeGreaterThanOrEqual(44)
+      expect(Math.abs(a.y+a.height/2-b.y-b.height/2)).toBeLessThan(3)
+    }).toPass({timeout: 3000})
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
   }
   await page.setViewportSize({width:443,height:860})
@@ -502,3 +512,74 @@ test('DIY refresh shares the title row, preserves the filter and distinguishes u
   await expect.poll(()=>statuses.length).toBe(n+1)
   expect(statuses.at(-1)).toBe('pending_review')
 })
+
+for (const width of [320, 390, 768, 1366]) {
+  test(`address editor keeps six persistent labels and equal actions at ${width}`, async ({ page }) => {
+    await page.setViewportSize({width, height: 760});
+    await setup(page, 'customer');
+    const address = {id: 1, name: '本地样本', phone: '13800000000', province: '上海市', city: '上海市',
+      district: '浦东新区', detail: '世纪大道一百号花园路东侧地下一层收件处', isDefault: true};
+    await page.route('**/api/v1/users/addresses**', route => route.fulfill({json:{code:0,data:{list:[address],total:1}}}));
+    await page.goto('/c/addresses');
+    await expect(page.getByRole('button',{name:'默认地址'})).toHaveCount(0);
+    await page.getByRole('button',{name:'编辑',exact:true}).click();
+    const form = page.locator('.address-editor');
+    for (const label of ['收货人姓名','手机号','省份','城市','区县','详细地址（街道/门牌）']) {
+      const field = form.getByRole('textbox',{name:label,exact:true});
+      await expect(field).toBeVisible();
+      await expect(form.locator('label').filter({hasText:label})).toBeVisible();
+      expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(form.getByLabel('收货人姓名')).toHaveValue(address.name);
+    const buttons = form.getByRole('button');
+    const bounds = await buttons.evaluateAll(items=>items.map(item=>item.getBoundingClientRect().width));
+    expect(bounds).toHaveLength(2);
+    expect(Math.abs(bounds[0]-bounds[1])).toBeLessThan(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+    await form.getByRole('button',{name:'取消'}).click();
+    await expect(page.getByRole('button',{name:'编辑',exact:true})).toBeVisible();
+  });
+}
+test('declining a booking removes the conflicting confirmation until the editor closes',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await setup(page,'master');
+  await page.route('**/api/v1/admin/masters/bookings/1',route=>route.fulfill({json:{code:0,data:{
+    id:'1', userId:'7', masterId:'1', bookingDate:'2027-01-16', timeSlot:'09:00-10:00', serviceName:'文化参访', status:'pending'
+  }}}));
+  await page.goto('/m/bookings/1');
+  const confirm=page.getByRole('button',{name:'确认预约',exact:true});
+  // The default empty-list fixture is malformed for fulfillment. It must
+  // leave the booking and its actions usable while offering a retry.
+  await expect(page.getByText('服务进度暂时无法读取',{exact:true})).toBeVisible();
+  await expect(confirm).toBeVisible();
+  await page.getByRole('button',{name:'驳回预约',exact:true}).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(page.locator('#booking-cancel-reason')).toBeFocused();
+  await page.locator('.booking-cancel-editor').getByRole('button',{name:'返回',exact:true}).click();
+  await expect(confirm).toBeVisible();
+});
+test('unavailable master does not prompt a paid consultation or expose an unusable schedule',async({page})=>{
+  await setup(page,'customer');
+  await page.route('**/api/v1/masters/1',route=>route.fulfill({json:{code:0,data:{id:'1',templeId:'T1',dharmaName:'本地法师',rating:4.9}}}));
+  await page.route('**/api/v1/temples/T1',route=>route.fulfill({json:{code:0,data:{id:'T1',name:'本地寺院',rating:4.9}}}));
+  await page.goto('/c/masters/1/booking');
+  await expect(page.getByText('该师傅暂未开放可预约服务')).toBeVisible();
+  await expect(page.getByText('选择预约时间')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:/付费咨询/})).toHaveCount(0);
+  await page.getByRole('button',{name:'找师傅',exact:true}).click();
+  await expect(page).toHaveURL(/\/c\/masters$/);
+});
+test('master rating filter fits complete rows and reports the selection',async({page})=>{
+  await setup(page,'master');
+  await page.goto('/m/reviews');
+  const filters=page.locator('.review-star-breakdown button');
+  await expect(filters).toHaveCount(6);
+  for(const width of [320,390,1440]){
+    await page.setViewportSize({width,height:750});
+    const layout=await filters.evaluateAll(items=>items.map(el=>el.getBoundingClientRect()));
+    expect(new Set(layout.map(rect=>Math.round(rect.top))).size).toBe(width<360?2:1);
+    expect(layout.every(rect=>rect.width>=44&&rect.height>=44)).toBeTruthy();
+  }
+  await filters.last().click();
+  await expect(filters.last()).toHaveAttribute('aria-pressed','true');
+});

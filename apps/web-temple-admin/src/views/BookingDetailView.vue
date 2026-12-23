@@ -122,8 +122,8 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="df-page" v-loading="loading">
-    <PageHeader :title='$t("预约详情")' :subtitle="$t(booking?.id)">
+  <div class="df-page temple-booking-detail" v-loading="loading">
+    <PageHeader :title='$t("预约详情")'>
       <el-button class="ax-desktop-only ax-local-back" :icon="ArrowLeft" @click="router.back()">{{ $t("返回") }}</el-button>
       <el-button v-if="!loadError && canConfirm" type="primary" :icon="Check" :loading="acting" @click="doConfirm">{{ $t("确认预约") }}</el-button>
       <el-button v-if="!loadError && booking?.status==='confirmed'" type="primary" :loading="acting" @click="doStart">{{ $t("开始执行") }}</el-button>

@@ -483,3 +483,65 @@ for (const width of [320, 430]) {
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   })
 }
+
+for(const width of [320, 390, 740]) {
+  test(`deep temple and shop details keep labels with values at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:740})
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.addInitScript(()=>{
+      for(const [scope,role] of [['temple','temple_admin'], ['platform','shop_admin']]){
+        const token='e30.'+btoa(JSON.stringify({userId:9901,roles:[role],clientId:scope==='temple'?'temple-admin':'shop-admin',exp:4000000000}))+'.fixture'
+        localStorage.setItem('df_'+scope+'_admin_token',token)
+      }
+    })
+    const number='ORDER-01234567890'.repeat(4)
+    await page.route('**/api/v1/**',async route=>{
+      const path=new URL(route.request().url()).pathname
+      const data=path.endsWith('/auth/access')?{templeCode:'T',templeName:'本地寺院'}:
+        path.endsWith('/bookings/1')?{id:'1',serviceName:'参访',bookingDate:'2027-02-10',timeSlot:'08:00',status:'pending'}:
+        path.endsWith('/orders/1')?{id:1,orderNo:number,items:[],status:'paid',payAmount:68.35,totalAmount:68.35}:
+        {list:[],total:0}
+      await route.fulfill({json:{code:0,data}})
+    })
+    for (const path of ['/temple/bookings/1','/admin/commerce/orders/1']){
+      await page.goto('http://127.0.0.1:5388'+path)
+      const first=page.locator('main .el-descriptions__table.is-bordered tr').first()
+      await expect(first).toBeVisible()
+      const values=first.locator('.el-descriptions__content')
+      if(path.startsWith('/admin'))await expect(values.first()).toHaveText(number)
+      const rect=await first.locator('td').evaluateAll(cells=>cells.map(el=>{
+        const bounds=el.getBoundingClientRect()
+        return {x:bounds.x,y:bounds.y,overflow:el.scrollWidth-el.clientWidth}
+      }))
+      expect(rect.length).toBeGreaterThanOrEqual(2)
+      expect(rect[0].y).toBeCloseTo(rect[1].y,0)
+      expect(rect[0].x).toBeLessThan(rect[1].x)
+      expect(rect[1].overflow).toBeLessThanOrEqual(1)
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0)
+    }
+  })
+}
+test('phone service filters retain the query and isolate the two service lists', async ({page}) => {
+  await page.setViewportSize({width:320,height:680})
+  const identity=await seedPlatformAdmin(page)
+  await page.route('**/api/v1/**',async route=>{
+    if(await fulfillPlatformAdminAccess(route,identity))return
+    await route.fulfill({json:{code:0,data:{list:[],total:0}}})
+  })
+  await page.goto('http://127.0.0.1:5388/admin/services/overview')
+  const toggle=page.locator('.service-filters .list-filters__toggle')
+  const temple=page.locator('.service-filters input[placeholder="寺院编码"]')
+  await expect(toggle).toHaveAttribute('aria-expanded','false')
+  await toggle.click()
+  await temple.fill('SAMPLE')
+  await page.getByRole('button',{name:'查询',exact:true}).click()
+  await expect(temple).toBeHidden()
+  await page.getByRole('tab',{name:'即时咨询'}).click()
+  await toggle.click()
+  await expect(temple).toHaveValue('')
+  await page.getByRole('tab',{name:'预约服务'}).click()
+  await toggle.click()
+  await expect(temple).toHaveValue('SAMPLE')
+  await temple.press('Escape')
+  await expect(toggle).toBeFocused()
+})

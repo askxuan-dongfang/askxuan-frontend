@@ -50,3 +50,51 @@
   .el-overlay-dialog .el-dialog { width: 100% !important; }
   .el-overlay :is(input, textarea) { font-size: 16px; }
 }
+
+/* The same action alignment is used for inline and portalled footers. */
+@media screen and (max-width: 767px) {
+  html .el-overlay :is(.el-dialog__header,.el-drawer__header) {
+    display: flex; gap: 10px; align-items: center; margin-bottom: 0; min-height: 46px;
+  }
+  html .el-overlay .el-dialog__header { padding-inline-end: 44px; }
+  html .el-overlay .el-dialog__headerbtn {
+    display: inline-grid; place-items: center; top: 6px; right: 6px;
+    width: 44px; height: 44px;
+  }
+  html .el-overlay :is(.el-dialog__body,.el-drawer__body) { min-width: 0; overscroll-behavior: contain; }
+  html .el-overlay :is(.el-dialog__body,.el-drawer__body) .el-form-item { min-width: 0; }
+  html .el-overlay :is(.el-dialog__body,.el-drawer__body) .el-form-item:last-child:not(.is-error) { margin-bottom: 0; }
+  html .el-overlay :is(.el-dialog__body,.el-drawer__body) .el-form-item__label {
+    height: auto; min-width: 0; white-space: normal; line-height: 1.5;
+    overflow-wrap: anywhere; padding-block: 0 6px;
+  }
+  html .el-overlay :is(.el-dialog__body,.el-drawer__body) .el-form-item__error {
+    position: static; flex-basis: 100%; overflow-wrap: anywhere;
+    line-height: 1.45; padding-top: 4px;
+  }
+  html .el-overlay :is(.el-dialog__body,.el-drawer__body) :is(.el-radio-group,.el-checkbox-group) {
+    max-width: 100%; gap: 4px 12px; flex-wrap: wrap;
+  }
+  html .el-overlay :is(.el-dialog__body,.el-drawer__body) :is(.el-radio,.el-checkbox) {
+    min-height: 44px; max-width: 100%; height: auto; margin-right: 0;
+  }
+  html .el-overlay :is(.el-dialog__body,.el-drawer__body) :is(.el-radio__label,.el-checkbox__label) {
+    min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.5;
+  }
+  html .el-overlay :is(.el-dialog__footer,.el-drawer__footer) > :is(div,span):has(> .el-button:first-child + .el-button:last-child),
+  html .el-overlay .el-message-box__btns:has(> .el-button:first-child + .el-button:last-child) {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px;
+  }
+  html .el-overlay :is(.el-dialog__footer,.el-drawer__footer,.el-message-box__btns) .el-button {
+    min-height: 44px; min-width: 0; height: auto; margin: 0;
+    padding: 9px 10px; line-height: 1.45; white-space: normal; text-wrap: pretty;
+  }
+}
+@media screen and (max-height: 480px) {
+  html .el-overlay .el-overlay-dialog { padding-block: max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom)); }
+  html .el-overlay .el-dialog:not(.is-fullscreen) {
+    display: flex; max-height: 100%; padding-block: 8px;
+  }
+  html .el-overlay .el-dialog :is(.el-dialog__header,.el-dialog__footer) { padding-block: 4px; margin: 0; }
+  html .el-overlay .el-dialog .el-dialog__body { padding-block: 10px; min-height: 0; }
+}
