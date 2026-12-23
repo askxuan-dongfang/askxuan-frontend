@@ -434,3 +434,128 @@
   html .el-dialog__footer:has(> .el-button) { display: flex; flex-wrap: wrap; gap: var(--admin-action-gap); }
   html .el-dialog__footer > .el-button { flex: 1 1 auto; }
 }
+
+/* Keep financial totals and the records they describe in the same viewport. */
+@media screen and (max-width: 767px) {
+  html .ax-admin-main :is(.stat-grid, .stat-row, .wallet-overview):has(> .aui-stat-card) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 16px;
+    margin-block: 14px 20px;
+  }
+  html .ax-admin-main :is(.stat-grid, .stat-row, .wallet-overview) > .aui-stat-card {
+    padding: 12px 0;
+    min-width: 0;
+    align-items: start;
+    overflow: visible;
+    border-bottom: 1px solid var(--wx-rule);
+  }
+  html .ax-admin-main :is(.stat-grid, .stat-row, .wallet-overview) > .aui-stat-card::before,
+  html .ax-admin-main :is(.stat-grid, .stat-row, .wallet-overview) .aui-stat-card__icon { display: none; }
+  html .ax-admin-main :is(.stat-grid, .stat-row, .wallet-overview) > .aui-stat-card:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+  html .ax-admin-main :is(.stat-grid, .stat-row, .wallet-overview) .aui-stat-card__value {
+    margin-top: 6px;
+    font: var(--wx-heading);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  html .ax-admin-main .wallet-overview .aui-stat-card:first-child .aui-stat-card__value {
+    font: var(--type-total);
+    color: var(--wx-jade);
+  }
+  html .ax-admin-main :is(.report-filters, .report-range.el-form) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 10px;
+    margin: 12px 0 16px;
+    align-items: end;
+  }
+  html .ax-admin-main .report-range .el-form-item {
+    min-width: 0;
+    margin: 0;
+  }
+  html .ax-admin-main :is(.report-filters, .report-range) .el-range-editor.el-input__wrapper {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    gap: 3px;
+    padding-inline: 8px;
+  }
+  html .ax-admin-main :is(.report-filters, .report-range) .el-range-input { flex: 1 1 0; min-width: 0; font-variant-numeric: tabular-nums; }
+  html .ax-admin-main :is(.report-filters, .report-range) .el-range-separator { flex: none; padding: 0 2px; }
+  html .ax-admin-main :is(.report-filters, .report-range) .el-button { min-height: 44px; margin: 0; }
+  html .ax-admin-main .temple-wallet > .el-radio-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    width: 100%;
+  }
+  html .ax-admin-main .temple-wallet > .el-radio-group .el-radio-button__inner {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    width: 100%;
+    white-space: normal;
+    line-height: 1.4;
+  }
+  html .ax-admin-main .temple-wallet .wallet-records details { margin: 0; padding: 8px 0; border-radius: 0; border-bottom: 1px solid var(--wx-rule); }
+  html .ax-admin-main .temple-wallet .wallet-records summary > * { min-width: 0; overflow-wrap: anywhere; }
+  html .ax-admin-main .temple-wallet .wallet-records dl { grid-template-columns: minmax(4em, 30%) minmax(0,1fr); }
+  html .ax-admin-main .temple-wallet .wallet-records dt { overflow-wrap: anywhere; }
+  html .ax-admin-main .temple-wallet .el-empty { padding-block: 20px; }
+  html .ax-admin-main .temple-wallet .el-empty__image { width: 56px; }
+  html .ax-admin-main .creator-rewards .reward-policy-form > .el-form-item:first-child {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  html .ax-admin-main .creator-rewards .reward-policy-form > .el-form-item:first-child > .el-form-item__content {
+    flex: none; min-height: 44px;
+  }
+  html .ax-admin-main .creator-rewards .reward-policy-form > .el-button { width: 100%; }
+  html .ax-admin-main .creator-rewards .reward-policy-form > p { margin-top: 12px; font: var(--wx-note); color: var(--wx-secondary); }
+  html .ax-admin-main .aui-page-header__actions:has(> .el-button + .el-button) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  html .ax-admin-main .aui-page-header__actions > .el-button { max-width: 100%; height: auto; white-space: normal; }
+  html .ax-admin-main .df-card.edit-card { padding-inline: 0; }
+  html .ax-admin-main .product-editor .store-editor-actions { display: flex; gap: 10px; }
+  html .ax-admin-main .product-editor .store-editor-actions > .el-button {
+    flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; height: auto; white-space: normal; line-height: 1.45;
+  }
+  html .ax-admin-main .edit-form .ax-mobile-save > .el-button:only-child { width: 100%; }
+  html .ax-admin-main :is(.product-editor, .material-authoring) .el-alert + .el-button,
+  html .ax-admin-main .material-authoring .el-alert .el-button { margin-top: 12px; min-height: 44px; }
+  html .el-overlay :is(.el-dialog__footer,.el-drawer__footer):has(> .el-button:first-child + .el-button:last-child) {
+    display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px;
+  }
+  html .el-overlay :is(.el-dialog__footer,.el-drawer__footer) > .el-button {
+    margin-inline: 0; min-width: 0; min-height: 44px; height: auto; white-space: normal; line-height: 1.4;
+  }
+}
+@media screen and (max-width: 409px) {
+  html .ax-admin-main :is(.report-filters, .report-range.el-form) { grid-template-columns: minmax(0,1fr); }
+  html .ax-admin-main :is(.report-filters, .report-range) .el-button { width: 100%; }
+}
+@media screen {
+  html .ax-admin-main details.config-card > summary {
+    display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    min-height: 44px; cursor: pointer; list-style: none;
+  }
+  html .ax-admin-main details.config-card > summary::-webkit-details-marker { display: none; }
+  html .ax-admin-main details.config-card > summary::after {
+    content: ""; width: 8px; height: 8px; flex: none;
+    border-inline-end: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg); margin: 0 5px 4px 0;
+  }
+  html .ax-admin-main details.config-card[open] > summary::after { transform: rotate(225deg); margin-block: 4px 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html .ax-admin-main details.config-card > summary::after { transition: transform 160ms ease; }
+}
