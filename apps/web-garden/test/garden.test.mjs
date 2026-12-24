@@ -52,6 +52,29 @@ test('同房互见、换装与动作、钟声、跨房添瓦、异寺隔离、�
   )
   a.send(JSON.stringify({ kind: 'move', x: 2, z: -3, yaw: 0, pose: 'bow', look: { outfit: 4 } }))
   await see
+  // Profile choice is shared, while purchased outfits remain server-controlled.
+  let turn = 0
+  for (const avatar of [1, 2, 0, 3, -1, 1.5, '2']) {
+    const yaw = ++turn / 10
+    const expected = [0, 1, 2].includes(avatar) ? avatar : undefined
+    const changed = match(b, 'room', (v) =>
+      v.people.some(
+        (p) =>
+          p.id === a.hello.id && p.yaw === yaw && p.look.avatar === expected && !p.look.brocade && !p.look.robe,
+      ),
+    )
+    a.send(
+      JSON.stringify({
+        kind: 'move',
+        x: 2,
+        z: -3,
+        yaw,
+        pose: 'idle',
+        look: { avatar, brocade: true, robe: 2 },
+      }),
+    )
+    await changed
+  }
   const seated = match(b, 'room', (v) => v.people.some((p) => p.id === a.hello.id && p.seat === 0))
   const sit = JSON.stringify({ kind: 'move', x: 0, z: -13.35, yaw: 0, pose: 'sit', seat: 0 })
   a.send(sit)

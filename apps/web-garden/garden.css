@@ -2474,3 +2474,30 @@ body:has(#panel[open]) #objectCredit,
 @media (max-width:360px) {
   #panel #content .editor > label:has(input[type=time]) {grid-template-columns:minmax(0,1fr);gap:5px}
 }
+
+#panel.wardrobe .avatars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 10px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #e8eee7;
+}
+#panel.wardrobe .avatars button {
+  min-height: 40px;
+  padding: 4px;
+  color: #244c43;
+  border: 0;
+  background: transparent;
+  border-radius: 9px;
+}
+#panel.wardrobe .avatars [aria-pressed=true] {
+  color: #fffaf0;
+  background: #284d43;
+}
+#panel.wardrobe [data-look="3"] {
+  grid-template-rows: auto;
+}
+#panel.wardrobe .tryon [data-act=random][hidden] + [data-act=wear] {
+  grid-column: 1/-1;
+}

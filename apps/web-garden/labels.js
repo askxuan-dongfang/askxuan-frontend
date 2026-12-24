@@ -42,6 +42,13 @@ const casting = [
   'I-on ang pag-alog|I-off ang pag-alog|May tunog|Walang tunog|Ialog o pindutin sa ibaba|Payagan ang motion sensor|Naghihintay ng sensor|Ialog nang marahan nang isang beses|Walang pahintulot. Pindutin para bumunot|Walang datos. Pindutin para bumunot|Bumubunot…|Bunot at paghagis|Bumunot|Ihagis lang|Bumunot muli|Ihagis ang bloke|Bumalik sa sisidlan|Paksa|Tanong|Opsyonal, hindi ipapadala|Para sa pagninilay, hindi sa panghuhula.|Ihagis muna ang bloke bago basahin.|Kapayapaan|Kalusugan|Pag-aaral|Karera|Pag-ibig|Pamilya|Alaala',
 ].map(line => line.split('|'))
 const libraryText = {
+  '当前优先显示已装备的服饰，卸下后显示所选形象。': [
+    '目前優先顯示已裝備的服飾，卸下後顯示所選形象。',
+    'Remove the equipped outfit to show your selected avatar.',
+  ],
+  '青荷': ['青荷', 'Qinghe'],
+  '行客': ['行客', 'Xingke'],
+  '自定义': ['自訂', 'Custom'],
   '返回祈福堂': ['返回祈福堂', 'Back to the prayer hall'],
   '祈福时间': ['祈福時間', 'Prayer time'],
   '游园与活动': ['遊園與活動', 'Explore and join events'],
