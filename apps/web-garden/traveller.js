@@ -1,3 +1,4 @@
+import { newPilgrim } from './pilgrims.js'
 import { devoteeFace, sashKnot, embroidery } from './pilgrim.js'
 import * as T from 'three'
 import { part, shapes } from './scene.js'
@@ -248,6 +249,103 @@ function details(head, body, style, ht, hair, skin, cloth, trim, look, border, g
   part(body, globe, trim, 0.009, style === 2 ? 0.816 : 0.688, 0.266, 0.111, 0.133, 0.041)
   part(body, jewel, gem, 0.009, style === 2 ? 0.816 : 0.688, 0.297, 0.064, 0.101, 0.036)
 }
+function implementsFor(root, body, wrists, look, trim, border, cloth) {
+  const beadColor = [
+    '#5c4230',
+    '#855229',
+    '#368578',
+    '#612b25',
+    '#362328',
+    '#84233b',
+    '#aa5530',
+    '#dfc58d',
+    '#433025',
+  ][look.beads || 0]
+  if (look.beads)
+    for (let j = 0; j < 9; j++)
+      part(
+        wrists[1],
+        globe,
+        look.beads >= 5 && j % 3 === 0 ? '#f7ca72' : beadColor,
+        0.09 * Math.cos(j * 0.698),
+        0.055,
+        0.09 * Math.sin(j * 0.698),
+        0.056,
+        0.056,
+        0.056,
+      )
+  const tray = new T.Group()
+  body.add(tray)
+  const tool = new T.Group(),
+    cup = new T.Group()
+  tray.add(tool, cup)
+  for (let n = -3; n <= 3; n++) {
+    const tile = part(
+      tool,
+      block,
+      n === -3 || n === 3 ? trim : '#326057',
+      n * 0.069,
+      0.007 * n * n,
+      0,
+      0.075,
+      0.056,
+      0.393,
+    )
+    tile.rotation.z = 0.18 * n
+  }
+  part(tool, cord, trim, 0, 0.024, 0, 0.036, 0.398, 0.036).rotation.x = Math.PI / 2
+  tool.rotation.x = 0.28
+  part(cup, skirt, '#dfead4', 0, 0.078, 0, 0.245, 0.165, 0.245).rotation.z = Math.PI
+  part(cup, post, '#98562f', 0, 0.164, 0, 0.208, 0.012, 0.208)
+  part(cup, band, trim, 0, 0.165, 0, 0.246, 0.246, 0.216).rotation.x = Math.PI / 2
+  part(cup, post, '#714231', 0, -0.034, 0, 0.41, 0.045, 0.41)
+  const held = new T.Group()
+  body.add(held)
+  for (let j = 0; j < 3; j++) part(held, post, '#994c27', (j - 1) * 0.063, 1.18, 0.521, 0.022, 0.603, 0.022)
+  for (let j = 0; j < 3; j++) part(held, dot, '#ffbc3c', (j - 1) * 0.063, 1.482, 0.521, 0.032, 0.043, 0.032, true)
+  const fish = part(
+    body,
+    globe,
+    ['#a56137', '#662d21', '#a6814b', '#d99a48', '#822f23'][look.wood || 0],
+    0,
+    0.804,
+    0.492,
+    0.493,
+    0.374,
+    0.402,
+  )
+  const mallet = part(wrists[1], post, trim, -0.121, 0.046, 0.011, 0.045, 0.331, 0.045)
+  mallet.rotation.z = 1.21
+  const prayer = new T.Group()
+  body.add(prayer)
+  for (let j = 0; j < 14; j++) {
+    const a = j * 0.4488
+    part(
+      prayer,
+      dot,
+      look.beads >= 5 && j % 7 === 0 ? '#fbd179' : beadColor,
+      Math.sin(a) * 0.174,
+      0.823 + 0.19 * Math.cos(a),
+      0.483,
+      0.071,
+      0.071,
+      0.071,
+    )
+  }
+  const cushion = new T.Group()
+  root.add(cushion)
+  part(cushion, post, border, 0, 0.067, 0, 1.095, 0.134, 0.886)
+  part(cushion, band, trim, 0, 0.097, 0, 1.13, 0.902, 0.54).rotation.x = Math.PI / 2
+  const folded = new T.Group()
+  root.add(folded)
+  for (const side of [-1, 1]) {
+    part(folded, globe, cloth, side * 0.274, 0.245, 0.155, 0.582, 0.235, 0.413).rotation.y = side * 0.49
+    part(folded, globe, border, side * 0.105, 0.251, 0.32, 0.592, 0.157, 0.239).rotation.z = side * 0.09
+    part(folded, globe, trim, side * 0.229, 0.235, 0.374, 0.134, 0.092, 0.082)
+  }
+  return { tray, tool, cup, held, fish, mallet, prayer, cushion, folded }
+}
+
 export function traveller(v, look = {}) {
   const style = look.outfit ? look.outfit - 1 : v.style
   const cloth =
@@ -270,6 +368,8 @@ export function traveller(v, look = {}) {
   shade.rotation.x = -Math.PI / 2
   shade.position.y = 0.023
   root.add(shade)
+  const pilgrim = newPilgrim(v, look, root, body, ring, implementsFor)
+  if (pilgrim) return pilgrim
   const head = new T.Group()
   body.add(head)
   head.position.y = 1.39
@@ -403,107 +503,16 @@ export function traveller(v, look = {}) {
   }
   if (style === 3 || style === 5)
     part(body, block, trim, 0.018, 0.85, 0.25, 0.14, 0.738, 0.057).rotation.z = -0.883
-  const beadColor = [
-    '#5c4230',
-    '#855229',
-    '#368578',
-    '#612b25',
-    '#362328',
-    '#84233b',
-    '#aa5530',
-    '#dfc58d',
-    '#433025',
-  ][look.beads || 0]
-  if (look.beads)
-    for (let j = 0; j < 9; j++)
-      part(
-        wrists[1],
-        globe,
-        look.beads >= 5 && j % 3 === 0 ? '#f7ca72' : beadColor,
-        0.09 * Math.cos(j * 0.698),
-        0.055,
-        0.09 * Math.sin(j * 0.698),
-        0.056,
-        0.056,
-        0.056,
-      )
-  const tray = new T.Group()
-  body.add(tray)
-  const tool = new T.Group(),
-    cup = new T.Group()
-  tray.add(tool, cup)
-  for (let n = -3; n <= 3; n++) {
-    const tile = part(
-      tool,
-      block,
-      n === -3 || n === 3 ? trim : '#326057',
-      n * 0.069,
-      0.007 * n * n,
-      0,
-      0.075,
-      0.056,
-      0.393,
-    )
-    tile.rotation.z = 0.18 * n
-  }
-  part(tool, cord, trim, 0, 0.024, 0, 0.036, 0.398, 0.036).rotation.x = Math.PI / 2
-  tool.rotation.x = 0.28
-  part(cup, skirt, '#dfead4', 0, 0.078, 0, 0.245, 0.165, 0.245).rotation.z = Math.PI
-  part(cup, post, '#98562f', 0, 0.164, 0, 0.208, 0.012, 0.208)
-  part(cup, band, trim, 0, 0.165, 0, 0.246, 0.246, 0.216).rotation.x = Math.PI / 2
-  part(cup, post, '#714231', 0, -0.034, 0, 0.41, 0.045, 0.41)
   const handsStart = [-1, 1].map((s) => new T.Vector3(s * 0.27, 0.934, 0.006))
   const joints = [new T.Vector3(), new T.Vector3()],
     palms = [new T.Vector3(), new T.Vector3()]
-  const held = new T.Group()
-  body.add(held)
-  for (let j = 0; j < 3; j++) part(held, post, '#994c27', (j - 1) * 0.063, 1.18, 0.521, 0.022, 0.603, 0.022)
-  for (let j = 0; j < 3; j++) part(held, dot, '#ffbc3c', (j - 1) * 0.063, 1.482, 0.521, 0.032, 0.043, 0.032, true)
-  const fish = part(
-    body,
-    globe,
-    ['#a56137', '#662d21', '#a6814b', '#d99a48', '#822f23'][look.wood || 0],
-    0,
-    0.804,
-    0.492,
-    0.493,
-    0.374,
-    0.402,
-  )
-  const mallet = part(wrists[1], post, trim, -0.121, 0.046, 0.011, 0.045, 0.331, 0.045)
-  mallet.rotation.z = 1.21
-  const prayer = new T.Group()
-  body.add(prayer)
-  for (let j = 0; j < 14; j++) {
-    const a = j * 0.4488
-    part(
-      prayer,
-      dot,
-      look.beads >= 5 && j % 7 === 0 ? '#fbd179' : beadColor,
-      Math.sin(a) * 0.174,
-      0.823 + 0.19 * Math.cos(a),
-      0.483,
-      0.071,
-      0.071,
-      0.071,
-    )
-  }
+  const { tray, tool, cup, held, fish, mallet, prayer, cushion, folded } =
+    implementsFor(root, body, wrists, look, trim, border, cloth)
   const hairBow = new T.Group()
   hairBow.position.set(0, 0.344, -0.403)
   head.add(hairBow)
   if ([2, 3, 5].includes(ht) && style !== 4 && style !== 5 && look.ornament !== 0)
     sashKnot(hairBow, trim, gem, border)
-  const cushion = new T.Group()
-  root.add(cushion)
-  part(cushion, post, border, 0, 0.067, 0, 1.095, 0.134, 0.886)
-  part(cushion, band, trim, 0, 0.097, 0, 1.13, 0.902, 0.54).rotation.x = Math.PI / 2
-  const folded = new T.Group()
-  root.add(folded)
-  for (const side of [-1, 1]) {
-    part(folded, globe, cloth, side * 0.274, 0.245, 0.155, 0.582, 0.235, 0.413).rotation.y = side * 0.49
-    part(folded, globe, border, side * 0.105, 0.251, 0.32, 0.592, 0.157, 0.239).rotation.z = side * 0.09
-    part(folded, globe, trim, side * 0.229, 0.235, 0.374, 0.134, 0.092, 0.082)
-  }
   const breathOffset = (v.style + 1) * 0.52 + 0.87 * (look.hair ?? 2) + 0.31 * (look.color || 1)
   let stride = 0,
     lean = 0,

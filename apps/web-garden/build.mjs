@@ -12,7 +12,8 @@ export async function bundle() {
     ]).then((s) => s.join('\n')),
     readFile('node_modules/three/LICENSE', 'utf8'),
     build({
-      entryPoints: ['garden.js'],
+      entryPoints: ['start.js'],
+      loader: { '.glb': 'binary' },
       bundle: true,
       minify: true,
       write: false,

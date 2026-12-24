@@ -34,6 +34,8 @@ import {
 } from './guide.js'
 import { courtyard } from './scene.js'
 import { frameBudget } from './rendering.js'
+import { pilgrimsReady } from './pilgrims.js'
+import { avatarChoice, people, savedAvatar } from './pilgrims/catalog.js'
 import { traveller } from './traveller.js'
 
 const $ = (s) => document.querySelector(s),
@@ -1608,7 +1610,7 @@ function frame(now) {
     if (tag.textContent !== label) tag.textContent = label
     tag.classList.toggle('reply', reply)
     screenPos.copy(figure.root.position)
-    screenPos.y += 2.36
+    screenPos.y += figure.height ? figure.root.scale.y * figure.height + 0.11 : 2.36
     screenPos.project(camera)
     const show =
       !local.hideMarkers &&
@@ -1898,9 +1900,10 @@ function previewLook() {
   }
   const { shot, eye, backdrop } = studio
   studio.model?.dispose()
-  studio.model = traveller(region, fitValues())
+  const look = fitValues()
+  studio.model = traveller(region, look)
   studio.pose = ['idle', 'walk', 'greet', 'bow', 'bead', 'wood', 'incense', 'sit', 'carry', 'tea', 'wave'][
-    fitValues().demo
+    look.demo
   ]
   studio.model.update(studio.pose, 0.52, 1)
   studio.model.ring.visible = false
@@ -1932,15 +1935,42 @@ const sets = [
     { outfit: 0, color: 3, hair: 1, hairColor: 3, face: 3, cheeks: 3, bag: 0, ornament: 1, beads: 1 },
   ],
 ]
+function selectAvatar(id) {
+  const custom = id === 0
+  $('#mirror').dataset.avatar = String(id ?? 'auto')
+  for (const b of content.querySelectorAll('.avatars button'))
+    b.setAttribute('aria-pressed', String(b.dataset.act === 'avatar:' + (id ?? 'auto')))
+  $('#content .customLook').hidden = !custom
+  const list = $('#content .people')
+  if (list) list.hidden = custom
+  $('#content [data-act=random]').hidden = !custom
+  for (const el of content.querySelectorAll('[data-look]')) el.hidden = Number(el.dataset.look) !== (custom ? 0 : 3)
+  for (const el of content.querySelectorAll('.lookWays button'))
+    el.classList.toggle('selected', el.dataset.act === 'lookTab:0')
+  previewLook()
+}
 function fit() {
-  const a = local.look
+  const active = savedAvatar(local.look ?? {})
+  const a = (active === 0 ? local.look : local.customLook) ?? {}
+  const regional = people[avatarChoice({}, region)]
+  const available = pilgrimsReady()
   if (studio) studio.angle = 0
   panelView(
     '我的形象',
     '<div id="mirror">' +
       button('portrait', '留影', 'snap') + button('turn', '看背面', 'turn') +
       '</div>' +
-      '<div class="presetRow">' +
+      (available
+        ? '<div class="avatars" role="group" aria-label="香客"><div class="modes">' +
+          button('avatar:auto', label('随地区', local.lang) + ' · ' + label(regional.name, local.lang)) +
+          button('avatar:0', '自定义') +
+          '</div><div class="people">' +
+          people.slice(1).map(({ country, name }, index) =>
+            button('avatar:' + (index + 1), '<small>' + label(country, local.lang) + '</small>' + label(name, local.lang)),
+          ).join('') + '</div></div>'
+        : '') +
+      (earnedLook.robe || ownedLook.brocade ? '<small>' + label('当前优先显示已装备的服饰，卸下后显示所选形象。', local.lang) + '</small>' : '') +
+      '<div class="customLook"><div class="presetRow">' +
       sets
         .map(([name, color], i) => button('preset:' + i, '<i style="background:' + color + '"></i>' + name))
         .join('') +
@@ -1971,14 +2001,14 @@ function fit() {
       ) +
       field('饰品', 'ornament', ['不戴', '佩戴'], a.ornament ?? 1) +
       '</div>' +
-      '<div class="looks" data-look="3" hidden>' +
+      '</div><div class="looks" data-look="3" hidden>' +
       field(
         '动作预览',
         'demo',
         ['站立', '走路', '合掌', '礼拜', '念珠', '木鱼', '敬香', '静坐', '搬瓦', '奉茶', '招手'],
         0,
       ) +
-      field('木鱼', 'wood', ['原木', '红木', '暖铜'], a.wood || 0) +
+      field('木鱼', 'wood', ['原木', '红木', '暖铜'], local.look?.wood || 0) +
       '</div>' +
       '<div class="tryon">' +
       (host?.payments ? button('gift:outfit', '织锦装束') + button('giftShelf', '我的陈列') : '') +
@@ -1986,13 +2016,17 @@ function fit() {
       button('wear', '穿这一套', 'primary') +
       '</div>',
   )
-  previewLook()
+  selectAvatar(available ? active : 0)
 }
 content.addEventListener('change', () => {
   if ($('#mirror')) previewLook()
 })
 function fitValues() {
-  return Object.fromEntries([...content.querySelectorAll('select')].map((s) => [s.name, Number(s.value)]))
+  const choice = $('#mirror').dataset.avatar
+  const fields = choice === '0' ? '.looks select' : '[data-look="3"] select'
+  const look = Object.fromEntries([...content.querySelectorAll(fields)].map((s) => [s.name, Number(s.value)]))
+  if (choice !== 'auto') look.avatar = Number(choice)
+  return look
 }
 function siteList() {
   showRegion(region.area??region.style)
@@ -2559,6 +2593,7 @@ function act(command) {
     $('#mirror .turn').textContent = back ? '看正面' : '看背面'
     return
   }
+  if (k === 'avatar') return selectAvatar(val === 'auto' ? undefined : n)
   if (k === 'lookTab') {
     for (const el of content.querySelectorAll('[data-look]')) el.hidden = Number(el.dataset.look) !== n
     for (const el of content.querySelectorAll('.lookWays button'))
@@ -2585,8 +2620,10 @@ function act(command) {
     return
   }
   if (k === 'wear') {
-    local.look = fitValues()
-    delete local.look.demo
+    const chosen = fitValues()
+    if (chosen.avatar !== 0 && savedAvatar(local.look ?? {}) === 0) local.customLook = local.look
+    delete chosen.demo
+    local.look = chosen
     save()
     changeModel()
     sendMove()

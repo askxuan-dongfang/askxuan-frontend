@@ -320,6 +320,7 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
           : 'idle'
         const look = {}
         for (const [field, limit] of Object.entries({
+          avatar: 8,
           outfit: 7,
           color: 7,
           hair: 6,
