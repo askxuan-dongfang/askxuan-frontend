@@ -34,7 +34,8 @@ import {
 } from './guide.js'
 import { courtyard } from './scene.js'
 import { frameBudget } from './rendering.js'
-import { avatarChoice, pilgrimsReady } from './pilgrims.js'
+import { pilgrimsReady } from './pilgrims.js'
+import { avatarChoice, people, savedAvatar } from './pilgrims/catalog.js'
 import { traveller } from './traveller.js'
 
 const $ = (s) => document.querySelector(s),
@@ -1936,10 +1937,12 @@ const sets = [
 ]
 function selectAvatar(id) {
   const custom = id === 0
-  $('#mirror').dataset.avatar = String(id)
+  $('#mirror').dataset.avatar = String(id ?? 'auto')
   for (const b of content.querySelectorAll('.avatars button'))
-    b.setAttribute('aria-pressed', String(b.dataset.act === 'avatar:' + id))
+    b.setAttribute('aria-pressed', String(b.dataset.act === 'avatar:' + (id ?? 'auto')))
   $('#content .customLook').hidden = !custom
+  const list = $('#content .people')
+  if (list) list.hidden = custom
   $('#content [data-act=random]').hidden = !custom
   for (const el of content.querySelectorAll('[data-look]')) el.hidden = Number(el.dataset.look) !== (custom ? 0 : 3)
   for (const el of content.querySelectorAll('.lookWays button'))
@@ -1947,7 +1950,9 @@ function selectAvatar(id) {
   previewLook()
 }
 function fit() {
-  const a = (local.look?.avatar ? local.customLook : local.look) ?? {}
+  const active = savedAvatar(local.look ?? {})
+  const a = (active === 0 ? local.look : local.customLook) ?? {}
+  const regional = people[avatarChoice({}, region)]
   const available = pilgrimsReady()
   if (studio) studio.angle = 0
   panelView(
@@ -1956,9 +1961,13 @@ function fit() {
       button('portrait', '留影', 'snap') + button('turn', '看背面', 'turn') +
       '</div>' +
       (available
-        ? '<div class="avatars" role="group" aria-label="香客">' +
-          button('avatar:1', '青荷') + button('avatar:2', '行客') + button('avatar:0', '自定义') +
-          '</div>'
+        ? '<div class="avatars" role="group" aria-label="香客"><div class="modes">' +
+          button('avatar:auto', label('随地区', local.lang) + ' · ' + label(regional.name, local.lang)) +
+          button('avatar:0', '自定义') +
+          '</div><div class="people">' +
+          people.slice(1).map(({ country, name }, index) =>
+            button('avatar:' + (index + 1), '<small>' + label(country, local.lang) + '</small>' + label(name, local.lang)),
+          ).join('') + '</div></div>'
         : '') +
       (earnedLook.robe || ownedLook.brocade ? '<small>' + label('当前优先显示已装备的服饰，卸下后显示所选形象。', local.lang) + '</small>' : '') +
       '<div class="customLook"><div class="presetRow">' +
@@ -2007,16 +2016,17 @@ function fit() {
       button('wear', '穿这一套', 'primary') +
       '</div>',
   )
-  selectAvatar(available ? avatarChoice(local.look ?? {}) : 0)
+  selectAvatar(available ? active : 0)
 }
 content.addEventListener('change', () => {
   if ($('#mirror')) previewLook()
 })
 function fitValues() {
-  const avatar = Number($('#mirror').dataset.avatar)
-  const fields = avatar ? '[data-look="3"] select' : 'select'
-  const values = [...content.querySelectorAll(fields)].map((s) => [s.name, Number(s.value)])
-  return { avatar, ...Object.fromEntries(values) }
+  const choice = $('#mirror').dataset.avatar
+  const fields = choice === '0' ? '.looks select' : '[data-look="3"] select'
+  const look = Object.fromEntries([...content.querySelectorAll(fields)].map((s) => [s.name, Number(s.value)]))
+  if (choice !== 'auto') look.avatar = Number(choice)
+  return look
 }
 function siteList() {
   showRegion(region.area??region.style)
@@ -2583,7 +2593,7 @@ function act(command) {
     $('#mirror .turn').textContent = back ? '看正面' : '看背面'
     return
   }
-  if (k === 'avatar') return selectAvatar(n)
+  if (k === 'avatar') return selectAvatar(val === 'auto' ? undefined : n)
   if (k === 'lookTab') {
     for (const el of content.querySelectorAll('[data-look]')) el.hidden = Number(el.dataset.look) !== n
     for (const el of content.querySelectorAll('.lookWays button'))
@@ -2611,7 +2621,7 @@ function act(command) {
   }
   if (k === 'wear') {
     const chosen = fitValues()
-    if (chosen.avatar && avatarChoice(local.look ?? {}) === 0) local.customLook = local.look
+    if (chosen.avatar !== 0 && savedAvatar(local.look ?? {}) === 0) local.customLook = local.look
     delete chosen.demo
     local.look = chosen
     save()

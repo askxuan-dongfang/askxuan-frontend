@@ -368,7 +368,7 @@ export function traveller(v, look = {}) {
   shade.rotation.x = -Math.PI / 2
   shade.position.y = 0.023
   root.add(shade)
-  const pilgrim = newPilgrim(look, root, body, ring, implementsFor)
+  const pilgrim = newPilgrim(v, look, root, body, ring, implementsFor)
   if (pilgrim) return pilgrim
   const head = new T.Group()
   body.add(head)

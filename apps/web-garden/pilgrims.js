@@ -2,17 +2,14 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { part, shapes } from './scene.js'
+import { people, avatarChoice } from './pilgrims/catalog.js'
+import { makeCostume, restingSleeve } from './pilgrims/clothing.js'
 
 const cast = []
+export { avatarChoice }
 export const pilgrimsReady = () => Boolean(cast[1] && cast[2])
 const { globe, post } = shapes
 const down = new T.Vector3(0, -1, 0)
-
-// Zero keeps the seven regional outfits and saved customizations from earlier visits.
-export function avatarChoice(look) {
-  if (look.avatar != null) return look.avatar === 1 || look.avatar === 2 ? look.avatar : 0
-  return look.hair != null || look.bag != null || look.outfit ? 0 : 1
-}
 
 export async function preparePilgrims(qinghe, xingke) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -46,23 +43,39 @@ export async function preparePilgrims(qinghe, xingke) {
     })
     pair[1 - index].alternate = alternate
   }
-  cast[1] = pair[0]
-  cast[2] = pair[1]
+  // Build variants on their first visit. Clones share materials and meshes but
+  // keep separate joints, morph weights and clocks.
+  cast.length = 0
+  for (const id of [1, 2]) cast[id] = { ...pair[id - 1], sleeve: restingSleeve(people[id]) }
 }
 
-export function newPilgrim(look, root, body, ring, implementsFor) {
-  const id = avatarChoice(look)
+function template(id) {
+  if (!cast[id]) {
+    const person = people[id]
+    const base = cast[person.base]
+    const scene = base.scene.clone()
+    const alternate = base.alternate.clone()
+    makeCostume(scene, alternate, id, person)
+    cast[id] = { scene, alternate, clip: base.clip, sleeve: restingSleeve(person) }
+  }
+  return cast[id]
+}
+
+export function newPilgrim(region, look, root, body, ring, implementsFor) {
+  const id = avatarChoice(look, region)
   // Equipped brocade or a practice robe takes precedence until taken off.
-  if (!cast[id] || look.brocade || look.robe) return null
-  const male = id === 2
-  const model = cast[id].scene.clone()
-  const node = (name) => model.getObjectByName('A0' + id + '_|_' + name)
+  if (!pilgrimsReady() || !people[id] || look.brocade || look.robe) return null
+  const person = people[id]
+  const male = person.base === 2
+  const source = template(id)
+  const model = source.scene.clone()
+  const node = (name) => model.getObjectByName('A0' + person.base + '_|_' + name)
   const feet = [node('Right_foot'), node('Left_foot')]
   const waist = node('Waist'),
     neck = node('Neck'),
     head = node('Head'),
     arms = node('Gesture')
-  const alternate = cast[id].alternate.clone()
+  const alternate = source.alternate.clone()
   alternate.visible = false
   const hem = node('Bell_hem_·_下裳')
   const belt = [node('Sash_·_腰封')]
@@ -70,17 +83,24 @@ export function newPilgrim(look, root, body, ring, implementsFor) {
   const beltY = belt.map((piece) => piece.position.y)
   const hip = waist.position.y
   const mixer = new T.AnimationMixer(model)
-  mixer.clipAction(cast[id].clip).play()
+  mixer.clipAction(source.clip).play()
   arms.parent.add(alternate)
   body.add(model)
   body.scale.setScalar(1.22)
-  root.name = male ? '松风行客' : '玉兰青荷'
+  root.name = person.name
+  const natural = new T.Group()
+  natural.name = '日常'
+  body.add(natural)
+  const hangingArms = [-1, 1].map((side) => {
+    const sleeve = source.sleeve.clone()
+    sleeve.name = side === 1 ? '左袖' : '右袖'
+    sleeve.scale.x = side
+    sleeve.position.set(side * 0.161, 0.555, 0)
+    natural.add(sleeve)
+    return sleeve
+  })
 
-  // The original gesture has joined hands or a mala. Only build free arms and
-  // ritual props for people who actually use them.
-  const cloth = male ? '#8596c9' : '#89bea5'
-  const border = male ? '#39426b' : '#307875'
-  const skin = male ? '#fac190' : '#ffdbb8'
+  const { sleeve: cloth = person.cloth, trim: border, skin } = person
   const tools = new T.Group()
   const free = new T.Group()
   const palms = [new T.Group(), new T.Group()]
@@ -109,8 +129,6 @@ export function newPilgrim(look, root, body, ring, implementsFor) {
     props = implementsFor(hanging, tools, [palms[0], bracelet], look, '#e6ab50', border, cloth)
     palms[1].add(props.mallet)
     bracelet.scale.setScalar(0.65)
-    bracelet.position.set(male ? 0.1 : 0.059, male ? 0.51 : 0.52, male ? 0.271 : 0.257)
-    bracelet.rotation.z = -1.3
     props.folded.scale.setScalar(0.65)
     props.cushion.scale.setScalar(0.81)
     props.fish.scale.set(0.34, 0.29, 0.37)
@@ -125,21 +143,58 @@ export function newPilgrim(look, root, body, ring, implementsFor) {
     piece.scale.y = delta.subVectors(b, a).length() + 0.094
     piece.quaternion.setFromUnitVectors(down, delta.normalize())
   }
-  function gesture(pose, t, seated) {
+  const direction = new T.Vector3(),
+    raised = new T.Quaternion()
+  let handLift = 0
+  function gesture(pose, t, seated, swing, lift, dt) {
     const cargo = pose === 'carry' || pose === 'tile'
     const tea = pose === 'tea',
       wood = pose === 'wood',
       wave = pose === 'wave'
     const incense = pose === 'incense'
     const action = cargo || tea || wood || wave || incense
-    alternate.visible = male ? pose === 'greet' || pose === 'bow' : pose === 'bead'
-    arms.visible = !action && !alternate.visible
+    const palmsTogether = pose === 'greet' || pose === 'bow'
+    const mala = pose === 'bead'
+    // Keep the hands at the chest only for the selected ritual. Bring them up
+    // and back down through the same shoulder arc on entry and exit.
+    const praying = palmsTogether || mala
+    handLift = T.MathUtils.clamp(handLift + (praying ? 1 : -1) * dt * 4.6, 0, 1)
+    const joined = praying && handLift === 1
+    alternate.visible = joined && (male ? palmsTogether : mala)
+    arms.visible = joined && !alternate.visible
+    natural.visible = !joined && !action
+    if (natural.visible) {
+      natural.position.y = seated ? -0.115 : lift
+      for (let i = 0; i < 2; i++) {
+        const side = i * 2 - 1
+        const arm = hangingArms[i]
+        // Opposite arm and foot advance together. Swing fades as motion stops.
+        arm.rotation.set(
+          seated ? -0.72 : -0.14 + side * swing * 0.54,
+          0,
+          side * (seated ? -0.13 : 0.295 + 0.047 * Math.abs(swing)),
+          'ZXY',
+        )
+        if (handLift > 0) {
+          direction.set(-side * 0.103, -0.05, 0.267).normalize()
+          raised.setFromUnitVectors(down, direction)
+          arm.quaternion.slerp(raised, T.MathUtils.smoothstep(handLift, 0, 1))
+        }
+      }
+    }
     const strand = male ? arms : alternate
     strand.rotation.z = pose === 'bead' ? 0.024 * Math.sin(t * 9) : 0
     tools.visible = free.visible = action
     if (action || seated || look.beads) equip()
     if (!props) return
     props.cushion.visible = props.folded.visible = seated
+    if (look.beads && !action) {
+      const arm = natural.visible ? hangingArms[1] : body
+      if (bracelet.parent !== arm) arm.add(bracelet)
+      if (natural.visible) bracelet.position.set(0, -0.299, 0.004)
+      else bracelet.position.set(mala ? 0.1 : 0.059, mala ? 0.51 : 0.52, mala ? 0.271 : 0.257)
+      bracelet.rotation.z = natural.visible ? 0 : -1.3
+    }
     bracelet.visible = !action
     if (!action) return
     const raise = tea ? 0.04 * (1 - Math.cos(4 * t)) : 0
@@ -183,7 +238,7 @@ export function newPilgrim(look, root, body, ring, implementsFor) {
   return {
     root,
     ring,
-    height: 2.05,
+    height: [3, 5, 7].includes(id) ? 1.83 : 2.05,
     dispose() {
       mixer.stopAllAction()
       root.removeFromParent()
@@ -212,12 +267,12 @@ export function newPilgrim(look, root, body, ring, implementsFor) {
         waist.rotation.x = 0.096 * dip
         neck.rotation.x = 0.013 * dip
       }
-      gesture(pose, time, seated)
       if (walking) distance += step === undefined ? dt * 9 : Math.min(0.34, step) * 4.3
       stride = T.MathUtils.damp(stride, walking ? 1 : 0, 16, dt)
       const swing = Math.sin(distance) * stride
       const drop = seated ? 0.115 : 0
       const lift = 0.018 * Math.abs(swing)
+      gesture(pose, time, seated, swing, lift, dt)
       waist.position.y = hip + lift - drop
       head.rotation.y = 0.045 * swing
       body.rotation.z = 0.027 * swing

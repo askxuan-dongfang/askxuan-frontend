@@ -54,9 +54,9 @@ test('同房互见、换装与动作、钟声、跨房添瓦、异寺隔离、�
   await see
   // Profile choice is shared, while purchased outfits remain server-controlled.
   let turn = 0
-  for (const avatar of [1, 2, 0, 3, -1, 1.5, '2']) {
+  for (const avatar of [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, -1, 1.5, '2']) {
     const yaw = ++turn / 10
-    const expected = [0, 1, 2].includes(avatar) ? avatar : undefined
+    const expected = [0, 1, 2, 3, 4, 5, 6, 7, 8].includes(avatar) ? avatar : undefined
     const changed = match(b, 'room', (v) =>
       v.people.some(
         (p) =>
