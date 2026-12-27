@@ -228,6 +228,7 @@ enum Endpoint {
 
     // MARK: - DIY
     case diyDesigns(page: Int, size: Int)
+    case diyDesignSearch(page: Int, size: Int, keyword: String, fiveElement: String, meaning: String)
     case diyMyDesigns(page: Int, size: Int)
     case diyDesignSave(DiyDesignSaveRequest)
     case diyDesignById(Int64)
@@ -425,7 +426,7 @@ enum Endpoint {
         case .consultationCreate:        return "consultations"
         case .consultationPay(let id):   return "consultations/\(id)/pay"
         // DIY
-        case .diyDesigns:               return "diy/designs"
+        case .diyDesigns, .diyDesignSearch: return "diy/designs"
         case .diyMyDesigns:             return "diy/my-designs"
         case .diyDesignSave:            return "diy/designs"
         case .diyDesignCopy(let id): return "diy/designs/\(id)/copy"
@@ -523,7 +524,7 @@ enum Endpoint {
              .masters, .mastersByBelief, .masterById,
 			 .bookings, .bookingById, .bookingAvailability, .bookingReviewById, .bookingChats, .bookingChatMessages,
              .chats, .chatMessages, .bookingEligibility, .consultationQuote,
-             .diyDesigns, .diyMyDesigns, .diyDesignById, .diyPublishedDesignById, .diyMaterials, .diyBlessingServices, .diyOrders, .diyOrderById, .paymentById,
+             .diyDesigns, .diyDesignSearch, .diyMyDesigns, .diyDesignById, .diyPublishedDesignById, .diyMaterials, .diyBlessingServices, .diyOrders, .diyOrderById, .paymentById,
              .aiSkills, .aiModels, .aiSessions, .aiMessages,
              .communityFeed, .communityPostById, .communityComments, .communityMyFollowing,
              .templeFavorites, .productFavorites,
@@ -607,7 +608,14 @@ enum Endpoint {
 			return [URLQueryItem(name: "masterId", value: masterId), URLQueryItem(name: "templeId", value: templeId),
 					URLQueryItem(name: "serviceId", value: serviceId),
 					URLQueryItem(name: "date", value: date)]
-        case .diyDesigns(let page, let size):
+        case .diyDesignSearch(let page, let size, let keyword, let fiveElement, let meaning):
+            var items = [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "size", value: String(size))]
+            let term = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !term.isEmpty { items.append(URLQueryItem(name: "keyword", value: term)) }
+            if !fiveElement.isEmpty { items.append(URLQueryItem(name: "fiveElement", value: fiveElement)) }
+            if !meaning.isEmpty { items.append(URLQueryItem(name: "meaning", value: meaning)) }
+            return items
+        case .diyDesigns(let page, let size), .diyMyDesigns(let page, let size):
             return [URLQueryItem(name: "page", value: "\(page)"),
                     URLQueryItem(name: "size", value: "\(size)")]
         case .diyPublishedDesignById:

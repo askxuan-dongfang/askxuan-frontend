@@ -119,11 +119,15 @@ struct CustomerScreens: View {
         case "/c/courtyard": return AnyView(NativeDiscoveryDestination(route: path))
         case "/c/diy": return AnyView(DiyBraceletView())
         case "/c/diy/:id":
+            if let sample, sample.hasPrefix("mine:"), let id = Int64(sample.dropFirst(5)), id > 0 {
+                return AnyView(NativeDiscoveryDestination(route: "/c/diy/\(id)?view=mine"))
+            }
             if let number { return AnyView(DiyDetailView(designId: number)) }
             let page: PageResponse<DiyDesign>? = try? await client.request(.diyDesigns(page: 1, size: 20))
             if let design = page?.list.first { return AnyView(DiyDetailView(designId: design.id)) }
             return AnyView(DiyBraceletView(initialSection: .plaza))
         case "/c/diy/editor":
+            if let number { return AnyView(NativeDiscoveryDestination(route: "/c/diy/editor?design=\(number)")) }
             if sample == "try-on" { return AnyView(CourtyardSampleView()) }
             return AnyView(DiyDesignView())
         case "/c/diy/orders": return AnyView(OrderListView(initialStatus: "diy"))

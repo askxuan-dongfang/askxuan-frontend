@@ -22,6 +22,10 @@ enum CustomerIntegration {
         client.configureBaseURL(base)
         AuthStore.shared.didLogin(accessToken: login.accessToken, refreshToken: nil, userId: user,
                                   nickname: nil, avatar: nil, mobile: nil)
+        if let raw = ProcessInfo.processInfo.environment["ASKXUAN_LOCAL_PUBLISHED_DESIGN"],
+           let id = Int64(raw), id > 0 {
+            return try await gallery(id, client: client)
+        }
         var evidence: [String] = []
         func check<T: Decodable>(_ endpoint: Endpoint, _ type: T.Type, count: ((T) -> Int)? = nil) async -> T? {
             let name = String(endpoint.path.split(separator: "/").first ?? "") + " " + String(describing: type)
@@ -157,6 +161,48 @@ enum CustomerIntegration {
             _ = await check(.shopOrders(status: "in_return", page: 1, size: 20), PageResponse<ShopOrder>.self) { $0.list.count }
         } else { evidence.append("SKIP shop operations missing stock or address response") }
         return evidence
+    }
+
+    /// Optional isolated gallery pass. Supply a test design which has passed the local mock order and review.
+    private static func gallery(_ id: Int64, client: APIClient) async throws -> [String] {
+        var results = [String]()
+        let mine: PageResponse<MyDesignItem> = try await client.request(.diyMyDesigns(page: 1, size: 50))
+        guard mine.list.contains(where: { $0.id == id && $0.canPublish && $0.status == "public" }) else { throw Failure.fixtureRequired }
+        let beyond: PageResponse<MyDesignItem> = try await client.request(.diyMyDesigns(page: 2, size: 50))
+        guard beyond.page == 2, beyond.size == 50 else { throw Failure.unexpectedState }
+        results.append("PASS personal designs, page and page size")
+        let workspace = DiyViewModel(apiClient: client)
+        await workspace.loadDesign(id: id, checkAvailability: false, persistRestoredDraft: false)
+        guard workspace.isDesignOwner, let design = workspace.currentDesign, design.status == "public",
+              design.draftChanged != true, design.publicationEligibility?.canPublish == true, !workspace.beadSlots.isEmpty,
+              !workspace.cartItems.isEmpty else { throw Failure.unexpectedState }
+        results.append("PASS owner preview, \(workspace.beadSlots.count) beads, \(workspace.cartItems.count) materials")
+        let original = design.tags
+        let tags = DiyDesignTags(fiveElements: ["wood", "water"], meanings: ["peace", "sleep"])
+        await workspace.setPublication(true, tags: tags)
+        guard workspace.errorMessage == nil else { throw Failure.unexpectedState }
+        results.append("PASS publish labels with checked revision")
+        do {
+            let snapshot: DiyDesign = try await client.request(.diyPublishedDesignById(id))
+            guard snapshot.tagLabels == tags.labels, snapshot.publication != nil,
+                  snapshot.authorName?.isEmpty == false, snapshot.useCount != nil else { throw Failure.unexpectedState }
+            results.append("PASS public snapshot, labels, author and use count")
+            let gallery = DiyViewModel(apiClient: client)
+            await gallery.updateGallery(.init(keyword: design.name, fiveElement: "wood", meaning: "sleep"))
+            guard gallery.errorMessage == nil, gallery.designs.contains(where: { $0.id == id }) else { throw Failure.unexpectedState }
+            results.append("PASS combined keyword, element and meaning query")
+            await gallery.updateGallery(.init(keyword: design.name, fiveElement: "earth", meaning: "study"))
+            guard gallery.errorMessage == nil, !gallery.designs.contains(where: { $0.id == id }) else { throw Failure.unexpectedState }
+            results.append("PASS nonmatching filters exclude previous results")
+        } catch {
+            await workspace.setPublication(true, tags: original)
+            throw error
+        }
+        await workspace.setPublication(true, tags: original)
+        let restored: DiyDesign = try await client.request(.diyPublishedDesignById(id))
+        guard workspace.errorMessage == nil, restored.tagLabels == original.labels else { throw Failure.unexpectedState }
+        results.append("PASS restored original labels")
+        return results
     }
 
     private static func noteRoundTrip(_ client: APIClient) async throws {

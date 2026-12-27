@@ -5,9 +5,27 @@ struct DiyBraceletView: View {
 
     @StateObject private var viewModel = DiyViewModel()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var catalog = CustomerCatalog()
+    @State private var search: String
+    @State private var filters: DiyGalleryCriteria
+    @State private var showingFilters = false
+    @FocusState private var searching: Bool
     private let initialSection: InitialSection
 
-    init(initialSection: InitialSection = .workbench) { self.initialSection = initialSection }
+    init(initialSection: InitialSection = .workbench, keyword: String = "", fiveElement: String = "", meaning: String = "") {
+        self.initialSection = initialSection
+        _search = State(initialValue: keyword)
+        let element = DiyDesignTags.elements.first { $0.code == fiveElement }?.code ?? ""
+        let purpose = DiyDesignTags.meaningsOptions.first { $0.code == meaning }?.code ?? ""
+        _filters = State(initialValue: DiyGalleryCriteria(fiveElement: element, meaning: purpose))
+    }
+
+    private var criteria: DiyGalleryCriteria {
+        var current = filters
+        current.keyword = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return current
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,32 +55,42 @@ struct DiyBraceletView: View {
                         inspirationSection.id("inspiration")
                         if let error = viewModel.errorMessage {
                             VStack(spacing: 10) {
+                                Text(L10n.lookup(viewModel.designs.isEmpty ? "加载失败" : "更多作品暂未加载"))
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary)
                                 Label(L10n.lookup(error), systemImage: "wifi.exclamationmark")
                                     .font(.caption).foregroundStyle(Color.textSecondary)
-                                Button(L10n.text("重新加载")) { Task { await viewModel.loadDesigns() } }
-                                    .font(.subheadline).frame(minHeight: 44)
+                                Button(L10n.text("重新加载")) {
+                                    Task { await viewModel.loadDesigns(append: !viewModel.designs.isEmpty, matching: criteria) }
+                                }.font(.subheadline).frame(minHeight: 44).disabled(viewModel.isLoading)
+                                    .accessibilityIdentifier("diy-gallery-retry")
                             }
                             .padding(16).frame(maxWidth: .infinity).diySurface()
                         }
-                        if viewModel.hasMoreDesigns {
-                            Button { Task { await viewModel.loadDesigns(append: true) } } label: {
+                        if viewModel.hasMoreDesigns && viewModel.errorMessage == nil {
+                            Button { Task { await viewModel.loadDesigns(append: true, matching: criteria) } } label: {
                                 HStack(spacing: 8) {
                                     if viewModel.isLoading { ProgressView().tint(Color.accentDefault) }
                                     Text(L10n.lookup(viewModel.isLoading ? L10n.text("加载中…") : L10n.text("发现更多作品")))
                                 }.frame(maxWidth: .infinity, minHeight: 48)
                             }
                             .buttonStyle(DiyPressButtonStyle()).disabled(viewModel.isLoading).diySurface()
+                            .accessibilityIdentifier("diy-gallery-next")
                         }
                     }
                     .padding(16).padding(.bottom, AppSpacing.navBottom)
                 }
-                .refreshable { await viewModel.loadDesigns() }
+                .scrollDismissesKeyboard(.interactively)
+                .refreshable { await viewModel.loadDesigns(matching: criteria) }
             }
         }
         .foregroundStyle(Color.accentLight)
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
-        .task { if viewModel.designs.isEmpty { await viewModel.loadDesigns() } }
+        .task(id: criteria) { await viewModel.updateGallery(criteria) }
+        .customerCatalog($catalog, keys: viewModel.designs.map { .init(.design, $0.id) })
+        .sheet(isPresented: $showingFilters) {
+            DiyGalleryFilters(initial: filters) { filters = $0 }
+        }
         .boardVisit(.diy)
     }
 
@@ -88,21 +116,89 @@ struct DiyBraceletView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(L10n.text("在这里，遇见灵感")).font(AppTypography.title(22)).foregroundStyle(Color.textPrimary)
                 Spacer()
-                Text(L10n.text("\(viewModel.designs.count) 件作品")).font(.caption).foregroundStyle(Color.textSecondary)
+                if !viewModel.designs.isEmpty {
+                    Text(L10n.text("\(viewModel.designTotal) 件作品")).font(.caption).foregroundStyle(Color.textSecondary)
+                        .monospacedDigit().contentTransition(reduceMotion ? .identity : .numericText())
+                }
             }
+            gallerySearch
             if viewModel.isLoading && viewModel.designs.isEmpty {
                 ProgressView(L10n.text("正在寻找灵感")).tint(Color.accentDefault)
                     .frame(maxWidth: .infinity, minHeight: 160)
             } else if viewModel.designs.isEmpty && viewModel.errorMessage == nil {
-                DFEmptyState(icon: "sparkles", title: L10n.text("灵感即将相遇"), subtitle: "")
+                if criteria.filtered {
+                    VStack(spacing: 8) {
+                        DFEmptyState(icon: "magnifyingglass", title: L10n.text("暂无匹配作品"), subtitle: "")
+                        Button(L10n.text("清除筛选")) {
+                            search = ""
+                            filters = DiyGalleryCriteria()
+                            searching = false
+                        }.frame(minHeight: 44).accessibilityIdentifier("diy-gallery-reset")
+                    }.frame(maxWidth: .infinity)
+                } else {
+                    DFEmptyState(icon: "sparkles", title: L10n.text("暂无公开作品"), subtitle: "")
+                }
             } else {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 265 : 147), spacing: 12, alignment: .top)], spacing: 12) {
                     ForEach(viewModel.designs) { design in
                         NavigationLink { DiyDetailView(designId: design.id) } label: { designCard(design) }.buttonStyle(DiyPressButtonStyle()).accessibilityIdentifier("diy-gallery-design-\(design.id)")
                     }
                 }
             }
         }
+    }
+
+    private var gallerySearch: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
+                    TextField(L10n.text("搜索作品名称、作者"), text: $search)
+                        .focused($searching).submitLabel(.search).onSubmit { searching = false }
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .foregroundStyle(Color.textPrimary).accessibilityIdentifier("diy-gallery-search")
+                    if !search.isEmpty {
+                        Button { search = "" } label: {
+                            Image(systemName: "xmark.circle.fill").frame(width: 36, height: 44)
+                        }.accessibilityLabel(L10n.text("清空搜索"))
+                    }
+                }
+                .padding(.leading, 12).frame(minHeight: 46)
+                .background(Color.bgTertiary, in: RoundedRectangle(cornerRadius: AppRadius.md))
+                Button {
+                    searching = false
+                    showingFilters = true
+                } label: {
+                    Label(L10n.text("筛选"), systemImage: filters.filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                        .font(.subheadline.weight(.semibold)).fixedSize().frame(minHeight: 44)
+                }.buttonStyle(DiyPressButtonStyle()).accessibilityIdentifier("diy-gallery-filter")
+            }
+            if filters.filtered {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        if let element = DiyDesignTags.elements.first(where: { $0.code == filters.fiveElement }) {
+                            activeFilter(element.label) { filters.fiveElement = "" }
+                        }
+                        if let meaning = DiyDesignTags.meaningsOptions.first(where: { $0.code == filters.meaning }) {
+                            activeFilter(meaning.label) { filters.meaning = "" }
+                        }
+                        Button(L10n.text("重置")) { filters = DiyGalleryCriteria() }
+                            .font(.subheadline).frame(minHeight: 44)
+                    }
+                }.transition(.opacity)
+            }
+        }.animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: filters)
+    }
+
+    private func activeFilter(_ label: String, remove: @escaping () -> Void) -> some View {
+        Button(action: remove) {
+            HStack(spacing: 6) {
+                Text(L10n.lookup(label))
+                Image(systemName: "xmark").font(.caption2)
+            }.font(.subheadline).padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Color.accentDefault.opacity(0.12), in: Capsule())
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(DiyPressButtonStyle()).accessibilityLabel(L10n.text("清除筛选") + " " + L10n.lookup(label))
     }
 
     private func designCard(_ design: DiyDesign) -> some View {
@@ -112,11 +208,23 @@ struct DiyBraceletView: View {
                 .background(RadialGradient(colors: [Color.bgElevated, Color.bgTertiary], center: .center, startRadius: 0, endRadius: 130))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.lookup(design.name)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(1)
-                HStack {
-                    Text(L10n.text("灵感作品")).font(.caption).foregroundStyle(Color.textSecondary)
-                    Spacer(minLength: 4)
-                    Text(L10n.lookup(AppDateFormatter.moneyText(design.totalPrice))).appNumericFont(14, weight: .semibold).foregroundStyle(Color.accentLight)
+                Text(catalog.text(.init(.design, design.id), design.name))
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(2)
+                if !design.tagLabels.isEmpty {
+                    Text(design.tagLabels.map { L10n.lookup($0) }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(Color.accentLight).lineLimit(2)
+                }
+                let author = design.authorName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                Text(author.isEmpty ? L10n.text("创作者") : author)
+                    .font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                layout {
+                    Text(AppDateFormatter.moneyText(design.totalPrice)).appNumericFont(14, weight: .semibold)
+                        .foregroundStyle(Color.accentLight)
+                    if let count = design.useCount {
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 2) }
+                        Text("\(count)" + L10n.text(" 次使用")).font(.caption).monospacedDigit().foregroundStyle(Color.textSecondary)
+                    }
                 }
             }.padding(12)
         }
@@ -124,6 +232,71 @@ struct DiyBraceletView: View {
     }
 
     private func slots(for design: DiyDesign?) -> [DiyBeadSlot] { DiyDesignPreview.slots(from: design?.designData) }
+}
+
+private struct DiyGalleryFilters: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var pending: DiyGalleryCriteria
+    let apply: (DiyGalleryCriteria) -> Void
+
+    init(initial: DiyGalleryCriteria, apply: @escaping (DiyGalleryCriteria) -> Void) {
+        _pending = State(initialValue: initial)
+        self.apply = apply
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    group("五行", options: DiyDesignTags.elements, selection: $pending.fiveElement)
+                    group("寓意", options: DiyDesignTags.meaningsOptions, selection: $pending.meaning)
+                }.padding(18)
+            }
+            .background(Color.bgPrimary)
+            .navigationTitle(L10n.text("筛选作品"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.text("取消")) { dismiss() } }
+            }
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 20) {
+                    Button(L10n.text("重置")) { pending = DiyGalleryCriteria() }
+                        .disabled(!pending.filtered).frame(minHeight: 44)
+                    Button {
+                        apply(pending)
+                        dismiss()
+                    } label: {
+                        Text(L10n.text("查看作品")).font(.body.weight(.semibold)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .background(Color.brandDefault, in: Capsule())
+                    }.buttonStyle(DiyPressButtonStyle()).accessibilityIdentifier("diy-gallery-apply")
+                }.padding(.horizontal, 20).padding(.vertical, 12).liquidGlassBackground()
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func group(_ title: String, options: [(code: String, label: String)], selection: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.lookup(title)).font(.headline).foregroundStyle(Color.textPrimary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
+                ForEach([(code: "", label: "全部")] + options, id: \.code) { option in
+                    let selected = option.code == selection.wrappedValue
+                    Button { selection.wrappedValue = option.code } label: {
+                        Text(L10n.lookup(option.label)).font(.subheadline.weight(selected ? .semibold : .regular))
+                            .multilineTextAlignment(.center).padding(.horizontal, 6).padding(.vertical, 5)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(selected ? Color.white : Color.textPrimary)
+                            .background(selected ? Color.brandDefault : Color.bgTertiary, in: RoundedRectangle(cornerRadius: AppRadius.md))
+                    }.buttonStyle(DiyPressButtonStyle())
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("diy-gallery-" + title + "-" + option.code)
+                }
+            }
+        }.animation(reduced ? nil : .easeOut(duration: 0.15), value: selection.wrappedValue)
+    }
 }
 
 /// A fixed brand ornament keeps the discovery header independent of catalogue contents.

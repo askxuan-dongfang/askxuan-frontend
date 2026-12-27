@@ -1090,13 +1090,23 @@ struct NativeDiscoveryDestination: View {
     @ViewBuilder private var commerceLink: some View {
         switch kind {
         case "diy":
-            if let id = identifier.flatMap(Int64.init) { DiyDetailView(designId: id) }
+            if let id = identifier.flatMap(Int64.init) {
+                if query("view") == "mine" {
+                    DiyDetailView(designId: id, mine: true).requireAuth(title: L10n.text("登录后查看我的设计"))
+                } else { DiyDetailView(designId: id) }
+            }
             else if identifier == "orders" { OrderListView(initialStatus: "diy").requireAuth(title: L10n.text("登录后查看定制订单")) }
             else if identifier == "editor" {
-                if let id = query("sample").flatMap(Int64.init) { CourtyardSampleView(sampleID: id) }
+                if let id = query("design").flatMap(Int64.init), id > 0 {
+                    DiyOwnedEditor(designID: id).requireAuth(title: L10n.text("登录后查看我的设计"))
+                } else if let id = query("sample").flatMap(Int64.init) { CourtyardSampleView(sampleID: id) }
                 else { DiyDesignView() }
             } else if routeTab == "mine" { DiyMyDesignsView().requireAuth(title: L10n.text("登录后查看我的设计")) }
-            else { DiyBraceletView(initialSection: routeTab == "plaza" ? .plaza : .workbench) }
+            else {
+                let filtered = ["q", "fiveElement", "meaning"].contains { query($0) != nil }
+                DiyBraceletView(initialSection: routeTab == "plaza" || filtered ? .plaza : .workbench,
+                                keyword: query("q") ?? "", fiveElement: query("fiveElement") ?? "", meaning: query("meaning") ?? "")
+            }
         case "shop":
             if identifier == "cart" { ShopCartView() }
             else if identifier == "orders" {

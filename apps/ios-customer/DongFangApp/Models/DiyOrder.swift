@@ -7,8 +7,39 @@
 
 import Foundation
 
+/// Wire values and display order match the published gallery.
+struct DiyDesignTags: Codable, Hashable {
+    static let elements: [(code: String, label: String)] = [
+        ("metal", "金"), ("wood", "木"), ("water", "水"),
+        ("fire", "火"), ("earth", "土")
+    ]
+    static let meaningsOptions: [(code: String, label: String)] = [
+        ("study", "助力学业"), ("social", "提升人缘"), ("love", "爱情姻缘"),
+        ("wealth", "招财守财"), ("peace", "健康平安"), ("protection", "辟邪护身"),
+        ("warding", "防小人"), ("career", "事业顺遂"), ("purify", "净化磁场"),
+        ("calm", "稳定情绪"), ("sleep", "安神助眠"), ("benefactor", "招贵人"),
+        ("communication", "沟通表达"), ("confidence", "自信气场"), ("beauty", "美容养颜"),
+        ("vitality", "活力气血")
+    ]
+    var fiveElements: [String] = []
+    var meanings: [String] = []
+
+    var labels: [String] {
+        Self.elements.filter { fiveElements.contains($0.code) }.map(\.label)
+            + Self.meaningsOptions.filter { meanings.contains($0.code) }.map(\.label)
+    }
+}
+
 /// DIY 设计
 struct DiyDesign: Codable, Identifiable, Hashable {
+    var authorName: String? = nil
+    var useCount: Int? = nil
+    var fiveElements: [String]? = nil
+    var meanings: [String]? = nil
+    var tags: DiyDesignTags {
+        DiyDesignTags(fiveElements: fiveElements ?? [], meanings: meanings ?? [])
+    }
+    var tagLabels: [String] { tags.labels }
     var revision: Int64? = nil
     var sourceDesignId: Int64? = nil
     var sourcePublicationId: Int64? = nil
@@ -27,6 +58,7 @@ struct DiyDesign: Codable, Identifiable, Hashable {
     let createTime: String?
 
     enum CodingKeys: String, CodingKey {
+        case authorName, useCount, fiveElements, meanings
         case id, name, status, revision, sourceDesignId, sourcePublicationId, description
         case publicationEligibility, publication, draftChanged
         case designNo, userId, designData, totalPrice, blessServiceCode, createTime
@@ -450,7 +482,11 @@ extension DiyDesign {
 
 struct DiyOrderLogistics:Codable,Hashable {let expressCompany:String;let trackingNo:String;let shipTime:String}
 
-struct DiyDesignStatusRequest: Codable { let revision: Int64; let status: String }
+struct DiyDesignStatusRequest: Codable {
+    let revision: Int64
+    let status: String
+    var tags: DiyDesignTags? = nil
+}
 struct DiyImageCrop: Codable, Hashable { let x, y, width, height, imageWidth, imageHeight: Double }
 struct DiyMaterialStudio: Codable, Hashable {
     struct Model: Codable, Hashable {

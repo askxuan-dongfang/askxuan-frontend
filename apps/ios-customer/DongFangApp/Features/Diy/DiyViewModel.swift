@@ -71,12 +71,28 @@ private struct LegacyDiyDesignEnvelope: Decodable {
     let materials: [DiyOrderItem]?
 }
 
+struct DiyGalleryCriteria: Equatable {
+    var keyword = ""
+    var fiveElement = ""
+    var meaning = ""
+
+    var filtered: Bool { !keyword.isEmpty || !fiveElement.isEmpty || !meaning.isEmpty }
+
+    func endpoint(page: Int) -> Endpoint {
+        if !filtered { return .diyDesigns(page: page, size: 20) }
+        return .diyDesignSearch(page: page, size: 20, keyword: keyword, fiveElement: fiveElement, meaning: meaning)
+    }
+}
+
 @MainActor
 final class DiyViewModel: ObservableObject {
     // MARK: - Data
     @Published var designs: [DiyDesign] = []
     @Published var hasMoreDesigns = false
+    @Published private(set) var designTotal = 0
     private var designsPage = 0
+    private var galleryCriteria: DiyGalleryCriteria?
+    private var galleryRequest = UUID()
     @Published var materials: [Material] = []
     @Published var orders: [DiyOrder] = []
     @Published var addresses: [UserAddress] = []
@@ -183,22 +199,47 @@ final class DiyViewModel: ObservableObject {
     }
 
     // MARK: - Loading
-    func loadDesigns(append: Bool = false) async {
-        guard !isLoading else { return }
-        let page = append ? designsPage + 1 : 1
+    func updateGallery(_ criteria: DiyGalleryCriteria) async {
+        // Keep the loaded pages when returning from a design detail.
+        guard galleryCriteria != criteria || designsPage == 0 else { return }
+        let delayed = galleryCriteria != nil && galleryCriteria?.keyword != criteria.keyword && !criteria.keyword.isEmpty
+        await loadDesigns(matching: criteria, debounce: delayed)
+    }
+
+    func loadDesigns(append: Bool = false, matching criteria: DiyGalleryCriteria? = nil, debounce: Bool = false) async {
+        let requested = criteria ?? galleryCriteria ?? DiyGalleryCriteria()
+        if append {
+            guard !isLoading, hasMoreDesigns, requested == galleryCriteria else { return }
+        } else {
+            galleryCriteria = requested
+            designsPage = 0
+            designTotal = 0
+            designs = []
+            hasMoreDesigns = false
+        }
+        let page = designsPage + 1
+        let request = UUID()
+        galleryRequest = request
         isLoading = true
         errorMessage = nil
+        defer { if request == galleryRequest { isLoading = false } }
         do {
-            let response: PageResponse<DiyDesign> = try await apiClient.request(
-                .diyDesigns(page: page, size: 20))
-            designs = append ? designs + response.list : response.list
+            if debounce { try await Task.sleep(for: .milliseconds(240)) }
+            guard request == galleryRequest else { return }
+            let response: PageResponse<DiyDesign> = try await apiClient.request(requested.endpoint(page: page))
+            try Task.checkCancellation()
+            guard request == galleryRequest else { return }
+            var seen = Set(designs.map(\.id))
+            let incoming = response.list.filter { seen.insert($0.id).inserted }
+            designs += incoming
             designsPage = page
-            hasMoreDesigns = response.list.count == 20
+            designTotal = response.total
+            hasMoreDesigns = !response.list.isEmpty && page * response.size < response.total
         } catch {
-            if !append { designs = [] }
+            guard !Task.isCancelled, request == galleryRequest else { return }
+            // A failed append leaves the previous page and its retry cursor intact.
             errorMessage = error.localizedDescription
         }
-        isLoading = false
     }
 
     func loadMaterials() async {
@@ -560,7 +601,7 @@ final class DiyViewModel: ObservableObject {
             return true
         } catch { errorMessage = error.localizedDescription; return false }
     }
-    func setPublication(_ published: Bool) async {
+    func setPublication(_ published: Bool, tags: DiyDesignTags? = nil) async {
         guard let design = currentDesign, !isSubmitting else { return }
         guard !published || design.publicationEligibility?.canPublish == true else {
             errorMessage = design.publicationEligibility?.localizedMessage ?? L10n.text("发布资格暂不可用，请刷新后重试")
@@ -569,7 +610,9 @@ final class DiyViewModel: ObservableObject {
         errorMessage = nil
         isSubmitting = true; defer { isSubmitting = false }
         do {
-            currentDesign = try await apiClient.request(.diyDesignStatus(design.id, .init(revision: design.revision ?? 1, status: published ? "public" : "private")))
+            let request = DiyDesignStatusRequest(revision: design.revision ?? 1, status: published ? "public" : "private",
+                                                 tags: published ? tags : nil)
+            currentDesign = try await apiClient.request(.diyDesignStatus(design.id, request))
             successMessage = published ? "作品已发布，可分享与复制" : "作品已转为私密"
         } catch { errorMessage = error.localizedDescription }
     }

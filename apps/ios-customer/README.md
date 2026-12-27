@@ -66,3 +66,5 @@ MASTER_RATINGS_TEST_OUTPUT_DIR="$out/ratings" scripts/test-master-ratings.sh
 把文件加入独立测试目标。测试进程环境中的 `ASKXUAN_JOURNEY_API_URL` 设为 `http://127.0.0.1:28080/api/v1`，`ASKXUAN_INTEGRATION_LOGIN` 指向沙箱内的合成用户登录响应 data JSON。通过 `let evidence = try await CustomerIntegration.run()` 取回逐项结果。检查每条 FAIL 和 SKIP，不将空列表计作有内容的操作验收。
 
 测试会尝试创建及回读临时地址、命盘、手记、收藏、关注和购物车并恢复。模拟订单与售后记录保留在一次性隔离库中。付款仅接受本机返回的单一 mock 渠道，测试不会唤起外部收银或退出共享会话。正式设备、真实账单、物流、直播、推送和远端模型需另外核验。
+
+手串专项检查需在同一隔离账号先创建模拟支付并通过审核的可发布定稿。在独立宿主设置 `ASKXUAN_LOCAL_PUBLISHED_DESIGN` 为该测试作品编号会改跑七项检查，读取个人列表、核对材料、修改五行和寓意、组合检索并恢复原标签。此操作写入本机测试数据并更新版本。页面宿主对 `/c/diy/:id` 可传纯数字查看公开快照，或传 `mine:编号` 查看本人作品。`/c/diy/editor` 接受本人作品编号或 `try-on`，分别测试继续编辑和按手围试戴。
