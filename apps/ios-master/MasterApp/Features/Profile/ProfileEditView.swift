@@ -57,10 +57,7 @@ struct ProfileEditView: View {
     let skillsOnly: Bool
     @StateObject private var viewModel: ProfileEditViewModel
     @Environment(\.dismiss) private var dismiss
-    // 特性 3：iOS 26+ 富文本编辑 —— AttributedString 支持加粗/斜体/下划线
     @State private var avatarChanged = false
-    @State private var initialized = false
-    @State private var bioAttributed: AttributedString = AttributedString()
 
     init(profile: MasterProfile?, editAvatar: Bool = false, skillsOnly: Bool = false) {
         self.profile = profile
@@ -71,11 +68,8 @@ struct ProfileEditView: View {
 
     private var changed: Bool {
         if viewModel.specialties != (profile?.specialties ?? []) { return true }
-        guard initialized, !skillsOnly else { return false }
-        let bio: String
-        if #available(iOS 26.0, *) { bio = String(bioAttributed.characters) }
-        else { bio = viewModel.bio }
-        return avatarChanged || bio != (profile?.bio ?? "") || viewModel.pricing != (profile?.pricing ?? "")
+        guard !skillsOnly else { return false }
+        return avatarChanged || viewModel.bio != (profile?.bio ?? "") || viewModel.pricing != (profile?.pricing ?? "")
     }
 
     var body: some View {
@@ -110,33 +104,14 @@ struct ProfileEditView: View {
                                     .font(.cardTitle)
                                     .foregroundStyle(.textPrimary)
                             }
-                            // 特性 3：iOS 26+ 富文本编辑 + 格式化工具栏
-                            if #available(iOS 26.0, *) {
-                                RichTextToolbar(attributedText: $bioAttributed)
-                                TextEditor(text: $bioAttributed)
-                                    .font(AppTypography.body)
-                                    .foregroundStyle(.textPrimary)
-                                    .frame(minHeight: 100)
-                                    .padding(AppSpacing.sm)
-                                    .background(Color.bgTertiary)
-                                    .cornerRadius(AppRadius.md)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: AppRadius.md)
-                                            .stroke(Color.borderDefault, lineWidth: 1)
-                                    )
-                            } else {
-                                TextEditor(text: $viewModel.bio)
-                                    .font(AppTypography.body)
-                                    .foregroundStyle(.textPrimary)
-                                    .frame(minHeight: 100)
-                                    .padding(AppSpacing.sm)
-                                    .background(Color.bgTertiary)
-                                    .cornerRadius(AppRadius.md)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: AppRadius.md)
-                                            .stroke(Color.borderDefault, lineWidth: 1)
-                                    )
-                            }
+                            TextEditor(text: $viewModel.bio)
+                                .accessibilityLabel(L10n.text("个人简介"))
+                                .font(AppTypography.body)
+                                .foregroundStyle(.textPrimary)
+                                .frame(minHeight: 100)
+                                .padding(AppSpacing.sm)
+                                .scrollContentBackground(.hidden)
+                                .background(Color.bgTertiary, in: RoundedRectangle(cornerRadius: AppRadius.md))
                         }
                     }
                 }
@@ -157,6 +132,7 @@ struct ProfileEditView: View {
                                     .foregroundStyle(.textPrimary)
                             }
                             TextEditor(text: $viewModel.pricing)
+                                .accessibilityLabel(L10n.text("定价说明"))
                                 .font(AppTypography.body)
                                 .foregroundStyle(.textPrimary)
                                 .frame(minHeight: 80)
@@ -186,9 +162,6 @@ struct ProfileEditView: View {
 
                 PrimaryButton(title: L10n.text("保存资料"), icon: "checkmark.circle.fill",
                               isLoading: viewModel.isSaving) {
-                    if #available(iOS 26.0, *) {
-                        viewModel.bio = String(bioAttributed.characters)
-                    }
                     Task {
                         if await viewModel.save(skillsOnly: skillsOnly) { dismiss() }
                     }
@@ -208,65 +181,6 @@ struct ProfileEditView: View {
         .onReceive(viewModel.avatarDraft.$image.combineLatest(viewModel.avatarDraft.$url)) { image, url in
             avatarChanged = image != nil || url != (profile?.avatar ?? "")
         }
-        .onAppear {
-            guard !initialized else { return }
-            initialized = true
-            if #available(iOS 26.0, *) {
-                bioAttributed = AttributedString(viewModel.bio)
-            }
-        }
-    }
-}
-
-// MARK: - 特性 3：富文本格式化工具栏（iOS 26+）
-// 对整个文本应用加粗 / 斜体 / 下划线 / 清除格式
-@available(iOS 26.0, *)
-struct RichTextToolbar: View {
-    @Binding var attributedText: AttributedString
-
-    var body: some View {
-        HStack(spacing: 12) {
-            formatButton(icon: "bold", label: L10n.text("加粗")) {
-                var container = AttributeContainer()
-                container.font = .body.bold()
-                attributedText.mergeAttributes(container)
-            }
-            formatButton(icon: "italic", label: L10n.text("斜体")) {
-                var container = AttributeContainer()
-                container.font = .body.italic()
-                attributedText.mergeAttributes(container)
-            }
-            formatButton(icon: "underline", label: L10n.text("下划线")) {
-                var container = AttributeContainer()
-                container.underlineStyle = .single
-                attributedText.mergeAttributes(container)
-            }
-            Spacer()
-            formatButton(icon: "xmark.circle", label: L10n.text("清除")) {
-                attributedText = AttributedString(String(attributedText.characters))
-            }
-        }
-        .padding(.horizontal, AppSpacing.sm)
-        .padding(.vertical, 6)
-        .background(Color.bgTertiary.opacity(0.5))
-        .cornerRadius(AppRadius.sm)
-    }
-
-    private func formatButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(AppTypography.caption.weight(.semibold))
-                Text(L10n.lookup(label))
-                    .font(AppTypography.micro)
-            }
-            .foregroundStyle(Color.accentDefault)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Color.accentDefault.opacity(0.1))
-            .cornerRadius(6)
-        }
-        .buttonStyle(CardPressButtonStyle())
     }
 }
 

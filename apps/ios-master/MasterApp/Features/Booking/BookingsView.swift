@@ -20,8 +20,8 @@ final class BookingsViewModel: ObservableObject {
             guard filter != oldValue else { return }
             // Invalidate the in-flight page before SwiftUI starts the new filter task.
             generation += 1
+            if filter.date != oldValue.date { counts = [:] }
             bookings = []
-            total = nil
             nextPage = nil
             failure = nil
             isLoading = true
@@ -30,7 +30,7 @@ final class BookingsViewModel: ObservableObject {
     @Published private(set) var bookings: [Booking] = []
     @Published private(set) var isLoading = false
     @Published private(set) var failure: (message: String, page: Int)?
-    @Published private(set) var total: Int64?
+    @Published private(set) var counts = [String: Int64]()
     private(set) var nextPage: Int?
     private let apiClient: APIClient
     private var generation = 0
@@ -38,6 +38,15 @@ final class BookingsViewModel: ObservableObject {
     init(date: String? = nil, status: BookingStatus? = nil, apiClient: APIClient = .shared) {
         filter = Filter(status: status ?? (date == nil ? .pending : nil), date: date)
         self.apiClient = apiClient
+    }
+
+    func loadCounts(_ statuses: [BookingStatus?]) async {
+        let date = filter.date
+        let result = await apiClient.masterStatusCounts(statuses.map {
+            ($0?.rawValue ?? "", .masterBookings(status: $0?.rawValue, page: 1, size: 1, date: date))
+        })
+        guard !Task.isCancelled, date == filter.date else { return }
+        counts = result
     }
 
     func load(page: Int = 1) async {
@@ -52,14 +61,12 @@ final class BookingsViewModel: ObservableObject {
                 .masterBookings(status: filter.status?.rawValue, page: page, size: 20, date: filter.date)
             )
             guard request == generation, !Task.isCancelled else { return }
-            if page == 1 {
-                bookings = resp.list
-            } else {
-                let existing = Set(bookings.map(\.id))
-                bookings.append(contentsOf: resp.list.filter { !existing.contains($0.id) })
-            }
-            total = resp.total
-            nextPage = bookings.count < resp.total ? page + 1 : nil
+            var rows = page == 1 ? [] : bookings
+            var seen = Set(rows.map(\.id))
+            rows.append(contentsOf: resp.list.filter { seen.insert($0.id).inserted })
+            bookings = rows
+            counts[filter.status?.rawValue ?? ""] = resp.total
+            nextPage = !resp.list.isEmpty && page * 20 < resp.total ? page + 1 : nil
         } catch {
             guard request == generation, !Task.isCancelled else { return }
             failure = (error.localizedDescription, page)
@@ -67,25 +74,13 @@ final class BookingsViewModel: ObservableObject {
     }
 }
 
-private struct TabFilterItem {
-    let title: String
-    let status: BookingStatus?
-}
-
 struct BookingsView: View {
-    @Namespace private var filterSelection
     private let pushed: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var viewModel: BookingsViewModel
 
-    private let tabs: [TabFilterItem] = [
-        TabFilterItem(title: L10n.text("全部"), status: nil),
-        TabFilterItem(title: L10n.text("待处理"), status: .pending),
-        TabFilterItem(title: L10n.text("已确认"), status: .confirmed),
-        TabFilterItem(title: L10n.text("进行中"), status: .inProgress),
-        TabFilterItem(title: L10n.text("待确认回执"), status: .pendingReceipt),
-        TabFilterItem(title: L10n.text("已完成"), status: .completed),
-        TabFilterItem(title: L10n.text("已取消"), status: .cancelled)
+    private let tabs: [(BookingStatus?, String)] = [
+        (nil, "全部"), (.pending, "待处理"), (.confirmed, "已确认"), (.inProgress, "进行中"),
+        (.pendingReceipt, "待确认回执"), (.completed, "已完成"), (.cancelled, "已取消")
     ]
 
     init(date: String? = nil, status: BookingStatus? = nil) {
@@ -105,57 +100,17 @@ struct BookingsView: View {
             if let date = viewModel.filter.date {
                 HStack { Text(L10n.lookup(date + L10n.text(" 的预约"))).font(.caption); Spacer(); Button(L10n.text("所有日期")) { viewModel.filter.date = nil } }.padding(.horizontal).frame(minHeight: 44)
             }
-            tabFilters
+            MasterStatusPicker(options: tabs, selection: $viewModel.filter.status) {
+                viewModel.counts[$0?.rawValue ?? ""]
+            }
             bookingList
         }
         .background(Color.bgPrimary)
         .toolbar(pushed ? .visible : .hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: viewModel.filter) { await viewModel.load() }
-        .refreshable { await viewModel.load() }
-    }
-
-    // MARK: - Tab 筛选器
-
-    private var tabFilters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(tabs.indices, id: \.self) { index in
-                    let tab = tabs[index]
-                    let isSelected = viewModel.filter.status == tab.status
-                    Button {
-                        if !isSelected { viewModel.filter.status = tab.status }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text(L10n.lookup(tab.title))
-                                .font(AppTypography.supporting.weight(isSelected ? .semibold : .regular))
-                            if isSelected, let total = viewModel.total {
-                                Text("\(total)")
-                                    .font(AppTypography.micro)
-                                    .appNumericTransition(value: total)
-                                    .monospacedDigit()
-                            }
-                        }
-                        .foregroundStyle(isSelected ? Color.brandDefault : Color.textSecondary)
-                        .padding(.horizontal, 8).frame(minHeight: 44)
-                        .overlay(alignment: .bottom) {
-                            if isSelected {
-                                Rectangle().fill(Color.brandDefault).frame(height: 2)
-                                    .matchedGeometryEffect(id: "booking-filter", in: filterSelection)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(CardPressButtonStyle())
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-            .animation(reduceMotion ? nil : AppMotion.selection, value: viewModel.filter.status)
-            .padding(.horizontal, AppSpacing.pageHorizontal)
-            .padding(.vertical, 8)
-        }
-        .sensoryFeedback(.selection, trigger: viewModel.filter.status)
-        .overlay(alignment: .bottom) { Color.borderDefault.frame(height: 1) }
+        .task(id: viewModel.filter.date) { await viewModel.loadCounts(tabs.map { $0.0 }) }
+        .refreshable { await viewModel.load(); await viewModel.loadCounts(tabs.map { $0.0 }) }
     }
 
     // MARK: - 预约列表

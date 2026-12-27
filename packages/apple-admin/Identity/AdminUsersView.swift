@@ -90,6 +90,8 @@ struct AdminUsersView: View {
     let path: String
     @EnvironmentObject private var navigation: AdminNavigation
     @State private var keyword = ""
+    @State private var subject=[String:String]()
+    @State private var appliedLink=false
     @State private var status = ""
     @State private var role = 0
     @State private var page = 1
@@ -153,7 +155,15 @@ struct AdminUsersView: View {
         .overlay { if busy { ProgressView() } }
         .disabled(busy)
         .refreshable { await reload() }
-        .task(id: navigation.revision) { await reload() }
+        .task(id: navigation.revision) {
+            if path=="/settings/account" && !appliedLink {
+                let input=navigation.parameters(for:path)
+                subject=input.filter { ["masterId","templeId"].contains($0.key) }
+                keyword=input["keyword"] ?? ""
+                appliedLink=true
+            }
+            await reload()
+        }
         .sheet(item: $editing) { editor in
             NavigationStack {
                 switch editor {
@@ -194,6 +204,11 @@ struct AdminUsersView: View {
     }
 
     @ViewBuilder private var accountList: some View {
+        if !subject.isEmpty {
+            LabeledContent(subject.values.sorted().joined(separator:" · ")) {
+                Button(L10n.text("查看全部账号")) { subject=[:];search() }
+            }
+        }
         Section {
             HStack {
                 TextField(L10n.text("账号或姓名"), text: $keyword).textFieldStyle(.roundedBorder).onSubmit(search)
@@ -327,7 +342,7 @@ struct AdminUsersView: View {
             if path == "/settings/account" {
                 let query = ["page": String(page), "size": String(size), "keyword": keyword,
                              "status": status, "roleId": role == 0 ? "" : String(role)].filter { !$0.value.isEmpty }
-                let rows: Results<StaffAccount> = try await session.staffRecord("/admin/auth/accounts", query: query)
+                let rows: Results<StaffAccount> = try await session.staffRecord("/admin/auth/accounts", query:query.merging(subject){ _,last in last })
                 accounts = rows.list
                 total = rows.total ?? accounts.count
             } else {

@@ -500,12 +500,12 @@ final class DiyViewModel: ObservableObject {
     // MARK: - Design document
     // The proposal has already been checked against the live catalog. Only
     // apply it after the user explicitly accepts replacing any existing draft.
-    func applyProposal(beads: [DiyBeadSlot], cord: Material, wrist: Int, name: String) {
+    func applyProposal(beads: [DiyBeadSlot], cord: Material, wrist: Int, name: String, allowance: Double = 8) {
         recordMutation()
         currentDesign = nil
         designName = String(name.prefix(40))
         designDescription = ""
-        apply(DiyEditorSnapshot(beads: beads, cord: cord, wristSizeMm: wrist, fitAllowanceMm: 8))
+        apply(DiyEditorSnapshot(beads: beads, cord: cord, wristSizeMm: wrist, fitAllowanceMm: allowance))
         finishMutation()
     }
 
@@ -850,5 +850,39 @@ struct DiyCartItem: Identifiable, Hashable {
 private extension Data {
     func asString() -> String? {
         String(data: self, encoding: .utf8)
+    }
+}
+
+/// Keep the public samples in sync with web-h5/src/features/diy/samples.ts.
+struct CourtyardBracelet: Identifiable {
+    static let names = ["蜜蜡", "青金石", "岫玉", "星月菩提"]
+    let main: Material
+    let cord: Material
+    let beads: [DiyBeadSlot]
+    let price: Double
+    var id: Int64 { main.id }
+
+    static func count(wrist: Int, allowance: Double) -> Int {
+        Int(((Double(wrist) + allowance) / 10 + Double.pi).rounded())
+    }
+
+    static func available(in inventory: [Material], count: Int = 16) -> [Self] {
+        guard (1...60).contains(count) else { return [] }
+        let stock = inventory.filter { $0.status == "on_shelf" && $0.stock > 0 && $0.unitPrice.isFinite && $0.unitPrice >= 0 }
+        func round(_ name: String) -> Material? {
+            stock.first { $0.category == "main_bead" && $0.name == name && $0.shape == "round" && $0.diameterMm == 10 }
+        }
+        guard let accent = round("小叶紫檀圆珠"), let cord = stock.first(where: { $0.category == "cord" && $0.name == "弹力绳" }) else { return [] }
+        let accents = (count + 1) / 4
+        guard accent.stock >= accents else { return [] }
+        return names.compactMap { name in
+            guard let main = round(name), main.stock >= count - accents else { return nil }
+            let slots = (0..<count).map { index in
+                let material = index % 4 == 2 ? accent : main
+                return DiyBeadSlot(material: material, position: index, slotId: "sample-\(material.id)-\(index)")
+            }
+            let total = cord.unitPrice + Double(accents) * accent.unitPrice + Double(count - accents) * main.unitPrice
+            return Self(main: main, cord: cord, beads: slots, price: total)
+        }
     }
 }

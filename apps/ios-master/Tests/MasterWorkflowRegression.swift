@@ -7,6 +7,7 @@ extension Color {
     static let stateSuccess = Color.green
     static let brandLight = Color.teal
     static let accentDefault = Color.yellow
+    static let accentDark = Color.brown
     static let textTertiary = Color.gray
 }
 
@@ -15,17 +16,46 @@ final class APIClient {
     var data = [String: Any]()
     var writes: [Endpoint] = []
     var failOnce = true
+    var liveBindFails = true
+    var todayFails = true
+    var room: [String: Any] = ["id": 18, "roomNo": "TEST", "masterId": "1", "ownerId":"1", "title":"开示", "status":"created", "openimGroupId":"", "pushUrl":"", "watchUrl":""]
     var replyID: Int64 = 1
     var pending: CheckedContinuation<Void, Never>?
 
     @MainActor func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
         var result: Any
         switch endpoint {
-        case .masterProfile, .reviewRatings, .masterSchedules:
+        case .masterProfile, .reviewRatings, .masterSchedules, .earningsSummary, .masterCommunityPosts, .liveCapabilities:
             result = data[endpoint.path]!
-        case .masterReviews(let rating, let page, _):
+        case .mediaDetail:
+            guard let asset = data[endpoint.path] else { throw URLError(.fileDoesNotExist) }
+            result = asset
+        case .masterCommunityPostUpdate:
+            writes.append(endpoint)
+            let page = data["admin/masters/community/posts"] as! [String: Any]
+            result = (page["list"] as! [[String: Any]])[0]
+        case .liveRoomCreate, .liveRoomBindOpenIM, .liveRoomStart, .liveRoomClose:
+            writes.append(endpoint)
+            switch endpoint {
+            case .liveRoomBindOpenIM(_, let id):
+                if liveBindFails { liveBindFails = false; throw URLError(.timedOut) }
+                room["openimGroupId"] = id
+            case .liveRoomStart: room["status"] = "live"
+            case .liveRoomClose: room["status"] = "ended"
+            default: break
+            }
+            result = room
+        case .masterBookings(let status, _, let size, let date):
+            if size == 1 {
+                if status == "cancelled" { throw URLError(.timedOut) }
+                result = ["total": date == nil ? 5 : 2]
+                break
+            }
+            if todayFails && date != nil { throw URLError(.timedOut) }
+            result = data[endpoint.path]!
+        case .masterReviews(let rating, let page, let size):
             if page == 2 && failOnce { failOnce = false; throw URLError(.timedOut) }
-            if rating == nil { await withCheckedContinuation { pending = $0 } }
+            if rating == nil && size != 1 { await withCheckedContinuation { pending = $0 } }
             var values = data[endpoint.path] as! [String: Any]
             let rows = values["list"] as! [[String: Any]]
             values["list"] = rating == 5 ? (page == 1 ? [rows[0]] : [rows[0], rows[2]]) : rows
@@ -34,7 +64,8 @@ final class APIClient {
         case .masterReviewReply:
             writes.append(endpoint)
             result = ["id": replyID]
-        case .blessingTasks(let status, _, _):
+        case .blessingTasks(let status, _, let size):
+            if size == 1 { result = ["total": status == nil ? 3 : 1]; break }
             if status == nil { await withCheckedContinuation { pending = $0 } }
             var values = data[endpoint.path] as! [String: Any]
             var row = (values["list"] as! [[String: Any]])[0]
@@ -135,6 +166,67 @@ final class APIClient {
         check(service.httpMethod == .PUT && service.path == "admin/masters/service-tags", "service tag update uses PUT")
         let serviceTags = try body(service)["tags"] as! [[String: Any]]
         check(serviceTags.first?["price"] as? Double == 88.5, "service price retains fractional value")
+        await tasks.loadCounts([nil, .assigned, .completed])
+        check(tasks.counts[""] == 3 && tasks.counts["assigned"] == 1, "blessing totals for unselected tabs")
+        let bookings = BookingsViewModel(date: "2026-12-28")
+        await bookings.loadCounts([nil, .pending, .cancelled])
+        check(bookings.counts[""] == 2 && bookings.counts["pending"] == 2 && bookings.counts["cancelled"] == nil,
+              "failed count is not zero and other booking totals remain available")
+        bookings.filter.date = nil
+        check(bookings.counts.isEmpty, "date change clears obsolete totals")
+        await bookings.loadCounts([nil, .pending])
+        check(bookings.counts[""] == 5, "booking counts use the current date filter")
+        let workspace = WorkspaceViewModel()
+        await workspace.load()
+        check(workspace.todayTotal == nil && workspace.pendingTotal == 1 && workspace.profile != nil,
+              "unavailable today query does not erase pending bookings or profile")
+        api.todayFails = false
+        await workspace.load()
+        check(workspace.todayTotal == 1 && workspace.tasksLoaded, "workspace refresh recovers partial failure")
+        let base = URL(string: "https://local.invalid:8443/api/v1")!
+        check(MasterMedia.url("/api/v1/media/transfer/2?x=a%2Fb&y=2", base: base)?.absoluteString ==
+              "https://local.invalid:8443/api/v1/media/transfer/2?x=a%2Fb&y=2", "relative media path preserves origin, port and encoded query")
+        check(MasterMedia.url("//example.org/a", base: base) == nil && MasterMedia.url("file:///tmp/1", base: base) == nil, "ignore non-web media")
+        let mov = try MasterMedia.credential(for: Data("0000ftypqt  ".utf8), video: true)
+        let mp4 = try MasterMedia.credential(for: Data("0000ftypisom".utf8), video: true)
+        check(mov.contentType == "video/quicktime" && mp4.contentType == "video/mp4", "distinguish MOV and MP4 for media service inspection")
+        let png = try MasterMedia.credential(for: Data([137,80,78,71,13,10,26,10]), video: false)
+        check(png.contentType == "image/png", "PNG is never mislabeled as JPEG")
+        check((try? MasterMedia.credential(for: Data(repeating: 0, count: (8 << 20) + 1), video: false)) == nil,
+              "reject images above the service limit")
+        let studio = MediaStudioViewModel()
+        await studio.reload()
+        await studio.edit(studio.posts[0])
+        check(studio.draft.images == [7,8] && studio.error != nil && studio.previews.count == 1, "partial preview failure retains both draft assets in server order")
+        studio.draft.moveEarlier(8)
+        var post = try studio.draft.request(submit: false)
+        check(post.coverMediaId == 8 && post.assets.map(\.mediaId) == [8,7] && post.assets.map(\.sort) == [0,1],
+              "move image to cover and serialize contiguous order")
+        studio.draft.type = "video"
+        check((try? studio.draft.request(submit: true)) == nil, "a video cannot fall back to a previous image list")
+        studio.draft.type = "article"
+        studio.draft.title = String(repeating: "字", count: 121)
+        check((try? studio.draft.request(submit: true)) == nil, "reject over-limit title")
+        studio.draft.title = "  练习  "
+        studio.draft.images.removeFirst()
+        post = try studio.draft.request(submit: false)
+        check(post.title == "练习" && post.coverMediaId == 7 && post.assets.count == 1, "removing cover promotes the next image")
+        await studio.save(submit: false)
+        check(api.writes.last?.httpMethod == .PUT && api.writes.last?.path == "admin/masters/community/posts/POST-1" && !studio.dirty,
+              "existing post update uses PUT and clears dirty state")
+        let previousWrites = api.writes.count
+        await studio.start(title: "  ", group: "a")
+        check(api.writes.count == previousWrites, "reject empty live title")
+        await studio.start(title: "开示", group: " grp ")
+        check(studio.room?.status == "created" && studio.error != nil, "failed binding retains created room")
+        await studio.start(title: "开示", group: " grp ")
+        await studio.start(title: "开示", group: " grp ")
+        check(studio.room?.status == "live" && studio.room?.openimGroupId == "grp" &&
+              api.writes.filter { $0.path == "live/rooms" }.count == 1, "retry resumes binding and cannot start twice")
+        await studio.close()
+        check(studio.room?.status == "ended", "close a live room")
+        check(Endpoint.providerWallet(page: 1).path == "finance/records/master" &&
+              Endpoint.simulateWalletPayout(settlementId: 1).path == "finance/records/master/simulate-payout", "finance routes match the gateway")
         print("Passed \(passed) offline master workflow checks")
     }
 }

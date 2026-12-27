@@ -288,3 +288,13 @@ final class APIClient {
 
 /// 空数据占位（用于解析仅含 code/message 的错误响应）
 private struct EmptyData: Decodable {}
+
+extension APIClient {
+    func uploadMedia(_ data: Data, video: Bool = false, coverID: Int64? = nil) async throws -> MediaAsset {
+        let input = try MasterMedia.credential(for: data, video: video)
+        let ticket: MediaUploadCredential = try await request(.mediaUploadCredential(input))
+        guard let destination = MasterMedia.url(ticket.uploadUrl, base: baseURL) else { throw APIError.invalidURL }
+        try await upload(data, to: destination, headers: ticket.uploadHeaders)
+        return try await request(.mediaComplete(id: ticket.mediaId, coverMediaId: coverID))
+    }
+}

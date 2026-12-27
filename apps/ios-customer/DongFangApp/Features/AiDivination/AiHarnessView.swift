@@ -165,7 +165,7 @@ struct AiClarificationView: View {
     static func image(_ data: Data) async throws -> AiImageAttachment {
         guard data.count <= 8 * 1024 * 1024 else { throw APIError.serverError(400, "图片请小于 8MB") }
         let credential: MediaUploadCredential = try await APIClient.shared.request(.mediaUploadCredential(.init(fileName: "ai-" + UUID().uuidString + ".jpg", mediaType: "image", contentType: "image/jpeg", fileSize: Int64(data.count))))
-        guard let url = URL(string: credential.uploadUrl) else { throw APIError.invalidURL }
+        guard let url = remoteMediaAddress(credential.uploadUrl, baseURL: APIClient.shared.baseURL) else { throw APIError.invalidURL }
         var headers = credential.uploadHeaders; headers["Content-Type"] = "image/jpeg"
         try await APIClient.shared.upload(data, to: url, headers: headers)
         let asset: MediaAsset = try await APIClient.shared.request(.mediaComplete(id: credential.mediaId, .init(coverMediaId: nil)))

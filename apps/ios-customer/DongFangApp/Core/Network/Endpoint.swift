@@ -186,6 +186,7 @@ struct CommunityCommentCreateRequest: Encodable { let content: String }
 
 /// API 端点枚举
 enum Endpoint {
+    case catalogTranslations(CustomerCatalog.Kind, [String])
     case homePromotions
     case directoryRegions
     case directoryTags
@@ -220,6 +221,7 @@ enum Endpoint {
     case chats(page: Int, size: Int)
     case chatMessages(id: String, page: Int, size: Int)
     case chatSend(id: String, BookingChatMessageSendRequest)
+    case bookingEligibility(String)
     case consultationQuote(masterId: String)
     case consultationCreate(ConsultationCreateRequest)
     case consultationPay(id: String)
@@ -291,7 +293,7 @@ enum Endpoint {
     case liveRoomById(Int64)
 
     // MARK: - 原型聚合入口
-    case intentionHub(code: String?, page: Int, size: Int)
+    case intentionHub(code: String?, page: Int, size: Int, bookingOnly: Bool = false)
     case intentionTags
 
     // MARK: - 商城
@@ -301,6 +303,7 @@ enum Endpoint {
     case shopOrderCreate(ShopOrderCreateRequest)
     case shopOrders(status: String?, page: Int, size: Int)
     case shopOrderById(Int64)
+    case shopOrderCancel(Int64)
     case shopOrderConfirm(Int64)
     case shopReturns(Int64)
     case shopReturnCreate(Int64, String)
@@ -342,20 +345,21 @@ enum Endpoint {
     case rewardEntries(Int)
     case rewardRedemption(Int64)
     case rewardOrders(Int)
-    case rewardJoin(Int64, Int64, String, prizeId: Int64? = nil)
+    case rewardJoin(Int64, Int64, String, prizeId: Int64? = nil, revisions: [String: String]? = nil)
     case rewardClaim(Int64, RewardAddressRequest)
     case rewardComplete(Int64)
     case wallet(mode: String, filter: String, page: Int)
     case pointsAccount
     case pointsLedger(Int)
     case pointsProducts(Int)
-    case pointsOrders(Int)
+    case pointsOrders(Int, status: String = "")
     case pointsRedeem(PointsRedeemRequest)
     case pointsOrderAction(Int64, String)
 
     /// 相对路径（不含 BaseURL 前缀）
     var path: String {
         switch self {
+        case .catalogTranslations: return "ai/catalog-translations"
         case .homePromotions: return "marketing/banners"
         case .marketingActivity(let id): return "marketing/activities/\(id)"
  case .accountAuth(let path,_): return "auth/"+path
@@ -379,7 +383,7 @@ enum Endpoint {
         case .rewardEntries: return "marketing/rewards/entries"
         case .rewardRedemption(let id): return "marketing/rewards/orders/\(id)/redemption"
         case .rewardOrders: return "marketing/rewards/orders"
-        case .rewardJoin(let id, _, _, _): return "marketing/rewards/campaigns/\(id)/join"
+        case .rewardJoin(let id, _, _, _, _): return "marketing/rewards/campaigns/\(id)/join"
         case .rewardClaim(let id, _): return "marketing/rewards/orders/\(id)/claim"
         case .rewardComplete(let id): return "marketing/rewards/orders/\(id)/complete"
         case .wallet: return "payments/records"
@@ -416,6 +420,7 @@ enum Endpoint {
             return "bookings/\(id)/chat/messages"
         case .chats:                     return "chats"
         case .chatMessages(let id, _, _), .chatSend(let id, _): return "chats/\(id)/messages"
+        case .bookingEligibility: return "bookings/eligibility"
         case .consultationQuote:         return "consultations/quote"
         case .consultationCreate:        return "consultations"
         case .consultationPay(let id):   return "consultations/\(id)/pay"
@@ -469,6 +474,7 @@ enum Endpoint {
         case .productCategories:        return "products/categories"
         case .shopOrderCreate, .shopOrders: return "orders"
         case .shopOrderById(let id):    return "orders/\(id)"
+        case .shopOrderCancel(let id): return "orders/\(id)/cancel"
         case .shopOrderConfirm(let id): return "orders/\(id)/confirm"
         // 消息（message-service 单数前缀）
         case .messages:                 return "messages/list"
@@ -506,7 +512,8 @@ enum Endpoint {
         case .rewardCampaigns, .rewardDetail, .rewardEntries, .rewardOrders, .rewardRedemption: return .GET
         case .diyDesignCopy: return .POST
         case .diyDesignStatus: return .PUT
-        case .rewardJoin, .rewardClaim, .rewardComplete: return .POST
+        case .catalogTranslations: return .GET
+        case .shopOrderCancel, .rewardJoin, .rewardClaim, .rewardComplete: return .POST
         case .aiNotes, .aiNote: return .GET
         case .aiExperienceRun, .aiNoteSave: return .POST
         case .aiNoteDelete: return .DELETE
@@ -515,7 +522,7 @@ enum Endpoint {
         case .directoryRegions, .directoryTags, .wallet, .shopReturns, .pointsSearch, .pointsAccount, .pointsLedger, .pointsProducts, .pointsOrders, .temples, .templesByBelief, .templeById, .templeServices, .beliefs, .belief, .serviceTypes,
              .masters, .mastersByBelief, .masterById,
 			 .bookings, .bookingById, .bookingAvailability, .bookingReviewById, .bookingChats, .bookingChatMessages,
-             .chats, .chatMessages, .consultationQuote,
+             .chats, .chatMessages, .bookingEligibility, .consultationQuote,
              .diyDesigns, .diyMyDesigns, .diyDesignById, .diyPublishedDesignById, .diyMaterials, .diyBlessingServices, .diyOrders, .diyOrderById, .paymentById,
              .aiSkills, .aiModels, .aiSessions, .aiMessages,
              .communityFeed, .communityPostById, .communityComments, .communityMyFollowing,
@@ -548,14 +555,23 @@ enum Endpoint {
     /// 查询参数
     var queryItems: [URLQueryItem]? {
         switch self {
+        case .catalogTranslations(let kind, let ids):
+            return [URLQueryItem(name: "kind", value: kind.rawValue), URLQueryItem(name: "ids", value: ids.joined(separator: ","))]
         case .homePromotions: return [URLQueryItem(name: "placement", value: "customer_home"), URLQueryItem(name: "size", value: "100")]
         case .rewardCampaigns(let page, let kind): return [URLQueryItem(name:"page",value:String(page)),URLQueryItem(name:"kind",value:kind)]
-        case .rewardEntries(let page), .rewardOrders(let page): return [URLQueryItem(name:"page",value:String(page))]
+        case .shopOrderById where CustomerCatalog.english:
+            return [URLQueryItem(name: "includeCatalogSnapshot", value: "true")]
+        case .rewardEntries(let page), .pointsOrders(let page, _):
+            var items = [URLQueryItem(name: "page", value: String(page))]
+            if case .pointsOrders(_, let status) = self, !status.isEmpty { items.append(URLQueryItem(name: "status", value: status)) }
+            if CustomerCatalog.english { items.append(URLQueryItem(name: "includeCatalogSnapshot", value: "true")) }
+            return items
+        case .rewardOrders(let page): return [URLQueryItem(name:"page",value:String(page))]
         case .aiNotes(let page): return [URLQueryItem(name: "page", value: String(page))]
         case .aiReports(let page): return [URLQueryItem(name: "page", value: String(page))]
         case .wallet(let mode, let filter, let page): return [URLQueryItem(name: "mode", value: mode), URLQueryItem(name: "filter", value: filter), URLQueryItem(name: "page", value: String(page))]
-        case .pointsSearch(let page, let keyword): return [URLQueryItem(name:"page",value:String(page)),URLQueryItem(name:"keyword",value:keyword)]
-        case .pointsLedger(let page), .pointsProducts(let page), .pointsOrders(let page): return [URLQueryItem(name: "page", value: String(page))]
+        case .pointsSearch(let page, let keyword): return [URLQueryItem(name:"page",value:String(page)),URLQueryItem(name:"keyword",value:keyword), URLQueryItem(name: "redeemableFirst", value: "true")]
+        case .pointsLedger(let page), .pointsProducts(let page): return [URLQueryItem(name: "page", value: String(page))]
         case .temples(let sect, let type, let serviceCode, let page, let size):
             var items = [URLQueryItem(name: "page", value: "\(page)"),
                          URLQueryItem(name: "size", value: "\(size)")]
@@ -585,7 +601,7 @@ enum Endpoint {
              .chats(let page, let size), .chatMessages(_, let page, let size):
 			return [URLQueryItem(name: "page", value: "\(page)"),
 					URLQueryItem(name: "size", value: "\(size)")]
-		case .consultationQuote(let masterId):
+		case .bookingEligibility(let masterId), .consultationQuote(let masterId):
 			return [URLQueryItem(name: "masterId", value: masterId)]
 		case .bookingAvailability(let templeId, let serviceId, let date, let masterId):
 			return [URLQueryItem(name: "masterId", value: masterId), URLQueryItem(name: "templeId", value: templeId),
@@ -638,10 +654,11 @@ enum Endpoint {
                 items.append(URLQueryItem(name: "masterId", value: masterId))
             }
             return items
-        case .intentionHub(let code, let page, let size):
+        case .intentionHub(let code, let page, let size, let bookingOnly):
             var items = [URLQueryItem(name: "page", value: "\(page)"),
                          URLQueryItem(name: "size", value: "\(size)")]
             if let code, !code.isEmpty { items.append(URLQueryItem(name: "code", value: code)) }
+            if bookingOnly { items.append(URLQueryItem(name: "bookingOnly", value: "true")) }
             return items
         case .products(let categoryId, let keyword, let page, let size, let sort, let inStock):
             var items = [URLQueryItem(name: "page", value: "\(page)"),
@@ -696,7 +713,8 @@ enum Endpoint {
         case .shopReturnCreate(_, let reason): return AnyEncodable(["type":"return","reason":reason])
         case .shopReturnShip(_, let carrier, let tracking): return AnyEncodable(["carrier":carrier,"trackingNo":tracking])
         case .rewardClaim(_, let req): return req
-        case .rewardJoin(_, let points, let key, let prizeId): return AnyEncodable(RewardJoinRequest(expectedPoints: points, requestKey: key, prizeId: prizeId))
+        case .rewardJoin(_, let points, let key, let prizeId, let revisions):
+            return AnyEncodable(RewardJoinRequest(expectedPoints: points, requestKey: key, prizeId: prizeId, catalogRevisions: revisions))
         case .rewardComplete: return AnyEncodable([String:String]())
         case .pointsRedeem(let req): return req
         case .createBooking(let req):          return AnyEncodable(req)
@@ -743,6 +761,7 @@ enum Endpoint {
     /// Authentication forms never send or invalidate a previous login token.
     var usesSessionAuthorization: Bool {
         switch self {
+        case .catalogTranslations(let kind, _): return kind.requiresCustomer
         case .directoryRegions, .directoryTags, .reviewRatings: return false
         case .accountAuth(let path, _): return ["account", "account/username", "password/change"].contains(path)
         case .authLogin, .authRegister, .authRefresh: return false

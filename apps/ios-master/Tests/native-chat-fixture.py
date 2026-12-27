@@ -32,7 +32,16 @@ reviews = [dict(id=i, reviewNo=f"R-2026-{i:03d}", userId="", targetType="booking
 blessings = [dict(id=i, taskNo=f"KG-2026-{i:03d}", diyOrderNo=f"DIY-{i:03d}", templeCode="LOCAL", masterCode="1",
                   status=status, certificateUrls=[], assignTime=today+" 08:30:00", completeTime="", createTime=today)
              for i, status in enumerate(["assigned", "accepted", "in_progress"], 1)]
+post = dict(id="POST-1", masterId="1", type="article", title="山间日记", content="测试草稿",
+            coverMediaId=7, beliefCode="folk", status="draft", auditRemark="", likeCount=0, commentCount=0,
+            assets=[dict(id=i, mediaId=i, assetType="image", sort=sort) for i,sort in [(8,1),(7,0)]], createTime=today)
+media = dict(id=7, mediaNo="MEDIA-7", mediaType="image", status="ready", auditStatus="approved",
+             playbackUrl="", coverUrl="", coverMediaId=0, duration=0, fileSize=12, errorMessage="")
 data.update({
+    "live/capabilities":dict(enabled=True,provider="local",configured=True,canStart=True),
+    "admin/masters/community/posts":page([post]), "media/7":media,
+    "admin/messages/master":page([]),
+    "admin/masters/earnings/details":page([dict(id=1,date=today,serviceType="booking",userName="示例",amount=88.5,settleStatus="pending")]),
     "chats":page([peer]),"chats/LOCAL-CHAT":peer,
     "chats/LOCAL-CHAT/call-capabilities":{"enabled":False,"iceServers":[]},
     "chats/incoming-call":{"call":None},"chats/unread":{"count":0},
@@ -54,6 +63,9 @@ class ChatFixture(base["Handler"]):
     def do_GET(self):
         url=urlparse(self.path)
         params = parse_qs(url.query)
+        if url.path == "/api/v1/admin/masters/bookings":
+            matched = all(not params.get(k) or params[k][0] == booking[field] for k,field in (("status","status"),("date","bookingDate")))
+            return self.respond(page([booking] if matched else []))
         if url.path == "/api/v1/admin/masters/reviews":
             return self.respond(page([r for r in reviews if 'rating' not in params or str(r["rating"]) == params["rating"][0]]))
         if url.path == "/api/v1/admin/masters/blessing-tasks":

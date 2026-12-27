@@ -71,15 +71,46 @@ private final class FixtureTransport: URLProtocol {
     static let closeCreation = PassthroughSubject<Void, Never>()
     static var appeared = ""
     static var missing = Set<String>()
+    static var events: [String] = []
+    static var destination = ""
+    static var live:Bool { ProcessInfo.processInfo.environment["ASKXUAN_LOCAL_ACCEPTANCE"]=="1" }
+
+    static func record(_ method:String, _ url:URL?, _ status:Int, _ code:Int) {
+        guard live else {return}
+        let path = url?.path ?? ""
+        events.append([destination,method,path,String(status),String(code)].joined(separator:"\t"))
+    }
+    static func report(_ session:AdminSession,_ suffix:String,_ text:String) {
+        let name="native-"+session.role.rawValue+"-"+suffix+".txt"
+        try? text.write(to:FileManager.default.temporaryDirectory.appendingPathComponent(name),atomically:true,encoding:.utf8)
+    }
     static func makeSession(_ role:AdminRole) -> AdminSession {
+        if live {
+            let garden=ProcessInfo.processInfo.environment["ASKXUAN_LOCAL_GARDEN"]=="1"
+            let base=garden ? "http://127.0.0.1:28522":"http://127.0.0.1:28080"
+            return AdminSession(role:role,origin:URL(string:base)!,persistSession:false)
+        }
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [FixtureTransport.self]
         return AdminSession(role:role,origin:URL(string:"https://fixture.invalid")!,transport:URLSession(configuration:config))
     }
 
     static func signIn(_ session:AdminSession) async {
-        do { try await session.login(account:"local",password:"fixture",proof:[:]) }
-        catch { print("Sign-in fixture failed") }
+        do {
+            if live {
+                guard let file=ProcessInfo.processInfo.environment["ASKXUAN_INTEGRATION_LOGIN"] else { throw AdminIssue("缺少本地配置") }
+                let input=try JSONDecoder().decode([String:String].self,from:Data(contentsOf:URL(fileURLWithPath:file)))
+                guard let name=input["account"],let password=input["password"],name.hasPrefix("apple") else { throw AdminIssue("非本机专用账号") }
+                destination="login"
+                try await session.login(account:name,password:password,proof:input)
+            } else { try await session.login(account:"local",password:"fixture",proof:[:]) }
+        } catch {
+            report(session,"navigation","MISS login")
+            if live { report(session,"http",events.joined(separator:"\n")) }
+            #if os(macOS)
+            NSApplication.shared.terminate(nil)
+            #endif
+        }
     }
 
     static func walk(_ session:AdminSession,_ navigation:AdminNavigation) async {
@@ -95,7 +126,15 @@ private final class FixtureTransport: URLProtocol {
         let primary = paths.count
         let access = session.access?.paths.sorted() ?? []
         for template in access where !["/access-denied","/onboarding","/login"].contains(template) {
-            let actual = template.replacingOccurrences(of:":id?",with:"1").replacingOccurrences(of:":id",with:"1")
+            let sample: String
+            if !live { sample="1" }
+            else if template.contains("/temple/detail/") { sample="T001" }
+            else if template.contains("/master/detail/") || template.contains("/masters/edit/") { sample="M001" }
+            else if template.hasPrefix("/bookings/") { sample="B20260630001" }
+            else if template.hasPrefix("/user/detail/") { sample="4" }
+            else if template.hasPrefix("/commerce/products/edit/") { sample="2" }
+            else { sample="1" }
+            let actual = template.replacingOccurrences(of:":id?",with:sample).replacingOccurrences(of:":id",with:sample)
             let resolved = AdminRoutes.canonical(actual,role:session.role)
             if !paths.contains(resolved) { paths.append(resolved) }
         }
@@ -107,13 +146,14 @@ private final class FixtureTransport: URLProtocol {
             #if os(macOS)
             NSLog("CHECK %@",path)
             #endif
+            destination=path
             navigation.show(path)
             for _ in 0..<40 {
                 if appeared == path { break }
                 try? await Task.sleep(for:.milliseconds(75))
             }
             report.append((appeared == path ? "MOUNT " : "MISS ") + path)
-            if ["/dashboard","/commerce/orders","/schedules","/ai","/ai/debug","/ai/context","/master/detail/1","/temple/detail/1","/services","/services/edit/1","/bookings"].contains(path) {
+            if ["/dashboard","/commerce/dashboard","/commerce/logistics","/ai/topics","/finance/overview","/settings/service-intentions","/wallet","/report","/master/detail/M001","/temple/detail/T001","/commerce/orders","/schedules","/ai","/ai/debug","/ai/context","/master/detail/1","/temple/detail/1","/services","/services/edit/1","/bookings"].contains(path) {
                 // Give the crossfade and first response a chance to render before capturing.
                 try? await Task.sleep(for:.seconds(path == "/services/edit/1" ? 3 : 1.5))
                 let name = prefix + path.split(separator:"/").joined(separator:"-") + ".png"
@@ -144,6 +184,7 @@ private final class FixtureTransport: URLProtocol {
         }
         for path in missing.sorted() { report.append("UNMAPPED " + path) }
         navigation.show(session.homePath)
+        if live { Self.report(session,"http",events.joined(separator:"\n")+"\n") }
         let summary = report.joined(separator:"\n")+"\n"
         try? summary.write(to:folder.appendingPathComponent(prefix+"navigation.txt"),atomically:true,encoding:.utf8)
         await session.logout()

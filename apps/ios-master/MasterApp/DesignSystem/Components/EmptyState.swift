@@ -36,8 +36,8 @@ struct EmptyState: View {
                     .multilineTextAlignment(.center)
             }
 
-            if let actionTitle, let action {
-                SecondaryButton(title: actionTitle, action: action)
+            if let action {
+                SecondaryButton(title: actionTitle ?? L10n.text("重试"), action: action)
                     .frame(maxWidth: 200)
             }
         }

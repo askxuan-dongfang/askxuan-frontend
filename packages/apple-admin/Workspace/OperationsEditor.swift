@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct InputSpec: Identifiable {
-    enum Format { case text, memo, integer, number, boolean, strings, picture, date, secret, pick([String]) }
+    enum Format { case text, memo, integer, number, yuan, boolean, strings, picture, date, dateTime, secret, pick([String]) }
     let id: String
     var title: String
     var format: Format
@@ -28,6 +28,12 @@ struct InputSpec: Identifiable {
         case .integer:
             guard let number = Int(raw) else { throw AdminIssue(title + L10n.text("需要整数")) }
             return number
+        case .yuan:
+            guard raw.range(of:#"^\d+(?:\.\d{1,2})?$"#,options:.regularExpression) != nil,
+                  let number=Decimal(string:raw,locale:Locale(identifier:"en_US_POSIX")),number>=0.01,number<=1_000_000 else {
+                throw AdminIssue("请输入 0.01–1,000,000.00 元之间的价格")
+            }
+            return NSDecimalNumber(decimal:number*100).intValue
         case .number:
             guard let number = Double(raw), number.isFinite else { throw AdminIssue(title + L10n.text("需要数字")) }
             return number
@@ -71,6 +77,32 @@ struct Operation: Identifiable {
         for field in inputs {
             if let value = try field.decode(values[field.id] ?? "") { draft[field.id] = value }
         }
+        if endpoint.contains("/admin/marketing/banners") && draft["linkType"] != nil {
+            if ["ai","diy"].contains(draft.firstText("linkType")) { draft["linkValue"] = "" }
+            guard let start = PromotionChoice.time(draft.firstText("startTime")),
+                  let end = PromotionChoice.time(draft.firstText("endTime"),end:true),start < end else {
+                throw AdminIssue("结束时间应晚于开始时间")
+            }
+        }
+        if endpoint == "/admin/finance/payout-sandbox" {
+            guard let amount=draft["amountCents"] as? Int,(1...1_000_000).contains(amount) else {
+                throw AdminIssue("模拟金额范围为 1 至 1000000 分")
+            }
+        }
+        if endpoint.hasSuffix("/refund"), let amount=draft["amount"] as? Double, amount <= 0 {
+            throw AdminIssue("退款金额应大于零")
+        }
+        if endpoint.hasPrefix("/admin/platform/masters"), let belief=draft["beliefCode"] as? String {
+            draft["type"] = AdminDisplay.values[belief] ?? belief
+            if method=="POST" {
+                guard let codes=draft["traditionCodes"] as? [String],(1...12).contains(codes.count),Set(codes).count==codes.count else {
+                    throw AdminIssue("请至少选择一个标准宗派或信俗")
+                }
+            } else if belief != initial.firstText("beliefCode"), !(initial["traditionCodes"] as? [String] ?? []).isEmpty {
+                throw AdminIssue("请先核对原有宗派与信俗关联")
+            }
+        }
+        if let explanation=draft["resolution"] as? String,explanation.count>500 { throw AdminIssue("处理说明最多 500 字") }
         if let wrap { body[wrap] = draft }
         else { body.merge(draft) { _,new in new } }
         if endpoint.hasSuffix("/restore"), endpoint.contains("/admin/files/backups/"),
@@ -91,7 +123,14 @@ struct OperationsEditor: View {
     @State private var ask = false
     @State private var importing = false
     @State private var mediaKey = ""
+    @State private var priceRevision:Int?
     @State private var dirty = false
+    @State private var confirmDiscard = false
+    @State private var imageReady = false
+    @State private var traditions = [TempleTag]()
+    @State private var catalogFailure = ""
+    private var masterProfile:Bool { action.endpoint.hasPrefix("/admin/platform/masters") && action.inputs.contains { $0.id == "beliefCode" } }
+    private var publishing:Bool { action.endpoint.hasPrefix("/admin/marketing/banners/") && action.fixed.firstText("status") == "enabled" }
 
     init(session:AdminSession, action:Operation, completed:@escaping (Any)->Void) {
         self.session = session
@@ -104,8 +143,15 @@ struct OperationsEditor: View {
             case .boolean: values[field.id] = (value as? Bool == true) ? "true" : "false"
             case .pick(let choices): values[field.id] = value as? String ?? choices.first
             case .secret: values[field.id] = ""
+            case .yuan: values[field.id] = String(format:"%.2f",((value as? NSNumber)?.doubleValue ?? 0)/100)
+            case .dateTime:
+                let when = Date().addingTimeInterval(field.id == "endTime" ? 86400*7 : 0)
+                let raw=value as? String
+                values[field.id] = raw ?? PromotionChoice.dateParser().string(from:when)
             case .date: values[field.id] = value as? String ?? OperationsCatalog.date()
-            default: values[field.id] = (value as? [String])?.joined(separator:"、") ?? action.initial.firstText(field.id)
+            default:
+                values[field.id] = (value as? [String])?.joined(separator:"、") ?? action.initial.firstText(field.id)
+                if field.id == "amount", action.endpoint.hasSuffix("/refund") { values[field.id]=action.initial.firstText("refundAmount") }
             }
         }
         _values = State(initialValue:values)
@@ -119,26 +165,62 @@ struct OperationsEditor: View {
                 if action.inputs.isEmpty && action.message.isEmpty {
                     Text(L10n.text("请确认操作对象与当前状态。提交后会立即生效。"))
                 }
-                ForEach(action.inputs) { input in row(input) }
-                if !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                if publishing {
+                    if let url = URL(string:action.initial.firstText("imageUrl"),relativeTo:session.origin) {
+                        AsyncImage(url:url.absoluteURL) { phase in
+                            switch phase {
+                            case .success(let image):
+                                image.resizable().scaledToFit().frame(maxHeight:240).clipShape(RoundedRectangle(cornerRadius:16))
+                                    .onAppear { imageReady=true }
+                            case .failure: Text(L10n.text("海报尚未正常加载，请完善图片后上架。")).foregroundStyle(.red)
+                            default: ProgressView()
+                            }
+                        }
+                    }
+                    RecordFields(data:action.initial,excluding:["id","imageUrl","title","status"])
+                }
+                ForEach(action.inputs) { input in
+                    if input.id == "userId", action.endpoint == "/admin/messages/push",session.canOpen("/user/list") {
+                        NavigationLink {
+                            RecipientPicker(session:session,selected:Binding(get:{values["userId"] ?? ""},set:{values["userId"]=$0;dirty=true}))
+                        } label: {
+                            LabeledContent(L10n.text("选择收件人"),value:values["userId"] ?? "")
+                        }
+                    } else if input.id == "traditionCodes",masterProfile {
+                        traditionChoices
+                    } else if input.id != "linkValue" || !["ai","diy"].contains(values["linkType"] ?? "") { row(input) }
+                }
+                if !error.isEmpty {
+                    Text(error).foregroundStyle(.red).textSelection(.enabled)
+                    if action.endpoint.hasPrefix("/ai/admin/products/") {
+                        Button(L10n.text("重新读取当前价格")) { Task { await reprice() } }
+                    }
+                }
                 if saving { ProgressView() }
             }
             .formStyle(.grouped)
             .disabled(saving)
+            .task { if masterProfile && action.method == "POST" { await loadTraditions() } }
+            .onChange(of:values["beliefCode"]) { before,after in
+                if masterProfile && before != after && action.method == "POST" { values["traditionCodes"]="" }
+            }
             .navigationTitle(action.title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
-                    Button(L10n.text("取消")) { dismiss() }.disabled(saving)
+                    Button(L10n.text("取消")) { if dirty { confirmDiscard=true } else { dismiss() } }.disabled(saving)
                 }
                 ToolbarItem(placement:.confirmationAction) {
                     Button(action.inputs.isEmpty ? action.title : L10n.text("提交")) {
                         if action.destructive { ask = true }
                         else { Task { await submit() } }
-                    }.disabled(saving)
+                    }.disabled(saving || (publishing && !imageReady))
                 }
+            }
+            .confirmationDialog(L10n.text("放弃未保存修改？"),isPresented:$confirmDiscard,titleVisibility:.visible) {
+                Button(L10n.text("放弃修改"),role:.destructive) { dismiss() }
             }
             .interactiveDismissDisabled(dirty || saving)
             .confirmationDialog(action.title, isPresented:$ask, titleVisibility:.visible) {
@@ -162,6 +244,33 @@ struct OperationsEditor: View {
         }.managementSheet()
     }
 
+    private var traditionChoices:some View {
+        let selected=Set((values["traditionCodes"] ?? "").split(separator:"、").map(String.init))
+        let available=traditions.filter { $0.belief==values["beliefCode"] && $0.enabled }
+        return Section(L10n.text("宗派与信俗")) {
+            if !catalogFailure.isEmpty {
+                Text(catalogFailure).foregroundStyle(.red)
+                Button(L10n.text("重试")) { Task { await loadTraditions() } }
+            } else if available.isEmpty { Text(L10n.text("暂无可用内容")) }
+            ForEach(available) { tag in
+                Toggle(tag.title,isOn:Binding(get:{ selected.contains(tag.id) },set:{ on in
+                    var codes=selected
+                    if on { codes.insert(tag.id) } else { codes.remove(tag.id) }
+                    values["traditionCodes"]=codes.sorted().joined(separator:"、")
+                    dirty=true
+                })).disabled(!selected.contains(tag.id) && selected.count>=12)
+            }
+        }
+    }
+
+    private func loadTraditions() async {
+        catalogFailure=""
+        do {
+            let data=try await session.object("GET","/beliefs/directory-tags")
+            traditions=try TempleContract.list(data).compactMap(TempleTag.init)
+        } catch { catalogFailure=error.localizedDescription }
+    }
+
     @ViewBuilder private func row(_ field: InputSpec) -> some View {
         let name = field.title + (field.optional ? L10n.text("（选填）") : "")
         let binding = Binding(get: { values[field.id] ?? "" }, set: { values[field.id] = $0; dirty = true })
@@ -183,6 +292,16 @@ struct OperationsEditor: View {
                 Text(name).font(.callout)
                 TextField(L10n.text("多项用顿号分隔"),text:binding,axis:.vertical).lineLimit(1...5)
             }
+        case .dateTime:
+            if action.endpoint.hasPrefix("/admin/marketing/banners") {
+                Toggle(name,isOn:Binding(get:{!binding.wrappedValue.isEmpty},set:{binding.wrappedValue=$0 ? Self.timestamp.string(from:Date()) : ""}))
+            }
+            if !binding.wrappedValue.isEmpty {
+                DatePicker(name,selection:Binding(get:{PromotionChoice.time(binding.wrappedValue,end:field.id == "endTime") ?? Date()},
+                                                  set:{binding.wrappedValue=Self.timestamp.string(from:$0)}),
+                           displayedComponents:[.date,.hourAndMinute])
+                    .environment(\.timeZone,TimeZone(identifier:"Asia/Shanghai")!)
+            }
         case .date:
             DatePicker(name,selection:Binding(get: { Self.parser.date(from:binding.wrappedValue) ?? Date() },
                                              set:{ binding.wrappedValue = Self.parser.string(from:$0) }),displayedComponents:.date)
@@ -192,13 +311,21 @@ struct OperationsEditor: View {
                 TextEditor(text:binding).frame(minHeight:105)
             }
         default:
-            HStack {
-                Text(name).frame(minWidth:74,alignment:.leading)
-                TextField(field.title,text:binding).multilineTextAlignment(.trailing)
+            if field.id == "linkValue" && values["linkType"] == "ad_landing" {
+                Picker(name,selection:binding) {
+                    Text(L10n.text("请选择")).tag("")
+                    ForEach(PromotionChoice.landings,id:\.self) { Text($0).tag($0) }
+                }
+            } else {
+                HStack {
+                    Text(name).frame(minWidth:74,alignment:.leading)
+                    TextField(field.title,text:binding).labelsHidden().multilineTextAlignment(.trailing)
+                }
             }
         }
     }
 
+    private static let timestamp = PromotionChoice.dateParser()
     private static let parser: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
@@ -206,12 +333,26 @@ struct OperationsEditor: View {
         return formatter
     }()
 
+    private func reprice() async {
+        saving=true
+        defer { saving=false }
+        do {
+            let response=try await session.request("GET","/ai/admin/products")
+            guard let rows=response as? [AdminRecord],let row=rows.first(where:{$0.firstText("code")==action.initial.firstText("code")}),
+                  let revision=row["revision"] as? Int,let price=row["priceCents"] as? Int else { throw AdminIssue("该专题已不可用，请关闭后刷新列表") }
+            priceRevision=revision
+            values["priceCents"]=String(format:"%.2f",Double(price)/100)
+            error=""
+        } catch { self.error=error.localizedDescription }
+    }
+
     private func submit() async {
         guard !saving else { return }
         saving = true
         defer { saving = false }
         do {
-            let body = try action.payload(values)
+            var body = try action.payload(values)
+            if let priceRevision { body["revision"]=priceRevision }
             let reply = try await session.request(action.method,action.endpoint,body:body.isEmpty ? nil : body)
             completed(reply)
             dismiss()

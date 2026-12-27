@@ -12,10 +12,20 @@ import UIKit
 extension View {
     /// 液态玻璃背景：iOS 26+ 使用 glassEffect，低版本回退 ultraThinMaterial。
     /// - Parameter opacity: 背景色透明度，默认 0.92。
-    @ViewBuilder
     func liquidGlassBackground(_ opacity: Double = 0.92) -> some View {
-        if #available(iOS 26.0, *) {
-            self.background(
+        modifier(NavigationMaterial(opacity: opacity))
+    }
+}
+
+private struct NavigationMaterial: ViewModifier {
+    let opacity: Double
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+    func body(content: Content) -> some View {
+        if opaque || contrast == .increased {
+            content.background(Color.bgPrimary.ignoresSafeArea())
+        } else if #available(iOS 26.0, *) {
+            content.background(
                 Color.bgPrimary.opacity(opacity)
                     // 显式指定矩形形状：默认 capsule 会在大幅面（如顶部导航栏）上
                     // 呈现出胶囊弧线与边缘折射，导致状态栏区域出现异常圆弧并扭曲图标。
@@ -23,7 +33,7 @@ extension View {
                     .ignoresSafeArea()
             )
         } else {
-            self.background(
+            content.background(
                 Color.bgPrimary.opacity(opacity)
                     .background(.ultraThinMaterial)
                     .ignoresSafeArea()

@@ -36,7 +36,8 @@ struct DongFangApp: App {
 
     private struct PaymentReturn: Identifiable { let id: String }
     @State private var payment: PaymentReturn?
-    @State private var reading = false
+    @State private var garden: ShifangLink?
+    @State private var linkedPage: CustomerNativeLink?
 
     var body: some Scene {
         WindowGroup {
@@ -88,7 +89,8 @@ struct DongFangApp: App {
                 .onChange(of: authStore.isLoggedIn) { _,_ in Task { await chatNotifications.refresh() } }
                 .onOpenURL { url in
                     guard url.scheme == "askxuan-customer", url.host == "open" else { return }
-                    if url.path == "/yunxiu/reading" { reading = true; return }
+                    if let link = ShifangLink(url) { garden = link; return }
+                    if let link = CustomerNativeLink(url) { linkedPage = link; return }
                     guard ["/c/payments/return", "/c/payment-return"].contains(url.path),
                           let number = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "payment" })?.value,
                           !number.isEmpty, number.count <= 100,
@@ -96,11 +98,23 @@ struct DongFangApp: App {
                     NotificationCenter.default.post(name: Notification.Name("AskXuanPaymentReturn"), object: url)
                     payment = PaymentReturn(id: number)
                 }
-                .sheet(isPresented: $reading) {
+                .sheet(item: $linkedPage) { link in
                     NavigationStack {
-                        ShifangView(reading: true).toolbar {
+                        NativeDiscoveryDestination(route: link.route)
+                            .id(link.id)
+                            .navigationDestination(for: AuthRoute.self) { _ in LoginView() }
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button(L10n.text("完成")) { linkedPage = nil }
+                                }
+                            }
+                    }.appVisualDefaults().presentationDragIndicator(.visible)
+                }
+                .sheet(item: $garden) { link in
+                    NavigationStack {
+                        ShifangView(reading: link.reading, link: link).id(link.id).toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button(L10n.text("完成")) { reading = false }
+                                Button(L10n.text("完成")) { garden = nil }
                             }
                         }
                     }

@@ -40,3 +40,29 @@ xcodebuild -workspace DongFangApp.xcworkspace \
 ## 验证边界
 
 在 Xcode 的 DongFangAppTests 中运行 `AppleParityTests`、`AiReportParityTests`、`DiyGeometryTests`、`H5ParityTests`。模型解码与界面检查、真实服务联调、真机支付与通知验收分别记录。十方庭院使用共享坐标、造像及香客模型。原生庭院提供装束、试穿、动作预览和同游坐席，每殿最多陈列 16 件代表性供奉，列表显示对应记录。建筑与材质有简化。连续语音需要本人开启，停止或离页后关闭。设备录音、同游和订单变更后的同步需在目标环境验收。
+
+## 用户端契约回归
+
+在本目录运行以下独立测试，覆盖目录类型隔离、每批 50 项、英文说明审核、师傅演示标记、预约取消状态、相对媒体地址及十方链接。不需要登录，不发送网络请求。
+
+~~~sh
+out=$(mktemp -d /private/tmp/askxuan-customer-regression.XXXXXXXX)
+swiftc -swift-version 5 -module-cache-path "$out/modules" \
+  DongFangApp/App/Configuration.swift DongFangApp/Models/Booking.swift \
+  DongFangApp/Models/Master.swift DongFangApp/Models/CustomerCatalog.swift \
+  Tests/CustomerParityRegression.swift -o "$out/check"
+"$out/check"
+MASTER_RATINGS_TEST_OUTPUT_DIR="$out/ratings" scripts/test-master-ratings.sh
+~~~
+
+- 选择 English 后，目录标题、说明和交易准入从已发布译文取得。未审核、缺少版本或具名商品规格会阻止对应英文交易。商城、积分兑换和活动参与随单提交确认版本，服务端报告版本变化时需重新核对。已下单商品、积分兑换及活动记录优先展示当时的说明。师傅直约、购买咨询和定制手串按网页规则限制英文新购。
+- 预约指定师傅前查询咨询资格，已有咨询可继续。全寺执行不要求选人。服务订单的详情可进入沟通记录、确认回执、补付、取消及查看评价。状态与费用按服务端结果显示。
+- “在线祈福”支持应用链接 `askxuan-customer://open/yunxiu`、`askxuan-customer://open/yunxiu/reading` 和 `askxuan-customer://open/c/quiet`。可带 `site` 与 `hall` 选取目录中的场地和殿堂，带 `light` 则以轻量模式打开。
+
+### 一次性隔离环境
+
+`Tests/CustomerIntegration.swift` 仅供独立 Debug 测试宿主使用。它使用业务 APIClient、AuthStore、JourneyAPI、购物车和解码模型，会将合成账号的登录状态写入该测试宿主。请使用一次性测试沙箱与已设为模拟收银的本机数据库，不能连接生产环境。
+
+把文件加入独立测试目标。测试进程环境中的 `ASKXUAN_JOURNEY_API_URL` 设为 `http://127.0.0.1:28080/api/v1`，`ASKXUAN_INTEGRATION_LOGIN` 指向沙箱内的合成用户登录响应 data JSON。通过 `let evidence = try await CustomerIntegration.run()` 取回逐项结果。检查每条 FAIL 和 SKIP，不将空列表计作有内容的操作验收。
+
+测试会尝试创建及回读临时地址、命盘、手记、收藏、关注和购物车并恢复。模拟订单与售后记录保留在一次性隔离库中。付款仅接受本机返回的单一 mock 渠道，测试不会唤起外部收银或退出共享会话。正式设备、真实账单、物流、直播、推送和远端模型需另外核验。

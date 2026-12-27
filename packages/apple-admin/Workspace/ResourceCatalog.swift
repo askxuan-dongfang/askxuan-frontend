@@ -13,11 +13,13 @@ struct Resource: Identifiable {
     var searchKey: String?
     var readAction: String?
     var scope: String?
+    var readOnly: Bool
     var id: String { endpoint + "|" + title }
 
     init(_ title: String, _ endpoint: String, _ query: [String:String] = [:], list: String? = nil,
          detail: Bool = false, pages: Bool = true, states: [String] = [], search: String? = nil,
-         action: String? = nil, scope: String? = nil) {
+         action: String? = nil, scope: String? = nil, readOnly: Bool = false) {
+        self.readOnly = readOnly
         self.title = title
         self.endpoint = endpoint
         self.query = query
@@ -30,11 +32,12 @@ struct Resource: Identifiable {
         self.scope = scope
     }
 
-    @MainActor func fetch(_ session: AdminSession, page: Int = 1, term: String = "", status: String = "") async throws -> Any {
+    @MainActor func fetch(_ session: AdminSession, page: Int = 1, term: String = "", status: String = "",filters:[String:String] = [:],size:Int = 20) async throws -> Any {
         var params = query
-        if pages { params["page"] = String(page); params["size"] = "20" }
+        if pages { params["page"] = String(page); params["size"] = String(size) }
         if !term.isEmpty, let key = searchKey { params[key] = term }
         if !status.isEmpty { params["status"] = status }
+        for (name,value) in filters where !value.isEmpty { params[name] = value }
         if let action = readAction {
             var body: AdminRecord = ["action":action]
             for (key,value) in params { body[key] = Int(value).map { $0 as Any } ?? value }
@@ -59,7 +62,7 @@ enum OperationsCatalog {
     static let published = ["on_shelf","off_shelf"]
     static let review = ["pending","approved","rejected"]
     static let appointments = ["pending_payment","pending","confirmed","in_progress","pending_receipt","completed","reviewed","cancelled"]
-    static let orders = ["pending_payment","paid","shipped","completed","cancelled","refunded"]
+    static let orders = ["pending_payment","paid","shipped","completed","cancelled","in_return","refunded"]
 
     static func date(_ offset: Int = 0) -> String {
         let f = DateFormatter()
@@ -88,9 +91,9 @@ enum OperationsCatalog {
         case "/reviews": return [Resource("评价回复","/admin/reviews",temple,detail:true)]
         case "/growth": return [Resource("参与政策","/payments/growth/provider/policies",pages:false),Resource("优惠账单","/payments/growth/provider/bills",pages:false),Resource("成长规则","/payments/growth/provider/rules")]
         case "/wallet":
-            return [Resource("结算记录","/finance/wallet/temple",list:"settlements"),Resource("提现记录","/finance/wallet/temple",list:"withdrawals")]
+            return [Resource("结算记录","/finance/records/temple",list:"settlements"),Resource("提现记录","/finance/records/temple",list:"withdrawals")]
         case "/report":
-            return [Resource("预约统计","/admin/bookings/report",temple.merging(interval) { _,new in new },pages:false), Resource("结算统计","/finance/wallet/temple/report",pages:false)]
+            return [Resource("预约统计","/admin/bookings/report",temple.merging(interval) { _,new in new },pages:false), Resource("结算统计","/finance/records/temple/report",pages:false)]
         case "/settings": return [Resource("基本信息","/admin/temples/info",pages:false),Resource("大师账号","/auth/onboarding/managed")]
         case "/dashboard/boards": return [Resource("板块分析","/admin/users/analytics/boards",["days":"30"],list:"boards",pages:false)]
         case "/temple/list": return [Resource("寺院","/admin/platform/temples",detail:true,scope:"temples")]
@@ -100,8 +103,8 @@ enum OperationsCatalog {
         case "/user/list": return [Resource("用户","/admin/users",detail:true,states:["normal","banned"],search:"keyword",scope:"users")]
         case "/onboarding/review": return [Resource("入驻申请","/auth/onboarding/reviews",["status":"submitted"],states:["submitted","approved","rejected","draft"])]
         case "/services/overview":
-            return [Resource("预约服务","/admin/platform/service-orders/bookings",detail:true,states:appointments),
-                    Resource("咨询服务","/admin/platform/service-orders/consultations",detail:true)]
+            return [Resource("预约服务","/admin/platform/service-orders/bookings",detail:true,states:appointments,search:"q"),
+                    Resource("咨询服务","/admin/platform/service-orders/consultations",detail:true,states:["pending_payment","active","completed","expired","refunded","cancelled"],search:"q")]
         case "/services/temple-exceptions": return [Resource("寺院异常监管","/admin/platform/temple-exceptions",search:"templeCode")]
         case "/audit/bracelets":
             return [Resource("手串设计广场","/admin/diy/designs",states:["public","rejected"],search:"keyword",scope:"diy")]
@@ -114,9 +117,9 @@ enum OperationsCatalog {
         case "/commerce/products": return [Resource("商品管理","/admin/products",detail:true,states:published,search:"keyword",scope:"products")]
         case "/commerce/categories": return [Resource("商品分类","/admin/products/categories",scope:"products")]
         case "/commerce/orders": return [Resource("商城订单","/admin/orders",detail:true,states:orders,scope:"orders")]
-        case "/commerce/diy-orders": return [Resource("手串订单","/admin/diy/orders",detail:true,states:["pending_review","approved","in_making","awaiting_shipment","shipped","completed","rejected"],scope:"diy"),
+        case "/commerce/diy-orders": return [Resource("手串订单","/admin/diy/orders",detail:true,states:["pending_payment","pending_review","approved","in_making","in_ritual","in_return","awaiting_shipment","shipped","completed","rejected","cancelled","refunded"],scope:"diy"),
                                              Resource("审核策略","/admin/diy/review-policy",pages:false,scope:"diy")]
-        case "/commerce/returns": return [Resource("退货售后","/admin/orders/returns",detail:true,states:["pending_review","approved","rejected","received","refunded"],scope:"orders")]
+        case "/commerce/returns": return [Resource("退货售后","/admin/orders/returns",detail:true,states:["pending_review","approved","rejected","return_shipping","return_received","refunded"],scope:"orders")]
         case "/commerce/materials": return [Resource("手串材料","/admin/diy/materials",detail:true,search:"keyword",scope:"diy"), Resource("建模设置","/admin/diy/modeling/config",pages:false,scope:"diy")]
         case "/commerce/services": return [Resource("现行服务","/diy/blessing-services"),Resource("历史服务","/admin/diy/blessing-services",detail:true,scope:"diy")]
         case "/commerce/logistics": return [Resource("快递公司","/admin/logistics/express",states:enabled,search:"name",scope:"logistics"),
@@ -124,24 +127,24 @@ enum OperationsCatalog {
         case "/commerce/points-mall": return [Resource("积分商品","/admin/points/products",search:"keyword",scope:"points"), Resource("兑换单","/admin/points/orders",scope:"points")]
         case "/commerce/points-orders": return [Resource("积分兑换单","/admin/points/orders",states:["pending","shipped","completed","cancelled"],scope:"points")]
         case "/commerce/creator-rewards": return [Resource("创作奖励","/admin/diy/creator-wallet",list:"rewards"),Resource("提现申请","/admin/diy/creator-wallet",list:"withdrawals"),Resource("奖励政策","/admin/diy/reward-policy",pages:false)]
-        case "/finance/overview": return [Resource("财务总览","/admin/finance/overview",interval,pages:false), Resource("模拟钱包","/finance/wallet/platform/demo")]
+        case "/finance/overview": return [Resource("财务总览","/admin/finance/overview",interval,pages:false),Resource("抽成设置","/admin/finance/commission-config",pages:false,scope:"finance"),Resource("模拟收支","/finance/records/platform/demo",pages:false)]
         case "/finance/temple", "/finance/master":
             let kind = path.hasSuffix("master") ? "master" : "temple"
-            return [Resource("结算单","/admin/finance/settlements",["settleType":kind],detail:true,scope:"finance"),
-                    Resource("提现记录","/admin/finance/withdrawals",["applicantType":kind],scope:"finance"),Resource("抽成设置","/admin/finance/commission-config",pages:false,scope:"finance")]
+            return [Resource("结算单","/admin/finance/settlements",["settleType":kind],detail:true,states:["pending","confirmed","paid"],scope:"finance"),
+                    Resource("提现记录","/admin/finance/withdrawals",["applicantType":kind],states:["pending","approved","rejected","processing","success","failed"],scope:"finance")]
         case "/finance/summary": return [Resource("收支汇总","/admin/finance/reports",interval,scope:"finance")]
-        case "/finance/reconcile": return [Resource("提现审核","/admin/finance/withdrawals",states:review,scope:"finance"),Resource("收支汇总","/admin/finance/reports",interval,scope:"finance")]
+        case "/finance/reconcile": return [Resource("提现审核","/admin/finance/withdrawals",states:["pending","approved","rejected","processing","success","failed"],scope:"finance"),Resource("收支汇总","/admin/finance/reports",interval,scope:"finance")]
         case "/finance/payments": return [Resource("支付对账与退款","/payments/reconciliation",list:"items",search:"no")]
         case "/finance/payout-sandbox": return [Resource("模拟打款测试","/admin/finance/payout-sandbox",detail:true,states:["pending_review","approved","rejected","success","failed","unknown"])]
-        case "/marketing/activity": return [Resource("营销活动","/admin/marketing/activities",scope:"marketing")]
-        case "/marketing/banner": return [Resource("首页推荐","/admin/marketing/banners",scope:"marketing")]
-        case "/marketing/coupon": return [Resource("优惠券","/admin/marketing/coupons",scope:"marketing")]
+        case "/marketing/activity": return [Resource("营销活动","/admin/marketing/activities",states:enabled,scope:"marketing")]
+        case "/marketing/banner": return [Resource("首页推荐","/admin/marketing/banners",["placement":"customer_home"],states:["draft","enabled","disabled"],scope:"marketing")]
+        case "/marketing/coupon": return [Resource("优惠券","/admin/marketing/coupons",states:enabled,scope:"marketing")]
         case "/marketing/notifications": return [Resource("系统公告","/admin/announcements/list",scope:"marketing"),
             Resource("站内信","/admin/messages/push-logs",["pushType":"in_app"],scope:"marketing"),Resource("消息模板","/admin/messages/templates",scope:"marketing")]
         case "/marketing/rewards": return [Resource("活动与奖品","/admin/marketing/rewards/campaigns",detail:true,scope:"marketing"), Resource("奖品订单","/admin/marketing/rewards/orders",scope:"marketing")]
         case "/marketing/growth": return [Resource("成长运营","/payments/growth/admin/dashboard",pages:false), Resource("成长规则","/payments/growth/admin/rules")]
         case "/marketing/home-display", "/settings/taxonomy":
-            return [Resource("信仰分类","/admin/platform/beliefs",pages:false),Resource("心愿标签","/admin/platform/intentions",pages:false)]
+            return [Resource("信仰分类","/admin/platform/beliefs",pages:false,readOnly:path == "/settings/taxonomy"),Resource("心愿标签","/admin/platform/intentions",pages:false,readOnly:path == "/settings/taxonomy")]
         case "/settings/directory-tags": return [Resource("宗派与信俗","/admin/platform/beliefs/directory-tags",pages:false)]
         case "/settings/service-intentions": return [Resource("心愿关联","/admin/platform/intentions/bindings",pages:false)]
         case "/settings/regions": return [Resource("地区标签","/admin/platform/regions",pages:false)]

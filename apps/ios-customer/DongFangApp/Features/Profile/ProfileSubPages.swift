@@ -23,6 +23,23 @@ struct OrderListView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var reviewBooking: Booking?
+    @State private var status = ""
+    @State private var page = 1
+    @State private var total = 0
+    private var pageSize: Int { selectedTab == "all" ? 50 : 20 }
+    private var query: String { "\(authStore.sessionID)-\(selectedTab)-\(status)-\(page)" }
+    private var statusFilters: [(String, String)] {
+        switch selectedTab {
+        case "booking": [("", "全部"), ("pending_payment", "待付款"), ("pending", "待确认"), ("confirmed", "待执行"),
+                         ("in_progress", "执行中"), ("pending_receipt", "待确认回执"), ("completed", "待评价"),
+                         ("reviewed", "已评价"), ("cancelled", "已取消")]
+        case "shop": [("", "全部"), ("pending_payment", "待付款"), ("paid", "待发货"), ("shipped", "待收货"),
+                      ("completed", "已完成"), ("in_return", "售后中"), ("cancelled", "已取消")]
+        case "diy": [("", "全部"), ("pending_review", "待处理"), ("in_making", "制作中"), ("awaiting_shipment", "待发货"),
+                     ("shipped", "待收货"), ("completed", "已完成"), ("in_return", "售后中"), ("cancelled", "已取消")]
+        default: []
+        }
+    }
 
     init(initialStatus: String? = nil) {
         self.initialStatus = initialStatus
@@ -47,6 +64,15 @@ struct OrderListView: View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: AppSpacing.md) {
                 tabBar
+                if selectedTab != "all" {
+                    HStack {
+                        Picker(L10n.text("订单状态"), selection: $status) {
+                            ForEach(statusFilters, id: \.0) { filter in Text(L10n.lookup(filter.1)).tag(filter.0) }
+                        }.onChange(of: status) { _, _ in page = 1 }
+                        Spacer()
+                        Text(L10n.text("\(total)单")).monospacedDigit().appNumericTransition(value: total)
+                    }
+                }
                 if isLoading && isEmpty {
                     ProgressView(L10n.text("正在加载订单"))
                         .tint(Color.accentDefault)
@@ -57,6 +83,15 @@ struct OrderListView: View {
                 } else {
                     orderContent
                 }
+                if selectedTab != "all" && (page > 1 || total > pageSize) {
+                    HStack {
+                        Button(L10n.text("上一页")) { page -= 1 }.disabled(page == 1)
+                        Spacer()
+                        Text(L10n.text("第 \(page) 页")).monospacedDigit().appNumericTransition(value: page)
+                        Spacer()
+                        Button(L10n.text("下一页")) { page += 1 }.disabled(page * pageSize >= total)
+                    }.buttonStyle(.bordered).disabled(isLoading)
+                }
                 Spacer(minLength: AppSpacing.xl)
             }
             .padding(.horizontal, AppSpacing.lg)
@@ -65,7 +100,7 @@ struct OrderListView: View {
         .background(Color.bgPrimary)
         .workspaceTitle(L10n.text("订单中心"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await loadOrders() }
+        .task(id: query) { await loadOrders(reset: true) }
         .refreshable { await loadOrders() }
         .sheet(item: $reviewBooking) { booking in
             BookingReviewSheet(booking: booking) {
@@ -87,7 +122,10 @@ struct OrderListView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: AppSpacing.sm) {
                 ForEach(tabs, id: \.key) { tab in
-                    Button { selectedTab = tab.key } label: { Text(L10n.lookup(tab.title))
+                    Button {
+                        guard selectedTab != tab.key else { return }
+                        AppMotion.perform { selectedTab = tab.key; status = ""; page = 1 }
+                    } label: { Text(L10n.lookup(tab.title))
                         .font(AppTypography.supporting.weight(selectedTab == tab.key ? .semibold : .regular))
                         .foregroundStyle(selectedTab == tab.key ? Color.accentDefault : Color.textTertiary)
                         .padding(.horizontal, AppSpacing.md)
@@ -233,50 +271,70 @@ struct OrderListView: View {
     }
 
     @MainActor
-    private func loadOrders() async {
-        guard !isLoading else { return }
+    private func loadOrders(reset: Bool = false) async {
+        guard reset || !isLoading else { return }
+        let requested = query
+        if reset { bookings = []; shopOrders = []; diyOrders = []; total = 0 }
         isLoading = true
+        defer { if requested == query { isLoading = false } }
         errorMessage = nil
         var failures: [String] = []
 
-        do {
+        if selectedTab == "all" || selectedTab == "booking" {
+          do {
             let response: PageResponse<Booking> = try await APIClient.shared.request(
-                .bookings(userId: nil, status: nil, page: 1, size: 50)
+                .bookings(userId: nil, status: status, page: page, size: pageSize)
             )
+            guard requested == query, !Task.isCancelled else { return }
             bookings = response.list
-        } catch {
+            total = response.total
+          } catch {
+            guard requested == query, !Task.isCancelled else { return }
             bookings = []
             failures.append("预约")
+          }
         }
-
-        do {
+        if selectedTab == "all" || selectedTab == "shop" {
+          do {
             let response: PageResponse<ShopOrder> = try await APIClient.shared.request(
-                .shopOrders(status: nil, page: 1, size: 50)
+                .shopOrders(status: status, page: page, size: pageSize)
             )
+            guard requested == query, !Task.isCancelled else { return }
             shopOrders = response.list
-        } catch {
+            total = response.total
+          } catch {
+            guard requested == query, !Task.isCancelled else { return }
             shopOrders = []
             failures.append("商城")
+          }
         }
-
-        do {
+        if selectedTab == "all" || selectedTab == "diy" {
+          do {
             let response: PageResponse<DiyOrder> = try await APIClient.shared.request(
-                .diyOrders(userId: authStore.userId, status: nil, page: 1, size: 50)
+                .diyOrders(userId: authStore.userId, status: status, page: page, size: pageSize)
             )
+            guard requested == query, !Task.isCancelled else { return }
             diyOrders = response.list
-        } catch {
+            total = response.total
+          } catch {
+            guard requested == query, !Task.isCancelled else { return }
             diyOrders = []
             failures.append("DIY")
+          }
         }
 
         if !failures.isEmpty {
             errorMessage = "未能加载：\(failures.joined(separator: "、"))订单"
         }
-        isLoading = false
     }
 }
 
 struct CustomerBookingDetailView: View {
+    @State private var confirmCancel = false
+    @State private var busy = false
+    @State private var review: BookingReview?
+    @State private var showReview = false
+    @State private var reviewLoaded = false
     let bookingId: String
     @State private var booking: Booking?
     @State private var errorMessage: String?
@@ -295,7 +353,30 @@ struct CustomerBookingDetailView: View {
                         detailRow("时段", booking.timeSlot)
                     }
                     if let errorMessage { Section { Text(L10n.lookup(errorMessage)).foregroundStyle(.red) } }
-                    if booking.status == "pending_payment" { Section { Button(L10n.text("继续支付")) { Task { do { _ = try await CashCheckout.pay("booking", bookingId); await load() } catch { errorMessage = error.localizedDescription } } } } }
+                    Section {
+                        if booking.hasConversation {
+                            NavigationLink(booking.status == "cancelled" ? L10n.text("查看沟通记录") : booking.masterId.isEmpty ? L10n.text("联系寺院") : L10n.text("联系法师")) {
+                                ChatExperienceView(conversationID: booking.id, role: "customer", accountID: AuthStore.shared.userId)
+                            }
+                        }
+                        if booking.status == "pending_payment" {
+                            if let deadline = booking.paymentExpireTime, !deadline.isEmpty { Text(L10n.text("支付截止时间：\(deadline)")) }
+                            Button(L10n.text("继续支付")) { Task { await act(cancel: false) } }
+                        }
+                        if booking.canCancel {
+                            Button(L10n.text("取消预约"), role: .destructive) { confirmCancel = true }
+                        }
+                    }.disabled(busy)
+                    if let review {
+                        Section(L10n.text("我的评价")) {
+                            Text(String(repeating: "★", count: min(5, max(0, review.rating)))).foregroundStyle(Color.stateWarning)
+                            Text(review.content)
+                            ReviewPhotos(urls: review.images)
+                            if !review.masterReply.isEmpty { Text(review.masterReply).foregroundStyle(.secondary) }
+                        }
+                    } else if reviewLoaded && booking.status == "completed" {
+                        Button(L10n.text("评价本次体验")) { showReview = true }
+                    }
                     Section(L10n.text("服务进度与回执")) { JourneyRecordPanel(bookingId: bookingId) { _ in Task { await load() } } }
                     Section(L10n.text("费用与备注")) {
                         detailRow("预约合同总额", booking.orderAmountText)
@@ -318,12 +399,43 @@ struct CustomerBookingDetailView: View {
         .workspaceTitle(L10n.text("预约详情"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .refreshable { if !busy { await load() } }
+        .confirmationDialog(L10n.text("确定要取消该预约吗？取消后不可恢复。"), isPresented: $confirmCancel, titleVisibility: .visible) {
+            Button(L10n.text("确认取消"), role: .destructive) { Task { await act(cancel: true) } }
+            Button(L10n.text("返回"), role: .cancel) {}
+        }
+        .sheet(isPresented: $showReview) {
+            if let booking { BookingReviewSheet(booking: booking) { Task { await load() } } }
+        }
+    }
+
+    private func act(cancel: Bool) async {
+        guard !busy, let booking else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            if cancel && booking.canCancel {
+                let _: EmptyResponse = try await APIClient.shared.request(.updateBookingStatus(id: bookingId, status: "cancelled"))
+            } else if !cancel && booking.status == "pending_payment" {
+                _ = try await CashCheckout.pay("booking", bookingId)
+                let _: CreateBookingResponse = try await CashAPI.request("bookings/\(bookingId)/pay", body: [:])
+            }
+            await load()
+        } catch { errorMessage = error.localizedDescription }
     }
 
     @MainActor
     private func load() async {
         do {
+            errorMessage = nil
+            reviewLoaded = false
             booking = try await APIClient.shared.request(.bookingById(bookingId))
+            if booking?.status == "completed" || booking?.status == "reviewed" {
+                do {
+                    review = try await APIClient.shared.request(.bookingReviewById(bookingId))
+                } catch APIError.serverError(40409, _) { review = nil }
+                reviewLoaded = true
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -856,11 +968,11 @@ struct AddressListView: View {
     }
 }
 
-private struct AddressDeleteResponse: Decodable {
+struct AddressDeleteResponse: Decodable {
     let deleted: Bool
 }
 
-private struct AddressCreateResponse: Decodable {
+struct AddressCreateResponse: Decodable {
     let id: Int64
 }
 
@@ -1175,10 +1287,12 @@ struct PointsProduct: Decodable, Identifiable {
     let id: Int64; let name: String; let category: String; let description: String; let image: String; let pointsPrice: Int64; let stock: Int64
 }
 struct PointsOrder: Decodable, Identifiable {
+    var catalogSnapshot: CustomerCatalog.Snapshot? = nil
     let id: Int64; let orderNo: String; let productName: String; let quantity: Int64; let pointsTotal: Int64; let status: String; let carrier: String; let trackingNo: String; let address: String; let createdAt: String
     var statusText: String { ["pending":"待发货", "shipped":"已发货", "completed":"已完成", "cancelled":"已取消"][status] ?? status }
 }
 struct PointsRedeemRequest: Encodable {
+    var catalogRevisions: [String: String]? = nil
     let productId: Int64; let quantity: Int; let expectedPrice: Int64; let requestKey: String; let receiver: String; let mobile: String; let address: String
 }
 struct PointsActionResult: Decodable { let success: Bool }
@@ -1275,6 +1389,9 @@ struct PointsHomeEntry: View {
 }
 
 struct PointsRecordsView: View {
+    @State private var catalog = CustomerCatalog()
+    @State private var orderStatus = ""
+    private let statuses = [("", "全部"), ("pending", "待发货"), ("shipped", "已发货"), ("completed", "已完成"), ("cancelled", "已取消")]
     var embedded: Bool
     var onBalanceChange: ((Int64) -> Void)?
     init(initialTab: Int = 0, embedded: Bool = false, onBalanceChange: ((Int64) -> Void)? = nil) { _tab = State(initialValue: initialTab); self.embedded = embedded; self.onBalanceChange = onBalanceChange }
@@ -1295,6 +1412,12 @@ struct PointsRecordsView: View {
     var body: some View {
         List {
             if !embedded { PointsWalletCard(balance: balance) { showRules = true }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            if tab == 2 {
+                Picker(L10n.text("兑换订单状态"), selection: $orderStatus) {
+                    ForEach(statuses, id: \.0) { status in Text(L10n.lookup(status.1)).tag(status.0) }
+                }
+                .onChange(of: orderStatus) { _, _ in page = 1 }
+            }
             if tab == 1 { HStack { TextField(L10n.text("搜索积分商品"), text: $keyword).onSubmit { page = 1; Task { await load() } }; Button(L10n.text("搜索")) { page = 1; Task { await load() } } }.listRowBackground(Color.bgSecondary) }
             if let error { Text(L10n.lookup(error)).foregroundStyle(.red); Button(L10n.text("重试")) { Task { await load() } } }
             if busy { ProgressView() }
@@ -1316,14 +1439,16 @@ struct PointsRecordsView: View {
                     Button { selected = p } label: {
                         HStack {
                             if let url = URL(string: p.image), !p.image.isEmpty { AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.gray.opacity(0.15) }.frame(width: 64, height: 64).clipped().cornerRadius(12) } else { Image(systemName: "gift.fill").font(.title).foregroundStyle(Color.accentDefault).frame(width: 64, height: 64).background(Color.accentDefault.opacity(0.12), in: RoundedRectangle(cornerRadius: 12)) }
-                            VStack(alignment: .leading, spacing: 6) { Text(L10n.lookup(p.name)).foregroundStyle(Color.textPrimary); Text(L10n.text("\(p.pointsPrice) 积分 · 库存 \(p.stock)")).foregroundStyle(Color.accentDefault); Text(L10n.lookup(p.stock < 1 ? L10n.text("已兑完") : (balance ?? 0) < p.pointsPrice ? L10n.text("还差 \(p.pointsPrice - (balance ?? 0)) 积分") : L10n.text("立即兑换 →"))).font(AppTypography.caption).foregroundStyle(.secondary) }
+                            VStack(alignment: .leading, spacing: 6) { Text(catalog.text(.init(.points, p.id), p.name)).foregroundStyle(Color.textPrimary); Text(L10n.text("\(p.pointsPrice) 积分 · 库存 \(p.stock)")).foregroundStyle(Color.accentDefault); Text(L10n.lookup(p.stock < 1 ? L10n.text("已兑完") : (balance ?? 0) < p.pointsPrice ? L10n.text("还差 \(p.pointsPrice - (balance ?? 0)) 积分") : L10n.text("立即兑换 →"))).font(AppTypography.caption).foregroundStyle(.secondary) }
                         }
                     }
                 }
             } else {
                 ForEach(orders) { o in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("\(o.productName) × \(o.quantity)").font(.headline)
+                        let terms = CustomerCatalog.english ? o.catalogSnapshot?.values.first : nil
+                        Text("\(terms?.text("title") ?? o.productName) × \(o.quantity)").font(.headline)
+                        CatalogTerms(terms: terms, accepted: true)
                         Text(L10n.text("\(o.pointsTotal) 积分 · \(o.statusText)"))
                         if o.status != "cancelled" { RewardDeliverySteps(status: o.status, firstLabel: "已兑换") }
                         DisclosureGroup(L10n.text("订单与收货信息")) { Text(L10n.lookup(o.orderNo)).font(.caption2); Text(o.address).font(AppTypography.caption); Text(L10n.lookup(o.createdAt)).font(.caption2) }
@@ -1337,7 +1462,8 @@ struct PointsRecordsView: View {
         }
         .scrollContentBackground(.hidden).background(Color.bgPrimary)
         .workspaceTitle(L10n.lookup(embedded && tab == 1 ? L10n.text("积分中心") : L10n.text("积分记录"))).navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(tab)-\(page)") { await load() }.refreshable { await load() }
+        .customerCatalog($catalog, keys: tab == 1 ? products.map { .init(.points, $0.id) } : [])
+        .task(id: "\(tab)-\(page)-\(orderStatus)") { await load() }.refreshable { await load() }
         .onChange(of: tab) { _, _ in page = 1 }
         .sheet(isPresented: $showRules) { PointsRulesSheet() }
         .sheet(item: $selected, onDismiss: { Task { await load() } }) { product in PointsRedeemSheet(product: product, balance: balance ?? 0) }
@@ -1354,7 +1480,7 @@ struct PointsRecordsView: View {
             let a: PointsAccount = try await APIClient.shared.request(.pointsAccount); try Task.checkCancellation(); guard version == generation else { return }; balance = a.balance; onBalanceChange?(a.balance)
             if tab == 0 { let rows: [PointsEntry] = try await APIClient.shared.request(.pointsLedger(page)); try Task.checkCancellation(); if version == generation { entries = rows } }
             if tab == 1 { let rows: [PointsProduct] = try await APIClient.shared.request(.pointsSearch(page,keyword)); try Task.checkCancellation(); if version == generation { products = rows } }
-            if tab == 2 { let rows: [PointsOrder] = try await APIClient.shared.request(.pointsOrders(page)); try Task.checkCancellation(); if version == generation { orders = rows } }
+            if tab == 2 { let rows: [PointsOrder] = try await APIClient.shared.request(.pointsOrders(page, status: orderStatus)); try Task.checkCancellation(); if version == generation { orders = rows } }
         } catch is CancellationError {} catch { if version == generation { self.error = error.localizedDescription } }
     }
     @MainActor private func transition(_ order: PointsOrder) async {
@@ -1374,10 +1500,17 @@ struct PointsRedeemSheet: View {
     @State private var busy = false
     @State private var error: String?
     @State private var request: PointsRedeemRequest?
+    @State private var catalog = CustomerCatalog()
+    @State private var catalogRefresh = 0
+    private var key: CustomerCatalog.Key { .init(.points, product.id) }
+    private var blocked: Bool {
+        if let request { return CustomerCatalog.english && request.catalogRevisions == nil }
+        return catalog.blocked([key])
+    }
     var body: some View {
         NavigationStack {
             Form {
-                Section(L10n.lookup(product.name)) { Text(L10n.lookup(product.description)); Text(L10n.text("每件 \(product.pointsPrice) 积分 · 库存 \(product.stock)")) }
+                Section(catalog.text(key, product.name)) { Text(catalog.text(key, product.description, field: "description")); Text(L10n.text("每件 \(product.pointsPrice) 积分 · 库存 \(product.stock)")) }
                 if product.stock > 0 { Stepper("数量：\(quantity)", value: $quantity, in: 1...Int(min(99, product.stock))).disabled(busy || request != nil) }
                 Section(L10n.text("收货地址")) {
                     if addresses.isEmpty { Text(L10n.text("请先在“我的”添加收货地址")) }
@@ -1385,20 +1518,35 @@ struct PointsRedeemSheet: View {
                 }
                 Section(L10n.text("兑换合计")) { Text(L10n.text("\(Int64(quantity) * product.pointsPrice) 积分")).font(.title2).foregroundStyle(Color.accentDefault); Text(L10n.lookup(balance >= Int64(quantity) * product.pointsPrice ? L10n.text("兑换后剩余 \(balance - Int64(quantity) * product.pointsPrice) 积分") : L10n.text("还差 \(Int64(quantity) * product.pointsPrice - balance) 积分"))).font(AppTypography.caption).foregroundStyle(.secondary) }
                 if let error { Text(L10n.lookup(error)).foregroundStyle(.red) }
-                Button(L10n.lookup(busy ? L10n.text("兑换中…") : request == nil ? L10n.text("确认兑换") : L10n.text("重试本次兑换"))) { Task { await redeem() } }.disabled(busy || addressID == 0 || product.stock < quantity || balance < Int64(quantity) * product.pointsPrice)
+                if blocked { CatalogNotice() }
+                Button(L10n.lookup(busy ? L10n.text("兑换中…") : request == nil ? L10n.text("确认兑换") : L10n.text("重试本次兑换"))) { Task { await redeem() } }.disabled(blocked || busy || addressID == 0 || product.stock < quantity || balance < Int64(quantity) * product.pointsPrice)
             }
             .workspaceTitle(L10n.text("兑换商品"))
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("关闭")) { dismiss() }.disabled(busy) } }
             .interactiveDismissDisabled(busy)
-            .task { do { addresses = try await APIClient.shared.request(.addressList); addressID = (addresses.first(where: { $0.isDefault }) ?? addresses.first)?.id ?? 0 } catch { self.error = error.localizedDescription } }
+            .customerCatalog($catalog, keys: [key], refresh: catalogRefresh)
+            .task {
+                do {
+                    let response: ListResponse<UserAddress> = try await APIClient.shared.request(.addressList)
+                    addresses = response.list
+                    addressID = (addresses.first(where: { $0.isDefault }) ?? addresses.first)?.id ?? 0
+                } catch { self.error = error.localizedDescription }
+            }
         }
     }
     @MainActor private func redeem() async {
-        guard !busy, let a = addresses.first(where: { $0.id == addressID }) else { return }
+        guard !blocked, !busy, let a = addresses.first(where: { $0.id == addressID }) else { return }
         busy = true; error = nil; defer { busy = false }
-        let payload = request ?? PointsRedeemRequest(productId: product.id, quantity: quantity, expectedPrice: product.pointsPrice, requestKey: UUID().uuidString, receiver: a.name, mobile: a.phone, address: a.fullAddress)
+        let payload = request ?? PointsRedeemRequest(catalogRevisions: catalog.checkout([key]), productId: product.id, quantity: quantity, expectedPrice: product.pointsPrice, requestKey: UUID().uuidString, receiver: a.name, mobile: a.phone, address: a.fullAddress)
         request = payload
-        do { let _: PointsOrder = try await APIClient.shared.request(.pointsRedeem(payload)); dismiss() } catch { self.error = error.localizedDescription }
+        do {
+            let _: PointsOrder = try await APIClient.shared.request(.pointsRedeem(payload))
+            dismiss()
+        } catch APIError.serverError(46010, let message) {
+            request = nil
+            catalogRefresh += 1
+            self.error = message
+        } catch { self.error = error.localizedDescription }
     }
 }
 
@@ -1835,16 +1983,18 @@ struct NativeMessageCenterView: View {
                             Circle().fill(message.isReadBool ? Color.clear : Color.brandDefault).frame(width: 7, height: 7).padding(.top, 7)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(L10n.lookup(message.title)).font(AppTypography.body.weight(message.isReadBool ? .regular : .semibold)).foregroundStyle(Color.textPrimary)
-                                Text(L10n.lookup(message.createdAt ?? "")).font(AppTypography.micro).foregroundStyle(Color.textTertiary)
+                                if expandedID != message.id { Text(message.content).lineLimit(1).font(.footnote).foregroundStyle(Color.textSecondary) }
+                                Text(L10n.lookup(message.typeTitle) + " · " + (message.createdAt ?? "")).font(AppTypography.micro).foregroundStyle(Color.textTertiary)
                             }
                             Spacer(minLength: 0)
                             Image(systemName: expandedID == message.id ? "chevron.up" : "chevron.down").foregroundStyle(Color.textTertiary)
                         }.frame(minHeight: 44)
-                    }.buttonStyle(.plain).disabled(busy)
+                    }.buttonStyle(CardPressButtonStyle()).disabled(busy)
+                    .accessibilityValue([message.isReadBool ? L10n.text("已读") : L10n.text("未读"), expandedID == message.id ? L10n.text("已展开") : L10n.text("已收起")].joined(separator: " · "))
                     if expandedID == message.id {
                         Text(message.content).font(AppTypography.body).foregroundStyle(Color.textSecondary).textSelection(.enabled)
                         if message.bizType == "booking", let id = message.bizId, !id.isEmpty {
-                            NavigationLink("查看服务订单") { CustomerBookingDetailView(bookingId: id) }
+                            NavigationLink(L10n.text("查看服务进度")) { JourneyDetailView(bookingId: id) }
                         }
                     }
                 }.padding(.vertical, 5).listRowBackground(Color.bgSecondary)
@@ -1878,7 +2028,7 @@ struct NativeMessageCenterView: View {
         } catch { if owner == auth.userId { self.error = error.localizedDescription } }
     }
     private func expand(_ message: ChatMessage) async {
-        expandedID = expandedID == message.id ? nil : message.id
+        AppMotion.perform { expandedID = expandedID == message.id ? nil : message.id }
         guard expandedID != nil, !message.isReadBool else { return }
         busy = true; defer { busy = false }
         do {

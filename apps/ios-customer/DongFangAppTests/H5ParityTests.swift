@@ -238,3 +238,92 @@ struct AccountSettingsTests {
         _ = try Date(timestamp, strategy: .iso8601)
     }
 }
+
+struct CourtyardSampleTests {
+    @Test func liveInventoryControlsCompositionPriceAndSizing() {
+        func part(_ id: Int64, _ name: String, stock: Int = 30) -> Material {
+            Material(id: id, name: name, spec: "10 mm", unitPrice: id == 9 ? 2 : 1,
+                     unit: "颗", category: id == 10 ? "cord" : "main_bead", shape: "round",
+                     diameterMm: 10, image: "", stock: stock, status: "on_shelf")
+        }
+        let main = CourtyardBracelet.names.enumerated().map { part(Int64($0.offset + 1), $0.element) }
+        let cord = part(10, "弹力绳")
+        let inventory = main + [part(9, "小叶紫檀圆珠"), cord]
+        let samples = CourtyardBracelet.available(in: inventory)
+        #expect(samples.count == 4)
+        for item in samples {
+            let positions = item.beads.filter { $0.materialId == 9 }.map(\.position)
+            #expect(positions == [2, 6, 10, 14])
+            #expect(item.beads.count == 16)
+            #expect(item.price == 21)
+        }
+        let count = CourtyardBracelet.count(wrist: 160, allowance: 8)
+        #expect(count == 20)
+        #expect(CourtyardBracelet.available(in: inventory, count: count).first?.price == 26)
+        #expect(CourtyardBracelet.available(in: main + [part(9, "小叶紫檀圆珠", stock: 3), cord]).isEmpty)
+        #expect(CourtyardBracelet.available(in: Array(inventory.dropLast())).isEmpty)
+    }
+}
+
+struct WishHubTests {
+    func resource(_ service: String, temple: String = "temple", title: String = "甲 · 服务", price: Double = 18.5) -> IntentionResource {
+        IntentionResource(resourceType: "service", sourceId: "same-source", title: title, subtitle: "", price: price,
+                          image: "", orderTarget: "", templeCode: temple, serviceCode: service, masterCode: nil)
+    }
+
+    @Test func pagingKeepsSiblingServicesAndUpdatesAnOverlappingRecord() throws {
+        var page = WishCatalogPage()
+        let first = resource("S001")
+        let second = resource("S002")
+        let elsewhere = resource("S001", temple: "other")
+        try page.append(.init(tags: [], total: 5, list: [first, second, elsewhere], page: 1, size: 3))
+        #expect(page.resources.count == 3 && page.more)
+        try page.append(.init(tags: [], total: 5, list: [resource("S001", price: 9.95), resource("S003")], page: 2, size: 3))
+        #expect(page.resources.count == 4 && !page.more)
+        #expect(page.resources[0].price == 9.95)
+        #expect(page.resources[1] == second)
+        #expect(page.resources[2] == elsewhere)
+        #expect(WishOffer.price(18.09) == "¥18.09")
+        #expect(WishOffer.price(18.50) == "¥18.5")
+        #expect(WishOffer.price(18) == "¥18")
+        #expect(!resource("S001", title: "甲（演示）").realTempleService)
+        do {
+            try page.append(.init(tags: [], total: 0, list: [], page: 4, size: 0))
+            Issue.record("不应接受错误页码与页容量")
+        } catch {
+            #expect(page.page == 2 && page.resources.count == 4)
+        }
+    }
+
+    @Test func offersCheckTimeModeAndReturnedAppointmentIdentity() {
+        let day = "2030-01-01"
+        let now = AppDateFormatter.full.date(from: day + " 09:00:00")!
+        func slot(_ hour: String, _ mode: String?, available: Bool = true) -> AvailableBookingSlot {
+            AvailableBookingSlot(participationMode: mode, slotCode: hour, label: "", timeRange: hour + "-19:00",
+                                 capacity: 2, remaining: available ? 2 : 0, available: available)
+        }
+        let schedule = BookingAvailabilityResponse(
+            templeId: "temple", serviceId: "S001", serviceName: "项目", bookingDate: day, serviceFee: 18.09,
+            slots: [slot("18:00", "proxy"), slot("08:00", "onsite"), slot("09:00", "onsite"),
+                    slot("09:30", "proxy", available: false), slot("11:30", "onsite"), slot("10:00", nil)])
+        for (mode, expected) in [("", "10:00"), ("onsite", "11:30"), ("proxy", "18:00")] {
+            var result = WishAvailability()
+            result.consider(schedule, for: resource("S001"), date: day, mode: mode, now: now)
+            #expect(result.offers.first?.slot.slotCode == expected)
+            #expect(result.offers.first?.fee == 18.09)
+            #expect(result.unspecified && !result.incomplete)
+        }
+        var mismatch = WishAvailability()
+        mismatch.consider(schedule, for: resource("S002"), date: day, mode: "", now: now)
+        mismatch.consider(schedule, for: resource("S001", temple: "other"), date: day, mode: "", now: now)
+        mismatch.consider(schedule, for: resource("S001"), date: "2030-01-02", mode: "", now: now)
+        #expect(mismatch.incomplete && mismatch.offers.isEmpty)
+    }
+
+    @Test func pageAndBookingRequestsUseDifferentQueries() {
+        let plain = Endpoint.intentionHub(code: "peace", page: 2, size: 30)
+        let appointments = Endpoint.intentionHub(code: "peace", page: 1, size: 100, bookingOnly: true)
+        #expect(plain.queryItems?.contains(where: { $0.name == "bookingOnly" }) == false)
+        #expect(appointments.queryItems?.contains(where: { $0.name == "bookingOnly" && $0.value == "true" }) == true)
+    }
+}

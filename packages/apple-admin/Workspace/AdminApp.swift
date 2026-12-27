@@ -94,17 +94,24 @@ struct AskXuanOperations: App {
         }
         .onChange(of: session.signedIn) { _, signed in
             let pending = navigation.deferred.flatMap { session.canOpen($0) ? $0 : nil }
-            navigation.show(signed ? (pending ?? session.homePath) : "")
+            navigation.show(signed ? (pending ?? session.homePath) : "",parameters:pending == nil ? [:]:navigation.deferredQuery)
             navigation.account = false
         }
         .onOpenURL { link in
             let expected = session.role == .platform ? "askxuan-admin" : "askxuan-temple"
             let prefix = session.role == .platform ? "/admin/" : "/temple/"
             guard link.scheme == expected, link.host == "open",
-                  link.path.hasPrefix(prefix), link.user == nil, link.password == nil else { return }
+                  link.path == String(prefix.dropLast()) || link.path.hasPrefix(prefix),
+                  link.user == nil, link.password == nil else { return }
+            guard link.path.count > prefix.count else {
+                navigation.deferred = nil
+                if session.signedIn { navigation.show(session.homePath) }
+                return
+            }
             let path = AdminRoutes.canonical("/" + link.path.dropFirst(prefix.count),role:session.role)
-            if session.signedIn && session.canOpen(path) { navigation.show(path) }
-            else if !session.signedIn { navigation.deferred = path }
+            let query=AdminRoutes.parameters(link)
+            if session.signedIn && session.canOpen(path) { navigation.show(path,parameters:query) }
+            else if !session.signedIn { navigation.deferred=path;navigation.deferredQuery=query }
         }
     }
 }
@@ -119,8 +126,19 @@ struct AskXuanOperations: App {
     @Published var account = false
     @Published var revision = 0
     var deferred: String?
+    var deferredQuery = [String:String]()
+    @Published private(set) var query = [String:String]()
 
-    func show(_ path: String) {
+    func filter(_ status:String, at route:String) {
+        show(route,parameters:["status":status])
+    }
+
+    func parameters(for path:String) -> [String:String] {
+        selected == path ? query : [:]
+    }
+
+    func show(_ path: String,parameters:[String:String] = [:]) {
+        query=parameters
         trail = []
         selected = path
         search = ""
@@ -261,9 +279,10 @@ private struct AdminWorkspace: View {
         .onDisappear { draft.stopMonitoring() }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
-            if let path = navigation.deferred, session.canOpen(path) { navigation.show(path) }
+            if let path = navigation.deferred, session.canOpen(path) { navigation.show(path,parameters:navigation.deferredQuery) }
             else if navigation.selected.isEmpty || !session.canOpen(navigation.selected) { navigation.show(session.homePath) }
             navigation.deferred = nil
+            navigation.deferredQuery.removeAll()
         }
         .sheet(isPresented: $navigation.account) {
             NavigationStack {
@@ -322,7 +341,9 @@ private struct AdminWorkspace: View {
                     }.padding(.horizontal,16)
                 }
                 Group {
-                    if path == "/dashboard" {
+                    if session.role == .temple && TempleDesk.handles(path) {
+                        TempleDesk(session:session,path:path)
+                    } else if path == "/dashboard" {
                         AdminDashboard(session: session)
                     } else if path == "/dashboard/boards" {
                         BoardReport(session:session)
@@ -330,6 +351,10 @@ private struct AdminWorkspace: View {
                         AdminUsersView(session: session, path: path)
                     } else if path == "/marketing/growth" || path == "/growth" {
                         GrowthDesk(session:session)
+                    } else if path == "/commerce/categories" {
+                        ProductCategories(session:session)
+                    } else if path == "/audit/bracelets" {
+                        BraceletModeration(session:session)
                     } else if CommerceRouting.matches(path) {
                         CommerceDesk(session:session,path:path)
                     } else if session.role == .temple && path == "/services" {
@@ -342,6 +367,12 @@ private struct AdminWorkspace: View {
                             #endif
                     } else if path == "/schedules" {
                         ScheduleBoard(session: session)
+                    } else if path == "/settings/service-intentions" {
+                        ServiceIntentions(session:session)
+                    } else if path == "/commerce/logistics" {
+                        LogisticsDesk(session:session)
+                    } else if ["/commerce/dashboard","/commerce/reports","/commerce"].contains(path) {
+                        StoreReport(session:session, path:path)
                     } else if path == "/master/create" {
                         NewMasterView(session: session)
                     } else if path == "/ai" || path.hasPrefix("/ai/") {
@@ -349,13 +380,14 @@ private struct AdminWorkspace: View {
                     } else if path == "/marketing/garden" {
                         GardenDesk(session: session)
                     } else {
-                        ResourceDeck(session: session, path: path)
+                        ResourceDeck(session: session, path: path,parameters:navigation.parameters(for:path))
                     }
                 }
                 #if NATIVE_ADMIN_CHECK && DEBUG
                 .onAppear { AdminProbe.appeared = path }
                 #endif
                 .id(path)
+                .id(navigation.parameters(for:path))
                 .transition(reduceMotion ? .identity : .opacity)
             }
             .background { Color("Paper").ignoresSafeArea() }
@@ -396,6 +428,21 @@ enum CommerceRouting {
 }
 
 enum AdminRoutes {
+    static func parameters(_ link:URL) -> [String:String] {
+        var values=[String:String]()
+        for item in URLComponents(url:link,resolvingAgainstBaseURL:false)?.queryItems ?? [] {
+            guard let raw=item.value, !raw.isEmpty, raw.count<=160 else { continue }
+            switch item.name {
+            case "page": if let n=Int(raw),(1...100000).contains(n) { values[item.name]=String(n) }
+            case "size": if ["10","20","50","100"].contains(raw) { values[item.name]=raw }
+            case "status","filter","kind","order","templeId","masterId","templeCode":
+                if raw.range(of:#"^[A-Za-z0-9_-]{1,64}$"#,options:.regularExpression) != nil { values[item.name]=raw }
+            case "q","keyword": values[item.name]=raw
+            default: continue
+            }
+        }
+        return values
+    }
     static func title(_ path:String, fallback:String) -> String {
         let titles = ["/marketing/growth":"成长体系","/master/create":"新增独立师傅","/master/detail/":"师傅详情",
                       "/temple/detail/":"寺院详情","/user/detail/":"用户资料","/commerce/dashboard":"商城工作台",

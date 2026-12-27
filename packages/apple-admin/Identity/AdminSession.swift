@@ -77,7 +77,7 @@ private struct AdminKeychain {
 final class AdminSession: ObservableObject {
     let role: AdminRole
     let origin: URL
-    private let vault: AdminKeychain
+    private let vault: AdminKeychain?
     private let transport: URLSession
     private var credentials: AdminCredentials?
     private var renewal: Task<Void, Error>?
@@ -110,18 +110,18 @@ final class AdminSession: ObservableObject {
         return groups.map { AdminMenuGroup(id: $0.id, title: title($0.title), items: $0.items.map(localized)) }
     }
 
-    init(role: AdminRole, origin: URL, transport: URLSession = URLSession(configuration: .ephemeral)) {
+    init(role: AdminRole, origin: URL, transport: URLSession = URLSession(configuration: .ephemeral), persistSession: Bool = true) {
         self.role = role
         self.origin = origin
         self.transport = transport
-        self.vault = AdminKeychain(role: role, origin: origin)
+        self.vault = persistSession ? AdminKeychain(role: role, origin: origin) : nil
     }
 
     func canOpen(_ path: String) -> Bool { access?.canOpen(path) == true }
     func can(_ permission: String) -> Bool { access?.can(permission) == true }
 
     func restore() async {
-        guard credentials == nil, let stored = vault.read() else { return }
+        guard credentials == nil, let stored = vault?.read() else { return }
         credentials = stored
         do {
             try await refreshAccess()
@@ -140,7 +140,7 @@ final class AdminSession: ObservableObject {
         credentials = try AdminCredentials(login: login)
         do {
             try await refreshAccess()
-            if let credentials { saved = vault.store(credentials) }
+            if let credentials { saved = vault?.store(credentials) ?? false }
         } catch {
             await logout()
             throw error
@@ -182,7 +182,7 @@ final class AdminSession: ObservableObject {
     private func clearAccount() {
         renewal?.cancel()
         renewal = nil
-        vault.clear()
+        vault?.clear()
         credentials = nil
         access = nil
         notice = ""
@@ -195,6 +195,12 @@ final class AdminSession: ObservableObject {
         var request = URLRequest(url: URL(string: endpoint, relativeTo: origin)!.absoluteURL,
                                  cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 65)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if endpoint.hasPrefix("/yunxiu/") {
+            // Hosted garden permissions distinguish the admin origin from the public client.
+            var source = URLComponents(url:origin,resolvingAgainstBaseURL:false)
+            source?.path="";source?.query=nil;source?.fragment=nil
+            request.setValue(source?.string,forHTTPHeaderField:"Origin")
+        }
         request.setValue(role.rawValue + "-admin", forHTTPHeaderField: "X-Client-Type")
         request.setValue(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1",
                          forHTTPHeaderField: "X-Client-Version")
@@ -205,6 +211,7 @@ final class AdminSession: ObservableObject {
     func request(_ method: String, _ path: String, query: [String: String] = [:], body: Any? = nil) async throws -> Any {
         var message = authorizedRequest(path)
         message.httpMethod = method
+        if path.hasPrefix("/admin/files/backups"), method == "POST" { message.timeoutInterval = 660 }
         if !query.isEmpty, var parts = message.url.flatMap({ URLComponents(url: $0, resolvingAgainstBaseURL: true) }) {
             parts.queryItems = (parts.queryItems ?? []) + query.map { URLQueryItem(name: $0.key, value: $0.value) }
             message.url = parts.url
@@ -239,10 +246,18 @@ final class AdminSession: ObservableObject {
             let root = json as? [String: Any]
             let code = root?["code"] as? Int ?? 0
             let status = http.statusCode
+            #if DEBUG && NATIVE_ADMIN_CHECK
+            AdminProbe.record(message.httpMethod ?? "GET",message.url,status,code)
+            #endif
             let expired = status != 403 && !(40300..<40400).contains(code) && code != 40104 &&
                 (status == 401 || [40101, 40102, 40103, 40105].contains(code))
             if let current, self.credentials?.userID != current.userID { throw CancellationError() }
             if expired, let current {
+                if code == 40105 {
+                    clearAccount()
+                    notice = "会话已失效，请重新登录"
+                    throw AdminIssue(notice,expired:true)
+                }
                 if attempt == 0 {
                     try await renew(current)
                     message.setValue(credentials.map { "Bearer " + $0.access }, forHTTPHeaderField: "Authorization")
@@ -269,14 +284,19 @@ final class AdminSession: ObservableObject {
             message.httpBody = try JSONSerialization.data(withJSONObject: ["refreshToken": previous.refresh])
             let (data, response) = try await transport.data(for: message)
             guard credentials?.access == previous.access else { throw CancellationError() }
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-                  let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  root["code"] as? Int == 0, let value = root["data"] as? [String: Any] else {
-                throw AdminIssue("登录已失效，请重新登录", expired: true)
+            guard let http = response as? HTTPURLResponse else { throw AdminIssue("暂时无法连接服务") }
+            let root = (try? JSONSerialization.jsonObject(with:data)) as? [String:Any]
+            let code = root?["code"] as? Int
+            if http.statusCode == 401 || [40101,40102,40103,40105].contains(code ?? 0) {
+                throw AdminIssue("登录已失效，请重新登录", expired:true)
+            }
+            guard (200..<300).contains(http.statusCode), code == 0,
+                  let value = root?["data"] as? [String:Any] else {
+                throw AdminIssue("暂时无法刷新登录，请稍后重试")
             }
             let updated = try previous.renewed(value)
             credentials = updated
-            saved = vault.store(updated)
+            saved = vault?.store(updated) ?? false
         }
         renewal = work
         defer { renewal = nil }

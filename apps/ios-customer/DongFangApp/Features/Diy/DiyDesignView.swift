@@ -931,6 +931,9 @@ struct DiyNativeStage3D: UIViewRepresentable {
             view.isOpaque = false; view.backgroundColor = .clear; scene.background.contents = UIColor.clear
             if drag == nil { render(owner.slots) }
             fitCamera()
+            // A bracelet without pendants never starts the physics display link.
+            // Request one frame for the initial scene and each material selection.
+            view.setNeedsDisplay()
         }
         func fitCamera(force: Bool = false, preserveZoom: Bool = false) {
             guard let view, let owner, drag == nil, view.bounds.width > 0, view.bounds.height > 0 else { return }
@@ -1136,6 +1139,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
             if drag == nil && (changed || !dynamics.settled) { startSettling() }
             updateAccessibility()
             updateModelStatus()
+            view?.setNeedsDisplay()
         }
         private func applyDynamics(delta: Double = 0) {
             twisting = false
@@ -1391,8 +1395,16 @@ struct DiyNativeStage3D: UIViewRepresentable {
 
 private final class DiyStageSceneView: SCNView {
     var onLayout: (() -> Void)?
-    override func layoutSubviews() { super.layoutSubviews(); onLayout?() }
-    override func didMoveToWindow() { super.didMoveToWindow(); onLayout?() }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?()
+        if !bounds.isEmpty { setNeedsDisplay() }
+    }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        onLayout?()
+        if window != nil { setNeedsDisplay() }
+    }
 }
 
 // A six-point threshold separates a tap from a direct bead drag. A second

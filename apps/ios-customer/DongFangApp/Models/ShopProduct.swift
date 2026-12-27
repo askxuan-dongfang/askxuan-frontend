@@ -36,6 +36,11 @@ struct ShopProduct: Codable, Identifiable, Hashable {
         case isExperience, sourceName, sourceUrl, sourceNote
     }
 
+    var hasNamedOptions: Bool {
+        skus?.contains { !$0.specName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            !$0.specValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } == true
+    }
+
     var priceText: String { "¥\(String(format: "%.2f", price))" }
     var marketPriceText: String? {
         guard let mp = marketPrice, mp > price else { return nil }
@@ -108,6 +113,7 @@ struct ShopOrderCreateRequest: Codable {
     let addressId: Int64
     let note: String
     let items: [ShopOrderItemRequest]
+    var catalogRevisions: [String: String]? = nil
 }
 
 struct ShopOrderCreateResult: Codable {
@@ -127,6 +133,8 @@ struct ShopOrder: Codable, Identifiable, Hashable {
     let addressId: Int64
     let note: String
     let items: [ShopOrderItem]?
+    var catalogSnapshot: CustomerCatalog.Snapshot? = nil
+    var paymentExpireTime: String? = nil
     let logistics: ShopOrderLogistics?
     let createTime: String
 

@@ -126,3 +126,74 @@ enum AppConfig {
     static let clientType = "customer"
     static let clientVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.1"
 }
+
+struct ShifangLink: Identifiable {
+    let id = UUID()
+    let reading: Bool
+    let site: Int?
+    let hall: Int?
+
+    init?(_ url: URL) {
+        guard url.scheme == "askxuan-customer", url.host == "open",
+              ["/yunxiu", "/yunxiu/reading", "/c/quiet"].contains(url.path) else { return nil }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        reading = url.path == "/yunxiu/reading" || items.contains { $0.name == "light" }
+        site = items.first { $0.name == "site" }?.value.flatMap(Int.init)
+        hall = items.first { $0.name == "hall" }?.value.flatMap(Int.init)
+    }
+}
+
+/// Media transfers can use the gateway origin or an absolute, signed provider URL.
+func remoteMediaAddress(_ address: String, baseURL: URL) -> URL? {
+    guard !address.hasPrefix("//"), !address.contains("\\"),
+          let url = URL(string: address, relativeTo: address.hasPrefix("/") ? baseURL : nil)?.absoluteURL,
+          ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil,
+          url.user == nil, url.password == nil else { return nil }
+    return url
+}
+
+/// Route only to known native pages. Do not forward incoming strings to a browser or a network URL.
+struct CustomerNativeLink: Identifiable {
+    let id = UUID()
+    let route: String
+
+    init?(_ url: URL) {
+        guard url.scheme == "askxuan-customer", url.host == "open",
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let parts = components.path.split(separator: "/").map(String.init)
+        guard (2...4).contains(parts.count), parts[0] == "c",
+              parts.allSatisfy({ !$0.isEmpty && $0.count <= 128 && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" } }) else { return nil }
+        let roots = ["search","courtyard","temples","masters","services","diy","shop","rewards","activities",
+                     "bookings","service-progress","addresses","favorites","coupons","profile","reviews","review",
+                     "chats","community","messages","announcements","records","wallet","points","growth","ai","intentions"]
+        guard roots.contains(parts[1]) else { return nil }
+        route = components.percentEncodedPath + (components.percentEncodedQuery.map { "?" + $0 } ?? "") +
+            (components.percentEncodedFragment.map { "#" + $0 } ?? "")
+    }
+}
+
+struct CustomerMarketingActivity: Decodable {
+    let name, startTime, endTime: String
+    let description, imageUrl, location: String?
+    private enum CodingKeys: String, CodingKey { case name, startTime, endTime, config }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = (try? values.decode(String.self, forKey: .name)) ?? ""
+        startTime = (try? values.decode(String.self, forKey: .startTime)) ?? ""
+        endTime = (try? values.decode(String.self, forKey: .endTime)) ?? ""
+        let raw = (try? values.decode(String.self, forKey: .config)) ?? ""
+        let fields = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any]
+        func text(_ key: String) -> String? {
+            guard let value = fields?[key] as? String, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return value
+        }
+        description = text("description")
+        location = text("location")
+        if let source = text("imageUrl"), !source.contains("\n"), !source.contains("\r"),
+           let image = remoteMediaAddress(source, baseURL: AppConfig.baseURL),
+           source.hasPrefix("/") || image.scheme == "https" {
+            imageUrl = source
+        } else { imageUrl = nil }
+    }
+}

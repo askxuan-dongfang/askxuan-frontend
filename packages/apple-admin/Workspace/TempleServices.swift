@@ -55,7 +55,11 @@ struct TempleServices:View {
                         } else {
                             ForEach(slots,id:\.identifier) { slot in
                                 HStack {
-                                    Text(slot.firstText("startTime")+" – "+slot.firstText("endTime")).monospacedDigit()
+                                    VStack(alignment:.leading) {
+                                        Text(slot.firstText("label")).font(.callout.weight(.medium))
+                                        Text(slot.firstText("startTime")+" – "+slot.firstText("endTime")).monospacedDigit()
+                                    }
+                                    if slot.firstText("status") == "disabled" { Text(L10n.text("已停用")) }
                                     Text(AdminDisplay.value(slot["participationMode"],"type"))
                                     Spacer()
                                     Text(L10n.text("\(slot.firstText("capacity")) 人"))
@@ -121,6 +125,7 @@ struct TempleServiceEditor:View {
     @State private var error = ""
     @State private var discard = false
     @State private var verifyEmpty = false
+    @State private var translationFailed = false
     private var create:Bool { id.isEmpty }
     private var endpoint:String { "/admin/temples/services" }
     private var choice:AdminRecord? { catalog.first { $0.firstText("code") == plan.code } }
@@ -144,6 +149,12 @@ struct TempleServiceEditor:View {
                             }
                         }
                     } else { LabeledContent(L10n.text("服务类型"),value:plan.name.isEmpty ? plan.code : plan.name) }
+                    if let choice, !choice.firstText("category").isEmpty {
+                        LabeledContent(L10n.text("服务分类"),value:L10n.lookup(choice.firstText("category")))
+                    }
+                    if !create && session.can("temple.services.write") {
+                        CommerceEnglish(session:session,kind:"temple-service",id:TempleContract.segment(id))
+                    }
                     if let choice, !choice.firstText("priceRange").isEmpty {
                         LabeledContent(L10n.text("参考价格"),value:choice.firstText("priceRange"))
                     }
@@ -152,6 +163,7 @@ struct TempleServiceEditor:View {
                         TextField(L10n.text("价格（元）"),text:$plan.price,prompt:Text("0.00"))
                             .labelsHidden()
                             .multilineTextAlignment(.trailing)
+                            .accessibilityIdentifier("service.price")
                             #if os(iOS)
                             .keyboardType(.decimalPad)
                             #endif
@@ -206,6 +218,9 @@ struct TempleServiceEditor:View {
         .confirmationDialog(L10n.text("确认清空所有开放时段？"),isPresented:$verifyEmpty,titleVisibility:.visible) {
             Button(L10n.text("清空并保存"),role:.destructive) { Task { await save() } }
         }
+        .alert(L10n.text("中文已保存，英文排队失败。请打开英文管理重试。"), isPresented:$translationFailed) {
+            Button(L10n.text("完成")) { completed(true) }
+        }
         .task { await load() }
     }
     private func load() async {
@@ -221,7 +236,7 @@ struct TempleServiceEditor:View {
                 let response = try await session.object("GET",endpoint)
                 already = Set((response["list"] as? [AdminRecord] ?? []).map { $0.firstText("serviceCode") })
             } else {
-                plan = try await ServicePlan(session.object("GET",endpoint+"/"+id))
+                plan = try await ServicePlan(session.object("GET",endpoint+"/"+TempleContract.segment(id)))
             }
             original = plan
             loaded = true
@@ -233,8 +248,11 @@ struct TempleServiceEditor:View {
         defer { saving = false }
         do {
             let body = try plan.payload(create:create)
-            _ = try await session.request(create ? "POST":"PUT",create ? endpoint : endpoint+"/"+id,body:body)
-            completed(true)
+            let saved = try await session.object(create ? "POST":"PUT",create ? endpoint : endpoint+"/"+TempleContract.segment(id),body:body)
+            original = plan
+            let key = TempleContract.segment(create ? saved.identifier : id)
+            if await session.queueEnglish("temple-service",key) { completed(true) }
+            else { translationFailed = true }
         } catch { self.error = error.localizedDescription }
     }
 }

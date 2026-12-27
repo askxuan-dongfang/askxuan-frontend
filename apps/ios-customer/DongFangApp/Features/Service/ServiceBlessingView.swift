@@ -36,10 +36,25 @@ struct ServiceContainerView: View {
     }
 
     var body: some View {
+        if templeId?.isEmpty != false {
+            ServiceTempleChooser(code: serviceType.code, title: serviceType.rawValue)
+        } else {
+            serviceDetail
+        }
+    }
+
+    private var serviceDetail: some View {
         ZStack(alignment: .bottom) {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     heroSection
+                    if let name = templeName, !name.isEmpty {
+                        Label(name, systemImage: "building.columns").font(.headline).padding(.top, 12)
+                    }
+                    if let issue = viewModel.errorMessage {
+                        Text(issue).foregroundStyle(Color.stateError).padding(.horizontal)
+                        Button(L10n.text("重试")) { Task { await viewModel.load() } }
+                    }
                     introSection
                     packagesSection
                     designatedMasterSection
@@ -69,6 +84,7 @@ struct ServiceContainerView: View {
                         templeId: viewModel.resolvedTempleId ?? "",
                         templeName: viewModel.resolvedTempleName ?? "",
                         serviceType: serviceType)
+                .requireAuth(title: L10n.text("登录后预约服务"))
         }
     }
 
@@ -318,7 +334,7 @@ struct ServiceContainerView: View {
             VStack(alignment: .leading, spacing: 6) {
                 noticeItem("线上预约后，法师将在约定时间于寺院内代为举行仪式。")
                 noticeItem("仪式完成后，可将功德回向给指定对象，请在备注中注明。")
-                noticeItem("如需取消或改期，请提前 24 小时联系客服。")
+                noticeItem("预约后可在服务订单中查看进度与回执。")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -345,7 +361,7 @@ struct ServiceContainerView: View {
     /// 立即预约：直接进入预约下单（可指定法师或不指定=全寺执行）
     private var bottomActionBar: some View {
         HStack(spacing: AppSpacing.md) {
-            DFPrimaryButton(title: L10n.text("立即预约"), icon: "calendar.badge.plus") {
+            DFPrimaryButton(title: L10n.text("立即预约"), icon: "calendar.badge.plus", isEnabled: viewModel.resolvedTempleId?.isEmpty == false && !viewModel.blessingServices.isEmpty) {
                 showBooking = true
             }
         }

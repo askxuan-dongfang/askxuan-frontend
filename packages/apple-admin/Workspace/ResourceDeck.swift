@@ -5,20 +5,54 @@ struct ResourceDeck: View {
     @ObservedObject var session: AdminSession
     let path: String
     @State private var active = 0
+    @State private var linkedOrder:String?
+    let parameters:[String:String]
+
+    init(session:AdminSession,path:String,parameters:[String:String]=[:]) {
+        self.session=session;self.path=path;self.parameters=parameters
+        if path == "/services/overview" {
+            _active=State(initialValue:parameters["kind"] == "consultations" ? 1:0)
+            _linkedOrder=State(initialValue:parameters["order"])
+        }
+    }
+
+    private func sectionPicker(_ resources:[Resource]) -> some View {
+        Picker(L10n.text("分类"),selection:$active) {
+            ForEach(resources.indices,id:\.self) { index in Text(L10n.lookup(resources[index].title)).tag(index) }
+        }.labelsHidden().pickerStyle(.segmented).padding(.horizontal,16).padding(.vertical,8)
+    }
 
     var body: some View {
-        let resources = OperationsCatalog.sections(path,templeID:session.templeID)
+        let resources = OperationsCatalog.sections(path,templeID:session.templeID).filter {
+            $0.endpoint != "/finance/records/platform/demo" || session.roles.contains("platform_super")
+        }
         if resources.indices.contains(active) {
             VStack(spacing:0) {
-                if resources.count > 1 {
-                    Picker(L10n.text("分类"),selection:$active) {
-                        ForEach(resources.indices,id:\.self) { index in
-                            Text(L10n.lookup(resources[index].title)).tag(index)
+                if resources.count > 1 && path != "/services/overview" {
+                    sectionPicker(resources)
+                } else if path == "/services/overview" {
+                    #if os(iOS)
+                    sectionPicker(resources)
+                    #endif
+                }
+                if path == "/services/overview" {
+                    TabView(selection:$active) {
+                        ForEach(resources.indices,id:\.self) { i in
+                            DataPanel(session:session,resource:resources[i],initial:parameters)
+                                .tabItem { Text(L10n.lookup(resources[i].title)) }.tag(i)
                         }
                     }
-                    .labelsHidden().pickerStyle(.segmented).padding(.horizontal,16).padding(.vertical,8)
+                    #if os(iOS)
+                    .tabViewStyle(.page(indexDisplayMode:.never))
+                    #else
+                    .tabViewStyle(.automatic)
+                    #endif
+                    .navigationDestination(isPresented:Binding(get:{linkedOrder != nil},set:{if !$0 { linkedOrder=nil }})) {
+                        if let linkedOrder { RecordDetail(session:session,resource:resources[active],original:["id":linkedOrder]) }
+                    }
+                } else {
+                    DataPanel(session:session,resource:resources[active],initial:parameters).id(resources[active].id)
                 }
-                DataPanel(session:session,resource:resources[active]).id(resources[active].id)
             }
         } else {
             DirectRecord(session:session,path:path)
@@ -65,7 +99,11 @@ private struct DirectRecord: View {
 struct NewMasterView: View {
     @ObservedObject var session: AdminSession
     var body: some View {
-        NewRecord(session:session,action:Operation("新增独立师傅","POST","/admin/platform/masters",OperationCatalog.masterFields))
+        if session.roles.contains("platform_super") {
+            NewRecord(session:session,action:OperationCatalog.newIndependentMaster)
+        } else {
+            ContentUnavailableView(L10n.text("当前账号无此功能权限"),systemImage:"lock")
+        }
     }
 }
 
@@ -107,10 +145,25 @@ struct DataPanel: View {
     @State private var end = Date()
     @State private var saved = false
     @State private var revision = 0
+    @State private var filters: [String:String] = [:]
+    @State private var editingFilters = false
+    @State private var size = 20
+    init(session:AdminSession,resource:Resource,initial:[String:String]=[:]) {
+        self.session=session
+        self.resource=resource
+        _page=State(initialValue:Int(initial["page"] ?? "") ?? 1)
+        _size=State(initialValue:Int(initial["size"] ?? "") ?? 20)
+        if let value=initial["status"],resource.stateChoices.contains(value) { _status=State(initialValue:value) }
+        if let field=resource.searchKey,let term=initial[field] { _term=State(initialValue:term) }
+        if let temple=initial["templeCode"],resource.endpoint.hasSuffix("/temples/audits") {
+            _filters=State(initialValue:["templeCode":temple])
+        }
+    }
+    private var filterFields:[PlatformFilter] { PlatformFilter.fields(resource.endpoint).filter { resource.query[$0.id] == nil } }
     private var rows: [AdminRecord] { resource.rows(data) }
     private var overview: AdminRecord { data as? AdminRecord ?? [:] }
     private var trigger: String {
-        [resource.id, String(page), status, resource.searchKey == nil ? "" : term, String(revision),
+        [resource.id, String(page), String(size),status, resource.searchKey == nil ? "" : term, String(revision),
          String(navigation.revision), String(start.timeIntervalSince1970), String(end.timeIntervalSince1970)].joined(separator:"|")
     }
 
@@ -123,15 +176,34 @@ struct DataPanel: View {
 
     private var hasNext: Bool {
         if let more = overview["hasMore"] as? Bool { return more }
-        if let total = overview["total"] as? Int {
-            return page * ((overview["size"] ?? overview["pageSize"]) as? Int ?? 20) < total
+        if let total = overview[resource.collection == "withdrawals" ? "withdrawalTotal":"total"] as? Int ?? overview["total"] as? Int {
+            return page * ((overview["size"] ?? overview["pageSize"]) as? Int ?? size) < total
         }
-        return rows.count == 20
+        return rows.count == size
     }
 
     var body: some View {
         VStack(spacing:0) {
             controls
+            if resource.endpoint == "/admin/platform/temple-exceptions" {
+                NavigationLink { OriginalOrderHistory(session:session) } label: {
+                    Label(L10n.text("查询已移出待办的原单"),systemImage:"clock.arrow.circlepath")
+                }.frame(maxWidth:.infinity,alignment:.trailing).padding(.horizontal,16)
+            }
+            if !filters.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(filterFields) { field in
+                            if let value=filters[field.id] {
+                                Button { filters[field.id]=nil;page=1;revision += 1 } label: {
+                                    Label(L10n.lookup(field.label)+" · "+AdminDisplay.value(value,"type"),systemImage:"xmark.circle")
+                                }.managementTab(selected:false)
+                            }
+                        }
+                        Button(L10n.text("清空筛选")) { filters.removeAll();page=1;revision += 1 }
+                    }.padding(.horizontal,16).padding(.bottom,8)
+                }.scrollIndicators(.hidden)
+            }
             if let _ = resource.query["startTime"] {
                 HStack {
                     DatePicker(L10n.text("起始日期"),selection:$start,in:...end,displayedComponents:.date).labelsHidden()
@@ -153,7 +225,12 @@ struct DataPanel: View {
             if resource.pages && (hasNext || page > 1) {
                 HStack(spacing:24) {
                     Button(L10n.text("上一页")) { page -= 1 }.disabled(page <= 1 || busy)
-                    Text("\(page)").monospacedDigit()
+                    Menu {
+                        Picker(L10n.text("每页条数"),selection:$size) {
+                            ForEach([10,20,50,100],id:\.self) { Text(String($0)).tag($0) }
+                        }
+                    } label: { Text(L10n.text("第 \(page) 页")).monospacedDigit() }
+                    .onChange(of:size) { _,_ in page=1 }
                     Button(L10n.text("下一页")) { page += 1 }.disabled(!hasNext || busy)
                 }.padding(12)
             }
@@ -166,6 +243,11 @@ struct DataPanel: View {
                 if Task.isCancelled { return }
             }
             await load()
+        }
+        .sheet(isPresented:$editingFilters) {
+            PlatformFilters(session:session,fields:filterFields,current:filters) { values in
+                filters=values;page=1;revision += 1
+            }
         }
         .sheet(item:$editor) { action in
             OperationsEditor(session:session,action:action) { _ in saved = true; revision += 1 }
@@ -190,6 +272,11 @@ struct DataPanel: View {
                 .padding(.horizontal,10).frame(minHeight:40)
                 .background(Color("Jade").opacity(0.07),in:RoundedRectangle(cornerRadius:10))
             } else { Spacer() }
+            if !filterFields.isEmpty {
+                Button { editingFilters=true } label: {
+                    Label(L10n.text("更多筛选"),systemImage:filters.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                }.labelStyle(.iconOnly)
+            }
             if !resource.stateChoices.isEmpty {
                 Menu {
                     Picker(L10n.text("状态"),selection:$status) {
@@ -265,7 +352,7 @@ struct DataPanel: View {
                         } label: { EntryRow(record:row) }
                     }
                 } header: {
-                    if let total = overview["total"] as? Int { Text(L10n.text("共 \(total) 条")) }
+                    if let total = overview[resource.collection == "withdrawals" ? "withdrawalTotal":"total"] as? Int ?? overview["total"] as? Int { Text(L10n.text("共 \(total) 条")) }
                 }
             }
         }
@@ -285,7 +372,7 @@ struct DataPanel: View {
             source.query["endTime"] = formatter.string(from:end)
         }
         do {
-            let value = try await source.fetch(session,page:page,term:term,status:status)
+            let value = try await source.fetch(session,page:page,term:term,status:status,filters:filters,size:size)
             if !Task.isCancelled { data = value }
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
     }
@@ -297,6 +384,8 @@ struct RecordDetail: View {
     let original: AdminRecord
     var changed: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var navigation:AdminNavigation
+    @EnvironmentObject private var draft:AgentDraft
     @State private var full: AdminRecord?
     @State private var related: AdminRecord = [:]
     @State private var editor: Operation?
@@ -381,6 +470,19 @@ struct RecordDetail: View {
                     ProviderLinks(session:session, kind:source.hasSuffix("/masters") ? "master":"temple",
                                   id:key, record:full) { changed(); revision += 1 }
                 }
+                if source == "/admin/platform/beliefs" && OperationCatalog.canEdit(resource,session) {
+                    CommerceEnglish(session:session,kind:source.hasSuffix("beliefs") ? "belief":"intention",id:original.identifier)
+                }
+                if ["/admin/platform/temples","/admin/platform/masters"].contains(source) && !key.isEmpty {
+                    if session.canOpen("/settings/account") {
+                        Button(L10n.text("查看关联账号")) {
+                            navigation.show("/settings/account",parameters:[source.hasSuffix("temples") ? "templeId":"masterId":original.identifier])
+                        }
+                    }
+                    if source.hasSuffix("temples") && session.canOpen("/temple/review") {
+                        Button(L10n.text("查看本寺审核记录")) { navigation.show("/temple/review",parameters:["templeCode":original.identifier]) }
+                    }
+                }
                 if source == "/admin/platform/temples" && OperationCatalog.canEdit(resource,session) {
                     CommerceEnglish(session:session,kind:"temple",id:original.identifier)
                 }
@@ -392,6 +494,27 @@ struct RecordDetail: View {
                     ["success","refunding","refunded"].contains(row.firstText("paymentStatus")) {
                     NavigationLink(L10n.text("预约沟通")) { BookingConversation(session:session,booking:key) }
                 }
+                if source == "/ai/admin/agent/feedback" {
+                    if !row.firstText("debugId").isEmpty {
+                        NavigationLink(L10n.text("查看试答")) {
+                            RecordDetail(session:session,resource:Resource("试答记录","/ai/admin/agent/debug",detail:true),original:["id":row.firstText("debugId")])
+                        }
+                    } else if let run=row["runId"] as? Int,run>0 {
+                        NavigationLink(L10n.text("查看工具轨迹")) {
+                            DataPanel(session:session,resource:Resource("工具轨迹","/ai/admin/agent/runs/"+String(run)+"/tools",pages:false))
+                        }
+                    }
+                    Button(L10n.text("去复测")) {
+                        Task {
+                            if draft.workspace.isEmpty { await draft.load(session) }
+                            let code=row.firstText("skillCode")
+                            guard draft.enabled.contains(code) else {error=L10n.text("请先启用对应技能");return}
+                            draft.select(code,mode:draft.workspace.firstText("runtimeMode")=="harness" ? "harness":"classic")
+                            draft.question=""
+                            navigation.show("/ai/debug")
+                        }
+                    }.disabled(draft.locked)
+                }
                 if source == "/admin/files/backups" {
                     Button(L10n.text("下载备份")) { Task { await downloadBackup() } }
                 }
@@ -400,6 +523,10 @@ struct RecordDetail: View {
                 }
             }
         } information: {
+            if ["/admin/platform/community/posts","/admin/audit/reports","/admin/orders/returns",
+                "/admin/platform/masters/audits","/admin/platform/temples/audits"].contains(source) {
+                ModerationMedia(session:session,record:row)
+            }
             if booking && row.firstText("status") == "in_progress" {
                 Section(L10n.text("服务记录与回执")) {
                     TextField(L10n.text("填写服务进度或回执说明"),text:$note,axis:.vertical).lineLimit(3...8)
@@ -469,6 +596,8 @@ struct RecordDetail: View {
                     }
                     full = original.merging(temple) { _,latest in latest }
                     related = detail.filter { $0.key != "temple" }
+                } else if source == "/admin/users",let profile=detail["user"] as? AdminRecord {
+                    full = original.merging(profile) { _,latest in latest }.merging(detail.filter{$0.key != "user"}) { _,latest in latest }
                 } else {
                     full = original.merging(detail) { _,latest in latest }
                 }

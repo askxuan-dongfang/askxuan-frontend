@@ -47,19 +47,19 @@ enum ServiceType: String, Codable, CaseIterable, Identifiable {
 
     static func from(serviceCode: String) -> ServiceType? {
         switch serviceCode {
-        case "S001": return .blessing
-        case "S002": return .lamp
-        case "S003": return .incense
-        case "S004": return .vow
-        case "S005": return .rite
-        case "S006": return .consecration
-        case "S007": return .taisui
-        case "S008": return .love
-        case "S009": return .wealth
-        case "S010": return .career
-        case "S011": return .fengshui
-        case "S012": return .health
-        case "S013": return .study
+        case "S001", "blessing": return .blessing
+        case "S002", "lamp": return .lamp
+        case "S003", "incense": return .incense
+        case "S004", "vow": return .vow
+        case "S005", "rite": return .rite
+        case "S006", "consecration": return .consecration
+        case "S007", "taisui": return .taisui
+        case "S008", "love": return .love
+        case "S009", "wealth": return .wealth
+        case "S010", "career": return .career
+        case "S011", "fengshui": return .fengshui
+        case "S012", "health": return .health
+        case "S013", "study": return .study
         case "DIY": return .diy
         default: return nil
         }

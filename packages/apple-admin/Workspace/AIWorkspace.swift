@@ -11,14 +11,16 @@ struct AIWorkspace: View {
     @State private var showDebugRuns = false
     @State private var extra = AdminRecord()
     @State private var confirmDiscard = false
+    @Environment(\.scenePhase) private var phase
+    @State private var userFilter = ""
+    @State private var activeUser = ""
     @State private var loading = false
     @State private var error = ""
 
     private var section: String { path.split(separator:"/").last.map(String.init) ?? "agent" }
     private var resource: Resource? {
         switch section {
-        case "knowledge": return Resource("知识库","/ai/admin/knowledge-bases",pages:false)
-        case "feedback": return Resource("问题反馈","/ai/admin/agent/feedback",states:["open","resolved"])
+        case "feedback": return Resource("问题反馈","/ai/admin/agent/feedback",["status":"open"],states:["open","resolved"])
         case "runs": return showDebugRuns ? Resource("试答记录","/ai/admin/agent/debug",detail:true,pages:false) : Resource("运行记录","/ai/admin/agent/runs",states:["completed","failed","running"])
         case "errors": return Resource("运行异常","/ai/admin/agent/runs",["status":"failed"])
         case "report-pricing": return Resource("报告定价","/ai/admin/products",pages:false)
@@ -28,16 +30,20 @@ struct AIWorkspace: View {
 
     private var auxiliary: String? {
         switch section {
-        case "models","connections": return "/ai/admin/model-library"
         case "quota","consumption": return "/ai/admin/quota"
-        case "legacy","search": return "/ai/admin/provider"
         default: return nil
         }
     }
 
     var body: some View {
         VStack(spacing:0) {
-            if let resource {
+            if ["models","connections"].contains(section) {
+                NativeModelLibrary(session:session)
+            } else if section == "search" || section == "legacy" {
+                ProviderSettings(session:session,search:section == "search")
+            } else if section == "knowledge" {
+                KnowledgeLibraryView(session:session)
+            } else if let resource {
                 if section == "runs" {
                     Picker(L10n.text("记录类型"),selection:$showDebugRuns) {
                         Text(L10n.text("线上运行")).tag(false)
@@ -59,12 +65,15 @@ struct AIWorkspace: View {
                         case "evaluations": EvaluationDesk(session:session)
                         case "releases": releases
                         case "safety":
-                            Section(L10n.text("安全与内容限制")) { arrayField("blockedTerms","限制词") }
+                            Section(L10n.text("安全与内容限制")) {
+                                arrayField("blockedTerms","限制词")
+                                Button(L10n.text("设置无关问题过滤、次数和积分")) { navigation.show("/ai/connections/quota") }
+                            }
                         case "context": AgentContext()
                         case "dialogue":
-                            Section(L10n.text("对话策略")) { memo("conversationPolicy","对话规则"); flag("webSearchEnabled","允许联网搜索") }
+                            dialogue
                         case "tools": AgentSkills()
-                        case "topics": topics
+                        case "topics": AgentTopics(session:session)
                         default: settings
                         }
                         if draft.saved && !draft.dirty { Label(L10n.text("已保存"),systemImage:"checkmark.circle") }
@@ -95,7 +104,13 @@ struct AIWorkspace: View {
                         .background { Color("Paper") }
                     }
                 }
-                .task(id:navigation.revision) { await load() }
+                .task(id:navigation.revision) {
+                    await load()
+                    while auxiliary != nil && !Task.isCancelled {
+                        do { try await Task.sleep(for:.seconds(60)) } catch {return}
+                        if phase == .active && editor==nil && !loading && userFilter==activeUser { await load() }
+                    }
+                }
                 .confirmationDialog(L10n.text("确认保存并生效？"),isPresented:$confirmSave,titleVisibility:.visible) {
                     Button(L10n.text("保存并生效")) { Task { await draft.save(session) } }
                 }
@@ -106,6 +121,25 @@ struct AIWorkspace: View {
                     OperationsEditor(session:session,action:action) { _ in Task { await load() } }
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var dialogue:some View {
+        let current = draft.fields.firstText("conversationPolicy")
+        let rules = ["先说结论，再解释依据。","缺少关键资料时，每次只追问一个问题。","先解释专业术语，再给一个生活中的例子。","涉及古籍时，列出可核对的书名与出处。"]
+        Section(L10n.text("回答与追问方式")) {
+            ForEach(rules,id:\.self) { rule in
+                let next = [current,rule].filter { !$0.isEmpty }.joined(separator:"\n")
+                let included = current.contains(rule)
+                Button {
+                    set("conversationPolicy",next)
+                } label: {
+                    Label(L10n.lookup(rule),systemImage:included ? "checkmark.circle":"plus.circle")
+                        .multilineTextAlignment(.leading)
+                }.buttonStyle(.borderless).disabled(included || next.utf16.count>2000)
+            }
+            memo("conversationPolicy","对话规则")
+            flag("webSearchEnabled","允许联网搜索")
         }
     }
 
@@ -127,23 +161,19 @@ struct AIWorkspace: View {
         }
     }
 
-    private var topics: some View {
-        let rows = draft.fields["topics"] as? [AdminRecord] ?? []
-        return Section(L10n.text("专题报告")) {
-            ForEach(rows.indices,id:\.self) { index in
-                let code = rows[index].firstText("code")
-                let catalog = draft.workspace["topicCatalog"] as? [AdminRecord] ?? []
-                DisclosureGroup(catalog.first { $0.firstText("code") == code }?.firstText("title") ?? code) {
-                    ForEach(["knowledgeBaseIds","skillCodes","toolCodes","requiredFields","chapters"],id:\.self) { key in
-                        TextField(AdminDisplay.label(key),text:rowString("topics",index,key,array:true),axis:.vertical)
-                    }
-                }
-            }
-        }
-    }
-
     @ViewBuilder private var releases: some View {
         let versions = draft.workspace["versions"] as? [AdminRecord] ?? []
+        Section(L10n.text("当前配置")) {
+            LabeledContent(L10n.text("当前版本"),value:draft.workspace.firstText("activeVersion"))
+            Text(draft.workspace["liveEnabled"] as? Bool == true ? L10n.text("已生效"):L10n.text("使用原始配置"))
+            Button(L10n.text("试答")) { navigation.show("/ai/debug") }
+            if let version=draft.workspace["activeVersion"] as? Int,version>0 {
+                Button(L10n.text("恢复原配置"),role:.destructive) {
+                    editor=Operation("恢复原配置","POST",draft.root+"/rollback",[.init("note",.memo,"回滚原因")],
+                                     fixed:["revision":draft.revision,"version":0],destructive:true)
+                }.disabled(draft.dirty || draft.locked)
+            }
+        }
         Section(L10n.text("配置历史")) {
             ForEach(versions.indices,id:\.self) { index in
                 let item = versions[index]
@@ -161,41 +191,72 @@ struct AIWorkspace: View {
                 }
             }
         }
+        if let logs=draft.workspace["audit"] as? [AdminRecord] {
+            Section(L10n.text("最近操作")) {
+                ForEach(logs.indices,id:\.self) { index in
+                    let row=logs[index]
+                    DisclosureGroup(row.firstText("createdAt","at","action")) { RecordFields(data:row) }
+                }
+            }
+        }
     }
 
     @ViewBuilder private func auxiliarySections(_ endpoint:String) -> some View {
-        if !extra.isEmpty {
-            if section == "quota", let policy = extra["policy"] as? AdminRecord {
+        Section(L10n.text("用量与成本")) {
+            HStack {
+                TextField(L10n.text("用户编号"),text:$userFilter)
+                    .onSubmit { lookupUser() }
+                if !activeUser.isEmpty { Button(L10n.text("清空")) { userFilter="";lookupUser() } }
+                Button(L10n.text("查询")) { lookupUser() }.disabled(loading)
+            }
+            if let balance=extra["balance"] as? AdminRecord {
+                Text(L10n.text("用户编号 \(activeUser)")).font(.headline)
+                RecordFields(data:balance)
+            }
+            if let total=extra["costMicros"] as? NSNumber {
+                LabeledContent(L10n.text("当日费用"),value:String(format:"¥%.4f",total.doubleValue/1_000_000))
+            }
+            if extra["paused"] as? Bool == true { Label(L10n.text("已暂停"),systemImage:"pause.circle") }
+            if extra["warning"] as? Bool == true { Label(L10n.text("预算预警"),systemImage:"exclamationmark.triangle").foregroundStyle(.orange) }
+        }
+        if section=="quota",let policy=extra["policy"] as? AdminRecord {
+            Section(L10n.text("问答额度与预算")) {
+                RecordFields(data:policy)
                 Button(L10n.text("编辑问答额度")) {
                     let labels = ["freeDaily":"每日免费问答","pointPrice":"兑换所需积分","reportGift":"报告赠送","chatMinute":"每分钟问答","chartMinute":"每分钟排盘","budgetCents":"预算（分）","warningPercent":"预警百分比"]
-                    editor = Operation("问答额度","PUT",endpoint,labels.keys.sorted().map { InputSpec($0,.integer,labels[$0]!) },fixed:policy,initial:policy)
+                    let fields=labels.keys.sorted().map { InputSpec($0,.integer,labels[$0]!) } + [InputSpec("scopeFilter",.boolean,"过滤明显无关的请求")]
+                    let suffix = activeUser.isEmpty ? "" : "?userId="+activeUser
+                    editor=Operation("问答额度","PUT",endpoint+suffix,fields,fixed:policy,initial:policy,destructive:true)
                 }
             }
-            if ["models","connections"].contains(section) && extra["writable"] as? Bool == true {
-                Button(L10n.text("导入模型")) {
-                    editor = Operation("导入模型","POST",endpoint+"/language/import",
-                                       [.init("provider",.pick(["opencode_go","deepseek"]),"供应商"),.init("apiKey",.secret,"API Key")],
-                                       fixed:["revision":extra["revision"] ?? 0])
-                }
-                if let uses = extra["uses"] as? AdminRecord {
-                    Button(L10n.text("模型用途")) {
-                        let labels = ["chat":"问答","vision":"视觉","embedding":"向量","rerank":"重排","document":"文档","catalogTranslation":"目录翻译"]
-                        editor = Operation("模型用途","PUT",endpoint+"/uses",labels.keys.sorted().map { InputSpec($0,.text,labels[$0]!,optional:true) },
-                                           fixed:["revision":extra["revision"] ?? 0,"uses":uses],initial:uses,wrap:"uses")
-                    }
-                }
-            }
-            if endpoint.hasSuffix("/provider") && extra["writable"] as? Bool == true {
-                Button(L10n.text("更新连接")) {
-                    let values = extra.filter { !["history","writable","hasApiKey","source"].contains($0.key) }
-                    let fields:[InputSpec] = section == "search" ?
-                      [.init("webSearchProvider",.text,"搜索服务"),.init("webSearchApiKey",.secret,"搜索密钥",optional:true)] :
-                      [.init("provider",.text,"模型供应商"),.init("baseUrl",.text,"服务地址"),.init("defaultModel",.text,"默认模型"),.init("apiKey",.secret,"API Key",optional:true)]
-                    editor = Operation("更新连接","PUT",endpoint,fields,fixed:values,initial:values,destructive:true)
-                }
-            }
-            Section { RecordFields(data:extra) }
         }
+        ForEach(["models","users"],id:\.self) { category in
+            if let rows=extra[category] as? [AdminRecord] {
+                Section(category=="models" ? L10n.text("模型用量"):L10n.text("用户用量")) {
+                    ForEach(rows.indices,id:\.self) { i in
+                        let row=rows[i]
+                        DisclosureGroup {
+                            RecordFields(data:row,excluding:["label","costMicros"])
+                        } label: {
+                            LabeledContent(row.firstText("label","purpose"),value:String(format:"¥%.4f",((row["costMicros"] as? NSNumber)?.doubleValue ?? 0)/1_000_000))
+                        }
+                    }
+                    if rows.isEmpty { Text(L10n.text("暂无记录")).foregroundStyle(.secondary) }
+                }
+            }
+        }
+    }
+
+    private func lookupUser() {
+        guard !loading else { return }
+        let value=userFilter.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard value.isEmpty || value.range(of:#"^[1-9]\d{0,18}$"#,options:.regularExpression) != nil else {
+            error=L10n.text("请输入正确的用户 ID")
+            return
+        }
+        activeUser=value
+        extra=[:]
+        Task { await load() }
     }
 
     private func load() async {
@@ -204,13 +265,13 @@ struct AIWorkspace: View {
         defer { loading = false }
         if auxiliary == nil {
             await draft.load(session)
-            if !Task.isCancelled && ["ai","agent","context"].contains(section) {
-                await draft.options(session,includeBases:section == "context")
+            if !Task.isCancelled && ["ai","agent","context","topics"].contains(section) {
+                await draft.options(session,includeBases:["context","topics"].contains(section))
             }
             if !Task.isCancelled && section == "evaluations" { await draft.evaluationHistory(session) }
         }
         if let auxiliary {
-            do { extra = try await session.object("GET",auxiliary) }
+            do { extra = try await session.object("GET",auxiliary,query:activeUser.isEmpty ? [:] : ["userId":activeUser]) }
             catch { if !Task.isCancelled { self.error = error.localizedDescription } }
         }
     }
@@ -218,11 +279,22 @@ struct AIWorkspace: View {
         draft.set(name,value)
     }
     private func string(_ key:String) -> Binding<String> {
-        Binding(get:{draft.fields.firstText(key)},set:{set(key,$0)})
+        let limit=["name":40,"instruction":2500,"conversationPolicy":2000][key]
+        return Binding(get:{draft.fields.firstText(key)},set:{ value in
+            guard let limit else {set(key,value);return}
+            var next=String(value.prefix(limit))
+            while next.utf16.count>limit { next.removeLast() }
+            set(key,next)
+        })
     }
     private func memo(_ key:String,_ name:String) -> some View {
         VStack(alignment:.leading) {
-            Text(L10n.lookup(name)).font(.callout)
+            HStack {
+                Text(L10n.lookup(name)).font(.callout)
+                Spacer()
+                Text("\(draft.fields.firstText(key).utf16.count) / \(key=="instruction" ? 2500:2000)")
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
             TextEditor(text:string(key)).frame(minHeight:160)
         }
     }
@@ -232,22 +304,6 @@ struct AIWorkspace: View {
     private func arrayField(_ key:String,_ title:String) -> some View {
         TextField(L10n.lookup(title), text:Binding(get:{(draft.fields[key] as? [String] ?? []).joined(separator:"、")},
             set:{set(key,$0.components(separatedBy:"、").filter { !$0.isEmpty })}),axis:.vertical)
-    }
-    private func rowString(_ key:String,_ index:Int,_ field:String,array:Bool=false) -> Binding<String> {
-        Binding(get:{
-            let items = draft.rows(key)
-            guard items.indices.contains(index) else { return "" }
-            let row = items[index]
-            return array ? (row[field] as? [String] ?? []).joined(separator:"、") : row.firstText(field)
-        }, set:{
-            if array { replace(key,index,field,$0.components(separatedBy:"、").filter { !$0.isEmpty }) }
-            else { replace(key,index,field,$0) }
-        })
-    }
-    private func replace(_ key:String,_ index:Int,_ field:String,_ value:Any) {
-        guard var rows = draft.fields[key] as? [AdminRecord], rows.indices.contains(index) else { return }
-        rows[index][field] = value
-        set(key,rows)
     }
 }
 

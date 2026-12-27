@@ -70,15 +70,7 @@ final class BlessingTaskDetailViewModel: ObservableObject {
                 guard let raw = try await item.loadTransferable(type: Data.self),
                       let image = UIImage(data: raw),
                       let data = image.jpegData(compressionQuality: 0.85) else { throw APIError.serverError(400, "无法读取凭证图片") }
-                guard data.count <= 10 * 1024 * 1024 else {
-                    errorMessage = "图片不能超过 10 MB"
-                    return
-                }
-                let credential: MediaUploadCredential = try await apiClient.request(.mediaUploadCredential(
-                    MediaUploadCredentialRequest(fileName: "consecration.jpg", mediaType: "image", contentType: "image/jpeg", fileSize: Int64(data.count))))
-                guard let uploadURL = URL(string: credential.uploadUrl) else { throw APIError.invalidURL }
-                try await apiClient.upload(data, to: uploadURL, headers: credential.uploadHeaders)
-                let asset: MediaAsset = try await apiClient.request(.mediaComplete(id: credential.mediaId, coverMediaId: nil))
+                let asset = try await apiClient.uploadMedia(data)
                 let url = asset.playbackUrl.isEmpty ? asset.coverUrl : asset.playbackUrl
                 guard !url.isEmpty else { throw APIError.serverError(400, "无法读取凭证图片") }
                 if !certificateURLs.contains(url) { certificateURLs.append(url) }
@@ -270,9 +262,10 @@ struct BlessingTaskDetailView: View {
 
         let status = task.statusEnum
         if status.isTerminal {
-            Text(L10n.text("该任务已结束"))
-                .font(AppTypography.caption)
-                .foregroundStyle(.textTertiary)
+            Label(L10n.lookup(status == .completed ? "开光已完成，凭证已保存，订单进入待发货。" : "任务已拒绝，等待重新安排。"),
+                  systemImage: status == .completed ? "checkmark.seal.fill" : "arrow.uturn.backward.circle")
+                .font(AppTypography.supporting)
+                .foregroundStyle(status == .completed ? Color.brandDefault : Color.textSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, AppSpacing.md)
         } else {
@@ -280,6 +273,7 @@ struct BlessingTaskDetailView: View {
                 if status == .inProgress {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(L10n.text("开光凭证")).font(.cardTitle)
+                        Text(L10n.text("最多 9 张，每张不超过 8 MB")).font(AppTypography.caption).foregroundStyle(.secondary)
                         let uploading = viewModel.isUploading
                         PhotosPicker(selection: $selectedPhotos, maxSelectionCount: max(1, 9 - viewModel.certificateURLs.count), matching: .images) {
                             Label(L10n.lookup(uploading ? L10n.text("正在上传…") : L10n.text("从相册选择照片")), systemImage: "photo.on.rectangle")
@@ -341,18 +335,10 @@ struct MasterPhotoGrid: View {
         let url: URL
     }
 
-    private func photoURL(_ raw: String) -> URL? {
-        guard raw.hasPrefix("/") && !raw.hasPrefix("//") || raw.lowercased().hasPrefix("https://")
-              || raw.lowercased().hasPrefix("http://"),
-              let url = URL(string: raw, relativeTo: AppConfig.baseURL)?.absoluteURL,
-              url.host != nil, url.user == nil, url.password == nil else { return nil }
-        return url
-    }
-
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 10)], spacing: 10) {
             ForEach(Array(images.enumerated()), id: \.offset) { index, raw in
-                let url = photoURL(raw)
+                let url = MasterMedia.url(raw, base: AppConfig.baseURL)
                 VStack(spacing: 0) {
                     Button {
                         if let url { selected = Selection(id: index, url: url) }

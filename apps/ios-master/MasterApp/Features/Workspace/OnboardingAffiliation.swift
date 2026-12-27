@@ -1,6 +1,6 @@
 import Foundation
 
-struct WorkProfile: Codable {
+struct WorkProfile: Codable, Equatable {
     var name: String?
     var legalName: String?
     var contact: String?
@@ -11,6 +11,18 @@ struct WorkProfile: Codable {
     var position: String?
     var description: String?
     var evidenceIds: [String]?
+
+    func formError(submit: Bool) -> String? {
+        let fields = [(name, "对外称呼／法名", 64), (legalName, "本人姓名", 64), (contact, "联系电话", 64),
+                      (region, "所在地区", 64), (position, "身份／职务", 32), (sect, "宗派补充说明", 32),
+                      (description, "个人介绍与服务专长", 512)]
+        for (index, field) in fields.enumerated() {
+            let value = (field.0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if submit && index < 5 && value.isEmpty { return "请填写" + field.1 }
+            if value.unicodeScalars.count > field.2 { return field.1 + "最多 \(field.2) 字" }
+        }
+        return nil
+    }
 
     /// Legacy text and saved associations are preserved until the applicant resolves them.
     func normalized() -> Self {

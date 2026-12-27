@@ -9,12 +9,27 @@
 import SwiftUI
 
 struct BookingView: View {
+    @State private var catalog = CustomerCatalog()
+    @State private var eligibility: BookingEligibility?
+    @State private var eligibilityError: String?
+    private var needsConsultation: Bool { viewModel.master != nil && eligibility?.eligible != true }
+    private var templeKey: CustomerCatalog.Key { .init(.temple, viewModel.templeId) }
+    private var keys: [CustomerCatalog.Key] {
+        var keys = [templeKey] + viewModel.services.map { CustomerCatalog.Key(.service, $0.id) }
+        if let master = viewModel.master { keys.append(.init(.master, master.id)) }
+        return keys
+    }
+    private var blocked: Bool {
+        guard CustomerCatalog.english else { return false }
+        guard viewModel.master == nil, let service = viewModel.selectedService else { return true }
+        return catalog.blocked([templeKey, .init(.service, service.id)])
+    }
     @StateObject private var viewModel: BookingViewModel
     @Environment(\.dismiss) private var dismiss
 
-    init(templeId: String, templeName: String, recommendedService: String, date: String?, slot: String?) {
+    init(templeId: String, templeName: String, recommendedService: String, date: String?, slot: String?, mode: String = "") {
         _viewModel = StateObject(wrappedValue: BookingViewModel(master: nil, templeId: templeId,
-            templeName: templeName, recommended: (recommendedService, date, slot)))
+            templeName: templeName, recommended: (recommendedService, date, slot), participationMode: mode))
     }
 
     init(master: Master) {
@@ -33,10 +48,22 @@ struct BookingView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
                         masterCard
+                        if let master = viewModel.master, needsConsultation {
+                            VStack {
+                                if let eligibilityError {
+                                    Text(eligibilityError).foregroundStyle(Color.stateError)
+                                    Button(L10n.text("重试")) { Task { await refreshEligibility() } }
+                                } else if let eligibility {
+                                    Text(eligibility.requirement).font(.footnote)
+                                    NavigationLink(L10n.text("先咨询")) { MasterProfileView(masterId: master.id) }
+                                } else { ProgressView() }
+                            }.padding()
+                        }
                         serviceSection
                         dateTimeSection
                         remarkSection
                         meritSection
+                        if blocked { CatalogNotice().padding(.horizontal) }
                         priceSummary
                         if let service = viewModel.selectedService { GrowthCatalogPriceView(items: [.init(itemType: "temple_service", itemId: viewModel.templeId + ":" + service.serviceCode)] + (viewModel.masterTagFee != nil && viewModel.master != nil ? [.init(itemType: "master_service", itemId: viewModel.master!.id + ":" + service.serviceCode)] : [])) }
                         Spacer().frame(height: 24)
@@ -45,8 +72,10 @@ struct BookingView: View {
                 }
             }
 
-            bottomCTA
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottomCTA }
+        .customerCatalog($catalog, keys: keys)
+        .task { await refreshEligibility() }
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
 		.task { await viewModel.loadServices() }
@@ -96,7 +125,7 @@ struct BookingView: View {
                     RemoteAvatar(urlString: master.avatar, size: 48)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.lookup(master.dharmaName))
+                        Text(catalog.text(.init(.master, master.id), master.dharmaName))
                             .font(AppTypography.reading.weight(.semibold))
                             .foregroundStyle(Color.textPrimary)
                         Text("\(master.templeName) · \(master.position)")
@@ -138,7 +167,7 @@ struct BookingView: View {
                             .foregroundStyle(Color.brandDefault)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(viewModel.templeName.isEmpty ? L10n.text("寺院预约") : viewModel.templeName)
+                        Text(catalog.text(templeKey, viewModel.templeName.isEmpty ? L10n.text("寺院预约") : viewModel.templeName))
                             .font(AppTypography.reading.weight(.semibold))
                             .foregroundStyle(Color.textPrimary)
                         Text(L10n.text("全寺执行 · 不指定法师"))
@@ -199,7 +228,7 @@ struct BookingView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-					Text(L10n.lookup(service.serviceName))
+					Text(catalog.text(.init(.service, service.id), service.serviceName))
                         .font(AppTypography.body.weight(.medium))
                         .foregroundStyle(Color.textPrimary)
 					Text(L10n.text("以寺院实时可用时段为准"))
@@ -285,7 +314,8 @@ struct BookingView: View {
 							Image(systemName: slot.timeRange.hasPrefix("0") ? "sun.max" : "clock")
                                 .font(.system(size: 18))
                                 .foregroundStyle(isSelected ? Color.brandDefault : Color.accentDefault)
-							Text(L10n.lookup(slot.label))
+							Text(L10n.lookup(slot.modeLabel)).font(.caption).foregroundStyle(Color.textSecondary)
+                            Text(L10n.lookup(slot.label))
                                 .font(AppTypography.supporting.weight(.medium))
                                 .foregroundStyle(isSelected ? Color.textPrimary : Color.textSecondary)
 							Text(slot.available ? L10n.text("\(slot.timeRange) · 余\(slot.remaining)") : L10n.lookup(slot.timeRange) + " · " + L10n.text("不可预约"))
@@ -458,11 +488,18 @@ struct BookingView: View {
         .padding(.vertical, 6)
     }
 
+    private func refreshEligibility() async {
+        guard let master = viewModel.master else { return }
+        eligibilityError = nil
+        do { eligibility = try await APIClient.shared.request(.bookingEligibility(master.id)) }
+        catch { if !Task.isCancelled { eligibilityError = error.localizedDescription } }
+    }
+
     // MARK: - 底部 CTA
     private var bottomCTA: some View {
         VStack(spacing: 0) {
             Button {
-                guard viewModel.canSubmit else { return }
+                guard !blocked, !needsConsultation, viewModel.canSubmit else { return }
                 Task { await viewModel.submit() }
             } label: {
                 HStack(spacing: 6) {
@@ -485,7 +522,7 @@ struct BookingView: View {
                 .opacity(viewModel.canSubmit ? 1.0 : 0.6)
             }
             .buttonStyle(.plain)
-            .disabled(!viewModel.canSubmit)
+            .disabled(needsConsultation || blocked || !viewModel.canSubmit)
         }
         .padding(.horizontal, AppSpacing.lg)
         .padding(.top, 12)

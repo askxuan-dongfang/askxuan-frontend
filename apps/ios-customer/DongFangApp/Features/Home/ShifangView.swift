@@ -15,12 +15,19 @@ struct ShifangView: View {
     @State private var touring = false
     @State private var reading: Bool
 
-    init(reading: Bool? = nil) {
+    @State private var entry: ShifangLink?
+    init(reading: Bool? = nil, link: ShifangLink? = nil) {
+        _entry = State(initialValue: link)
         _reading = State(initialValue: reading ?? UserDefaults.standard.bool(forKey: "shifang.reading"))
     }
 
     private var places: [ShifangPlace] { directory?.places ?? [] }
-    private var place: ShifangPlace? { places.first { $0.id == selected } ?? places.first }
+    private var place: ShifangPlace? {
+        let last = places.first { $0.id == selected } ?? places.first
+        guard let entry else { return last }
+        let candidates = places.filter { $0.site == (entry.site ?? last?.site) }
+        return candidates.first { $0.hall == entry.hall } ?? candidates.first ?? last
+    }
     private var site: Int { place?.site ?? 0 }
     private var connectionID: String { "\(site)-\(revision)-\(auth.sessionID)-\(phase)-\(reading)" }
 
@@ -45,7 +52,7 @@ struct ShifangView: View {
                                     if let first = locations.first {
                                         Menu(first.region + " · " + first.room + (room.occupancy[String(site)].map { " · \($0)" } ?? "")) {
                                             ForEach(locations) { item in
-                                                Button(item.title + " · " + item.name) { selected = item.id }
+                                                Button(item.title + " · " + item.name) { entry = nil; selected = item.id }
                                             }
                                         }
                                     }
@@ -68,7 +75,7 @@ struct ShifangView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack {
                                 ForEach(places.filter { $0.site == place.site }) { item in
-                                    Button(item.title) { selected = item.id }
+                                    Button(item.title) { entry = nil; selected = item.id }
                                         .buttonStyle(.bordered)
                                         .tint(item.id == place.id ? Color.accentDefault : Color.secondary)
                                         .accessibilityAddTraits(item.id == place.id ? .isSelected : [])
@@ -131,7 +138,10 @@ struct ShifangView: View {
         .background(Color.bgPrimary)
         .workspaceTitle(L10n.text("问玄·十方"))
         .toolbar(.visible, for: .navigationBar)
-        .task { await load() }
+        .task {
+            await load()
+            if entry != nil, let target = place { selected = target.id; entry = nil }
+        }
         .task(id: connectionID) {
             guard !reading, site > 0, phase == .active else { room.close(); return }
             await room.enter(site: site, guest: !auth.isLoggedIn)

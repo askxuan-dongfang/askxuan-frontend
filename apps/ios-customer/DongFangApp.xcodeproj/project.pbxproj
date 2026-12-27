@@ -35,20 +35,20 @@
 		240D8631F826EB277A56D383 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 4F544150DB6A4D1B4A6EFD8E /* OFL.txt */; };
 		27BD74C27BA1A4BEA38E4C2D /* DiscoveryNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 558AF8CB81F3159044DD5E8A /* DiscoveryNavigationTests.swift */; };
 		27E98D4531895A4CF2246E1A /* ShopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D047F538ABC13EAC55361D /* ShopView.swift */; };
+		2C39842180E39F6C45C16949 /* Pods_DongFangApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 77DC509C8CA372A5E91E692D /* Pods_DongFangApp.framework */; };
 		2F7DFADB04AD1E5F35B205D1 /* ChatAttachmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CB12E14F8F28973B1441E3 /* ChatAttachmentView.swift */; };
 		2FCBBDF9A6DFC1D4900C5BC3 /* AiHarnessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AF1CD24E4B4113F73EEEAE8 /* AiHarnessView.swift */; };
 		379E0BF411286D340A8362A0 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C321AEBD19A23F58E9FE7483 /* LoginView.swift */; };
 		388BB00B12C73D7CED013883 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 746540EA9040535BB5DA0E12 /* HomeView.swift */; };
 		3980D1D3EAF34F9165A05CA6 /* DiyOrderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C90FB5FC146C32B7F608F0A /* DiyOrderView.swift */; };
-		3E60605A6EEF84ED32D2E364 /* Pods_DongFangApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 55CBC05FA7364D7FDD81FA2E /* Pods_DongFangApp.framework */; };
 		3FCADD88EED9EF82D4DA1F59 /* ProfileCompletionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF6CCC3F8E95729B8206401B /* ProfileCompletionView.swift */; };
 		410A707E969AD3BCB07889B3 /* TempleDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F92542A7AC56799BC20F9544 /* TempleDetailViewModel.swift */; };
 		41E700E93396DB96237B2997 /* LoginRequiredView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7D526045E92370DDA8D508 /* LoginRequiredView.swift */; };
 		436B3ADD5185E4C649717475 /* AiExperienceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16FE45A13C6730CFACCA62FC /* AiExperienceView.swift */; };
 		44BBB65AA886E6E4BA01D6A0 /* MasterProfileViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89D472202BFAC67906844A14 /* MasterProfileViewModel.swift */; };
-		45AA274A5F2D238745CF0553 /* Pods_DongFangAppTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0512753B3F44658B28211B0F /* Pods_DongFangAppTests.framework */; };
 		46F90EBD64A21089D2A1B25A /* Service.swift in Sources */ = {isa = PBXBuildFile; fileRef = 193EEF8E131D20E2F4897CE0 /* Service.swift */; };
 		47C7BB0481F4C82185990BAE /* AiReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4696A3B1496331C376806E94 /* AiReportView.swift */; };
+		4A68D9320F6271B64FD1BB64 /* CustomerCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C746A8E560B3E7955A6B0F28 /* CustomerCatalog.swift */; };
 		4BE71ADF6D8CAEEC4F4CD2D0 /* ShifangWardrobe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A86AB316802A2474AD67FE8E /* ShifangWardrobe.swift */; };
 		4CC0218C983AF968A3D1B74D /* BoardAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44DA932B1ABF4AC33A77630E /* BoardAnalytics.swift */; };
 		5152DE8AB826062170958CB4 /* DiyDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D959B591467788C8881269EE /* DiyDetailView.swift */; };
@@ -81,6 +81,7 @@
 		720047E7C0D82239BC5FB78C /* ShifangStudies.mesh in Resources */ = {isa = PBXBuildFile; fileRef = 5BB7964D869126FE89A83883 /* ShifangStudies.mesh */; };
 		75A2B3E1355448627290A761 /* AiReportDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 759D1DA67602312223CE0050 /* AiReportDocument.swift */; };
 		7610CD84730D5F4FDE6F0D1B /* ShifangOrders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20AF9CCC88EF4DCA89C5961F /* ShifangOrders.swift */; };
+		7ACA4DE37C1CA9CD80727FF3 /* Pods_DongFangAppTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C3E209526AF035E9840E7A08 /* Pods_DongFangAppTests.framework */; };
 		7E279B08C4BEE11056DD4C8B /* AiRecommendations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7301B53690C886406C9FF496 /* AiRecommendations.swift */; };
 		7EF28B50737C9468314A4EB8 /* ChatCall.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8133FD6CE1815084C594DD5 /* ChatCall.swift */; };
 		80893240FB6F605D2CF8C77A /* GoogleAuthorization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FADFB8311BDBD1BA483E333 /* GoogleAuthorization.swift */; };
@@ -120,6 +121,7 @@
 		BE234FC62A4A6EFFB20595A0 /* Announcement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 256B49BC8EC19FDE6447F528 /* Announcement.swift */; };
 		BEBEA32B872C74AF0F5FF4C7 /* AskXuanSerif-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E7ECEA44F8A45ED22D280A9F /* AskXuanSerif-Medium.ttf */; };
 		C0EFF402CCAC65B5372A805E /* ShifangSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5F8A312076EB4245BC8A393 /* ShifangSpeech.swift */; };
+		C325BCC3B83CB45DAEEA948F /* CustomerCatalogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120674E88111D4085834B783 /* CustomerCatalogView.swift */; };
 		C47FE509A86A2381EE3D259E /* ShifangScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA9F54704595DB2D270133F /* ShifangScene.swift */; };
 		C4C67E870CAF59824201791B /* MaterialStudio.usdz in Resources */ = {isa = PBXBuildFile; fileRef = 8B99083698B7D39E10BDB105 /* MaterialStudio.usdz */; };
 		C66D2C42EA7FCBAD0F0BD923 /* Shifang.json in Resources */ = {isa = PBXBuildFile; fileRef = 4687B3152F7694632B382FE5 /* Shifang.json */; };
@@ -180,12 +182,12 @@
 /* Begin PBXFileReference section */
 		006294936C9F9297CF0B3D70 /* Configuration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Configuration.swift; sourceTree = "<group>"; };
 		03F6BFA411B06AC33CCF6FF2 /* Tokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tokens.swift; sourceTree = "<group>"; };
-		0512753B3F44658B28211B0F /* Pods_DongFangAppTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_DongFangAppTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		072DA8E106DCB1608698A51C /* GrowthCatalogPriceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthCatalogPriceView.swift; sourceTree = "<group>"; };
 		08C1B0D2BA5811C5A87984CE /* H5ParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = H5ParityTests.swift; sourceTree = "<group>"; };
 		0B0CBDA11ABB7CB9E50D7BF6 /* ShifangTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShifangTour.swift; sourceTree = "<group>"; };
 		0C2D70DCE7819001D0A1734F /* H5ParityUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = H5ParityUITests.swift; sourceTree = "<group>"; };
 		0DDC649DCC534DC4F787CD65 /* ServiceLampView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceLampView.swift; sourceTree = "<group>"; };
+		120674E88111D4085834B783 /* CustomerCatalogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomerCatalogView.swift; sourceTree = "<group>"; };
 		12261B453FFF472774A539C9 /* JourneyHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyHost.swift; sourceTree = "<group>"; };
 		1375DAABECE33F06082825BE /* DiyMaterialAppearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyMaterialAppearanceTests.swift; sourceTree = "<group>"; };
 		13B9DB40621F1F13105C6BEB /* zh-Hant.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "zh-Hant.json"; sourceTree = "<group>"; };
@@ -203,6 +205,7 @@
 		1F03C1C091172EED48DD8816 /* GrowthProviderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthProviderView.swift; sourceTree = "<group>"; };
 		1F376C5505639F671466A790 /* ProfileSpecialtyPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSpecialtyPicker.swift; sourceTree = "<group>"; };
 		20AF9CCC88EF4DCA89C5961F /* ShifangOrders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShifangOrders.swift; sourceTree = "<group>"; };
+		23BCAC4542D175F26A241A77 /* Pods-DongFangAppTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-DongFangAppTests.release.xcconfig"; path = "Target Support Files/Pods-DongFangAppTests/Pods-DongFangAppTests.release.xcconfig"; sourceTree = "<group>"; };
 		2431C78E9C9239620D33AC8B /* PrimaryButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimaryButton.swift; sourceTree = "<group>"; };
 		24DD6432C6363432E718D930 /* DiyOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyOrder.swift; sourceTree = "<group>"; };
 		256B49BC8EC19FDE6447F528 /* Announcement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Announcement.swift; sourceTree = "<group>"; };
@@ -224,12 +227,10 @@
 		4E4ED0B783D1D7DB113786B0 /* Booking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Booking.swift; sourceTree = "<group>"; };
 		4F544150DB6A4D1B4A6EFD8E /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		50321C15C1346E3FF7B838C4 /* ShopViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopViewModel.swift; sourceTree = "<group>"; };
-		50B8E6B94D6F4CE358228C72 /* Pods-DongFangAppTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-DongFangAppTests.release.xcconfig"; path = "Target Support Files/Pods-DongFangAppTests/Pods-DongFangAppTests.release.xcconfig"; sourceTree = "<group>"; };
 		50FD827D80189BE654949DBE /* TopNavBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopNavBar.swift; sourceTree = "<group>"; };
 		514B112951A86A967142B960 /* DiyMyDesignsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyMyDesignsView.swift; sourceTree = "<group>"; };
 		5250611F450F7BDD65FC971E /* WalletView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletView.swift; sourceTree = "<group>"; };
 		558AF8CB81F3159044DD5E8A /* DiscoveryNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryNavigationTests.swift; sourceTree = "<group>"; };
-		55CBC05FA7364D7FDD81FA2E /* Pods_DongFangApp.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_DongFangApp.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		576AED6FD494F52074FD9CA8 /* ServiceVowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceVowView.swift; sourceTree = "<group>"; };
 		5ABF6E8109A33EB1075B249D /* ShifangView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShifangView.swift; sourceTree = "<group>"; };
 		5AF1CD24E4B4113F73EEEAE8 /* AiHarnessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiHarnessView.swift; sourceTree = "<group>"; };
@@ -255,6 +256,7 @@
 		74883C276D23598048A1FD23 /* ChatThread.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatThread.swift; sourceTree = "<group>"; };
 		7526F74BD52B1A039609D8DF /* DiyDesignView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyDesignView.swift; sourceTree = "<group>"; };
 		759D1DA67602312223CE0050 /* AiReportDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiReportDocument.swift; sourceTree = "<group>"; };
+		77DC509C8CA372A5E91E692D /* Pods_DongFangApp.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_DongFangApp.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		77F6C9921DE3DA835BB90207 /* GlassBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassBackground.swift; sourceTree = "<group>"; };
 		78233F2A18CCCCDF35390DB2 /* BookingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookingView.swift; sourceTree = "<group>"; };
 		787EDD761D1A9D8D2F7853A8 /* AiDivinationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiDivinationView.swift; sourceTree = "<group>"; };
@@ -272,7 +274,6 @@
 		89D472202BFAC67906844A14 /* MasterProfileViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasterProfileViewModel.swift; sourceTree = "<group>"; };
 		8B99083698B7D39E10BDB105 /* MaterialStudio.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = MaterialStudio.usdz; sourceTree = "<group>"; };
 		8C90FB5FC146C32B7F608F0A /* DiyOrderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyOrderView.swift; sourceTree = "<group>"; };
-		8CB985582E3F24FCE5168E07 /* Pods-DongFangApp.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-DongFangApp.debug.xcconfig"; path = "Target Support Files/Pods-DongFangApp/Pods-DongFangApp.debug.xcconfig"; sourceTree = "<group>"; };
 		8DFCC58714A8AE7FDB1FC0D5 /* ChatExperienceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatExperienceView.swift; sourceTree = "<group>"; };
 		901590AF25B2704F9F890262 /* ImageMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageMapper.swift; sourceTree = "<group>"; };
 		90C16CF56B0C9B78E43FF6EA /* ServicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServicesView.swift; sourceTree = "<group>"; };
@@ -288,7 +289,6 @@
 		A0D047F538ABC13EAC55361D /* ShopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopView.swift; sourceTree = "<group>"; };
 		A1CAF6EB22243DA0583289CD /* DiyEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyEditorTests.swift; sourceTree = "<group>"; };
 		A3F4B0DEA19C7A588DB8BF83 /* DiyGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyGeometry.swift; sourceTree = "<group>"; };
-		A7DEC17D58D772CD0A855CA7 /* Pods-DongFangApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-DongFangApp.release.xcconfig"; path = "Target Support Files/Pods-DongFangApp/Pods-DongFangApp.release.xcconfig"; sourceTree = "<group>"; };
 		A8133FD6CE1815084C594DD5 /* ChatCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCall.swift; sourceTree = "<group>"; };
 		A86AB316802A2474AD67FE8E /* ShifangWardrobe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShifangWardrobe.swift; sourceTree = "<group>"; };
 		A99546E19EF4027BB49DBB2B /* ServiceViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceViewModel.swift; sourceTree = "<group>"; };
@@ -300,11 +300,12 @@
 		B0138C84F23ED0F852535C5D /* AiResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiResult.swift; sourceTree = "<group>"; };
 		B0475B54098397031D54440A /* DiyGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyGeometryTests.swift; sourceTree = "<group>"; };
 		B08901E31D72CFC1338A9D4D /* AccountSecurityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSecurityView.swift; sourceTree = "<group>"; };
-		B6BA5C863AD27D945497362B /* Pods-DongFangAppTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-DongFangAppTests.debug.xcconfig"; path = "Target Support Files/Pods-DongFangAppTests/Pods-DongFangAppTests.debug.xcconfig"; sourceTree = "<group>"; };
 		BA108BF2B02E0C75B69B5673 /* ShifangSculpture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShifangSculpture.swift; sourceTree = "<group>"; };
 		BE912FB783844BC82A61A731 /* Shifang.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shifang.swift; sourceTree = "<group>"; };
 		C010CD5681C8EF44E54E513F /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		C321AEBD19A23F58E9FE7483 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		C3E209526AF035E9840E7A08 /* Pods_DongFangAppTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_DongFangAppTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		C746A8E560B3E7955A6B0F28 /* CustomerCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomerCatalog.swift; sourceTree = "<group>"; };
 		C7940216C7E8D8CBBB9AE50A /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		C7A6F924ADE80A4DCF100DF1 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		C8A977054AC6636024946C93 /* MasterListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasterListView.swift; sourceTree = "<group>"; };
@@ -321,14 +322,17 @@
 		E027673BD476050F27F51A35 /* JourneyDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyDetailView.swift; sourceTree = "<group>"; };
 		E0EFC7436BB112169EF54B6F /* ServiceTaisuiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceTaisuiView.swift; sourceTree = "<group>"; };
 		E20396E08B6EA88F27141680 /* PlateSamples.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = PlateSamples.json; sourceTree = "<group>"; };
+		E20DB1FAFFEC95D40887B443 /* Pods-DongFangAppTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-DongFangAppTests.debug.xcconfig"; path = "Target Support Files/Pods-DongFangAppTests/Pods-DongFangAppTests.debug.xcconfig"; sourceTree = "<group>"; };
 		E2874DA4ED573EF9DEB4EF91 /* DirectoryFilterBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectoryFilterBar.swift; sourceTree = "<group>"; };
 		E40BE52F2D940C20FBCBB17D /* TempleListViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TempleListViewModel.swift; sourceTree = "<group>"; };
 		E4E5FAA5B507CCC9247021D4 /* MasterProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasterProfileView.swift; sourceTree = "<group>"; };
 		E5F8A312076EB4245BC8A393 /* ShifangSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShifangSpeech.swift; sourceTree = "<group>"; };
 		E710C1D4E347FF58845B961B /* Native-zh-Hant.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Native-zh-Hant.json"; sourceTree = "<group>"; };
 		E7A581CA22CF15EFF33FBE86 /* en.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = en.json; sourceTree = "<group>"; };
+		E7A9FC2D99D3BE7DFD508C78 /* Pods-DongFangApp.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-DongFangApp.debug.xcconfig"; path = "Target Support Files/Pods-DongFangApp/Pods-DongFangApp.debug.xcconfig"; sourceTree = "<group>"; };
 		E7ECEA44F8A45ED22D280A9F /* AskXuanSerif-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AskXuanSerif-Medium.ttf"; sourceTree = "<group>"; };
 		E9446383FCD8C80FAC5035CE /* DiyViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyViewModel.swift; sourceTree = "<group>"; };
+		EA95060932A44FAA69DEA517 /* Pods-DongFangApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-DongFangApp.release.xcconfig"; path = "Target Support Files/Pods-DongFangApp/Pods-DongFangApp.release.xcconfig"; sourceTree = "<group>"; };
 		EAC4B4C8B03DFAF1AA102EC0 /* JourneyModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyModels.swift; sourceTree = "<group>"; };
 		EEE70D760534A030253A6903 /* AiDiscoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiDiscoveryView.swift; sourceTree = "<group>"; };
 		F11CE18D20DCCAB6C048E0ED /* LoadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadingView.swift; sourceTree = "<group>"; };
@@ -340,11 +344,11 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		42A4099521D2A40DDF6FC7A2 /* Frameworks */ = {
+		1FB4432B28A48F99612B6ED1 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				45AA274A5F2D238745CF0553 /* Pods_DongFangAppTests.framework in Frameworks */,
+				7ACA4DE37C1CA9CD80727FF3 /* Pods_DongFangAppTests.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -353,7 +357,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0F55AE338593ED20CCD0C68E /* WebRTC in Frameworks */,
-				3E60605A6EEF84ED32D2E364 /* Pods_DongFangApp.framework in Frameworks */,
+				2C39842180E39F6C45C16949 /* Pods_DongFangApp.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -492,6 +496,15 @@
 			path = "growth-native";
 			sourceTree = "<group>";
 		};
+		449F028C9F3A1087FB1870C6 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				77DC509C8CA372A5E91E692D /* Pods_DongFangApp.framework */,
+				C3E209526AF035E9840E7A08 /* Pods_DongFangAppTests.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		48440CD985DC69F65C89BB04 /* Fixtures */ = {
 			isa = PBXGroup;
 			children = (
@@ -531,8 +544,8 @@
 				34B14828F46AA518999A56FE /* DongFangAppTests */,
 				D1321BC40BE91B8F633094D0 /* DongFangAppUITests */,
 				2212A00BAC87DC51EDA95F9C /* Products */,
-				8ED19C6CC85DDE0447FCC780 /* Pods */,
-				90583FBF86617A783D769529 /* Frameworks */,
+				71B928BCF1A36BCD05DD533A /* Pods */,
+				449F028C9F3A1087FB1870C6 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -564,6 +577,7 @@
 				1319836857C925ED74239FB3 /* Service */,
 				4975BAA5847955355B5BAD29 /* Shop */,
 				80294E772E959200EF36E0F1 /* Temple */,
+				120674E88111D4085834B783 /* CustomerCatalogView.swift */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -575,6 +589,7 @@
 				256B49BC8EC19FDE6447F528 /* Announcement.swift */,
 				4E4ED0B783D1D7DB113786B0 /* Booking.swift */,
 				AD74EC54937E0812B49D310C /* ChatMessage.swift */,
+				C746A8E560B3E7955A6B0F28 /* CustomerCatalog.swift */,
 				24DD6432C6363432E718D930 /* DiyOrder.swift */,
 				A03E43A4788113300BE29D77 /* Master.swift */,
 				193EEF8E131D20E2F4897CE0 /* Service.swift */,
@@ -597,6 +612,18 @@
 				7E8B5D58C95EF253F44E0060 /* WebSocketManager.swift */,
 			);
 			path = Network;
+			sourceTree = "<group>";
+		};
+		71B928BCF1A36BCD05DD533A /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				E7A9FC2D99D3BE7DFD508C78 /* Pods-DongFangApp.debug.xcconfig */,
+				EA95060932A44FAA69DEA517 /* Pods-DongFangApp.release.xcconfig */,
+				E20DB1FAFFEC95D40887B443 /* Pods-DongFangAppTests.debug.xcconfig */,
+				23BCAC4542D175F26A241A77 /* Pods-DongFangAppTests.release.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
 			sourceTree = "<group>";
 		};
 		7324FC3A0E4A28FDF56AC2DB /* Home */ = {
@@ -635,27 +662,6 @@
 				4F544150DB6A4D1B4A6EFD8E /* OFL.txt */,
 			);
 			path = fonts;
-			sourceTree = "<group>";
-		};
-		8ED19C6CC85DDE0447FCC780 /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				8CB985582E3F24FCE5168E07 /* Pods-DongFangApp.debug.xcconfig */,
-				A7DEC17D58D772CD0A855CA7 /* Pods-DongFangApp.release.xcconfig */,
-				B6BA5C863AD27D945497362B /* Pods-DongFangAppTests.debug.xcconfig */,
-				50B8E6B94D6F4CE358228C72 /* Pods-DongFangAppTests.release.xcconfig */,
-			);
-			name = Pods;
-			path = Pods;
-			sourceTree = "<group>";
-		};
-		90583FBF86617A783D769529 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				55CBC05FA7364D7FDD81FA2E /* Pods_DongFangApp.framework */,
-				0512753B3F44658B28211B0F /* Pods_DongFangAppTests.framework */,
-			);
-			name = Frameworks;
 			sourceTree = "<group>";
 		};
 		94AE1BDB7D029095782BEB6D /* Resources */ = {
@@ -854,12 +860,12 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 05A92618F7F09E6AB3E25CDE /* Build configuration list for PBXNativeTarget "DongFangApp" */;
 			buildPhases = (
-				CB0B6431ABF6E6F2E463F835 /* [CP] Check Pods Manifest.lock */,
+				701256D27EAF5AA7BC1B2BD7 /* [CP] Check Pods Manifest.lock */,
 				B460FB33AFC5E1349A224921 /* Sources */,
 				5E7C6D1F3E0FF06E88048B91 /* Resources */,
 				C69A5140590FFDEC2D1F1312 /* Frameworks */,
 				B8664C3431DDF4D1B0973CEC /* Copy native DIY assets */,
-				66B4C47AC4945A06B3E83C78 /* [CP] Embed Pods Frameworks */,
+				F712E8A2862004F7C579E270 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
@@ -877,10 +883,10 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 70D21C060570BECCF74BE42C /* Build configuration list for PBXNativeTarget "DongFangAppTests" */;
 			buildPhases = (
-				3A093652AAC7E3E754F63FC1 /* [CP] Check Pods Manifest.lock */,
+				F2FE3584659F1856CFB7FF4C /* [CP] Check Pods Manifest.lock */,
 				CE46390B74454125FB7DE15A /* Sources */,
 				A182FF80DFC2B0595EB36B2A /* Resources */,
-				42A4099521D2A40DDF6FC7A2 /* Frameworks */,
+				1FB4432B28A48F99612B6ED1 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -970,7 +976,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		3A093652AAC7E3E754F63FC1 /* [CP] Check Pods Manifest.lock */ = {
+		701256D27EAF5AA7BC1B2BD7 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -985,28 +991,11 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-DongFangAppTests-checkManifestLockResult.txt",
+				"$(DERIVED_FILE_DIR)/Pods-DongFangApp-checkManifestLockResult.txt",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
-		};
-		66B4C47AC4945A06B3E83C78 /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-DongFangApp/Pods-DongFangApp-frameworks-${CONFIGURATION}-input-files.xcfilelist",
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-DongFangApp/Pods-DongFangApp-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-DongFangApp/Pods-DongFangApp-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		B8664C3431DDF4D1B0973CEC /* Copy native DIY assets */ = {
@@ -1030,7 +1019,7 @@
 			shellPath = /bin/sh;
 			shellScript = "set -eu\nsource_dir=\"$SCRIPT_INPUT_FILE_0\"\ntarget_dir=\"$SCRIPT_OUTPUT_FILE_0\"\nmkdir -p \"$target_dir\"\ncp \"$source_dir\"/*.json \"$source_dir\"/*.png \"$source_dir\"/*.jpg \"$source_dir\"/*.hdr \"$target_dir/\"\n";
 		};
-		CB0B6431ABF6E6F2E463F835 /* [CP] Check Pods Manifest.lock */ = {
+		F2FE3584659F1856CFB7FF4C /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -1045,11 +1034,28 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-DongFangApp-checkManifestLockResult.txt",
+				"$(DERIVED_FILE_DIR)/Pods-DongFangAppTests-checkManifestLockResult.txt",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+		F712E8A2862004F7C579E270 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-DongFangApp/Pods-DongFangApp-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-DongFangApp/Pods-DongFangApp-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-DongFangApp/Pods-DongFangApp-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
@@ -1108,6 +1114,8 @@
 				0EE177F7794C1CFF7E836842 /* ChatViewModel.swift in Sources */,
 				54484D8E2C7956FCFD8FDEF7 /* Configuration.swift in Sources */,
 				553D5EB39808A757C9CB61D8 /* CreatorWalletView.swift in Sources */,
+				4A68D9320F6271B64FD1BB64 /* CustomerCatalog.swift in Sources */,
+				C325BCC3B83CB45DAEEA948F /* CustomerCatalogView.swift in Sources */,
 				61D940E548D42E09DFB9AB44 /* DateFormatter.swift in Sources */,
 				5B41F1B3CF13E972F0500F6C /* DirectoryFilterBar.swift in Sources */,
 				E10148E171165C5D902CC446 /* DiyBraceletView.swift in Sources */,
@@ -1278,7 +1286,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 20261227;
+				CURRENT_PROJECT_VERSION = 20261228;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
@@ -1351,7 +1359,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 20261227;
+				CURRENT_PROJECT_VERSION = 20261228;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1384,7 +1392,7 @@
 		};
 		5874BB8521C9204D36CD6F79 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 50B8E6B94D6F4CE358228C72 /* Pods-DongFangAppTests.release.xcconfig */;
+			baseConfigurationReference = 23BCAC4542D175F26A241A77 /* Pods-DongFangAppTests.release.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1402,7 +1410,7 @@
 		};
 		5B032A07CDB8B7B53C1AF86B /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = B6BA5C863AD27D945497362B /* Pods-DongFangAppTests.debug.xcconfig */;
+			baseConfigurationReference = E20DB1FAFFEC95D40887B443 /* Pods-DongFangAppTests.debug.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1438,7 +1446,7 @@
 		};
 		C67451B6D6166B1A2C33FBB7 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 8CB985582E3F24FCE5168E07 /* Pods-DongFangApp.debug.xcconfig */;
+			baseConfigurationReference = E7A9FC2D99D3BE7DFD508C78 /* Pods-DongFangApp.debug.xcconfig */;
 			buildSettings = {
 				APS_ENVIRONMENT = development;
 				ASKXUAN_API_BASE_URL = "https://wenxuan.eliaukcloud.cn:8443/api/v1";
@@ -1468,7 +1476,7 @@
 		};
 		E7D322DE557066C3CFD1C183 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A7DEC17D58D772CD0A855CA7 /* Pods-DongFangApp.release.xcconfig */;
+			baseConfigurationReference = EA95060932A44FAA69DEA517 /* Pods-DongFangApp.release.xcconfig */;
 			buildSettings = {
 				APS_ENVIRONMENT = production;
 				ASKXUAN_API_BASE_URL = "https://wenxuan.eliaukcloud.cn:8443/api/v1";

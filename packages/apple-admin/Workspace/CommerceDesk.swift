@@ -291,7 +291,10 @@ private struct CommerceList: View {
         .listStyle(.inset).scrollContentBackground(.hidden)
         .disabled(busy)
         .overlay { if busy { ProgressView() } }
-        .task(id:navigation.revision) { await load() }
+        .task(id:navigation.revision) {
+            if let initial=navigation.parameters(for:path)["status"],states[initial] != nil,status.isEmpty { status=initial }
+            else { await load() }
+        }
         .refreshable { await load() }
         .sheet(item:$operation) { change in
             OperationsEditor(session:session,action:change) { _ in notice = "已处理"; query(page) }

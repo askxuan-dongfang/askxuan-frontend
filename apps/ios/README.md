@@ -36,3 +36,9 @@ bash build.sh iphoneos "$out/device"
 ## 日常核对
 
 在仓根运行 `node packages/apple-admin/Identity/sync-directory.mjs --check`，检查角色和菜单变动。页面样式、操作和数据契约仍需逐项同步。独立 H5 与 TypeScript 依赖准备好后，`node packages/apple-admin/Tests/routes.mjs` 可以输出完整参考路由。管理端身份检查和合成界面验收方法见[测试说明](../../packages/apple-admin/Tests/README.md)。
+
+## 原生页面检查宿主
+
+`Tests/NativeScreensHost.swift` 只在独立 iOS 模拟器测试目标中编译，不在四个应用包中。用户检查链接 DongFangApp Debug 模块和 [CustomerScreens](../ios-customer/Tests/CustomerScreens.swift)。大师检查定义 `ROLE_MASTER` 并链接 MasterApp Debug 模块和 [MasterScreens](../ios-master/Tests/MasterScreens.swift)。使用各自测试专用的 Bundle ID 和独立钥匙串。
+
+测试服务仅限本机回环网关。设置 `ASKXUAN_JOURNEY_API_URL` 为 `http://127.0.0.1:28080/api/v1`，或在十方同源转发测试中使用端口 28521。在宿主沙箱的临时目录放入专用合成登录响应 data 对象 `check.login` 与 `plan.json`。后者的 routes、capture、samples 都是路径到字符串的字典。routes 给出要加载的模板，capture 选择抽查截图，samples 传入测试记录编号。检查文件 `mounted.txt` 按页输出。无数据时回退列表或父页的路径不能计作相应详情完验。结束后删除测试宿主和全部登录文件，保留去敏后的结果。

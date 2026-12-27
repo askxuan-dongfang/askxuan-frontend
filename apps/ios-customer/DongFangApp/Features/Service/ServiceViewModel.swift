@@ -5,7 +5,7 @@
 //  服务详情共享 ViewModel：根据 ServiceType 加载对应服务列表。
 //  支持平台 13 种标准服务。
 //  双轨制：从寺院详情进入时携带寺院上下文（本寺价格 + 本寺可指定法师 + 立即预约）；
-//  无寺院上下文时回退为「首个开通该服务的寺院」并同样支持直接预约。
+//  无寺院上下文时先经 ServiceTempleChooser 选择具体寺院。
 //
 
 import SwiftUI
@@ -55,24 +55,12 @@ final class ServiceViewModel: ObservableObject {
         return min == max ? "¥\(Int(min))" : "¥\(Int(min)) - ¥\(Int(max))"
     }
 
-    private var defaultMin: Double {
-        switch serviceType {
-        case .blessing, .vow, .love, .career, .health, .study: return 88
-        case .lamp, .incense:        return 38
-        case .consecration, .wealth: return 168
-        case .rite:                  return 388
-        case .taisui, .fengshui:     return 268
-        case .diy:                   return 188
-        }
-    }
-
-    private var defaultMax: Double { defaultMin * 3 }
-
     /// 加载服务数据：拉取法师列表 + 服务列表
     func load() async {
         isLoading = true
         errorMessage = nil
 
+        guard let templeId, !templeId.isEmpty else { isLoading = false; return }
         async let mastersResult: Result<[Master], Error> = fetchMasters()
         async let servicesResult: Result<[BlessingService], Error> = fetchServices()
 
@@ -80,9 +68,10 @@ final class ServiceViewModel: ObservableObject {
 
         switch mastersRes {
         case .success(let list):
-            self.masters = list
-            self.selectedMasterId = list.first?.id
-            if self.selectedTempleMasterId == nil || !list.contains(where: { $0.id == self.selectedTempleMasterId }) {
+            let available = list.filter { $0.serviceFee(at: templeId, for: serviceType.code) != nil }
+            self.masters = available
+            self.selectedMasterId = available.first?.id
+            if self.selectedTempleMasterId == nil || !available.contains(where: { $0.id == self.selectedTempleMasterId }) {
                 self.selectedTempleMasterId = nil
             }
         case .failure(let error):
@@ -116,12 +105,12 @@ final class ServiceViewModel: ObservableObject {
         }
     }
 
-    /// 服务套餐：有寺院上下文时读取该寺院服务（本寺价格）；否则取首个开通该服务的寺院。
+    /// 只读取用户选择的寺院服务。
     private func fetchServices() async -> Result<[BlessingService], Error> {
         do {
             if let tid = templeId, !tid.isEmpty {
-                let services: [TempleServiceInfo] = try await apiClient.request(.templeServices(tid))
-                let mapped = services
+                let response: TempleServiceListResponse = try await apiClient.request(.templeServices(tid))
+                let mapped = response.list
                     .filter { $0.status == "on_shelf" && ServiceType.from(serviceCode: $0.serviceCode) == serviceType }
                     .map { info in
                         BlessingService(id: info.id,
@@ -138,31 +127,9 @@ final class ServiceViewModel: ObservableObject {
                 return .success(mapped)
             }
 
-            // 无寺院上下文：按标准服务编码找到已开通的寺院，再读取其实际服务。
-            let templeResp: PageResponse<Temple> = try await apiClient.request(
-                .temples(sect: nil, type: nil, serviceCode: serviceType.code, page: 1, size: 1))
-            guard let temple = templeResp.list.first else {
-                return .success([])
-            }
-            let services: [TempleServiceInfo] = try await apiClient.request(.templeServices(temple.id))
-            let mapped = services
-                .filter { ServiceType.from(serviceCode: $0.serviceCode) == serviceType }
-                .map { info in
-                    BlessingService(id: info.id,
-                                    serviceCode: info.serviceCode,
-                                    serviceName: info.serviceName,
-                                    templeCode: info.templeCode,
-                                    templeName: temple.name,
-                                    masterCode: nil,
-                                    masterName: "",
-                                    price: info.price,
-                                    description: "",
-                                    status: info.status)
-                }
-            return .success(mapped)
+            return .success([])
         } catch {
             return .failure(error)
         }
     }
-
 }

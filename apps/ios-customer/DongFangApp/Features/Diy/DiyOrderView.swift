@@ -39,6 +39,7 @@ struct DiyOrderView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: AppSpacing.lg) {
                     designSummary
+                    if CustomerCatalog.english { CatalogNotice() }
                     addressSection.disabled(pendingOrder != nil || viewModel.isSubmitting)
                     blessingSection.disabled(pendingOrder != nil || viewModel.isSubmitting)
                     materialSection
@@ -427,7 +428,7 @@ struct DiyOrderView: View {
             Spacer()
 
             DFPrimaryButton(title: pendingOrder != nil ? L10n.text("继续支付") : canSubmitCheckout ? L10n.text("提交订单") : L10n.text("材料需替换"), icon: "checkmark.circle.fill",
-                            isEnabled: pendingOrder != nil || canSubmitCheckout,
+                            isEnabled: !CustomerCatalog.english && (pendingOrder != nil || canSubmitCheckout),
                             isLoading: viewModel.isSubmitting) {
                 Task {
                     let order = await submitOrder()
@@ -466,6 +467,7 @@ struct DiyOrderView: View {
     }
 
     private func submitOrder() async -> DiyOrder? {
+        guard !CustomerCatalog.english else { return nil }
         if let pendingOrder { return pendingOrder }
         guard !viewModel.isSubmitting else { return nil }
         guard let addressId = selectedAddress?.id else {

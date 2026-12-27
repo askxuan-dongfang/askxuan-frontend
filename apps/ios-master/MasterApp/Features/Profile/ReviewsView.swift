@@ -82,9 +82,28 @@ final class ReviewsViewModel: ObservableObject {
     }
 }
 
+// The server paginates each status independently. Only decode the totals for off-screen tabs.
+private struct MasterStatusTotal: Decodable { let total: Int64 }
+extension APIClient {
+    func masterStatusCounts(_ queries: [(String, Endpoint)]) async -> [String: Int64] {
+        await withTaskGroup(of: (String, Int64?).self) { group in
+            for (key, endpoint) in queries {
+                group.addTask {
+                    let page: MasterStatusTotal? = try? await self.request(endpoint)
+                    return (key, page?.total)
+                }
+            }
+            var totals = [String: Int64]()
+            for await (key, total) in group { totals[key] = total }
+            return totals
+        }
+    }
+}
+
 struct MasterStatusPicker<Tag: Hashable>: View {
     let options: [(Tag, String)]
     @Binding var selection: Tag
+    var count: (Tag) -> Int64? = { _ in nil }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var underline
 
@@ -96,8 +115,13 @@ struct MasterStatusPicker<Tag: Hashable>: View {
                     Button {
                         if !active { selection = option.0 }
                     } label: {
-                        Text(L10n.lookup(option.1))
-                            .font(AppTypography.supporting.weight(active ? .semibold : .regular))
+                        HStack(spacing: 5) {
+                            Text(L10n.lookup(option.1))
+                                .font(AppTypography.supporting.weight(active ? .semibold : .regular))
+                            if let total = count(option.0) {
+                                Text(String(total)).font(AppTypography.micro).monospacedDigit().appNumericTransition(value: total)
+                            }
+                        }
                             .foregroundStyle(active ? Color.brandDefault : Color.textSecondary)
                             .padding(.horizontal, 7)
                             .frame(minWidth: 44, minHeight: 44)
@@ -187,7 +211,7 @@ struct ReviewsView: View {
             LoadingView(fullScreen: true)
         } else if viewModel.reviews.isEmpty {
             EmptyState(icon: "star.slash",
-                       title: L10n.text("暂无评价"),
+                       title: viewModel.errorMessage == nil ? L10n.text("暂无评价") : L10n.text("加载失败"),
                        message: viewModel.errorMessage) {
                 Task { await viewModel.load() }
             }

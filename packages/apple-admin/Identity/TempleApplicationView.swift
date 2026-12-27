@@ -2,21 +2,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 import PDFKit
 
-private struct TempleTag: Identifiable {
-    let id: String
-    let title: String
-    let belief: String
-    let enabled: Bool
-    init?(_ row: [String: Any]) {
-        guard row["group"] as? String == "tradition", let code = row["code"] as? String else { return nil }
-        id = code
-        title = row["name"] as? String ?? code
-        let parent = row["beliefCode"] as? String ?? ""
-        belief = parent == "taoism" ? "daoism" : parent
-        enabled = row["status"] as? String == "enabled"
-    }
-}
-
 private struct Evidence: FileDocument, Identifiable {
     static let readableContentTypes: [UTType] = [.png, .jpeg, .pdf]
     let data: Data

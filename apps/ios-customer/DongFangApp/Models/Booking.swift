@@ -9,6 +9,12 @@
 
 import Foundation
 
+struct BookingEligibility: Decodable {
+    let masterId: String
+    let eligible: Bool
+    let requirement: String
+}
+
 /// 预约状态枚举（snake_case，与后端对齐）
 enum BookingStatus: String, Codable, Hashable, CaseIterable {
 	case pendingPayment = "pending_payment"
@@ -56,6 +62,10 @@ struct Booking: Codable, Identifiable, Hashable {
     var meritMoneyTier: String?
     var serviceFee: Double?
     var totalFee: Double?
+    var paymentStatus: String?
+    var paymentExpireTime: String?
+    var canCancel: Bool { ["pending_payment", "pending", "confirmed", "in_progress"].contains(status) }
+    var hasConversation: Bool { ["success", "refunding", "refunded"].contains(paymentStatus ?? "") }
     let status: String
     let note: String
     let createdAt: String
@@ -71,7 +81,7 @@ struct Booking: Codable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, userId, templeId, templeName, masterId, masterName
         case serviceId, serviceName, bookingDate, timeSlot, meritMoney
-        case meritMoneyTier, serviceFee, totalFee, status, note, createdAt
+        case meritMoneyTier, serviceFee, totalFee, status, note, createdAt, paymentStatus, paymentExpireTime
     }
 
     init(id: String, userId: String, templeId: String, templeName: String?,
@@ -110,6 +120,8 @@ struct Booking: Codable, Identifiable, Hashable {
         self.meritMoney = try c.decodeIfPresent(Double.self, forKey: .meritMoney) ?? 0
         self.meritMoneyTier = try c.decodeIfPresent(String.self, forKey: .meritMoneyTier)
         self.serviceFee = try c.decodeIfPresent(Double.self, forKey: .serviceFee)
+        paymentStatus = try c.decodeIfPresent(String.self, forKey: .paymentStatus)
+        paymentExpireTime = try c.decodeIfPresent(String.self, forKey: .paymentExpireTime)
         self.totalFee = try c.decodeIfPresent(Double.self, forKey: .totalFee)
         self.status = try c.decodeIfPresent(String.self, forKey: .status) ?? "pending"
         self.note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
@@ -182,6 +194,14 @@ struct BookingAvailabilityResponse: Codable {
 }
 
 struct AvailableBookingSlot: Codable, Identifiable, Hashable {
+    var participationMode: String? = nil
+    var modeLabel: String {
+        switch participationMode {
+        case "onsite": return "到场"
+        case "proxy": return "代办"
+        default: return "办理方式待确认"
+        }
+    }
 	let slotCode: String
 	let label: String
 	let timeRange: String

@@ -12,7 +12,7 @@ extension Dictionary where Key == String, Value == Any {
 
     var recordTitle: String {
         firstText("dharmaName","name","title","nickname","userName","username","serviceName","templeName",
-                  "masterName","productName","orderNo","taskNo","returnNo","paymentNo","filename","businessName",
+                  "masterName","productName","orderNo","settlementNo","withdrawalNo","paymentNo","taskNo","returnNo","paymentNo","filename","businessName",
                   "activityName","question","text","content","action","word","board","file_name","displayName","label","code","number","id")
     }
     var identifier: String { firstText("id","userId","code","key","bookingId","orderNo","filename","requestId") }
@@ -20,6 +20,11 @@ extension Dictionary where Key == String, Value == Any {
 
 enum AdminDisplay {
     static let labels: [String:String] = [
+        "refundStatus":"退款状态","actualAmount":"实际金额","refundedCents":"已退","settlementNo":"结算单号","withdrawalNo":"提现单号",
+        "commissionAmount":"抽成金额","commissionRate":"抽成费率","settleAmount":"应结金额","categoryName":"分类名称",
+        "periodStart":"结算开始","periodEnd":"结算结束","minAmount":"最低消费","receivedCount":"已领取","dispute":"争议","checkedAt":"上次核对",
+        "applicantName":"申请人","certUrls":"资质资料","credentialUrls":"认证资料","operatorName":"操作人","handleResult":"处理结论",
+        "targetIdText":"对象编号","reporterId":"举报人","handlerId":"处理人","evidenceUrls":"证据","recipient":"收款方","simulated":"模拟",
         "expectInvalid":"预期拒绝无效输入","excludes":"排除词","contains":"必含词","minChars":"最少字数","results":"用例结果",
         "preview":"草稿预览","checks":"判断结果","passed":"通过","engine":"执行引擎","providerRevision":"服务配置版本",
         "clarification":"待补充资料","clarificationSkillCode":"补充技能","recommendations":"推荐内容","catalog":"技能目录",
@@ -91,6 +96,11 @@ enum AdminDisplay {
         "maxOutputTokens":"最大输出","dailyLimit":"每日限额","freeDaily":"每日免费次数","budgetCents":"预算","costMicros":"成本（微元）"
     ]
     static let values: [String:String] = [
+        "limited_discount":"限时折扣","festival":"节日活动","temple_event":"寺院法会","category":"品类券","new_user":"新人券",
+        "full_reduce":"满减券","discount":"折扣券","customer_home":"信众首页","ad_landing":"站内功能页","by_piece":"按件","by_weight":"按重量",
+        "aggregate":"聚合页","product":"商品","service":"服务","activity":"营销活动","reward":"积分活动","ai":"AI 问事","diy":"DIY 手串",
+        "web":"外部网址","in_return":"法物寄回","return_shipping":"退货运输中","awaiting_blessing":"待加持","handled":"已处理",
+        "certified":"已认证","legacy":"历史订单","closed":"已关闭","partially_refunded":"部分退款","processing":"处理中","settled":"已结算",
         "han_buddhism":"汉传佛教","theravada_buddhism":"南传佛教","tibetan_buddhism":"藏传佛教","daoism":"道教","taoism":"道教","folk":"民间信仰",
         "onsite":"到场","proxy":"代办","running":"执行中","passed":"已通过","queued":"排队中","awaiting_input":"待补充资料","expired":"已过期",
         "citation":"引用有问题","incorrect":"计算或事实有误","irrelevant":"没有回答问题","unclear":"解释不清楚","safety":"内容不合适","other":"其他问题",
@@ -110,10 +120,11 @@ enum AdminDisplay {
     static func value(_ raw: Any?, _ key: String) -> String {
         if let n = raw as? NSNumber {
             if CFGetTypeID(n) == CFBooleanGetTypeID() { return L10n.lookup(n.boolValue ? "是" : "否") }
+            if ["refundRate","commissionRate","rate"].contains(key) { return n.doubleValue.formatted(.percent.precision(.fractionLength(0...2))) }
             if key.hasSuffix("Cents") {
                 return (n.decimalValue / 100).formatted(.currency(code:"CNY").locale(Locale(identifier:"zh_CN")))
             }
-            if ["totalAmount","payAmount","price","unitPrice","totalFee","amount","commissionIncome","totalIncome","masterIncome","templeIncome","shopIncome","todaySales","totalSales","marketPrice","serviceFee","refundAmount","freightAmount","todayIncome","totalSettlement","totalWithdrawal"].contains(key) {
+            if ["avgOrderValue","settleAmount","commissionAmount","totalAmount","payAmount","price","unitPrice","totalFee","amount","commissionIncome","totalIncome","masterIncome","templeIncome","shopIncome","todaySales","totalSales","marketPrice","serviceFee","refundAmount","freightAmount","todayIncome","totalSettlement","totalWithdrawal"].contains(key) {
                 return n.decimalValue.formatted(.currency(code:"CNY").locale(Locale(identifier:"zh_CN")))
             }
             if key == "sizeBytes" { return ByteCountFormatter.string(fromByteCount:n.int64Value,countStyle:.file) }
@@ -141,10 +152,11 @@ enum AdminDisplay {
 struct EntryRow: View {
     let record: AdminRecord
     var body: some View {
-        let state = record.firstText("status","paymentStatus","reviewStatus","followup")
+        let rawState = record.firstText("status","paymentStatus","reviewStatus","followup")
+        let state = rawState == "pending_review" && record["paymentStatus"] != nil && record.firstText("paymentStatus") != "success" ? "pending_payment" : rawState
         let subtitle = record.firstText("orderNo","masterName","templeName","category","type","username","email","summary","reason","content")
         let time = record.firstText("bookingDate","createdAt","createTime","updatedAt","publishTime","date","time")
-        let amount = ["payAmount","totalFee","price","unitPrice","amountCents","totalAmount","priceCents","amount"].first { record[$0] is NSNumber }
+        let amount = ["payAmount","totalFee","price","unitPrice","settleAmount","amountCents","totalAmount","priceCents","amount"].first { record[$0] is NSNumber }
         HStack(alignment:.center,spacing:12) {
             let link = record.firstText("mainImage","coverImage","image","avatar","imageUrl","url")
             if link.hasPrefix("https://"), let url = URL(string:link), url.query == nil {
@@ -157,6 +169,14 @@ struct EntryRow: View {
                 if !subtitle.isEmpty && subtitle != record.recordTitle {
                     Text(AdminDisplay.value(subtitle,"type")).foregroundStyle(.secondary).lineLimit(2)
                 }
+                if !record.firstText("paymentNo").isEmpty && record["channel"] != nil {
+                    let mode = record.firstText("channel") == "mock" ? "模拟收支" : (record["live"] as? Bool == true ? "Stripe":"Stripe 测试")
+                    Label(L10n.lookup(mode),systemImage:"creditcard").font(.caption).foregroundStyle(.secondary)
+                }
+                if let cents = record["amountCents"] as? Int, let refunded = record["refundedCents"] as? Int, refunded > 0 {
+                    Text(L10n.text("已退 \(AdminDisplay.value(refunded,"refundedCents")) · 净收 \(AdminDisplay.value(cents-refunded,"netCents"))")).font(.caption)
+                }
+                if !record.firstText("dispute").isEmpty { Label(L10n.text("需复核"),systemImage:"exclamationmark.triangle").font(.caption).foregroundStyle(.orange) }
                 if !time.isEmpty && time != record.recordTitle {
                     Text(time).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }

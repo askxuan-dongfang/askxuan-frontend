@@ -34,7 +34,7 @@ private struct IdentityCaptcha: Decodable {
   let id: String
   let image: String
 }
-private struct IdentityOptions: Decodable {
+struct IdentityOptions: Decodable {
   let emailEnabled: Bool
   let smsEnabled: Bool
   let agreementVersion: String

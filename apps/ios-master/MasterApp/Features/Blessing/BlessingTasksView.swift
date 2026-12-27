@@ -23,11 +23,19 @@ final class BlessingTasksViewModel: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var nextPage: Int?
+    @Published private(set) var counts = [String: Int64]()
     private var generation = 0
     private let apiClient: APIClient
 
     init(apiClient: APIClient = .shared) {
         self.apiClient = apiClient
+    }
+
+    func loadCounts(_ statuses: [BlessingTaskStatus?]) async {
+        let result = await apiClient.masterStatusCounts(statuses.map {
+            ($0?.rawValue ?? "", .blessingTasks(status: $0?.rawValue, page: 1, size: 1))
+        })
+        if !Task.isCancelled { counts = result }
     }
 
     func load(page: Int = 1) async {
@@ -47,6 +55,7 @@ final class BlessingTasksViewModel: ObservableObject {
             var ids = Set(result.map(\.id))
             result.append(contentsOf: response.list.filter { ids.insert($0.id).inserted })
             tasks = result
+            counts[selectedStatus?.rawValue ?? ""] = response.total
             nextPage = !response.list.isEmpty && page * 20 < response.total ? page + 1 : nil
         } catch {
             if current == generation && !Task.isCancelled { errorMessage = error.localizedDescription }
@@ -68,7 +77,9 @@ struct BlessingTasksView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MasterStatusPicker(options: tabs, selection: $viewModel.selectedStatus)
+            MasterStatusPicker(options: tabs, selection: $viewModel.selectedStatus) {
+                viewModel.counts[$0?.rawValue ?? ""]
+            }
             taskList
         }
         .background(Color.bgPrimary)
@@ -76,7 +87,8 @@ struct BlessingTasksView: View {
         .navigationBarTitleDisplayMode(.large)
 
         .task(id: viewModel.selectedStatus) { await viewModel.load() }
-        .refreshable { await viewModel.load() }
+        .task { await viewModel.loadCounts(tabs.map { $0.0 }) }
+        .refreshable { await viewModel.load(); await viewModel.loadCounts(tabs.map { $0.0 }) }
     }
 
     @ViewBuilder
@@ -85,7 +97,7 @@ struct BlessingTasksView: View {
             LoadingView(fullScreen: true)
         } else if viewModel.tasks.isEmpty {
             EmptyState(icon: "sparkles",
-                       title: L10n.text("暂无加持任务"),
+                       title: viewModel.errorMessage == nil ? L10n.text("暂无加持任务") : L10n.text("加载失败"),
                        message: viewModel.errorMessage) {
                 Task { await viewModel.load() }
             }

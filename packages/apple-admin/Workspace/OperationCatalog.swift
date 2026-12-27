@@ -3,8 +3,17 @@ import Foundation
 enum OperationCatalog {
     static var masterFields: [InputSpec] {
         [.init("dharmaName"),.init("layName",optional:true),.init("position",optional:true),.init("beliefCode"),
-         .init("traditionCodes",.strings),.init("sect"),.init("type",.text,"师傅类型"),
+         .init("traditionCodes",.strings),.init("sect",optional:true),.init("type",.text,"师傅类型"),
          .init("specialties",.strings,optional:true),.init("avatar",.picture,optional:true)]
+    }
+    static var newIndependentMaster:Operation {
+        let fields = masterFields.filter { !["avatar","type","sect","beliefCode","traditionCodes"].contains($0.id) }
+        return Operation("新增独立师傅","POST","/admin/platform/masters",fields + [
+            .init("beliefCode",.pick(TempleContract.beliefs),"主信仰"),
+            .init("traditionCodes",.strings),.init("sect",optional:true),
+            .init("consultEnabled",.boolean),.init("consultFee",.number),
+            .init("consultValidHours",.integer),.init("consultResponseMinutes",.integer)],
+            initial:["consultEnabled":true,"consultFee":39,"consultValidHours":72,"consultResponseMinutes":30])
     }
     static var materialFields: [InputSpec] {
         [.init("name"),.init("category",.pick(["main_bead","spacer","pendant","cord"])),.init("spec"),.init("unitPrice",.number),
@@ -15,7 +24,7 @@ enum OperationCatalog {
 
     static func inputs(_ path: String) -> [InputSpec] {
         let sort = InputSpec("sort",.integer,optional:true)
-        let period: [InputSpec] = [.init("startTime"),.init("endTime")]
+        let period: [InputSpec] = [.init("startTime",.dateTime),.init("endTime",.dateTime)]
         switch path {
         case "/admin/temples/images": return [.init("url",.picture,"图片"),.init("type",.text,"图片类型"),sort]
         case "/admin/temples/masters","/admin/platform/masters": return masterFields
@@ -33,8 +42,8 @@ enum OperationCatalog {
         case "/admin/messages/templates": return [.init("code"),.init("titleTemplate"),.init("contentTemplate",.memo),.init("variables",.text,"变量",optional:true),.init("type")]
         case "/admin/messages/push-logs": return [.init("userId"),.init("title"),.init("content",.memo)]
         case "/admin/announcements/list": return [.init("title"),.init("content",.memo),.init("type",.pick(["system","activity","maintenance"])),.init("targetAudience",.pick(["all","customer","master","temple_admin"]))]
-        case "/admin/marketing/banners": return [.init("title"),.init("imageUrl",.picture),.init("placement",.text,"展示位置"),.init("linkType"),.init("linkValue"),sort] + period
-        case "/admin/marketing/activities": return [.init("name"),.init("type"),.init("config",.memo,"活动配置",optional:true)] + period
+        case "/admin/marketing/banners": return [.init("title"),.init("imageUrl",.picture),.init("placement",.pick(["customer_home"]),"展示位置"),.init("linkType",.pick(PromotionChoice.types)),.init("linkValue",optional:true),sort] + period
+        case "/admin/marketing/activities": return [.init("name"),.init("type",.pick(["limited_discount","festival","temple_event"])),.init("config",.memo,"活动配置",optional:true)] + period
         case "/admin/marketing/coupons": return [.init("name"),.init("type"),.init("value",.number),.init("minAmount",.number,"使用门槛",optional:true),.init("totalCount",.integer)] + period
         case "/admin/platform/beliefs": return [.init("code"),.init("name"),.init("summary",.memo,optional:true),.init("description",.memo,optional:true),.init("coverImage",.picture,optional:true),.init("icon",.text,"图标"),sort]
         case "/admin/platform/intentions": return [.init("code"),.init("name"),.init("description",.memo,optional:true),.init("icon",.text,"图标"),.init("landingType",.pick(["aggregate","service"]),"目标类型"),.init("landingValue",.text,"目标",optional:true),.init("actionTitle",.text,"按钮文字",optional:true),sort]
@@ -48,6 +57,7 @@ enum OperationCatalog {
     }
 
     @MainActor static func canEdit(_ section:Resource,_ session:AdminSession) -> Bool {
+        guard !section.readOnly else { return false }
         if session.role == .temple { return session.roles.contains("temple_admin") }
         if let scope = section.scope { return session.can("platform.\(scope).write") }
         return session.roles.contains("platform_super")
@@ -57,6 +67,8 @@ enum OperationCatalog {
         guard canEdit(resource,session) else { return nil }
         let path = resource.endpoint
         let fields = inputs(path)
+        if path == "/admin/platform/masters" { return session.roles.contains("platform_super") ? newIndependentMaster : nil }
+        if ["/admin/platform/beliefs","/admin/platform/intentions","/admin/diy/blessing-services"].contains(path) { return nil }
         if path == "/admin/files/backups" { return Operation("创建备份","POST",path,message:"将创建新的数据备份，处理可能需要几分钟。") }
         if path == "/admin/diy/review-policy" {
             return Operation("设置模拟订单审核","PUT",path,[.init("enabled",.boolean,"模拟订单自动审核")])
@@ -67,7 +79,7 @@ enum OperationCatalog {
         var target = path
         switch path {
         case "/admin/temples/masters": fixed = ["templeId":session.templeID,"templeName":session.organization]
-        case "/admin/finance/payout-sandbox": fixed = ["requestId":UUID().uuidString]
+        case "/admin/finance/payout-sandbox": fixed = ["requestId":UUID().uuidString.lowercased()]
         case "/admin/messages/push-logs": label = "发送站内信"; target = "/admin/messages/push"; fixed = ["pushType":"in_app"]
         case "/admin/announcements/list": label = "创建公告"; target = "/admin/announcements/create"
         case "/auth/onboarding/managed": label = "分配账号"
@@ -105,9 +117,19 @@ enum OperationCatalog {
                 "/admin/logistics/freight-templates","/admin/points/products","/admin/messages/templates",
                 "/admin/marketing/activities","/admin/marketing/coupons","/admin/marketing/banners",
                 "/admin/platform/beliefs","/admin/platform/intentions","/admin/platform/regions","/admin/platform/beliefs/directory-tags","/ai/admin/knowledge-bases"]
-            if editable.contains(path) {
-                let extra = row.filter { ["version","revision","skus","images","slots","renderAssets"].contains($0.key) }
-                add("编辑",target,inputs(path),fixed:extra)
+            if editable.contains(path) && (path != "/admin/platform/masters" || session.roles.contains("platform_super")) {
+                var extra = row.filter { ["version","revision","skus","images","slots","renderAssets"].contains($0.key) }
+                let taxonomy = ["/admin/platform/beliefs","/admin/platform/intentions"].contains(path)
+                let banner = path == "/admin/marketing/banners"
+                if banner { extra["status"] = "draft" }
+                var editableFields = inputs(path).filter { (!taxonomy || $0.id != "code") && !(path == "/admin/platform/masters" && ["traditionCodes","type","beliefCode"].contains($0.id)) }
+                let pinned = path=="/admin/platform/beliefs/directory-tags" ? ["code","group","value"] :
+                    (["/admin/platform/regions","/admin/logistics/express"].contains(path) ? ["code"]:[])
+                for key in pinned { extra[key]=row[key] }
+                editableFields.removeAll { pinned.contains($0.id) }
+                if path == "/admin/platform/masters" { editableFields.append(.init("beliefCode",.pick(TempleContract.beliefs),"主信仰")) }
+                add(banner ? "编辑并存为草稿":"编辑",target,editableFields,fixed:extra,
+                    danger:banner && state == "enabled",message:banner && state == "enabled" ? "保存后海报会下架，预览确认后可重新发布。" : "")
             }
         }
         switch path {
@@ -125,7 +147,7 @@ enum OperationCatalog {
             add("咨询设置",target+"/consultation",[.init("consultEnabled",.boolean,"开启咨询"),.init("consultFee",.number,"咨询费用"),
                 .init("consultValidHours",.integer,"有效小时数"),.init("consultResponseMinutes",.integer,"响应分钟数")])
         case "/admin/platform/temples":
-            if let version = row["version"] {
+            if let version = row["stateVersion"] ?? row["version"] {
                 let onShelf = row.firstText("shelfStatus") == "on_shelf"
                 add(onShelf ? "下架寺院" : "上架寺院",target+"/state",fixed:["version":version,"shelfStatus":onShelf ? "off_shelf" : "on_shelf"],danger:true)
                 let banned = row.firstText("platformStatus") == "banned"
@@ -160,8 +182,8 @@ enum OperationCatalog {
             if ["completed","reviewed"].contains(state) { add("回复评价",target+"/review/reply",[.init("masterReply",.memo,"回复内容")]) }
         case "/admin/temples/blessing-tasks":
             if ["dispatched","unassigned","rejected"].contains(state) { add("分配师傅",target+"/assign",[.init("masterCode")]) }
-        case "/admin/temples/exceptions","/admin/platform/temple-exceptions":
-            add("新增跟进记录",target+"/notes",[.init("action",.pick(["following","escalated"])),content],method:"POST",fixed:["requestId":UUID().uuidString])
+        case "/admin/temples/exceptions":
+            add("新增跟进记录",target+"/notes",[.init("action",.pick(["following","escalated"])),content],method:"POST",fixed:["requestId":UUID().uuidString.lowercased()])
         case "/admin/reviews":
             add("回复评价",target+"/reply",[content],method:"POST",fixed:["replierId":session.userID,"replierType":session.role == .temple ? "temple_admin" : "platform_admin"])
         case "/admin/platform/community/posts","/admin/platform/community/comments":
@@ -170,24 +192,36 @@ enum OperationCatalog {
                 add("驳回内容",target+"/reject",[.init("remark",.memo)],fixed:["auditorId":session.userID],danger:true)
             }
         case "/admin/audit/reports","/admin/platform/reviews/reports":
-            add("处理举报",target+"/handle",[.init("handleResult",.text,"处理结论"),remark],fixed:path.contains("audit") ? ["handlerId":session.userID] : [:])
+            if state == "pending" {
+                add("处理举报",target+"/handle",[.init("handleResult",.pick(["handled","rejected"]),"处理结论"),remark],fixed:path.contains("audit") ? ["handlerId":session.userID] : [:], danger:true)
+            }
+        case "/admin/logistics/express","/admin/logistics/freight-templates","/admin/marketing/activities","/admin/marketing/coupons":
+            if ["enabled","disabled"].contains(state) {
+                add(state == "enabled" ? "停用" : "启用",target,fixed:["status":state == "enabled" ? "disabled" : "enabled"], danger:true)
+            }
+        case "/admin/marketing/banners":
+            if state == "enabled" {
+                add("下架海报",target,fixed:["status":"disabled"],danger:true)
+            } else if PromotionChoice.valid(row) {
+                add("预览并发布",target,fixed:["status":"enabled"],danger:true,message:"确认图片、跳转位置及展示时间后发布到首页。")
+            }
         case "/admin/announcements/list":
             let published = state == "published"
             add(published ? "下线公告" : "发布公告","/admin/announcements/\(id)/status",fixed:["status":published ? "offline" : "published"],danger:true)
         case "/admin/products","/admin/diy/materials","/admin/diy/blessing-services":
-            changeStatus(target,"on_shelf","off_shelf","下架","上架")
+            if path != "/admin/diy/blessing-services" { changeStatus(target,"on_shelf","off_shelf","下架","上架") }
             if path == "/admin/diy/blessing-services" { add("删除历史服务",target,method:"DELETE",danger:true) }
             if path == "/admin/products" { add("删除商品",target,method:"DELETE",danger:true) }
         case "/admin/products/categories": add("删除分类",target,method:"DELETE",danger:true)
         case "/admin/orders","/admin/diy/orders":
-            if state == "pending_review" { approve(target) }
+            if state == "pending_review" && row.firstText("paymentStatus") == "success" { approve(target) }
             if state == "in_making" { add("制作完成",target+"/make-complete") }
-            if ["paid","awaiting_shipment","in_ritual"].contains(state) {
+            if ["paid","awaiting_shipment","in_return"].contains(state) {
                 add("确认发货",target+"/ship",[.init("expressCompany"),.init("trackingNo")],danger:true)
             }
         case "/admin/orders/returns":
             if state == "pending_review" { approve(target) }
-            if state == "return_shipped" { add("确认收到退货",target+"/receive",danger:true) }
+            if state == "return_shipping" { add("确认收到退货",target+"/receive",danger:true) }
             if state == "return_received" { add("办理退款",target+"/refund",[.init("amount",.number,"退款金额")],danger:true) }
         case "/admin/points/orders":
             if ["pending","pending_ship"].contains(state) {
@@ -203,7 +237,7 @@ enum OperationCatalog {
             }
         case "/admin/finance/commission-config": add("调整抽成",target,[.init("rate",.number),.init("description",.memo,optional:true)],danger:true)
         case "/payments/reconciliation":
-            if let no = row["paymentNo"] as? String { add("重新对账",path,method:"POST",fixed:["paymentNo":no]) }
+            if row.firstText("channel") == "stripe",state != "closed",let no = row["paymentNo"] as? String { add("核对 Stripe",path,method:"POST",fixed:["paymentNo":no]) }
         case "/admin/files/backups":
             if let file = row["filename"] as? String, let name = file.addingPercentEncoding(withAllowedCharacters:.alphanumerics) {
                 add("恢复备份",path+"/"+name+"/restore",[.init("confirm",.text,"确认内容")],method:"POST",danger:true,message:"恢复会覆盖当前数据。请核对恢复范围并输入完整文件名 " + file)
@@ -238,8 +272,8 @@ enum OperationCatalog {
             let commands = ["pending_review":["approve","reject"],"approved":["submit"],"failed":["retry"],"unknown":["resolve"]]
             let labels = ["approve":"通过模拟审批","reject":"拒绝模拟审批","submit":"提交模拟打款","retry":"重试模拟打款","resolve":"确认模拟结果"]
             for cmd in commands[record.firstText("status")] ?? [] {
-                let fields: [InputSpec] = ["approve","reject"].contains(cmd) ? [] : [.init("outcome",.pick(["success","failed","unknown"]),"模拟结果")]
-                add(labels[cmd] ?? cmd,target+"/actions",fields,method:"POST",fixed:["version":record["version"] ?? 0,"action":cmd,"requestId":UUID().uuidString])
+                let fields: [InputSpec] = ["approve","reject"].contains(cmd) ? [] : [.init("outcome",.pick(cmd == "resolve" ? ["success","failed"]:["success","failed","unknown"]),"模拟结果")]
+                add(labels[cmd] ?? cmd,target+"/actions",fields,method:"POST",fixed:["version":record["version"] ?? 0,"action":cmd,"requestId":UUID().uuidString.lowercased()])
             }
         case "/admin/marketing/rewards/orders":
             if state == "pending" { add("登记奖品发货",target+"/ship",[.init("carrier",.text,"快递公司"),.init("trackingNo")],method:"POST",danger:true) }
@@ -248,10 +282,11 @@ enum OperationCatalog {
             if ["draft","published"].contains(state) { add("取消活动",target+"/cancel",[reason],method:"POST",danger:true) }
         case "/ai/admin/products":
             if let code = row["code"] as? String, let revision = row["revision"] {
-                add("调整报告价格",path+"/"+code,[.init("priceCents",.integer,"价格（分）")],fixed:["revision":revision],danger:true)
+                add("调整报告价格",path+"/"+code,[.init("priceCents",.yuan,"每份价格（元）")],fixed:["revision":revision],danger:true,message:"新报告采用保存后的价格，已生成报告保持原价。")
             }
         case "/ai/admin/agent/feedback":
-            add(state == "resolved" ? "重新打开" : "标为已解决",target,[.init("resolution",.memo,"处理说明")],fixed:["status":state == "resolved" ? "open" : "resolved"])
+            if state == "resolved" { add("重新打开",target,fixed:["status":"open","resolution":""]) }
+            else { add("标为已解决",target,[.init("resolution",.memo,"处理说明")],fixed:["status":"resolved"]) }
         case "/ai/admin/knowledge-bases":
             add("检索测试",target+"/search",[.init("query",.text,"查询")],method:"POST")
             add("删除知识库",target,method:"DELETE",danger:true)

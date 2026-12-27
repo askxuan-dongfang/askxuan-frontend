@@ -20,6 +20,10 @@ struct ChatMessage: Codable, Identifiable, Hashable {
 
     var isReadBool: Bool { isRead == 1 }
     var unreadBadge: Bool { isRead == 0 }
+    var typeTitle: String {
+        ["payment": "支付", "withdrawal": "提现", "booking": "预约", "order": "订单",
+         "logistics": "物流", "review": "评价", "system": "系统", "marketing": "活动"][bizType ?? ""] ?? "通知"
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, userId, title, content, bizType, bizId, isRead, createdAt

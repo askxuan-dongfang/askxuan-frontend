@@ -17,11 +17,7 @@ struct MasterApp: App {
     @AppStorage(AppTheme.storageKey) private var themeValue = AppTheme.system.rawValue
 
     init() {
-        NativeChatNotifications.shared.configure {
-            let a=AuthStore.shared
-            guard a.isLoggedIn,!a.isApplicant,let token=a.token,let master=a.masterId,let user=a.userId else{return nil}
-            return ChatNotificationIdentity(role:"master",accountID:master,userID:user,token:token,nickname:a.nickname ?? "")
-        }
+        NativeChatNotifications.shared.configure { AuthStore.shared.chatIdentity }
         // 配置 APIClient 的 BaseURL
         APIClient.shared.configureBaseURL(AppConfig.baseURL)
         // 配置随主题变化的系统外观
@@ -50,7 +46,7 @@ struct MasterApp: App {
                         NavigationStack {
                             Group {
                                 switch destination.kind {
-                                case .chat: ChatExperienceView(conversationID: destination.id, role: who.role, accountID: who.accountID)
+                                case .chat: ChatView(conversationID: destination.id)
                                 case .announcement: NativeAnnouncementList(role: who.role)
                                 case .message: MessagesView(initialTab: 0)
                                 }
@@ -77,6 +73,11 @@ struct MasterApp: App {
                 case "announcements": NativeAnnouncementList(role: "master")
                 case "earnings": EarningsView()
                 case "pricing": PricingView()
+                case "content": MediaStudioView()
+                case "booking": BookingDetailView(bookingId: "1")
+                case "history": EarningsHistoryView()
+                case "messages": MessagesView()
+                case "settings": SettingsView()
                 case "calendar": CalendarView()
                 case "bookings": BookingsView()
                 case "reviews": ReviewsView()
@@ -136,5 +137,12 @@ struct MasterApp: App {
                 print("⚠️ OpenIM 登录恢复失败: \(error?.localizedDescription ?? "")，需重新登录")
             }
         }
+    }
+}
+
+extension AuthStore {
+    var chatIdentity: ChatNotificationIdentity? {
+        guard isLoggedIn, !isApplicant, let token, let masterId, let userId else { return nil }
+        return ChatNotificationIdentity(role: "master", accountID: masterId, userID: userId, token: token, nickname: nickname ?? "")
     }
 }

@@ -8,7 +8,26 @@
 import Foundation
 
 struct Master: Codable, Identifiable, Hashable {
+    struct Photo: Codable, Hashable {
+        let url, caption, kind: String
+    }
     let id: String
+    var images: [Photo]?
+    var regionName: String?
+    var mediaNotice: String?
+    var isDemo: Bool { dharmaName.hasSuffix("（演示）") }
+    var offeredServices: [MasterServiceTag] {
+        var seen = Set<String>()
+        return (serviceTags ?? []).filter { tag in
+            (tag.status == nil || tag.status == "" || tag.status == "enabled") &&
+                tag.price.isFinite && tag.price >= 0 && seen.insert(tag.serviceCode).inserted
+        }
+    }
+
+    func serviceFee(at temple: String, for code: String) -> Double? {
+        guard manageBy == "temple", !temple.isEmpty, templeId == temple else { return nil }
+        return offeredServices.first { $0.serviceCode == code }?.price
+    }
     var regionCode: String? = nil
     var traditionCodes: [String]? = nil
     let dharmaName: String
@@ -37,7 +56,7 @@ struct Master: Codable, Identifiable, Hashable {
     var shelfStatus: String?
 
     enum CodingKeys: String, CodingKey {
-        case regionCode, traditionCodes
+        case regionCode, traditionCodes, regionName, mediaNotice, images
         case id, dharmaName, layName, templeId, templeName, position, beliefCode, sect, type
         case authStatus, specialties, avatar, rating, isOnline, startPrice, shelfStatus
         case consultEnabled, consultFee, consultValidHours, consultResponseMinutes
@@ -74,6 +93,9 @@ struct Master: Codable, Identifiable, Hashable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        images = try c.decodeIfPresent([Photo].self, forKey: .images)
+        mediaNotice = try c.decodeIfPresent(String.self, forKey: .mediaNotice)
+        regionName = try c.decodeIfPresent(String.self, forKey: .regionName)
         regionCode = try c.decodeIfPresent(String.self, forKey: .regionCode)
         traditionCodes = try c.decodeIfPresent([String].self, forKey: .traditionCodes)
         self.id = try c.decode(String.self, forKey: .id)
@@ -85,11 +107,11 @@ struct Master: Codable, Identifiable, Hashable {
         self.sect = try c.decodeIfPresent(String.self, forKey: .sect) ?? ""
         self.type = try c.decodeIfPresent(String.self, forKey: .type) ?? ""
         self.beliefCode = try c.decodeIfPresent(String.self, forKey: .beliefCode) ?? Self.inferBelief(type: type, sect: sect)
-        self.authStatus = try c.decodeIfPresent(String.self, forKey: .authStatus) ?? "已认证"
+        self.authStatus = try c.decodeIfPresent(String.self, forKey: .authStatus) ?? ""
         self.specialties = try c.decodeIfPresent([String].self, forKey: .specialties) ?? []
         self.avatar = try c.decodeIfPresent(String.self, forKey: .avatar) ?? ""
         self.rating = try c.decodeIfPresent(Double.self, forKey: .rating) ?? 0
-        self.isOnline = try c.decodeIfPresent(Bool.self, forKey: .isOnline) ?? true
+        self.isOnline = try c.decodeIfPresent(Bool.self, forKey: .isOnline)
         self.startPrice = try c.decodeIfPresent(Double.self, forKey: .startPrice)
         self.shelfStatus = try c.decodeIfPresent(String.self, forKey: .shelfStatus)
         self.consultEnabled = try c.decodeIfPresent(Bool.self, forKey: .consultEnabled) ?? false
@@ -114,7 +136,7 @@ struct Master: Codable, Identifiable, Hashable {
         return "¥\(Int(price))起"
     }
     var specialtiesText: String { specialties.joined(separator: "·") }
-    var isOnlineDisplay: Bool { isOnline ?? true }
+    var isOnlineDisplay: Bool { isOnline == true }
     /// 是否已上架
     var isOnShelf: Bool { (shelfStatus ?? "on_shelf") == "on_shelf" }
     var consultFeeText: String? {

@@ -34,10 +34,8 @@ func resolvedMediaURL(_ value: String) -> URL? {
     if value.hasPrefix("/"), !value.hasPrefix("//") {
         // Shipped assets remain offline-capable; uploaded media resolves against the production host.
         if value.hasPrefix("/assets/"), UIImage(named: extractAssetName(value)) != nil { return nil }
-        return URL(string: value, relativeTo: AppConfig.baseURL)?.absoluteURL
     }
-    guard let url = URL(string: value), ["https", "http"].contains(url.scheme?.lowercased() ?? "") else { return nil }
-    return url
+    return remoteMediaAddress(value, baseURL: AppConfig.baseURL)
 }
 
 /// 图片加载（远程 URL 或本地 asset 名）

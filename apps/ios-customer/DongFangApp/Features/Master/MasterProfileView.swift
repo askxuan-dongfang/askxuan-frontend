@@ -2,14 +2,17 @@
 //  MasterProfileView.swift
 //  DongFangApp
 //
-//  法师主页：背景区 + 头像 + 简介 + 5 Tab + 底部双按钮。
+//  法师主页：背景区 + 头像 + 简介 + 4 Tab + 底部双按钮。
 //
 
 import SwiftUI
 
 struct MasterProfileView: View {
+    @State private var catalog = CustomerCatalog()
     let masterId: String
     var initialServiceCode: String? = nil
+    var initialAction: String? = nil
+    @State private var openedAction = false
 
     @StateObject private var viewModel = MasterProfileViewModel()
     @EnvironmentObject private var authStore: AuthStore
@@ -31,14 +34,26 @@ struct MasterProfileView: View {
     @State private var consultMessage = ""
     @State private var showConsultMessage = false
 
-    private let tabs = ["资质", "预约", "文创", "视频", "咨询"]
+    private let tabs = ["资料", "预约", "内容动态", "咨询"]
+    @State private var liveRooms = [LiveRoom]()
+    @State private var liveError: String?
+    @State private var loadingLive = false
+    @State private var eligibility: BookingEligibility?
+    @State private var eligibilityError: String?
+    @Environment(\.scenePhase) private var phase
+    private var eligible: Bool { eligibility?.eligible == true }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     heroSection
+                    if let issue = viewModel.errorMessage {
+                        Text(issue).foregroundStyle(Color.stateError)
+                        Button(L10n.text("重试")) { Task { await viewModel.load(id: masterId) } }
+                    }
                     infoSection
+                    if CustomerCatalog.english { CatalogNotice().padding(.horizontal) }
                     tabBar
                     tabContent
                     NativePublicReviews(master: true, code: masterId)
@@ -53,13 +68,26 @@ struct MasterProfileView: View {
         .secondaryPage()
         .toolbar(.hidden, for: .navigationBar)
         .boardVisit(.wish)
+        .customerCatalog($catalog, keys: [.init(.master, masterId)])
         .task {
             if viewModel.master == nil {
                 await viewModel.load(id: masterId)
-                if let code = initialServiceCode, viewModel.master?.serviceTags?.contains(where: { $0.serviceCode == code }) == true {
+                if let code = initialServiceCode, viewModel.master?.offeredServices.contains(where: { $0.serviceCode == code }) == true {
                     selectedServiceCode = code; viewModel.selectedTab = 1
                 }
             }
+            if !openedAction && viewModel.master != nil {
+                openedAction = true
+                if initialAction == "booking" { viewModel.selectedTab = 1 }
+                if initialAction == "consult" {
+                    if authStore.isLoggedIn { await openPaidConversation() }
+                    else { showLoginPrompt = true }
+                }
+            }
+        }
+        .task(id: "\(authStore.sessionID)-\(phase)-\(paidConversation?.id ?? "")") {
+            guard phase == .active, paidConversation == nil else { return }
+            await refreshEligibility()
         }
         .sheet(isPresented: $showBooking) {
             if let master = viewModel.master {
@@ -108,7 +136,7 @@ struct MasterProfileView: View {
                 RemoteAvatar(urlString: viewModel.master?.avatar, size: 80)
                     .padding(.top, 140)
 
-                Text(L10n.lookup(viewModel.master?.dharmaName ?? L10n.text("法师")))
+                Text(catalog.text(.init(.master, masterId), viewModel.master?.dharmaName ?? L10n.text("法师")))
                     .font(AppTypography.title(20))
                     .foregroundStyle(Color.accentDefault)
 
@@ -135,12 +163,12 @@ struct MasterProfileView: View {
         VStack(spacing: AppSpacing.md) {
             HStack(spacing: AppSpacing.xl) {
                 statItem(icon: "star.fill",
-                         value: viewModel.master?.ratingText ?? "5.0",
+                         value: viewModel.master?.ratingText ?? "—",
                          label: L10n.text("评分"), color: .accentDefault)
-                statItem(icon: "person.badge.clock",
-                         value: (viewModel.master?.isOnlineDisplay ?? true) ? "在线" : "离线",
-                         label: L10n.text("状态"),
-                         color: (viewModel.master?.isOnlineDisplay ?? true) ? .stateSuccess : .textTertiary)
+                if let online = viewModel.master?.isOnline {
+                    statItem(icon: "person.badge.clock", value: online ? "在线" : "离线",
+                             label: L10n.text("状态"), color: online ? .stateSuccess : .textTertiary)
+                }
                 statItem(icon: "yensign.circle.fill",
                          value: viewModel.master?.consultFeeText ?? "—",
                          label: L10n.text("咨询费"), color: .brandDefault)
@@ -217,49 +245,51 @@ struct MasterProfileView: View {
         switch viewModel.selectedTab {
         case 0: qualificationPanel
         case 1: bookingPanel
-        case 2: wenchuangPanel
-        case 3: videoPanel
-        case 4: consultPanel
+        case 2: activityPanel
+        case 3: consultPanel
         default: EmptyView()
         }
     }
 
-    private var qualificationPanel: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.md) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.text("法师简介"))
-                    .font(.cardTitle)
-                    .foregroundStyle(Color.textPrimary)
-                Text(L10n.text("法师修行多年，深谙佛理，致力于弘法利生，广结善缘。擅长为信众提供禅修指导、祈福法事、开光加持等服务，深受信众敬仰。"))
-                    .font(AppTypography.body)
-                    .foregroundStyle(Color.textSecondary)
-                    .lineSpacing(4)
-            }
-            .padding(AppSpacing.lg)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgSecondary)
-            .cornerRadius(AppRadius.lg)
-            .padding(.horizontal, AppSpacing.lg)
-            .padding(.top, AppSpacing.md)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.text("认证信息"))
-                    .font(.cardTitle)
-                    .foregroundStyle(Color.textPrimary)
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.seal.fill")
-                        .foregroundStyle(Color.stateSuccess)
-                    Text(L10n.lookup(viewModel.master?.authStatus ?? L10n.text("已认证")))
-                        .font(AppTypography.body)
-                        .foregroundStyle(Color.textPrimary)
+    @ViewBuilder private var qualificationPanel: some View {
+        if let master = viewModel.master {
+            VStack(alignment: .leading, spacing: 14) {
+                if let region = master.regionName, !region.isEmpty { LabeledContent(L10n.text("地区"), value: region) }
+                if !master.sect.isEmpty { LabeledContent(L10n.text("流派"), value: master.sect) }
+                if master.isDemo {
+                    Label(L10n.text("本页为虚构演示资料，身份、专长和价格均为示例，不代表真实人物资质或服务承诺。"), systemImage: "info.circle")
+                        .foregroundStyle(Color.textSecondary)
+                } else if !master.authStatus.isEmpty {
+                    LabeledContent(L10n.text("认证状态"), value: master.authStatus == "approved" ? L10n.text("已认证") : master.authStatus)
                 }
-            }
-            .padding(AppSpacing.lg)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgSecondary)
-            .cornerRadius(AppRadius.lg)
-            .padding(.horizontal, AppSpacing.lg)
+                if let notice = master.mediaNotice, !notice.isEmpty { Text(notice).font(.footnote) }
+                if let photos = master.images, !photos.isEmpty {
+                    Text(L10n.text("形象与环境")).font(.headline)
+                    ScrollView(.horizontal) {
+                        HStack {
+                            ForEach(Array(photos.enumerated()), id: \.offset) { _, photo in
+                                VStack(alignment: .leading) {
+                                    RemoteImage(urlString: photo.url, contentMode: .fit)
+                                        .frame(width: 260, height: 184).clipShape(.rect(cornerRadius: 12))
+                                        .accessibilityLabel(photo.caption.isEmpty ? photo.kind : photo.caption)
+                                    if !photo.caption.isEmpty { Text(photo.caption).font(.footnote) }
+                                }.frame(width: 260)
+                            }
+                        }.scrollTargetLayout()
+                    }.scrollTargetBehavior(.viewAligned)
+                }
+            }.padding(16).appCardSurface().padding()
         }
+    }
+
+    private func refreshEligibility() async {
+        eligibility = nil
+        eligibilityError = nil
+        guard authStore.isLoggedIn else { return }
+        do {
+            let value: BookingEligibility = try await APIClient.shared.request(.bookingEligibility(masterId))
+            if !Task.isCancelled { eligibility = value }
+        } catch { if !Task.isCancelled { eligibilityError = error.localizedDescription } }
     }
 
     private var bookingPanel: some View {
@@ -267,13 +297,7 @@ struct MasterProfileView: View {
             if viewModel.master?.manageBy == "platform" {
                 directBookingPanel
             } else {
-                // 寺庙绑定大师：寺院服务 + 大师服务标签（直约，双轨制两轨都可见）
-                VStack(spacing: AppSpacing.md) {
-                    templeServicePanel
-                    if let tags = viewModel.master?.serviceTags, !tags.isEmpty {
-                        directBookingPanel
-                    }
-                }
+                templeServicePanel
             }
         }
     }
@@ -287,7 +311,7 @@ struct MasterProfileView: View {
                 .padding(.horizontal, AppSpacing.lg)
                 .padding(.top, AppSpacing.md)
 
-            if let tags = viewModel.master?.serviceTags, !tags.isEmpty {
+            if let tags = viewModel.master?.offeredServices, !tags.isEmpty {
                 ForEach(tags, id: \.self) { tag in
                     serviceTagRow(tag)
                 }
@@ -295,15 +319,18 @@ struct MasterProfileView: View {
                 DatePicker(L10n.text("预约日期"), selection: $directBookingDate, in: Date()..., displayedComponents: .date)
                     .padding(.horizontal, AppSpacing.lg)
 
-                Text(L10n.text("先完成付费咨询，再预约服务（咨询入口见底部按钮）"))
-                    .font(AppTypography.caption)
-                    .foregroundStyle(Color.textTertiary)
-                    .padding(.horizontal, AppSpacing.lg)
+                if let eligibilityError {
+                    Text(eligibilityError).foregroundStyle(Color.stateError)
+                    Button(L10n.text("重试")) { Task { await refreshEligibility() } }
+                } else if !eligible {
+                    Text(eligibility?.requirement ?? L10n.text("请先完成该师傅的付费咨询"))
+                        .font(.footnote).foregroundStyle(Color.textSecondary).padding(.horizontal)
+                }
 
                 DFPrimaryButton(title: isSubmittingDirectBooking ? L10n.text("提交中…") : L10n.text("预约服务"), icon: "calendar.badge.plus") {
                     showDirectPaySheet = true
                 }
-                .disabled(isSubmittingDirectBooking || selectedServiceCode == nil)
+                .disabled(!eligible || CustomerCatalog.english || isSubmittingDirectBooking || selectedServiceCode == nil)
                 .padding(.horizontal, AppSpacing.lg)
                 .padding(.bottom, AppSpacing.lg)
             } else {
@@ -346,7 +373,7 @@ struct MasterProfileView: View {
                 payRow("服务项目", selectedDirectTagName)
                 payRow("大师", viewModel.master?.dharmaName ?? "")
                 payRow("预约日期", directBookingDateText)
-                payRow("服务费用", "¥\(Int(selectedDirectTagPrice))")
+                payRow("服务费用", String(format: "¥%.2f", selectedDirectTagPrice))
             }
             .padding(AppSpacing.md)
             .background(Color.bgSecondary)
@@ -356,11 +383,11 @@ struct MasterProfileView: View {
                 .font(AppTypography.caption)
                 .foregroundStyle(Color.textTertiary)
 
-            DFPrimaryButton(title: isSubmittingDirectBooking ? L10n.text("提交中…") : L10n.text("确认预约并支付 ¥\(Int(selectedDirectTagPrice))"), icon: "creditcard") {
+            DFPrimaryButton(title: isSubmittingDirectBooking ? L10n.text("提交中…") : L10n.text("确认预约并支付 ¥\(selectedDirectTagPrice, specifier: "%.2f")"), icon: "creditcard") {
                 submitDirectBooking()
                 showDirectPaySheet = false
             }
-            .disabled(isSubmittingDirectBooking)
+            .disabled(!eligible || CustomerCatalog.english || isSubmittingDirectBooking)
 
             Spacer()
         }
@@ -381,7 +408,7 @@ struct MasterProfileView: View {
     }
 
     private var selectedDirectTag: MasterServiceTag? {
-        viewModel.master?.serviceTags?.first { $0.serviceCode == selectedServiceCode }
+        viewModel.master?.offeredServices.first { $0.serviceCode == selectedServiceCode }
     }
     private var selectedDirectTagName: String {
         guard let code = selectedDirectTag?.serviceCode else { return "未选择" }
@@ -442,13 +469,12 @@ struct MasterProfileView: View {
                 .padding(.horizontal, AppSpacing.lg)
                 .padding(.top, AppSpacing.md)
 
+            if viewModel.services.isEmpty { Text(L10n.text("该师傅暂未开放可预约服务")).foregroundStyle(.secondary).padding(.horizontal) }
             ForEach(viewModel.services) { service in
-                if let type = ServiceType.from(serviceCode: service.serviceCode) {
-                    // 双轨制：寺庙绑定大师的服务 → 本寺服务页（本寺价格 + 本寺法师 + 立即预约）
+                if let type = ServiceType.from(serviceCode: service.serviceCode), let master = viewModel.master,
+                   let fee = master.serviceFee(at: master.templeId, for: service.serviceCode) {
                     NavigationLink {
-                        ServiceContainerView(serviceType: type,
-                                             templeId: viewModel.master?.templeId ?? "",
-                                             templeName: viewModel.master?.templeName ?? "")
+                        BookingView(master: master, templeId: master.templeId, templeName: master.templeName, serviceType: type)
                     } label: {
                         HStack(spacing: AppSpacing.md) {
                             ZStack {
@@ -464,6 +490,9 @@ struct MasterProfileView: View {
                                 Text(L10n.lookup(service.serviceName))
                                     .font(AppTypography.body.weight(.semibold))
                                     .foregroundStyle(Color.textPrimary)
+                                Text(String(format: "¥%.2f + ¥%.2f = ¥%.2f", service.price, fee, service.price + fee))
+                                    .accessibilityLabel(L10n.text("寺院服务费 \(service.price, specifier: "%.2f")，师傅执行费 \(fee, specifier: "%.2f")"))
+                                    .font(.footnote).monospacedDigit()
                                 Text(L10n.lookup(type.subtitle))
                                     .font(AppTypography.caption)
                                     .foregroundStyle(Color.textTertiary)
@@ -478,18 +507,46 @@ struct MasterProfileView: View {
                         .cornerRadius(AppRadius.lg)
                         .padding(.horizontal, AppSpacing.lg)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CardPressButtonStyle())
+                    .disabled(!eligible || CustomerCatalog.english)
                 }
             }
+            if !eligible { Text(eligibility?.requirement ?? L10n.text("请先完成该师傅的付费咨询")).font(.footnote).padding(.horizontal) }
         }
     }
 
-    private var wenchuangPanel: some View {
-        DFEmptyState(icon: "shippingbox", title: L10n.text("文创商品"), subtitle: L10n.text("敬请期待"))
+    private var activityPanel: some View {
+        VStack(spacing: 12) {
+            if !authStore.isLoggedIn {
+                Button(L10n.text("登录后查看内容动态")) { showLoginPrompt = true }
+            } else if loadingLive {
+                ProgressView(L10n.text("加载内容动态…"))
+            } else if let liveError {
+                Text(liveError).foregroundStyle(Color.stateError)
+                Button(L10n.text("重新加载")) { Task { await loadLive() } }
+            } else if liveRooms.isEmpty {
+                ContentUnavailableView(L10n.text("暂无内容动态"), systemImage: "video")
+            } else {
+                ForEach(liveRooms) { room in
+                    NavigationLink { LiveViewerView(room: room) } label: {
+                        Label(room.title, systemImage: "video").frame(maxWidth: .infinity, alignment: .leading)
+                            .padding().appCardSurface()
+                    }.buttonStyle(CardPressButtonStyle())
+                }
+            }
+        }.padding().task(id: authStore.sessionID) { await loadLive() }
     }
-    private var videoPanel: some View {
-        DFEmptyState(icon: "play.rectangle", title: L10n.text("法师视频"), subtitle: L10n.text("敬请期待"))
+
+    private func loadLive() async {
+        guard authStore.isLoggedIn else { return }
+        loadingLive = true
+        defer { loadingLive = false }
+        do {
+            let rooms: LiveRoomListResponse = try await APIClient.shared.request(.liveRooms(masterId: masterId, limit: 10))
+            if !Task.isCancelled { liveRooms = rooms.list; liveError = nil }
+        } catch { if !Task.isCancelled { liveError = error.localizedDescription } }
     }
+
     private var consultPanel: some View {
         VStack(spacing: AppSpacing.md) {
             Text(L10n.text("在线咨询"))
@@ -511,7 +568,7 @@ struct MasterProfileView: View {
     }
 
     private func submitDirectBooking() {
-        guard let master = viewModel.master, let code = selectedServiceCode else { return }
+        guard eligible, !CustomerCatalog.english, let master = viewModel.master, master.manageBy == "platform", let code = selectedDirectTag?.serviceCode else { return }
         isSubmittingDirectBooking = true
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
@@ -546,7 +603,7 @@ struct MasterProfileView: View {
             }
             // 双轨制：独立执业大师的预约入口在「预约」Tab 直约面板内（避免底部重复按钮）；
             // 寺庙绑定大师保留底部按钮进入寺院服务预约下单页。
-            if viewModel.master?.manageBy != "platform" {
+            if eligible && viewModel.master?.manageBy == "temple" && !viewModel.services.isEmpty && !CustomerCatalog.english {
                 DFPrimaryButton(title: L10n.text("预约服务")) {
                     if authStore.isLoggedIn {
                         showBooking = true
@@ -575,6 +632,11 @@ struct MasterProfileView: View {
             if let conversation = response.list.first(where: { $0.masterId == masterId && $0.canChat }) {
                 paidConversation = conversation
             } else {
+                guard !CustomerCatalog.english else {
+                    consultMessage = CustomerCatalog.unavailable
+                    showConsultMessage = true
+                    return
+                }
                 let quote: ConsultationQuote = try await APIClient.shared.request(.consultationQuote(masterId: masterId))
                 guard quote.enabled else {
                     consultMessage = "该法师暂未开通即时咨询，可先预约寺院服务。"
@@ -592,6 +654,7 @@ struct MasterProfileView: View {
 
     private var consultationButtonTitle: String {
         if isResolvingConversation { return "查询中..." }
+        if eligible { return L10n.text("继续咨询") }
         if let fee = viewModel.master?.consultFeeText { return "立即咨询 \(fee)" }
         return "立即咨询"
     }
@@ -667,7 +730,7 @@ struct MasterProfileView: View {
 
     @MainActor
     private func purchaseConsultation() async {
-        guard consultationQuote != nil, !isPurchasingConsultation else { return }
+        guard !CustomerCatalog.english, consultationQuote != nil, !isPurchasingConsultation else { return }
         isPurchasingConsultation = true
         defer { isPurchasingConsultation = false }
         do {

@@ -489,7 +489,10 @@ struct AiDivinationView: View {
 
     @State private var pendingQuestion: String
 
-    init(initialSection: String = "探索", initialQuestion: String = "") {
+    @State private var pendingSessionID: Int64?
+
+    init(initialSection: String = "探索", initialQuestion: String = "", initialSessionID: Int64? = nil) {
+        _pendingSessionID = State(initialValue: initialSessionID)
         _pendingQuestion = State(initialValue: initialQuestion)
         _section = State(initialValue: initialSection)
     }
@@ -561,6 +564,10 @@ struct AiDivinationView: View {
         .task(id: auth.userId) {
             if !pendingQuestion.isEmpty { viewModel.input = pendingQuestion; pendingQuestion = "" }
             await viewModel.bootstrap()
+            if let id = pendingSessionID, auth.isLoggedIn, !Task.isCancelled {
+                pendingSessionID = nil
+                await viewModel.selectSession(id)
+            }
         }
         .boardVisit(.ai)
         .sheet(item: $clarification) { value in

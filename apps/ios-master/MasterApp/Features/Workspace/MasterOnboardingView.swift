@@ -9,12 +9,14 @@ private struct WorkSave: Encodable { let profile: WorkProfile; let revision: Int
 private struct WorkUpload: Decodable { let id: String; let name: String }
 private struct WorkEvent: Decodable { let at: String; let action: String; let note: String }
 private struct WorkHistory: Decodable { let list: [WorkEvent] }
-private struct WorkTraditionList: Decodable { let list: [OnboardingTradition] }
+struct WorkTraditionList: Decodable { let list: [OnboardingTradition] }
 
 struct MasterOnboardingView: View {
  @EnvironmentObject private var auth: AuthStore
  @State private var application: WorkApplication?
  @State private var busy=false
+ @State private var savedProfile: WorkProfile?
+ @State private var confirmRefresh = false
  @State private var message=""
  @State private var error=""
  @State private var importing=false
@@ -73,7 +75,7 @@ struct MasterOnboardingView: View {
       Image(systemName: selectedTraditions.contains(tag.code) ? "checkmark.circle.fill" : "circle")
       Text(L10n.lookup(tag.name)).fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 0)
-     }.frame(minHeight: 32).contentShape(Rectangle())
+     }.frame(minHeight: 44).contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityValue(L10n.text(selectedTraditions.contains(tag.code) ? "已选择" : "未选择"))
@@ -141,7 +143,7 @@ struct MasterOnboardingView: View {
         Button(L10n.text("查看材料 \(index + 1)")) { Task { await download(id) } }
         Spacer()
         if editable { Button(L10n.text("移除"),role:.destructive) { application?.profile.evidenceIds?.removeAll{$0==id} }.disabled(busy) }
-       }
+       }.buttonStyle(.borderless)
       }
       if editable { Button(L10n.text("上传证明材料")) {importing=true}.disabled(busy || (application?.profile.evidenceIds?.count ?? 0)>=8) }
       Text(L10n.text("提供本人身份证明及从业资质。支持 PDF、PNG、JPEG，每份不超过 5MB，最多 8 份。仅本人和平台审核人员可访问。")).font(.caption).foregroundStyle(.secondary)
@@ -153,14 +155,25 @@ struct MasterOnboardingView: View {
       }.disabled(busy)
      }
     }
+    if application?.status == "approved" {
+     Text(L10n.text("请重新登录后进入大师工作台。"))
+    }
     if !error.isEmpty { Section {Text(L10n.lookup(error)).foregroundStyle(.red).accessibilityIdentifier("onboarding.error")} }
     if !message.isEmpty { Section {Text(L10n.lookup(message)).accessibilityIdentifier("onboarding.notice")} }
     if !history.isEmpty {Section(L10n.text("申请记录")){ForEach(Array(history.enumerated()),id:\.offset){_,e in Text(L10n.lookup(e.at + " · " + (["save":"保存草稿","submit":"提交审核","rejected":"退回补充","approved":"审核通过"][e.action] ?? e.action) + " " + e.note)).font(.caption)}}}
     Section {
-     Button(L10n.text("刷新进度")) {Task{await load()}}.disabled(busy)
+     Button(L10n.text("刷新进度")) {
+      if editable && savedProfile != application?.profile { confirmRefresh = true }
+      else { Task { await load() } }
+     }.disabled(busy)
+      .confirmationDialog(L10n.text("刷新会放弃尚未保存的修改"), isPresented: $confirmRefresh, titleVisibility: .visible) {
+       Button(L10n.text("放弃修改并刷新"), role: .destructive) { Task { await load() } }
+       Button(L10n.text("继续编辑"), role: .cancel) {}
+      }
      Button(L10n.text("退出并返回登录")) {auth.logout()}.disabled(busy)
     }
    }.workspaceTitle(L10n.text("大师认证")).task{await load();await loadCatalog()}
+    .scrollDismissesKeyboard(.interactively)
     .alert(L10n.text("确认信仰流派变更"), isPresented: Binding(get: { pendingBelief != nil }, set: { if !$0 { pendingBelief = nil } }), presenting: pendingBelief) { value in
      Button(L10n.text("更换并保留已选项")) { application?.profile.belief = value;pendingBelief = nil }
      Button(L10n.text("取消"), role: .cancel) { pendingBelief = nil }
@@ -181,8 +194,24 @@ struct MasterOnboardingView: View {
   guard env.code==0,let value=env.data else {throw NSError(domain:"WorkApplication",code:env.code,userInfo:[NSLocalizedDescriptionKey:env.message])};return value
  }
  private func load() async {
-  do {var value: WorkApplication=try await call("application");value.profile=value.profile.normalized();application=value;pendingBelief=nil;error=""} catch {self.error=error.localizedDescription}
-  if let id=application?.id {do{var url=URLComponents(url:APIClient.shared.baseURL.appendingPathComponent("auth/onboarding/history"),resolvingAgainstBaseURL:false)!;url.queryItems=[URLQueryItem(name:"id",value:String(id))];let (data,_)=try await APIClient.shared.sessionData(for:URLRequest(url:url.url!));history=try JSONDecoder().decode(WorkEnvelope<WorkHistory>.self,from:data).data?.list ?? []}catch{}}
+  let wasBusy = busy
+  busy = true
+  defer { busy = wasBusy }
+  do {
+   var value: WorkApplication = try await call("application")
+   value.profile = value.profile.normalized()
+   application = value
+   savedProfile = value.profile
+   pendingBelief = nil
+   error = ""
+   history = []
+   let base = APIClient.shared.baseURL.appendingPathComponent("auth/onboarding/history")
+   let url = base.appending(queryItems: [URLQueryItem(name: "id", value: String(value.id))])
+   let (data, _) = try await APIClient.shared.sessionData(for: URLRequest(url: url))
+   let response = try JSONDecoder().decode(WorkEnvelope<WorkHistory>.self, from: data)
+   if let result = response.data { history = result.list }
+   else { error = response.message }
+  } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
  }
  private func loadCatalog() async {
   guard !catalogLoading else { return }
@@ -197,6 +226,7 @@ struct MasterOnboardingView: View {
   guard !busy,let app=application else{return}
   guard pendingBelief == nil else { error = "请先确认信仰流派变更";return }
   if let issue = OnboardingAffiliation.validationError(profile: app.profile, catalog: traditions, catalogReady: catalogReady, submit: submit) { error = issue;return }
+  if let issue = app.profile.formError(submit: submit) { error = issue; return }
   busy=true;defer{busy=false}
   do {application=try await call("application",body:JSONEncoder().encode(WorkSave(profile:app.profile.normalized(),revision:app.revision,submit:submit)));message=submit ? "申请已提交，请等待平台审核":"草稿已保存";error="";await load()}catch{self.error=error.localizedDescription}
  }
@@ -214,6 +244,20 @@ struct MasterOnboardingView: View {
   }catch{self.error=error.localizedDescription}
  }
  private func download(_ id:String) async {
-  do {var parts=URLComponents(url:APIClient.shared.baseURL.appendingPathComponent("auth/onboarding/evidence"),resolvingAgainstBaseURL:false)!;parts.queryItems=[URLQueryItem(name:"id",value:id)];let (data,response)=try await APIClient.shared.sessionData(for:URLRequest(url:parts.url!));let ext=response.mimeType=="application/pdf" ? "pdf":response.mimeType=="image/png" ? "png":"jpg";let url=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString+"."+ext);try data.write(to:url,options:.atomic);previewURL=url}catch{self.error=error.localizedDescription}
+  guard !busy else { return }
+  busy = true
+  defer { busy = false }
+  do {
+   let base = APIClient.shared.baseURL.appendingPathComponent("auth/onboarding/evidence")
+   let source = base.appending(queryItems: [.init(name: "id", value: id)])
+   let (data, response) = try await APIClient.shared.sessionData(for: URLRequest(url: source))
+   guard let ext = ["application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg"][response.mimeType ?? ""], !data.isEmpty else {
+    error = "无法读取材料"
+    return
+   }
+   let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + ext)
+   try data.write(to: url, options: [.atomic, .completeFileProtection])
+   previewURL = url
+  } catch { self.error = error.localizedDescription }
  }
 }

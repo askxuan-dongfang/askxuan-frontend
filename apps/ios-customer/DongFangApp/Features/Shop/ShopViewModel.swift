@@ -231,7 +231,8 @@ final class ShopCheckoutViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var isSubmitting = false
     @Published var errorMessage: String?
-    private var pendingRequest:ShopOrderCreateRequest?
+    @Published private(set) var catalogRefresh = 0
+    @Published private(set) var pendingRequest: ShopOrderCreateRequest?
     private var createdOrderID:Int64?
     @Published var completedOrder: ShopOrder?
     @Published var payment: PaymentRecord?
@@ -259,7 +260,13 @@ final class ShopCheckoutViewModel: ObservableObject {
         }
     }
 
-    func submit(items: [ShopCartItem]) async -> Bool {
+    func submit(items: [ShopCartItem], catalog: CustomerCatalog = CustomerCatalog()) async -> Bool {
+        let keys = items.map { CustomerCatalog.Key(.product, $0.productId) }
+        let revisions = pendingRequest.map { $0.catalogRevisions } ?? catalog.checkout(keys)
+        guard !CustomerCatalog.english || revisions != nil else {
+            errorMessage = CustomerCatalog.unavailable
+            return false
+        }
         guard !isSubmitting, let addressId = selectedAddressId, !items.isEmpty else { return false }
         isSubmitting = true
         errorMessage = nil
@@ -276,7 +283,8 @@ final class ShopCheckoutViewModel: ObservableObject {
                 ShopOrderItemRequest(productId: $0.productId, skuId: $0.skuId,
                                      quantity: $0.quantity, productName: $0.productName,
                                      skuSpec: $0.skuSpec, price: $0.unitPrice, image: $0.image)
-            }
+            },
+            catalogRevisions: revisions
         )
 
         do {
@@ -284,6 +292,10 @@ final class ShopCheckoutViewModel: ObservableObject {
                 guard !items.contains(where: { $0.isExperience == true }) || items.allSatisfy({ $0.isExperience == true }) else { throw NSError(domain: "Commerce", code: 409, userInfo: [NSLocalizedDescriptionKey: "体验商品与普通商品请分开结算"]) }
                 for item in items {
                     let p:ShopProduct=try await apiClient.request(.productById(item.productId))
+                    guard revisions == nil || !p.hasNamedOptions else {
+                        errorMessage = CustomerCatalog.unavailable
+                        return false
+                    }
                     let sku=p.skus?.first(where:{$0.id==item.skuId})
                     guard (p.isExperience == true) == (item.isExperience == true) else { throw NSError(domain: "Commerce", code: 409, userInfo: [NSLocalizedDescriptionKey: "商品信息已更新，请重新选择后结算"]) }
                     guard p.status=="on_shelf",(item.skuId==0 || sku != nil),(sku?.stock ?? p.stock)>=item.quantity,abs((sku?.price ?? p.price)-item.unitPrice)<0.005 else {throw NSError(domain:"Commerce",code:409,userInfo:[NSLocalizedDescriptionKey:"\(item.productName) 的价格或库存已变化，请重新加入购物车后确认"])}
@@ -301,6 +313,10 @@ final class ShopCheckoutViewModel: ObservableObject {
             completedOrder = order
             payment = paymentRecord
             return authStore.userId == account && paymentRecord.status == "success"
+        } catch APIError.serverError(46010, let message) {
+            if createdOrderID == nil { pendingRequest = nil; catalogRefresh += 1 }
+            errorMessage = message
+            return false
         } catch {
             errorMessage = error.localizedDescription
             return false
@@ -320,12 +336,14 @@ final class ShopOrderListViewModel: ObservableObject {
 
     func load(status: String? = nil) async {
         isLoading = true
-        defer { isLoading = false }
+        defer { if !Task.isCancelled { isLoading = false } }
         do {
             let response: PageResponse<ShopOrder> = try await apiClient.request(.shopOrders(status: status, page: 1, size: 50))
+            guard !Task.isCancelled else { return }
             orders = response.list
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             orders = []
             errorMessage = error.localizedDescription
         }

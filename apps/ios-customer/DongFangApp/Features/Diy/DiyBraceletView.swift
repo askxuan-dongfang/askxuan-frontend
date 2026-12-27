@@ -288,3 +288,128 @@ enum DiyDesignPreview {
         return document.beads.sorted { $0.position < $1.position }
     }
 }
+
+struct CourtyardSampleView: View {
+    var sampleID: Int64? = nil
+    @StateObject private var editor = DiyViewModel()
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorScheme) private var scheme
+    @State private var selected: Int64?
+    @State private var wrist = 160
+    @State private var allowance = 8.0
+    @State private var resize = false
+    @State private var confirming = false
+    @State private var editing = false
+    @State private var samples = [CourtyardBracelet]()
+    @State private var loaded = false
+
+    private var original: CourtyardBracelet? { samples.first { $0.id == selected } }
+    private var preview: CourtyardBracelet? {
+        guard resize else { return original }
+        let count = CourtyardBracelet.count(wrist: wrist, allowance: allowance)
+        return CourtyardBracelet.available(in: editor.materials, count: count).first { $0.id == selected }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if !loaded || editor.isLoading {
+                    ProgressView(L10n.text("正在加载材质…")).frame(maxWidth: .infinity, minHeight: 240)
+                } else if samples.isEmpty {
+                    ContentUnavailableView {
+                        Label(L10n.text("样款材料暂不可用"), systemImage: "circle.dotted")
+                    } description: {
+                        if let error = editor.errorMessage { Text(error) }
+                    } actions: {
+                        Button(L10n.text("重试")) { Task { await load() } }
+                    }
+                } else {
+                    if let sample = preview {
+                        previewStage(sample)
+                    } else if original != nil {
+                        Text(L10n.text("当前尺寸的材料库存不足，请调整手围或更换样款。")).foregroundStyle(Color.stateWarning)
+                    } else {
+                        Text(L10n.text("该样款暂不可用，请选择其他款式。")).foregroundStyle(Color.stateWarning)
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach(samples) { sample in
+                                Button(L10n.lookup(sample.main.name)) { AppMotion.perform { selected = sample.id } }
+                                    .buttonStyle(.bordered)
+                                    .tint(sample.id == selected ? Color.accentDefault : Color.secondary)
+                                    .frame(minHeight: 44)
+                                    .accessibilityAddTraits(selected == sample.id ? .isSelected : [])
+                            }
+                        }
+                    }
+                    Toggle(L10n.text("按手围试戴"), isOn: $resize)
+                    if resize {
+                        Stepper(L10n.text("手围") + " · \(wrist) mm", value: $wrist, in: 140...200, step: 5)
+                        Picker(L10n.text("佩戴松量"), selection: $allowance) {
+                            ForEach([0.0, 5, 8, 12], id: \.self) { Text("+\(Int($0)) mm").tag($0) }
+                        }.pickerStyle(.segmented)
+                        Text(L10n.text("天然材质、配件和穿绳方式会影响实物尺寸。")).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    DFPrimaryButton(title: L10n.text("用这款开始设计"), isEnabled: preview != nil) {
+                        if !editor.beadSlots.isEmpty || editor.selectedCord != nil { confirming = true }
+                        else { openSample() }
+                    }
+                    DisclosureGroup(L10n.text("查看定制方式")) {
+                        Text(L10n.text("确认样式后，可查看可选加持项目与办理安排。")).padding(.vertical, 8)
+                        Text(L10n.text("分享作品，符合规则的同款成交可获返利。"))
+                    }
+                }
+                if !editor.beadSlots.isEmpty {
+                    NavigationLink(L10n.text("继续上次修改") + " · \(editor.beadSlots.count) 颗") { DiyDesignView(viewModel: editor) }
+                }
+                NavigationLink(L10n.text("自由设计")) { DiyDesignView() }
+                NavigationLink(L10n.text("设计广场")) { DiyBraceletView(initialSection: .plaza) }
+                NavigationLink(L10n.text("创作收益")) {
+                    CreatorWalletView().requireAuth(title: L10n.text("登录后查看创作收益"))
+                }
+            }.padding(18).frame(maxWidth: 680)
+        }
+        .background(Color.bgPrimary)
+        .workspaceTitle(L10n.text("手串样款")).toolbar(.visible, for: .navigationBar)
+        .boardVisit(.diy)
+        .task { if !loaded { await load() } }
+        .refreshable { await load() }
+        .confirmationDialog(L10n.text("用样款替换当前本机草稿？"), isPresented: $confirming, titleVisibility: .visible) {
+            Button(L10n.text("替换并开始设计"), role: .destructive) { openSample() }
+            Button(L10n.text("取消"), role: .cancel) {}
+        }
+        .navigationDestination(isPresented: $editing) { DiyDesignView(viewModel: editor) }
+    }
+
+    private func previewStage(_ sample: CourtyardBracelet) -> some View {
+        let layout = DiyPhysicalLayout(slots: sample.beads, wrist: Double(wrist), allowance: allowance)
+        return VStack(alignment: .leading, spacing: 10) {
+            DiyNativeStage3D(slots: sample.beads, wrist: Double(wrist), allowance: allowance,
+                             darkSurface: scheme == .dark, cordColor: sample.cord.colorHex)
+                .frame(height: 268).clipShape(.rect(cornerRadius: 18))
+                .accessibilityLabel(L10n.lookup(sample.main.name) + " · \(sample.beads.count) 颗")
+            HStack {
+                Text(L10n.lookup(sample.main.name)).font(.headline)
+                Spacer()
+                Text(String(format: "¥%.2f", sample.price)).monospacedDigit()
+                    .appNumericTransition(value: sample.price)
+            }
+            Text(L10n.text("\(sample.beads.count) 颗") + " · " + L10n.lookup(String(format: "内围预估 %.1f cm", layout.innerMm / 10)))
+                .font(.subheadline).foregroundStyle(.secondary)
+        }.animation(reduced ? nil : AppMotion.selection, value: sample.id)
+    }
+
+    private func load() async {
+        await editor.loadMaterials()
+        guard !Task.isCancelled else { return }
+        samples = CourtyardBracelet.available(in: editor.materials)
+        if selected == nil { selected = sampleID ?? samples.first?.id }
+        loaded = true
+    }
+
+    private func openSample() {
+        guard let preview else { return }
+        editor.applyProposal(beads: preview.beads, cord: preview.cord, wrist: wrist, name: preview.main.name, allowance: allowance)
+        editing = true
+    }
+}

@@ -23,7 +23,18 @@ final class MessagesViewModel: ObservableObject {
     private var chatQuery=""
     private var unreadOnly = false
     private var chatEpoch=0
-    @Published var filter: Int = -1      // -1 全部 / 0 未读 / 1 已读
+    @Published var filter = -1 {
+        didSet {
+            guard filter != oldValue else { return }
+            noticeEpoch += 1
+            messages = []
+            page = 0
+            errorMessage = nil
+            hasMore = false
+        }
+    }
+    @Published var chatError: String?
+    private var noticeEpoch = 0
     @Published var isLoading: Bool = false
     @Published var errorMessage: String? = nil
     @Published var unreadCount: Int = 0
@@ -31,7 +42,7 @@ final class MessagesViewModel: ObservableObject {
 
     let socketManager: WebSocketManager
     private let apiClient: APIClient
-    private var page: Int = 1
+    private var page = 0
     private let size: Int = 20
     @Published private(set) var hasMore: Bool = true
 
@@ -45,66 +56,86 @@ final class MessagesViewModel: ObservableObject {
 
         // 轮询到新数据时刷新消息列表
         socketManager.onDataRefresh = { [weak self] in
-            await self?.load(reset: true)
-            await self?.loadChats()
+            guard let self else { return }
+            if !self.isLoading && self.page <= 1 { await self.load() }
+            if !self.chatLoading { await self.loadChats() }
         }
-
-        // 启动实时消息（HTTP 轮询）
-        socketManager.connect()
     }
 
     func load(reset: Bool = true) async {
-        if reset {
-            page = 1
-            hasMore = true
-        }
-        guard !isLoading else { return }
+        guard reset || (hasMore && !isLoading) else { return }
+        let requested = reset ? 1 : page + 1
+        noticeEpoch += 1
+        let epoch = noticeEpoch
         isLoading = true
         errorMessage = nil
+        defer { if noticeEpoch == epoch { isLoading = false } }
         do {
-            let resp: MessageListResponse = try await apiClient.request(
-                .masterMessages(isRead: filter, page: page, size: size)
-            )
-            if reset {
-                messages = resp.list
-            } else {
-                messages.append(contentsOf: resp.list)
-            }
-            hasMore = messages.count < Int(resp.total)
-        } catch let error as APIError {
-            errorMessage = error.errorDescription
+            let result: MessageListResponse = try await apiClient.request(
+                .masterMessages(isRead: filter, page: requested, size: size))
+            guard epoch == noticeEpoch, !Task.isCancelled else { return }
+            var merged = reset ? [] : messages
+            var seen = Set(merged.map(\.id))
+            merged.append(contentsOf: result.list.filter { seen.insert($0.id).inserted })
+            messages = merged
+            page = requested
+            hasMore = !result.list.isEmpty && requested * size < result.total
         } catch {
-            errorMessage = "加载失败：\(error.localizedDescription)"
+            if epoch == noticeEpoch && !Task.isCancelled { errorMessage = error.localizedDescription }
         }
-        isLoading = false
     }
 
-    func loadChats() async {
-        let epoch=chatEpoch;chatLoading=true
+    func loadChats(more: Bool = false) async {
+        guard !more || (chatHasMore && !chatLoading) else { return }
+        chatEpoch += 1
+        let epoch = chatEpoch
+        chatLoading = true
+        defer { if epoch == chatEpoch { chatLoading = false } }
         do {
-            var list:[MasterBookingChatConversation]=[];var total:Int64=0
-            for page in 1...chatPage {
-                let response:MasterBookingChatListResponse=try await ChatNativeAPI.conversations(page:page,query:chatQuery, unreadOnly:unreadOnly)
-                list+=response.list;total=response.total;if list.count>=total{break}
+            var list: [MasterBookingChatConversation] = []
+            var total: Int64 = 0
+            var lastPage = 1
+            for page in 1...(chatPage + (more ? 1 : 0)) {
+                let response: MasterBookingChatListResponse = try await ChatNativeAPI.conversations(
+                    page: page, query: chatQuery, unreadOnly: unreadOnly)
+                guard epoch == chatEpoch, !Task.isCancelled else { return }
+                lastPage = page
+                list += response.list
+                total = response.total
+                if list.count >= total || response.list.isEmpty { break }
             }
-            guard epoch==chatEpoch else{return}
-            var seen=Set<String>();chats=list.filter{seen.insert($0.id).inserted};chatHasMore=chats.count<total;errorMessage=nil
-        }catch{if epoch==chatEpoch{errorMessage=error.localizedDescription}}
-        if epoch==chatEpoch{chatLoading=false}
+            var seen = Set<String>()
+            chats = list.filter { seen.insert($0.id).inserted }
+            chatPage = lastPage
+            chatHasMore = lastPage * 30 < total
+            chatError = nil
+        } catch {
+            if epoch == chatEpoch && !Task.isCancelled { chatError = error.localizedDescription }
+        }
     }
-    func searchChats(_ query:String, unread:Bool) async {unreadOnly=unread;chatQuery=query;chatPage=1;chatEpoch+=1;await loadChats()}
-    func moreChats() async {guard chatHasMore && !chatLoading else{return};chatPage+=1;await loadChats()}
 
-    func loadMore() async {
-        guard hasMore, !isLoading else { return }
-        page += 1
-        await load(reset: false)
+    func searchChats(_ query: String, unread: Bool) async {
+        if chatQuery != query || unreadOnly != unread {
+            chatPage = 1
+            chats = []
+            chatHasMore = false
+            chatError = nil
+        }
+        unreadOnly = unread
+        chatQuery = query
+        await loadChats()
     }
 
     func markRead(_ message: MasterMessage) async {
         guard message.isRead == 0 else { return }
         do {
-            let _: MessageReadResponse = try await apiClient.request(.masterMessageRead(id: message.id))
+            let result: MessageReadResponse = try await apiClient.request(.masterMessageRead(id: message.id))
+            guard result.id == message.id && result.isRead == 1 else { return }
+            if filter == 0 {
+                unreadCount = max(0, unreadCount - 1)
+                await load()
+                return
+            }
             if let idx = messages.firstIndex(where: { $0.id == message.id }) {
                 let m = messages[idx]
                 messages[idx] = MasterMessage(id: m.id, userId: m.userId, title: m.title,
@@ -113,13 +144,8 @@ final class MessagesViewModel: ObservableObject {
                 unreadCount = max(0, unreadCount - 1)
             }
         } catch {
-            // 静默失败，不影响列表
+            errorMessage = error.localizedDescription
         }
-    }
-
-    func switchFilter(_ value: Int) async {
-        filter = value
-        await load(reset: true)
     }
 }
 
@@ -155,10 +181,9 @@ struct MessagesView: View {
         }
         .background(Color.bgPrimary)
         .toolbar(isPresentation ? .visible : .hidden, for: .navigationBar)
-        .task {
-            await viewModel.load()
-            await viewModel.loadChats()
-        }
+        .onAppear { viewModel.socketManager.connect() }
+        .onDisappear { viewModel.socketManager.disconnect() }
+        .task(id: viewModel.filter) { await viewModel.load() }
         .refreshable {
             await viewModel.load()
             await viewModel.loadChats()
@@ -170,7 +195,7 @@ struct MessagesView: View {
     private var subTabs: some View {
         HStack(spacing: 0) {
             subTabItem(title: L10n.text("通知"), index: 0, badge: viewModel.unreadCount)
-            subTabItem(title: L10n.text("咨询"), index: 1, badge: 0)
+            subTabItem(title: L10n.text("咨询"), index: 1, badge: chatNotifications.chatUnread)
         }
         .overlay(alignment: .bottom) {
             Rectangle()
@@ -181,7 +206,10 @@ struct MessagesView: View {
 
     private func subTabItem(title: String, index: Int, badge: Int) -> some View {
         let isSelected = selectedTab == index
-        return VStack(spacing: 0) {
+        return Button {
+            AppMotion.perform { selectedTab = index }
+        } label: {
+            VStack(spacing: 0) {
             HStack(spacing: 5) {
                 Text(L10n.lookup(title))
                     .font(AppTypography.body.weight(isSelected ? .semibold : .regular))
@@ -204,9 +232,9 @@ struct MessagesView: View {
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
-        .onTapGesture {
-            AppMotion.perform { selectedTab = index }
         }
+        .buttonStyle(CardPressButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     // MARK: - 通知列表（真实数据）
@@ -226,19 +254,24 @@ struct MessagesView: View {
                         Text(L10n.text("已读")).tag(1)
                     }.pickerStyle(.menu)
                 }.padding(.horizontal, 20)
-                .onChange(of: viewModel.filter) { _,_ in Task { await viewModel.load() } }
-                if viewModel.messages.isEmpty && !viewModel.isLoading {
+                if let error = viewModel.errorMessage {
+                    Text(L10n.lookup(error)).font(.caption).foregroundStyle(Color.stateError)
+                    Button(L10n.text("重试")) { Task { await viewModel.load(reset: viewModel.messages.isEmpty) } }
+                        .frame(minHeight: 44)
+                }
+                if viewModel.isLoading { ProgressView(L10n.text("加载通知…")).padding() }
+                if viewModel.messages.isEmpty && !viewModel.isLoading && viewModel.errorMessage == nil {
                     EmptyState(icon: "bell.slash",
                                title: L10n.text("暂无通知"),
-                               message: viewModel.errorMessage ?? L10n.text("暂无站内消息"))
+                               message: L10n.text("暂无站内消息"))
                         .padding(.top, 60)
                 } else {
                     ForEach(viewModel.messages) { message in
                         Button { Task { await viewModel.markRead(message) } } label: { noticeItem(message) }
                             .buttonStyle(.plain)
                     }
-                    if viewModel.hasMore && !viewModel.isLoading {
-                        Button(L10n.text("加载更多")) { Task { await viewModel.loadMore() } }
+                    if viewModel.hasMore && !viewModel.isLoading && viewModel.errorMessage == nil {
+                        Button(L10n.text("加载更多")) { Task { await viewModel.load(reset: false) } }
                             .frame(minHeight: 44)
                     }
                 }
@@ -312,10 +345,11 @@ struct MessagesView: View {
                 .overlay { RoundedRectangle(cornerRadius: AppRadius.md).strokeBorder(Color.borderDefault).allowsHitTesting(false) }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 8)
-                if viewModel.chats.isEmpty && !viewModel.isLoading {
+                if viewModel.chatLoading && viewModel.chats.isEmpty { ProgressView().padding() }
+                if viewModel.chats.isEmpty && !viewModel.chatLoading && viewModel.chatError == nil {
                     EmptyState(icon: "bubble.left.slash",
                                title: L10n.text("暂无咨询"),
-                               message: viewModel.errorMessage ?? L10n.text("信众购买即时咨询或完成预约支付后，对话会显示在这里"))
+                               message: chatSearch.isEmpty && !unreadOnly ? L10n.text("信众购买即时咨询或完成预约支付后，对话会显示在这里") : L10n.text("没有符合筛选条件的会话"))
                         .padding(.top, 60)
                 } else {
                     ForEach(viewModel.chats) { conversation in
@@ -329,8 +363,8 @@ struct MessagesView: View {
                 }
             }
             .padding(.bottom, 70)
-            if viewModel.chatHasMore {Button(L10n.lookup(viewModel.chatLoading ? L10n.text("加载中…") : L10n.text("加载更多会话"))){Task{await viewModel.moreChats()}}.disabled(viewModel.chatLoading).padding()}
-            if let error=viewModel.errorMessage {VStack{Text(L10n.lookup(error)).font(.caption);Button(L10n.text("重试")){Task{await viewModel.loadChats()}}}.padding()}
+            if viewModel.chatHasMore {Button(L10n.lookup(viewModel.chatLoading ? L10n.text("加载中…") : L10n.text("加载更多会话"))){Task{await viewModel.loadChats(more: true)}}.disabled(viewModel.chatLoading).padding()}
+            if let error=viewModel.chatError {VStack{Text(L10n.lookup(error)).font(.caption);Button(L10n.text("重试")){Task{await viewModel.loadChats()}}}.padding()}
         }
         .softScrollEdge(.bottom)
         .task(id:chatSearch + String(unreadOnly)){try? await Task.sleep(for:.milliseconds(300));guard !Task.isCancelled else{return};await viewModel.searchChats(chatSearch,unread:unreadOnly)}
@@ -339,9 +373,11 @@ struct MessagesView: View {
     private func chatItem(_ conversation: MasterBookingChatConversation) -> some View {
         HStack(spacing: 12) {
             // 头像
-            Image(systemName: "person.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(.textTertiary)
+            AsyncImage(url: MasterMedia.url(conversation.peerAvatar, base: AppConfig.baseURL)) { phase in
+                if let image = phase.image { image.resizable().scaledToFill() }
+                else { Image(systemName: "person.fill").font(.system(size: 18)).foregroundStyle(.textTertiary) }
+            }
+                .accessibilityHidden(true)
                 .frame(width: 40, height: 40)
                 .background(Color.bgTertiary)
                 .clipShape(Circle())
@@ -357,7 +393,11 @@ struct MessagesView: View {
                         .font(.micro)
                         .foregroundStyle(.textTertiary)
                 }
-                Text(L10n.lookup(conversation.lastMessage))
+                if !conversation.serviceName.isEmpty || !conversation.canChat {
+                    Text([conversation.serviceName, conversation.canChat ? "" : L10n.text("已结束")].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(AppTypography.caption).foregroundStyle(.textSecondary)
+                }
+                Text(verbatim: conversation.lastMessage)
                     .font(AppTypography.caption)
                     .foregroundStyle(.textSecondary)
                     .lineLimit(1)

@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct MasterListView: View {
+    @State private var catalog = CustomerCatalog()
     @State private var searchVisible = false
     @State private var isDirectoryFilterPresented = false
     @FocusState private var searchFocused: Bool
@@ -80,6 +81,7 @@ struct MasterListView: View {
         }
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
+        .customerCatalog($catalog, keys: viewModel.filteredMasters.map { .init(.master, $0.id) })
         .task {
             await viewModel.loadIfNeeded()
         }
@@ -206,7 +208,7 @@ struct MasterListView: View {
             // 信息区：法号+流派 / 归属 / 真实评分 / 专长 / 可约服务 / 在线状态·价格
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
-                    Text(L10n.lookup(master.dharmaName))
+                    Text(catalog.text(.init(.master, master.id), master.dharmaName))
                         .font(AppTypography.reading.weight(.semibold))
                         .foregroundStyle(Color.textPrimary)
                         .lineLimit(1)

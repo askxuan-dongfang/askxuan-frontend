@@ -15,7 +15,8 @@ struct EarningsView: View {
     @State private var tab = 0
     @State private var page = 1
     @State private var revision = 0
-    @State private var mode = "accounting_only"
+    @State private var mode = ""
+    private var activeMode: String { data?.recordMode ?? (mode.isEmpty ? "accounting_only" : mode) }
     @State private var payout: ProviderWallet.Settlement?
     @State private var paying = false
     private var requestKey: String { "\(auth.sessionID)-\(page)-\(revision)-\(mode)" }
@@ -25,8 +26,8 @@ struct EarningsView: View {
     private func money(_ cents: Int64) -> String { (Decimal(cents) / 100).formatted(.currency(code: "CNY")) }
     var body: some View {
         List {
-            Picker(L10n.text("资金类型"), selection: $mode) { Text(L10n.text("原有账面记录")).tag("accounting_only"); Text(L10n.text("模拟收支")).tag("demo") }.pickerStyle(.segmented)
-            if mode == "demo" { Text(L10n.text("测试余额订单的独立结算记录，模拟提现不会向银行转账。咨询结束后方可模拟提现。")).font(.caption).foregroundStyle(.secondary) }
+            Picker(L10n.text("资金类型"), selection: Binding(get: { activeMode }, set: { mode = $0 })) { Text(L10n.text("原有账面记录")).tag("accounting_only"); Text(L10n.text("模拟收支")).tag("demo") }.pickerStyle(.segmented).disabled(paying)
+            if activeMode == "demo" { Text(L10n.text("测试余额订单的独立结算记录，模拟提现不会向银行转账。咨询结束后方可模拟提现。")).font(.caption).foregroundStyle(.secondary) }
             Section {
                 VStack(alignment: .leading, spacing: 16) {
                     Label(L10n.text("待确认结算"), systemImage: "wallet.bifold").font(.subheadline).foregroundStyle(.secondary)
@@ -36,7 +37,7 @@ struct EarningsView: View {
                 }.padding(.vertical, 12)
                 Text(L10n.text("仅统计本人结算份额，不包含寺院收入。当前为账面记录，含演示业务；结算状态不代表银行到账，真实提现暂未开放。")).font(.caption).foregroundStyle(.secondary)
             }
-            Section { NavigationLink("收入流水与趋势") { EarningsHistoryView() } }
+            Section { NavigationLink(L10n.text("收入流水与趋势")) { EarningsHistoryView() } }
             Section {
                 Picker(L10n.text("收支记录"), selection: $tab) { Text(L10n.text("结算明细")).tag(0); Text(L10n.text("历史提现")).tag(1) }.pickerStyle(.segmented)
                 if let error { Text(L10n.lookup(error)).foregroundStyle(.red); Button(L10n.text("重新加载")) { revision += 1 } }
@@ -58,7 +59,7 @@ struct EarningsView: View {
                                         LabeledContent(L10n.text("退款进度"), value: L10n.lookup(["pending":"待处理","processing":"退款处理中","success":"退款完成","failed":"退款失败"][status] ?? status))
                                     }
                                     if row.sourceType == "booking", !row.sourceNo.isEmpty {
-                                        NavigationLink("查看预约") { BookingDetailView(bookingId: row.sourceNo) }
+                                        NavigationLink(L10n.text("查看预约")) { BookingDetailView(bookingId: row.sourceNo) }
                                     }
                                 }.font(.caption).padding(.vertical, 8).textSelection(.enabled)
                             } label: { rowLabel(statuses[row.status] ?? row.status, row.createdAt, row.netCents) }
@@ -107,7 +108,7 @@ struct EarningsView: View {
 }
 
 
-private struct EarningsHistoryView: View {
+struct EarningsHistoryView: View {
     @EnvironmentObject private var auth: AuthStore
     @State private var summary: EarningsSummary?
     @State private var details: [EarningsDetailItem] = []
