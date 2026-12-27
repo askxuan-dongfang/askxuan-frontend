@@ -15,6 +15,25 @@ swiftc packages/localization/native/AppLanguage.swift \
 
 记录中的 MOUNT 只表明 SwiftUI 的目标视图触发了加载。表单写入、实时音视频、订单金额、真机推送和外部服务均需要各自的验收。出现 MISS、DENIED 或 UNMAPPED 时，核对菜单、岗位授权和页面映射。
 
+## 业务逻辑与词表
+
+在前端仓根运行以下离线回归。试答测试仅使用合成的 HTTP 响应。服务时段与机构分类测试只在内存中生成请求体。
+
+```bash
+(
+  set -e
+  out=$(mktemp -d)
+  cd packages/apple-admin
+  common=(../localization/native/AppLanguage.swift Identity/Admin{Directory.generated,Access,Session}.swift Workspace/{AdminDisplay,ResourceCatalog}.swift)
+  swiftc "${common[@]}" Workspace/AgentDraft.swift Tests/AgentChecks.swift -o "$out/agent"
+  "$out/agent"
+  swiftc "${common[@]}" Workspace/{ServicePlan,ProviderDirectory}.swift Tests/DirectoryChecks.swift -o "$out/directory"
+  "$out/directory"
+)
+```
+
+六个目标共用主词表和原生补充词表。编辑界面后在 Mac 安装本仓 `packages/localization` 的锁定开发依赖，执行 `npm run generate:native`，检查 `native/Native-zh-Hant.json` 的变更。生成过程使用本机 SwiftSyntax 提取源代码文本，不修改独立网页仓的词表。
+
 ## 交付包检查
 
 运行 `python3 packages/apple-admin/Tests/check-bundles.py 交付目录/iOS/*.zip 交付目录/macOS/*.zip`，将「交付目录」替换为实际路径。脚本核对六个标识、Mac 双架构与签名、iOS 模拟器架构、源码和应用直接链接的框架，检查应用内有无 HTML、JavaScript 或 WebAssembly 资源，校验 DIY 原生素材署名元数据。此项检查不需要启动应用或提供账号。

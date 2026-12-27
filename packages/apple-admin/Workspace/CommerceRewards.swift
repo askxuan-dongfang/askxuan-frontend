@@ -38,43 +38,43 @@ struct CommerceRewards: View {
     var body: some View {
         List {
             Section {
-                Picker("积分活动",selection:Binding(get:{orders},set:{ orders = $0; filter = ""; request() })) {
-                    Text("活动管理").tag(false)
-                    Text("奖品履约").tag(true)
+                Picker(L10n.text("积分活动"),selection:Binding(get:{orders},set:{ orders = $0; filter = ""; request() })) {
+                    Text(L10n.text("活动管理")).tag(false)
+                    Text(L10n.text("奖品履约")).tag(true)
                 }.pickerStyle(.segmented)
                 if !orders && writable {
                     HStack {
-                        Button("创建转盘") { edit(["kind":"wheel"]) }
-                        Button("添加抽奖商品") { edit(["kind":"pool"]) }
+                        Button(L10n.text("创建转盘")) { edit(["kind":"wheel"]) }
+                        Button(L10n.text("添加抽奖商品")) { edit(["kind":"pool"]) }
                     }.buttonStyle(.bordered)
-                    Text("转盘与奖池扣除参与积分，不收现金。平台承担奖品预算。").font(.footnote).foregroundStyle(.secondary)
+                    Text(L10n.text("转盘与奖池扣除参与积分，不收现金。平台承担奖品预算。")).font(.footnote).foregroundStyle(.secondary)
                 }
                 Picker(orders ? "履约状态" : "活动类型",selection:$filter) {
-                    Text("全部").tag("")
+                    Text(L10n.text("全部")).tag("")
                     if orders {
                         ForEach(["awaiting_address","pending","shipped","completed","delivered"],id:\.self) { Text(prizeStates[$0] ?? $0).tag($0) }
                     } else {
-                        Text("大奖池").tag("pool")
-                        Text("幸运转盘").tag("wheel")
+                        Text(L10n.text("大奖池")).tag("pool")
+                        Text(L10n.text("幸运转盘")).tag("wheel")
                     }
                 }.onChange(of:filter) { request() }
             }
             if !error.isEmpty {
                 Text(error).foregroundStyle(.red)
-                Button("重试") { request(page) }
+                Button(L10n.text("重试")) { request(page) }
             }
             if !notice.isEmpty { Text(notice).foregroundStyle(Color("Jade")) }
             ForEach(rows,id:\.identifier) { row in
                 if orders { delivery(row) } else { campaign(row) }
             }
-            if rows.isEmpty && !busy && error.isEmpty { ContentUnavailableView("暂无记录",systemImage:"gift") }
+            if rows.isEmpty && !busy && error.isEmpty { ContentUnavailableView(L10n.text("暂无记录"),systemImage:"gift") }
             if page > 1 || rows.count == 20 {
                 HStack {
-                    Button("上一页") { request(page-1) }.disabled(page == 1)
+                    Button(L10n.text("上一页")) { request(page-1) }.disabled(page == 1)
                     Spacer()
                     Text("第 \(page) 页")
                     Spacer()
-                    Button("下一页") { request(page+1) }.disabled(rows.count < 20)
+                    Button(L10n.text("下一页")) { request(page+1) }.disabled(rows.count < 20)
                 }.buttonStyle(.borderless)
             }
         }
@@ -115,23 +115,23 @@ struct CommerceRewards: View {
                     .font(.caption)
             }
             HStack {
-                Button("详情") { sheet = .init(campaign:row,inspecting:true) }
+                Button(L10n.text("详情")) { sheet = .init(campaign:row,inspecting:true) }
                 if writable && draft {
-                    Button("编辑") { edit(row) }
-                    Button("发布") {
+                    Button(L10n.text("编辑")) { edit(row) }
+                    Button(L10n.text("发布")) {
                         if !pool && !RewardDraft.validOdds(row.prizeRows) { error = "请先编辑并成功保存每项中奖概率，再发布活动"; return }
                         operation = Operation("发布积分活动","POST",endpoint+"/publish",initial:row,destructive:true,
                                               message:"发布后参与积分、中奖概率、规则、预算、名额与截止时间冻结。请确认兑换库存与履约预算充足。")
                     }
                 }
                 if writable && (draft || published) && row.units("participantCount") == 0 {
-                    Button("取消活动",role:.destructive) {
+                    Button(L10n.text("取消活动"),role:.destructive) {
                         operation = Operation("取消活动","POST",endpoint+"/cancel",[.init("reason",.memo,"取消原因（至少两个字）")],
                                               initial:row,destructive:true,message:"取消后保留记录并向用户显示原因。")
                     }
                 }
                 if writable && published && drawing {
-                    Button("补偿开奖") {
+                    Button(L10n.text("补偿开奖")) {
                         operation = Operation("补偿开奖","POST",endpoint+"/draw",initial:row,destructive:true,
                                               message:"仅对已满员或到期的奖品开奖，其他奖品继续参与。")
                     }
@@ -147,7 +147,7 @@ struct CommerceRewards: View {
             Text(item.firstText("code")).textSelection(.enabled)
             Text([item.firstText("receiver"),item.firstText("mobile"),item.firstText("address")].filter { !$0.isEmpty }.joined(separator:" · "))
             if state == "pending" && writable {
-                Button("登记发货") {
+                Button(L10n.text("登记发货")) {
                     operation = Operation("登记奖品发货","POST",rewardsRoot+"orders/"+item.identifier+"/ship",
                                           [.init("carrier",.text,"物流公司"),.init("trackingNo",.text,"运单号（至少三位）")],initial:item,destructive:true,
                                           message:item.firstText("prizeName") + " · " + item.firstText("code"))
@@ -267,28 +267,28 @@ private struct RewardEditor: View {
         NavigationStack {
             Form {
                 if !data.isEmpty {
-                    Section("活动资料") {
-                        if wheel || prizes.count > 1 { TextField("活动名称",text:$data.text("title")) }
-                        TextField("活动介绍",text:$data.text("description"),axis:.vertical).lineLimit(2...6)
-                        TextField("参与规则",text:$data.text("rules"),axis:.vertical).lineLimit(3...9)
-                        TextField("平台预算（元）",value:$data.decimal("budget",divisor:100),format:.number.precision(.fractionLength(0...2)))
-                        TextField("参与积分",value:$data.whole("pointsCost"),format:.number.grouping(.never))
-                        DatePicker("开始时间",selection:$data.timestamp("startsAt"))
-                        DatePicker("截止时间",selection:$data.timestamp("endsAt"))
+                    Section(L10n.text("活动资料")) {
+                        if wheel || prizes.count > 1 { TextField(L10n.text("活动名称"),text:$data.text("title")) }
+                        TextField(L10n.text("活动介绍"),text:$data.text("description"),axis:.vertical).lineLimit(2...6)
+                        TextField(L10n.text("参与规则"),text:$data.text("rules"),axis:.vertical).lineLimit(3...9)
+                        TextField(L10n.text("平台预算（元）"),value:$data.decimal("budget",divisor:100),format:.number.precision(.fractionLength(0...2)))
+                        TextField(L10n.text("参与积分"),value:$data.whole("pointsCost"),format:.number.grouping(.never))
+                        DatePicker(L10n.text("开始时间"),selection:$data.timestamp("startsAt"))
+                        DatePicker(L10n.text("截止时间"),selection:$data.timestamp("endsAt"))
                     }
                     ForEach(prizes.indices,id:\.self) { i in prize(i) }
                     if wheel {
-                        Button("添加奖品",systemImage:"plus") {
+                        Button(L10n.text("添加奖品"),systemImage:"plus") {
                             prizes.append(RewardDraft.newPrize())
                             slots = RewardDraft.layout(prizes)
                         }.disabled(prizes.count >= 10)
-                        Section("十格转盘排布") {
+                        Section(L10n.text("十格转盘排布")) {
                             Text("总中奖率 \(Double(odds)/100,specifier:"%.2f")% · 谢谢参与 \(Double(max(0,10000-odds))/100,specifier:"%.2f")%")
                                 .foregroundStyle(odds > 10000 ? Color.red : Color("Ink"))
-                            Button("自动排布") { slots = RewardDraft.layout(prizes) }
+                            Button(L10n.text("自动排布")) { slots = RewardDraft.layout(prizes) }
                             ForEach(slots.indices,id:\.self) { i in
                                 Picker("第 \(i+1) 格",selection:$slots[i]) {
-                                    if odds < 10000 { Text("谢谢参与").tag(-1) }
+                                    if odds < 10000 { Text(L10n.text("谢谢参与")).tag(-1) }
                                     ForEach(prizes.indices,id:\.self) { j in
                                         Text("\(j+1) · " + prizes[j].firstText("name")).tag(j)
                                     }
@@ -302,8 +302,8 @@ private struct RewardEditor: View {
             .formStyle(.grouped).disabled(busy)
             .navigationTitle(wheel ? "幸运转盘" : "奖池商品")
             .toolbar {
-                ToolbarItem(placement:.cancellationAction) { Button("取消") { dismiss() }.disabled(busy) }
-                ToolbarItem(placement:.confirmationAction) { Button("保存草稿") { Task { await save() } }.disabled(busy) }
+                ToolbarItem(placement:.cancellationAction) { Button(L10n.text("取消")) { dismiss() }.disabled(busy) }
+                ToolbarItem(placement:.confirmationAction) { Button(L10n.text("保存草稿")) { Task { await save() } }.disabled(busy) }
             }
             .onAppear { if data.isEmpty { prepare() } }
             .onChange(of:odds < 10000) {
@@ -317,27 +317,27 @@ private struct RewardEditor: View {
         let locked = prizes[i].units("stockCount") > 0
         let type = prizes[i].firstText("kind")
         Section("奖品 \(i+1)") {
-            TextField("奖品名称",text:value.text("name"))
-            Picker("奖品类型",selection:value.text("kind")) {
+            TextField(L10n.text("奖品名称"),text:value.text("name"))
+            Picker(L10n.text("奖品类型"),selection:value.text("kind")) {
                 ForEach(prizeKinds.keys.sorted(),id:\.self) { Text(prizeKinds[$0] ?? $0).tag($0) }
             }.disabled(locked)
-            TextField("数量",value:value.whole("quantity"),format:.number.grouping(.never))
+            TextField(L10n.text("数量"),value:value.whole("quantity"),format:.number.grouping(.never))
             if wheel {
-                TextField("中奖概率（%）",value:value.decimal("probabilityBps",divisor:100),format:.number.precision(.fractionLength(0...2)))
+                TextField(L10n.text("中奖概率（%）"),value:value.decimal("probabilityBps",divisor:100),format:.number.precision(.fractionLength(0...2)))
             } else {
-                TextField("参与人数上限",value:value.whole("capacity"),format:.number.grouping(.never))
+                TextField(L10n.text("参与人数上限"),value:value.whole("capacity"),format:.number.grouping(.never))
             }
-            TextField("单份价值（元）",value:value.decimal("value",divisor:100),format:.number.precision(.fractionLength(0...2)))
-            TextField("奖品图片（HTTPS，可选）",text:value.text("image")).autocorrectionDisabled()
+            TextField(L10n.text("单份价值（元）"),value:value.decimal("value",divisor:100),format:.number.precision(.fractionLength(0...2)))
+            TextField(L10n.text("奖品图片（HTTPS，可选）"),text:value.text("image")).autocorrectionDisabled()
             if type != "physical" {
-                TextField("兑换平台",text:value.text("platform")).disabled(locked)
-                DatePicker("有效期至",selection:value.timestamp("expiresAt")).disabled(locked)
-                if type == "code" { TextField("公开兑换入口（HTTPS，可选）",text:value.text("redemptionUrl")) }
-                TextField("兑换说明",text:value.text("instructions"),axis:.vertical).lineLimit(2...7)
+                TextField(L10n.text("兑换平台"),text:value.text("platform")).disabled(locked)
+                DatePicker(L10n.text("有效期至"),selection:value.timestamp("expiresAt")).disabled(locked)
+                if type == "code" { TextField(L10n.text("公开兑换入口（HTTPS，可选）"),text:value.text("redemptionUrl")) }
+                TextField(L10n.text("兑换说明"),text:value.text("instructions"),axis:.vertical).lineLimit(2...7)
                 Text("已存 \(prizes[i].units("stockCount")) / \(prizes[i].units("quantity")) 份。保存后在详情中导入库存。").font(.footnote)
             }
             if prizes.count > 1 {
-                Button("移除",role:.destructive) {
+                Button(L10n.text("移除"),role:.destructive) {
                     prizes.remove(at:i)
                     slots = RewardDraft.layout(prizes)
                 }.disabled(locked)
@@ -412,7 +412,7 @@ private struct RewardDetails: View {
     var body: some View {
         NavigationStack {
             List {
-                if !failure.isEmpty { Text(failure).foregroundStyle(.red); Button("重试") { Task { await load() } } }
+                if !failure.isEmpty { Text(failure).foregroundStyle(.red); Button(L10n.text("重试")) { Task { await load() } } }
                 if !campaign.isEmpty {
                     Section(campaign.firstText("title","prizeName")) {
                         Text(campaign.firstText("description"))
@@ -436,15 +436,15 @@ private struct RewardDetails: View {
                             if permitted { CommerceEnglish(session:session,kind:"reward-prize",id:prize.identifier) }
                         }
                     }
-                    Section("中奖记录") {
+                    Section(L10n.text("中奖记录")) {
                         let winners = detail["winners"] as? [AdminRecord] ?? []
-                        if winners.isEmpty { Text("暂无中奖记录") }
+                        if winners.isEmpty { Text(L10n.text("暂无中奖记录")) }
                         ForEach(winners,id:\.identifier) { row in
                             let name = campaign.prizeRows.first { $0.units("id") == row.units("prizeId") }?.firstText("name")
                             LabeledContent(name ?? "中奖编号",value:row.firstText("code"))
                         }
                     }
-                    Section("操作记录") {
+                    Section(L10n.text("操作记录")) {
                         ForEach(audit,id:\.identifier) { entry in
                             VStack(alignment:.leading,spacing:5) {
                                 Text(entry.firstText("action") + " · " + entry.firstText("actor"))
@@ -453,36 +453,36 @@ private struct RewardDetails: View {
                             }
                         }
                         HStack {
-                            Button("上一页") { auditPage -= 1; Task { await load() } }.disabled(auditPage == 1)
+                            Button(L10n.text("上一页")) { auditPage -= 1; Task { await load() } }.disabled(auditPage == 1)
                             Spacer()
-                            Button("下一页") { auditPage += 1; Task { await load() } }.disabled(audit.count < 20)
+                            Button(L10n.text("下一页")) { auditPage += 1; Task { await load() } }.disabled(audit.count < 20)
                         }.buttonStyle(.borderless)
                     }
                 }
-            }.disabled(busy).overlay { if busy { ProgressView() } }.navigationTitle("活动详情")
-                .toolbar { ToolbarItem(placement:.confirmationAction) { Button("完成") { dismiss() }.disabled(busy) } }
+            }.disabled(busy).overlay { if busy { ProgressView() } }.navigationTitle(L10n.text("活动详情"))
+                .toolbar { ToolbarItem(placement:.confirmationAction) { Button(L10n.text("完成")) { dismiss() }.disabled(busy) } }
                 .task { await load() }
         }.managementSheet().interactiveDismissDisabled(busy || !entries.isEmpty)
     }
 
     @ViewBuilder private func verification(_ row:AdminRecord) -> some View {
-        if row.units("drawnAt") > 0 { LabeledContent("开奖时间",value:row.longDate("drawnAt")) }
+        if row.units("drawnAt") > 0 { LabeledContent(L10n.text("开奖时间"),value:row.longDate("drawnAt")) }
         if !row.firstText("announcement").isEmpty { Text(row.firstText("announcement")) }
         if !row.firstText("poolDigest").isEmpty { Text(row.firstText("poolDigest")).font(.caption.monospaced()).textSelection(.enabled) }
-        if !row.firstText("algorithm").isEmpty { LabeledContent("开奖算法",value:row.firstText("algorithm")) }
+        if !row.firstText("algorithm").isEmpty { LabeledContent(L10n.text("开奖算法"),value:row.firstText("algorithm")) }
     }
 
     @ViewBuilder private func inventory(_ prize:AdminRecord) -> some View {
         if stock == prize.units("id") {
-            Text("每行一个兑换码或专属 HTTPS 链接。导入后不再显示原文。").font(.footnote)
+            Text(L10n.text("每行一个兑换码或专属 HTTPS 链接。导入后不再显示原文。")).font(.footnote)
             TextEditor(text:$entries).frame(minHeight:120).autocorrectionDisabled().privacySensitive()
             HStack {
-                Button("取消") { entries = ""; stock = nil }
+                Button(L10n.text("取消")) { entries = ""; stock = nil }
                 Spacer()
-                Button("确认导入") { Task { await saveStock(prize) } }.disabled(entries.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                Button(L10n.text("确认导入")) { Task { await saveStock(prize) } }.disabled(entries.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }.buttonStyle(.bordered)
         } else if stock == nil {
-            Button("导入库存") { stock = prize.units("id") }
+            Button(L10n.text("导入库存")) { stock = prize.units("id") }
         }
     }
 

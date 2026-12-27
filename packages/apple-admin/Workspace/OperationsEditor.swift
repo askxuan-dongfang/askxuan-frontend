@@ -76,21 +76,6 @@ struct Operation: Identifiable {
         if endpoint.hasSuffix("/restore"), endpoint.contains("/admin/files/backups/"),
            body["confirm"] as? String != initial["filename"] as? String { throw AdminIssue("文件名不匹配") }
         if endpoint.hasSuffix("/intentions/bindings"), body["mode"] as? String == "inherit" { body["tags"] = [String]() }
-        if endpoint.hasPrefix("/admin/temples/services"), let times = body["timeSlots"] as? [String] {
-            let existing = body["slots"] as? [AdminRecord] ?? []
-            body["slots"] = try times.enumerated().map { index, time -> AdminRecord in
-                let parts = time.split(separator:"-").map(String.init)
-                guard parts.count == 2, parts[0] < parts[1], parts.allSatisfy({
-                    $0.range(of:#"^(?:[01]\d|2[0-3]):[0-5]\d$"#,options:.regularExpression) != nil
-                }) else { throw AdminIssue("时段需为 09:00-10:00 格式，结束时间须晚于开始时间") }
-                var slot = existing.first { $0.firstText("startTime") == parts[0] && $0.firstText("endTime") == parts[1] } ??
-                    ["code":String(format:"slot_%02d",index+1), "label":time, "startTime":parts[0], "endTime":parts[1],"capacity":10,"status":"enabled"]
-                slot["sort"] = index+1
-                return slot
-            }
-            if method == "PUT" { body.removeValue(forKey:"serviceCode") }
-            if body["intentMode"] as? String != "custom" { body.removeValue(forKey:"intentTags") }
-        }
         return body
     }
 }

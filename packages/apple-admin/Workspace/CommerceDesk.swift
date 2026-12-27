@@ -113,21 +113,21 @@ private struct CommerceTranslation: View {
             Form {
                 if !failure.isEmpty {
                     Text(failure).foregroundStyle(.red)
-                    Button("重新读取") { Task { await update("GET") } }
+                    Button(L10n.text("重新读取")) { Task { await update("GET") } }
                 }
                 let state = current.firstText("status")
-                LabeledContent("状态",value:["missing":"待翻译","queued":"排队中","translating":"翻译中","review":"待复核","published":"已发布","failed":"失败"][state] ?? state)
-                Button("提交翻译任务") { Task { await update("POST") } }.disabled(pending)
+                LabeledContent(L10n.text("状态"),value:["missing":"待翻译","queued":"排队中","translating":"翻译中","review":"待复核","published":"已发布","failed":"失败"][state] ?? state)
+                Button(L10n.text("提交翻译任务")) { Task { await update("POST") } }.disabled(pending)
                 ForEach(source.keys.sorted(),id:\.self) { key in
                     Section(AdminDisplay.label(key)) {
                         Text(source[key] ?? "").foregroundStyle(.secondary)
-                        TextField("英文",text:Binding(get:{fields[key] ?? ""},set:{fields[key] = $0}),axis:.vertical)
+                        TextField(L10n.text("英文"),text:Binding(get:{fields[key] ?? ""},set:{fields[key] = $0}),axis:.vertical)
                             .lineLimit(2...10).disabled(pending)
                     }
                 }
                 Section {
-                    Button("保存英文稿") { Task { await update("PUT") } }
-                    Button("发布英文") { Task { await update("PUT",publish:true) } }
+                    Button(L10n.text("保存英文稿")) { Task { await update("PUT") } }
+                    Button(L10n.text("发布英文")) { Task { await update("PUT",publish:true) } }
                         .disabled(source.keys.contains { (fields[$0] ?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty })
                 }.disabled(pending || source.isEmpty || current.firstText("revision").isEmpty)
             }
@@ -229,7 +229,7 @@ private struct CommerceList: View {
         List {
             Section {
                 if (materials || points) && store {
-                    Picker("业务",selection:$extra) {
+                    Picker(L10n.text("业务"),selection:$extra) {
                         Text(materials ? "手串材料" : "积分商品").tag(false)
                         Text(materials ? "设计广场" : "兑换单").tag(true)
                     }.pickerStyle(.segmented)
@@ -256,33 +256,33 @@ private struct CommerceList: View {
                 HStack {
                     if !orders && !designs && writable {
                         if points {
-                            Button("新增积分商品",systemImage:"plus") { editor = .init(row:[:]) }.managementTab(selected:true)
+                            Button(L10n.text("新增积分商品"),systemImage:"plus") { editor = .init(row:[:]) }.managementTab(selected:true)
                         } else {
                             NavigationLink(value:path+"/edit") { Label(materials ? "新建材料" : "新增商品",systemImage:"plus") }
                         }
                     }
                     Spacer()
-                    Button("导出",systemImage:"square.and.arrow.up") { exporting = true }.buttonStyle(.bordered).disabled(items.isEmpty)
+                    Button(L10n.text("导出"),systemImage:"square.and.arrow.up") { exporting = true }.buttonStyle(.bordered).disabled(items.isEmpty)
                 }
             }
             if !failure.isEmpty {
                 Label(failure,systemImage:"exclamationmark.triangle").foregroundStyle(.red)
-                Button("重试") { query() }
+                Button(L10n.text("重试")) { query() }
             } else if !notice.isEmpty {
                 Text(notice).foregroundStyle(Color("Jade"))
             }
             ForEach(items,id:\.identifier) { row in listing(row) }
-            if items.isEmpty && !busy && failure.isEmpty { ContentUnavailableView("当前筛选下暂无记录",systemImage:"tray") }
+            if items.isEmpty && !busy && failure.isEmpty { ContentUnavailableView(L10n.text("当前筛选下暂无记录"),systemImage:"tray") }
             if page > 1 || !items.isEmpty {
                 HStack {
-                    Button("上一页") { query(page-1) }.disabled(page <= 1)
+                    Button(L10n.text("上一页")) { query(page-1) }.disabled(page <= 1)
                     Spacer()
                     Text("第 \(page) 页").monospacedDigit()
                     Spacer()
-                    Button("下一页") { query(page+1) }.disabled(points ? items.count < 20 : page * size >= count)
+                    Button(L10n.text("下一页")) { query(page+1) }.disabled(points ? items.count < 20 : page * size >= count)
                 }.buttonStyle(.borderless)
                 if !points {
-                    Picker("每页条数",selection:$size) {
+                    Picker(L10n.text("每页条数"),selection:$size) {
                         ForEach([10,20,50,100],id:\.self) { Text(String($0)).tag($0) }
                     }.onChange(of:size) { query() }
                 }
@@ -306,7 +306,7 @@ private struct CommerceList: View {
             } else if let resource = OperationsCatalog.sections(path,templeID:session.templeID).first {
                 NavigationStack {
                     RecordDetail(session:session,resource:resource,original:draft.row)
-                        .toolbar { ToolbarItem(placement:.cancellationAction) { Button("关闭") { editor = nil } } }
+                        .toolbar { ToolbarItem(placement:.cancellationAction) { Button(L10n.text("关闭")) { editor = nil } } }
                 }.managementSheet()
             }
         }
@@ -318,19 +318,19 @@ private struct CommerceList: View {
 
     @ViewBuilder private var filters: some View {
         HStack {
-            TextField("关键词",text:$search).textFieldStyle(.roundedBorder).onSubmit { query() }
-            Button("查询") { query() }.buttonStyle(.bordered)
-            Button("重置",action:reset).buttonStyle(.bordered)
+            TextField(L10n.text("关键词"),text:$search).textFieldStyle(.roundedBorder).onSubmit { query() }
+            Button(L10n.text("查询")) { query() }.buttonStyle(.bordered)
+            Button(L10n.text("重置"),action:reset).buttonStyle(.bordered)
         }
         if !states.isEmpty {
-            Picker("状态",selection:$status) {
-                Text("全部状态").tag("")
+            Picker(L10n.text("状态"),selection:$status) {
+                Text(L10n.text("全部状态")).tag("")
                 ForEach(states.keys.sorted(),id:\.self) { Text(L10n.lookup(states[$0] ?? $0)).tag($0) }
             }.onChange(of:status) { query() }
         }
         if !points && !designs {
-            Picker("分类",selection:$category) {
-                Text("全部分类").tag("")
+            Picker(L10n.text("分类"),selection:$category) {
+                Text(L10n.text("全部分类")).tag("")
                 if materials {
                     ForEach(MaterialCatalog.groups.keys.sorted(),id:\.self) { Text(MaterialCatalog.groups[$0] ?? $0).tag($0) }
                 } else {
@@ -357,38 +357,38 @@ private struct CommerceList: View {
                 HStack {
                     if orders {
                         if status == "pending" {
-                            Button("发货") { operation = Operation("积分订单发货","POST",endpoint+"/ship",[.init("carrier",.text,"物流公司"),.init("trackingNo")],destructive:true,message:row.firstText("orderNo")) }
-                            Button("取消兑换",role:.destructive) {
+                            Button(L10n.text("发货")) { operation = Operation("积分订单发货","POST",endpoint+"/ship",[.init("carrier",.text,"物流公司"),.init("trackingNo")],destructive:true,message:row.firstText("orderNo")) }
+                            Button(L10n.text("取消兑换"),role:.destructive) {
                                 operation = Operation("取消兑换","POST",endpoint+"/cancel",destructive:true,message:"取消 \(row.firstText("orderNo"))，退回 \(row.firstText("pointsTotal")) 积分并恢复库存？")
                             }
                         }
                     } else {
                         if designs {
                             if status == "public" {
-                                Button("下架设计",role:.destructive) {
+                                Button(L10n.text("下架设计"),role:.destructive) {
                                     operation = Operation("下架设计","PUT",endpoint+"/status",fixed:["status":"rejected","revision":row["revision"] ?? 0],destructive:true,message:"公开链接、复制和新定制将停止。已有副本和订单保留。")
                                 }
                             }
                         } else if points {
-                            Button("编辑") { editor = .init(row:row) }
+                            Button(L10n.text("编辑")) { editor = .init(row:row) }
                         } else {
-                            Button("编辑") { navigation.trail.append(path + "/edit/" + id) }
+                            Button(L10n.text("编辑")) { navigation.trail.append(path + "/edit/" + id) }
                             if materials && !shown {
-                                Button("预览发布") { navigation.trail.append(path + "/edit/" + id) }
+                                Button(L10n.text("预览发布")) { navigation.trail.append(path + "/edit/" + id) }
                             } else {
                                 Button(shown ? "下架" : "上架") {
                                     operation = Operation(shown ? "下架" : "上架","PUT",endpoint+"/status",fixed:["status":shown ? "off_shelf":"on_shelf"],initial:row,destructive:true)
                                 }
                             }
                             if !materials {
-                                Button("删除",role:.destructive) { operation = Operation("删除商品","DELETE",endpoint, initial:row,destructive:true) }
+                                Button(L10n.text("删除"),role:.destructive) { operation = Operation("删除商品","DELETE",endpoint, initial:row,destructive:true) }
                             }
                         }
                         CommerceEnglish(session:session,kind:english,id:id)
                     }
                 }.buttonStyle(.bordered).controlSize(.regular)
             } else if !points && !designs {
-                Button("查看完整资料") { editor = .init(row:row) }.buttonStyle(.bordered)
+                Button(L10n.text("查看完整资料")) { editor = .init(row:row) }.buttonStyle(.bordered)
             }
         }.padding(.vertical,6)
     }
@@ -450,19 +450,19 @@ private struct ProductForm: View {
         Form {
             if !error.isEmpty {
                 Text(error).foregroundStyle(.red)
-                if draft.isEmpty { Button("重试") { Task { await load() } } }
+                if draft.isEmpty { Button(L10n.text("重试")) { Task { await load() } } }
             }
             if !notice.isEmpty { Text(notice).foregroundStyle(Color("Jade")) }
             if !draft.isEmpty {
-                Section("商品资料") {
-                    TextField("商品名称",text:$draft.text("name"))
-                    Picker("分类",selection:$draft.whole("categoryId")) {
-                        Text("请选择分类").tag(0)
+                Section(L10n.text("商品资料")) {
+                    TextField(L10n.text("商品名称"),text:$draft.text("name"))
+                    Picker(L10n.text("分类"),selection:$draft.whole("categoryId")) {
+                        Text(L10n.text("请选择分类")).tag(0)
                         ForEach(categories,id:\.identifier) { item in Text(item.recordTitle).tag(item["id"] as? Int ?? 0) }
                     }
-                    TextField("展示标签",text:$draft.text("tags"),prompt:Text("多个标签用逗号分隔"))
-                    Text("送礼和日常佩戴标签决定商品在哪个主题展示。").font(.footnote).foregroundStyle(.secondary)
-                    TextField("商品描述",text:$draft.text("description"),axis:.vertical).lineLimit(4...15)
+                    TextField(L10n.text("展示标签"),text:$draft.text("tags"),prompt:Text(L10n.text("多个标签用逗号分隔")))
+                    Text(L10n.text("送礼和日常佩戴标签决定商品在哪个主题展示。")).font(.footnote).foregroundStyle(.secondary)
+                    TextField(L10n.text("商品描述"),text:$draft.text("description"),axis:.vertical).lineLimit(4...15)
                     CommerceImageInput(session:session,label:"主图",value:$draft.text("mainImage"))
                     if !images.isEmpty {
                         ScrollView(.horizontal) {
@@ -475,37 +475,37 @@ private struct ProductForm: View {
                                         } label: {
                                             AsyncImage(url:url) { image in image.resizable().scaledToFit() } placeholder:{ ProgressView() }
                                                 .frame(width:86,height:86).clipShape(RoundedRectangle(cornerRadius:10))
-                                        }.buttonStyle(.plain).accessibilityLabel("设为主图")
+                                        }.buttonStyle(.plain).accessibilityLabel(L10n.text("设为主图"))
                                     }
                                 }
                             }
                         }
                     }
                 }
-                Section("价格与库存") {
-                    TextField("售价（元）",value:$draft.decimal("price"),format:.number.precision(.fractionLength(0...2)))
-                    TextField("市场价（元）",value:$draft.decimal("marketPrice"),format:.number.precision(.fractionLength(0...2)))
-                    TextField("库存（件）",value:$draft.whole("stock"),format:.number.grouping(.never))
-                    TextField("运费模板 ID",value:$draft.whole("freightTemplateId"),format:.number.grouping(.never))
+                Section(L10n.text("价格与库存")) {
+                    TextField(L10n.text("售价（元）"),value:$draft.decimal("price"),format:.number.precision(.fractionLength(0...2)))
+                    TextField(L10n.text("市场价（元）"),value:$draft.decimal("marketPrice"),format:.number.precision(.fractionLength(0...2)))
+                    TextField(L10n.text("库存（件）"),value:$draft.whole("stock"),format:.number.grouping(.never))
+                    TextField(L10n.text("运费模板 ID"),value:$draft.whole("freightTemplateId"),format:.number.grouping(.never))
                 }
                 Section {
-                    Toggle("体验商品",isOn:$draft.flag("isExperience"))
+                    Toggle(L10n.text("体验商品"),isOn:$draft.flag("isExperience"))
                     if draft["isExperience"] as? Bool == true {
-                        TextField("案例来源",text:$draft.text("sourceName"))
-                        TextField("原商品链接",text:$draft.text("sourceUrl")).autocorrectionDisabled()
-                        TextField("来源说明",text:$draft.text("sourceNote"),axis:.vertical)
+                        TextField(L10n.text("案例来源"),text:$draft.text("sourceName"))
+                        TextField(L10n.text("原商品链接"),text:$draft.text("sourceUrl")).autocorrectionDisabled()
+                        TextField(L10n.text("来源说明"),text:$draft.text("sourceNote"),axis:.vertical)
                     }
                 }
-                Section("预览") {
+                Section(L10n.text("预览")) {
                     EntryRow(record:draft)
                     HStack {
-                        Button("保存商品") { Task { await save() } }.managementTab(selected:true)
+                        Button(L10n.text("保存商品")) { Task { await save() } }.managementTab(selected:true)
                         if !savedID.isEmpty { CommerceEnglish(session:session,kind:"shop-product",id:savedID) }
                     }
                 }
                 if !savedID.isEmpty {
-                    Section("商品规格") {
-                        Button("增加规格",systemImage:"plus") { editSKU([:]) }.buttonStyle(.bordered)
+                    Section(L10n.text("商品规格")) {
+                        Button(L10n.text("增加规格"),systemImage:"plus") { editSKU([:]) }.buttonStyle(.bordered)
                         ForEach(skus,id:\.identifier) { row in
                             Button { editSKU(row) } label: {
                                 VStack(alignment:.leading,spacing:5) {
@@ -517,7 +517,7 @@ private struct ProductForm: View {
                         }
                     }
                 }
-                Button("返回商品列表") { navigation.show("/commerce/products") }
+                Button(L10n.text("返回商品列表")) { navigation.show("/commerce/products") }
             }
         }
         .formStyle(.grouped).disabled(busy)
@@ -602,24 +602,24 @@ private struct PointsEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("商品名称",text:$draft.text("name"))
-                TextField("分类",text:$draft.text("category"))
+                TextField(L10n.text("商品名称"),text:$draft.text("name"))
+                TextField(L10n.text("分类"),text:$draft.text("category"))
                 CommerceImageInput(session:session,label:"商品图片",value:$draft.text("image"))
-                TextField("商品详情",text:$draft.text("description"),axis:.vertical).lineLimit(3...12)
-                TextField("兑换积分",value:$draft.whole("pointsPrice"),format:.number.grouping(.never))
-                TextField("独立库存",value:$draft.whole("stock"),format:.number.grouping(.never))
-                Picker("上架状态",selection:$draft.text("status")) {
-                    Text("草稿").tag("draft")
-                    Text("上架").tag("on_sale")
-                    Text("下架").tag("off_sale")
+                TextField(L10n.text("商品详情"),text:$draft.text("description"),axis:.vertical).lineLimit(3...12)
+                TextField(L10n.text("兑换积分"),value:$draft.whole("pointsPrice"),format:.number.grouping(.never))
+                TextField(L10n.text("独立库存"),value:$draft.whole("stock"),format:.number.grouping(.never))
+                Picker(L10n.text("上架状态"),selection:$draft.text("status")) {
+                    Text(L10n.text("草稿")).tag("draft")
+                    Text(L10n.text("上架")).tag("on_sale")
+                    Text(L10n.text("下架")).tag("off_sale")
                 }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
             }
             .formStyle(.grouped).disabled(saving)
             .navigationTitle(original.isEmpty ? "新增积分商品" : "编辑积分商品")
             .toolbar {
-                ToolbarItem(placement:.cancellationAction) { Button("取消") { dismiss() }.disabled(saving) }
-                ToolbarItem(placement:.confirmationAction) { Button("保存") { Task { await save() } }.disabled(saving) }
+                ToolbarItem(placement:.cancellationAction) { Button(L10n.text("取消")) { dismiss() }.disabled(saving) }
+                ToolbarItem(placement:.confirmationAction) { Button(L10n.text("保存")) { Task { await save() } }.disabled(saving) }
             }
             .onAppear {
                 draft = original.isEmpty ? ["id":0,"name":"","category":"","description":"","image":"","pointsPrice":1,"stock":0,"status":"draft","version":0] : original

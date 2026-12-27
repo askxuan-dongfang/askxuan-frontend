@@ -20,6 +20,10 @@ extension Dictionary where Key == String, Value == Any {
 
 enum AdminDisplay {
     static let labels: [String:String] = [
+        "expectInvalid":"预期拒绝无效输入","excludes":"排除词","contains":"必含词","minChars":"最少字数","results":"用例结果",
+        "preview":"草稿预览","checks":"判断结果","passed":"通过","engine":"执行引擎","providerRevision":"服务配置版本",
+        "clarification":"待补充资料","clarificationSkillCode":"补充技能","recommendations":"推荐内容","catalog":"技能目录",
+        "activeVersion":"线上版本","runId":"运行编号","debugId":"试答编号","resolution":"处理说明","rollout":"发布设置",
         "entry":"入口转化","revisit":"回访","repurchase":"复购","campaignRepeat":"活动复参","askAgain":"再次提问","placement":"入口",
         "visit":"访问","request":"发起","paid":"支付","fulfilled":"履约","design":"设计","save":"保存","product":"商品","cart":"购物车",
         "ask":"提问","participate":"参与","matched":"达成","dwellMs":"停留时长（毫秒）","dwellSamples":"时长样本","aiLatencyMs":"响应时间（毫秒）",
@@ -35,10 +39,12 @@ enum AdminDisplay {
         "endTime":"结束时间","publishTime":"发布时间","description":"介绍","content":"内容","reason":"原因","url":"文件",
         "images":"图片","imageUrl":"图片","image":"图片","mainImage":"主图","avatar":"头像","coverImage":"封面","logoUrl":"标志",
         "masterCode":"师傅编码","templeCode":"寺院编码","templeName":"寺院","templeId":"寺院编号","masterId":"师傅编号",
-        "masterName":"师傅","dharmaName":"法名","layName":"姓名","beliefCode":"信仰编码","sect":"宗派","traditionCodes":"宗派与信俗",
+        "masterName":"师傅","dharmaName":"法名","layName":"姓名","beliefCode":"主信仰","sect":"宗派","traditionCodes":"宗派与信俗",
         "bio":"简介","position":"职务","specialties":"擅长领域","rating":"评分","reviewCount":"评价数","serviceCount":"服务数",
         "services":"服务项目","serviceCode":"服务编码","serviceId":"服务编号","serviceName":"服务","price":"价格","timeSlots":"时段",
         "slots":"可选时段","intentMode":"心愿模式","intentTags":"心愿标签","location":"位置","address":"地址","region":"地区",
+        "regionCode":"地区编码","regionName":"地区标签","regionInherited":"跟随所属寺院","manageBy":"管理方",
+        "participationMode":"参与方式","regionStatus":"地区状态","templeRegionName":"所属寺院地区",
         "province":"省","city":"市","district":"区县","contact":"联系人","phone":"电话","contactPhone":"联系电话","openingHours":"开放时间",
         "bookingId":"预约编号","bookingNo":"预约单号","bookingDate":"预约日期","timeSlot":"服务时间","meritMoney":"随喜金额",
         "serviceFee":"服务费","totalFee":"合计","paymentStatus":"支付状态","paymentNo":"支付单号","paymentTime":"支付时间",
@@ -69,7 +75,7 @@ enum AdminDisplay {
         "model":"模型","tokens":"词元数","prompt":"提示词","skillCode":"技能","instruction":"指令","version":"版本",
         "error":"错误","errorMessage":"异常信息","knowledgeBaseIds":"知识库","tools":"工具","skills":"技能","chapters":"章节",
         "feedback":"反馈","role":"角色","message":"消息","comments":"评论","records":"记录","receipts":"回执","logs":"进度记录",
-        "evidence":"证明材料","recommendations":"推荐","list":"记录","contentType":"内容类型","modelName":"模型名",
+        "evidence":"证明材料","list":"记录","contentType":"内容类型","modelName":"模型名",
         "site":"场地","zone":"分区","capacity":"容纳人数","closed":"已关闭","lights":"供灯","wishes":"心愿","rooms":"场地","halls":"殿堂",
         "salesTrend":"销售趋势","trend":"趋势","topProducts":"热销商品","boards":"板块","visits":"访问量","participants":"参与人数",
         "points":"积分","completed":"已完成","pending":"待确认","confirmed":"已确认","cancelled":"已取消","active":"生效中",
@@ -85,6 +91,9 @@ enum AdminDisplay {
         "maxOutputTokens":"最大输出","dailyLimit":"每日限额","freeDaily":"每日免费次数","budgetCents":"预算","costMicros":"成本（微元）"
     ]
     static let values: [String:String] = [
+        "han_buddhism":"汉传佛教","theravada_buddhism":"南传佛教","tibetan_buddhism":"藏传佛教","daoism":"道教","taoism":"道教","folk":"民间信仰",
+        "onsite":"到场","proxy":"代办","running":"执行中","passed":"已通过","queued":"排队中","awaiting_input":"待补充资料","expired":"已过期",
+        "citation":"引用有问题","incorrect":"计算或事实有误","irrelevant":"没有回答问题","unclear":"解释不清楚","safety":"内容不合适","other":"其他问题",
         "pending":"待确认","pending_review":"待审核","pending_payment":"待支付","confirmed":"已确认","in_progress":"进行中",
         "pending_receipt":"待确认回执","reviewed":"已评价","cancelled":"已取消","completed":"已完成","approved":"已通过",
         "unassigned":"未分配","dispatched":"待分配","assigned":"已分配","accepted":"已接单","rejected":"已退回","returned":"已退回",
@@ -112,7 +121,7 @@ enum AdminDisplay {
         }
         if let s = raw as? String {
             if key == "board" { return L10n.lookup(["wish":"心愿服务","diy":"手串设计","shop":"商城","ai":"问玄","points":"积分活动"][s] ?? s) }
-            if ["status","paymentStatus","kind","type","targetAudience","role","followup","reason","channel","platformStatus","shelfStatus"].contains(key) {
+            if ["status","paymentStatus","kind","type","targetAudience","role","followup","reason","channel","platformStatus","shelfStatus","manageBy","beliefCode","intentMode","participationMode"].contains(key) {
                 return values[s].map(L10n.lookup) ?? s
             }
             return s

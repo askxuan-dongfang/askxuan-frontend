@@ -118,7 +118,7 @@ struct CommerceMaterial: View {
         Form {
             if !error.isEmpty {
                 Text(error).foregroundStyle(.red)
-                if form.isEmpty { Button("重试") { Task { await load() } } }
+                if form.isEmpty { Button(L10n.text("重试")) { Task { await load() } } }
             }
             if !receipt.isEmpty { Text(receipt).foregroundStyle(Color("Jade")) }
             if !form.isEmpty {
@@ -127,13 +127,13 @@ struct CommerceMaterial: View {
                 surface
                 preview
                 Section {
-                    Text("草稿不会出现在用户材料库中。").font(.footnote)
+                    Text(L10n.text("草稿不会出现在用户材料库中。")).font(.footnote)
                     HStack {
-                        Button("保存草稿") { Task { await save(release:false) } }.buttonStyle(.bordered)
-                        Button("保存并发布") { publish = true }.managementTab(selected:true).disabled(!previewed)
+                        Button(L10n.text("保存草稿")) { Task { await save(release:false) } }.buttonStyle(.bordered)
+                        Button(L10n.text("保存并发布")) { publish = true }.managementTab(selected:true).disabled(!previewed)
                     }.disabled(!taskID.isEmpty)
                     if !savedID.isEmpty { CommerceEnglish(session:session,kind:"diy-material",id:savedID) }
-                    Button("返回材料列表") { navigation.show("/commerce/materials") }
+                    Button(L10n.text("返回材料列表")) { navigation.show("/commerce/materials") }
                 }
             }
         }
@@ -142,8 +142,8 @@ struct CommerceMaterial: View {
         .task { if form.isEmpty { await load() } }
         .task(id:taskID) { if !taskID.isEmpty { await poll(taskID) } }
         .onChange(of:fingerprint) { _, next in if next != confirmed { confirmed = nil } }
-        .confirmationDialog("确认所选外观、尺寸和连接方式并上架？",isPresented:$publish,titleVisibility:.visible) {
-            Button("保存并发布") { Task { await save(release:true) } }
+        .confirmationDialog(L10n.text("确认所选外观、尺寸和连接方式并上架？"),isPresented:$publish,titleVisibility:.visible) {
+            Button(L10n.text("保存并发布")) { Task { await save(release:true) } }
         }
         .sheet(isPresented:$configure) {
             ModelService(session:session,config:config) { result in config = result; configure = false }
@@ -151,128 +151,128 @@ struct CommerceMaterial: View {
     }
 
     @ViewBuilder private var basics: some View {
-        Section("材料建档") {
-            Picker("连接方式", selection:Binding(get:{hanging},set:{ value in
+        Section(L10n.text("材料建档")) {
+            Picker(L10n.text("连接方式"), selection:Binding(get:{hanging},set:{ value in
                 studio["part"] = value ? "hanging" : "bead"
                 studio["motion"] = value ? "rigid" : "fixed"
                 studio["connectorMm"] = value ? 2.0 : 0.0
                 if !generated { template(value ? "pendant_generic" : "round") }
             })) {
-                Text("穿绳串接").tag(false)
-                Text("挂件连接").tag(true)
+                Text(L10n.text("穿绳串接")).tag(false)
+                Text(L10n.text("挂件连接")).tag(true)
             }
             if hanging {
-                Picker("运动方式",selection:Binding(get:{studio.firstText("motion")},set:{ value in
+                Picker(L10n.text("运动方式"),selection:Binding(get:{studio.firstText("motion")},set:{ value in
                     studio["motion"] = value
                     if !generated { template(value == "flexible" ? "tassel" : "pendant_generic") }
                 })) {
-                    Text("刚性").tag("rigid")
-                    Text("柔性").tag("flexible")
+                    Text(L10n.text("刚性")).tag("rigid")
+                    Text(L10n.text("柔性")).tag("flexible")
                 }
             }
-            TextField("材料名称",text:$form.text("name"))
+            TextField(L10n.text("材料名称"),text:$form.text("name"))
             select("分类",field:"category",choices:MaterialCatalog.groups)
             select("材质大类",field:"materialType",choices:MaterialCatalog.types)
-            TextField("规格",text:$form.text("spec"))
+            TextField(L10n.text("规格"),text:$form.text("spec"))
             select("五行属性",field:"fiveElements",choices:["":"未设置","metal":"金","wood":"木","water":"水","fire":"火","earth":"土"])
-            TextField("单价（元）",value:$form.decimal("unitPrice"),format:.number.precision(.fractionLength(0...2)))
-            TextField("单位",text:$form.text("unit"))
-            TextField("库存",value:$form.whole("stock"),format:.number.grouping(.never))
-            TextField("标称直径（mm）",value:$form.decimal("diameterMm"),format:.number)
+            TextField(L10n.text("单价（元）"),value:$form.decimal("unitPrice"),format:.number.precision(.fractionLength(0...2)))
+            TextField(L10n.text("单位"),text:$form.text("unit"))
+            TextField(L10n.text("库存"),value:$form.whole("stock"),format:.number.grouping(.never))
+            TextField(L10n.text("标称直径（mm）"),value:$form.decimal("diameterMm"),format:.number)
         }
-        Section("实拍与尺寸") {
+        Section(L10n.text("实拍与尺寸")) {
             ForEach(photos.indices,id:\.self) { i in
                 HStack {
                     CommerceImageInput(session:session,label:"实拍图",value:Binding(get:{ photos.indices.contains(i) ? photos[i] : "" },set:{ source in
                         var updated = photos
                         if updated.indices.contains(i) { updated[i] = source; studio["photos"] = updated }
                     }))
-                    Button("移除",role:.destructive) {
+                    Button(L10n.text("移除"),role:.destructive) {
                         var updated = photos
                         updated.remove(at:i)
                         studio["photos"] = updated
                     }.buttonStyle(.bordered)
                 }.disabled(!taskID.isEmpty)
             }
-            Button("添加实拍图",systemImage:"plus") { studio["photos"] = photos + [""] }
+            Button(L10n.text("添加实拍图"),systemImage:"plus") { studio["photos"] = photos + [""] }
                 .disabled(!taskID.isEmpty || photos.count >= 4)
-            Text("同一材料的正面、背面和侧面，最多四张，每张不超过 10 MB。").font(.footnote)
+            Text(L10n.text("同一材料的正面、背面和侧面，最多四张，每张不超过 10 MB。")).font(.footnote)
             triple("dimensionsMm",titles:["宽度 X（mm）","厚度 Y（mm）","长度 Z（mm）"])
             CommerceImageInput(session:session,label:"材料展示图",value:$form.text("image"))
         }
     }
 
     private var modelSource: some View {
-        Section("生成或复用") {
-            Picker("模型来源",selection:Binding(get:{generated},set:{ next in
+        Section(L10n.text("生成或复用")) {
+            Picker(L10n.text("模型来源"),selection:Binding(get:{generated},set:{ next in
                 studio["source"] = next ? "generated" : "template"
                 if next { studio["templateId"] = "custom"; studio["mount"] = [0.0,0,-0.5] }
                 else { template(hanging ? (studio.firstText("motion") == "flexible" ? "tassel":"pendant_generic") : "round") }
             })) {
-                Text("复用形状模板").tag(false)
-                Text("实拍生成 3D").tag(true)
+                Text(L10n.text("复用形状模板")).tag(false)
+                Text(L10n.text("实拍生成 3D")).tag(true)
             }.disabled(!taskID.isEmpty)
             if generated {
-                if config["configured"] as? Bool != true { Text("图生 3D 服务尚未配置，可先复用形状模板。").font(.footnote) }
-                if config["canConfigure"] as? Bool == true { Button("配置生成服务") { configure = true } }
+                if config["configured"] as? Bool != true { Text(L10n.text("图生 3D 服务尚未配置，可先复用形状模板。")).font(.footnote) }
+                if config["canConfigure"] as? Bool == true { Button(L10n.text("配置生成服务")) { configure = true } }
                 if !modelingIssue.isEmpty {
                     Text(modelingIssue).foregroundStyle(.red)
-                    Button("重试读取") { Task { await loadModelService() } }
+                    Button(L10n.text("重试读取")) { Task { await loadModelService() } }
                 }
                 if !taskID.isEmpty {
                     ProgressView("正在生成模型",value:progress,total:100)
                 } else {
-                    Button("生成 3D 模型") { Task { await generate() } }
+                    Button(L10n.text("生成 3D 模型")) { Task { await generate() } }
                         .disabled(config["configured"] as? Bool != true || photos.allSatisfy(\.isEmpty))
                 }
             } else {
-                Picker("形状模板",selection:Binding(get:{studio.firstText("templateId")},set:template)) {
+                Picker(L10n.text("形状模板"),selection:Binding(get:{studio.firstText("templateId")},set:template)) {
                     ForEach(MaterialCatalog.templates.keys.sorted().filter { MaterialCatalog.hanging($0) == hanging },id:\.self) {
                         Text(MaterialCatalog.templates[$0] ?? $0).tag($0)
                     }
                 }
-                Text("切换模板会按标称直径重新填入尺寸与挂点。").font(.footnote)
+                Text(L10n.text("切换模板会按标称直径重新填入尺寸与挂点。")).font(.footnote)
             }
         }
     }
 
     private var surface: some View {
-        Section("外观与材质") {
-            TextField("渲染主色",text:$form.text("colorHex")).autocorrectionDisabled()
+        Section(L10n.text("外观与材质")) {
+            TextField(L10n.text("渲染主色"),text:$form.text("colorHex")).autocorrectionDisabled()
             select("表面工艺",field:"finish",choices:MaterialCatalog.finish)
             select("纹理",field:"textureKey",choices:MaterialCatalog.textures)
-            LabeledContent("通透度") { Slider(value:$form.decimal("translucency"),in:0...1,step:0.05) }
+            LabeledContent(L10n.text("通透度")) { Slider(value:$form.decimal("translucency"),in:0...1,step:0.05) }
             DisclosureGroup("实拍图与材质贴图") {
                 CommerceImageInput(session:session,label:"单珠实拍",value:$assets.text("beadImageUrl"))
-                TextField("颜色贴图",text:$assets.text("albedoMapUrl"))
-                TextField("法线贴图",text:$assets.text("normalMapUrl"))
-                TextField("粗糙度图",text:$assets.text("roughnessMapUrl"))
-                Picker("素材来源",selection:$assets.text("source")) {
-                    Text("实拍素材").tag("photograph")
-                    Text("授权素材").tag("licensed")
-                    Text("程序材质预览").tag("procedural")
+                TextField(L10n.text("颜色贴图"),text:$assets.text("albedoMapUrl"))
+                TextField(L10n.text("法线贴图"),text:$assets.text("normalMapUrl"))
+                TextField(L10n.text("粗糙度图"),text:$assets.text("roughnessMapUrl"))
+                Picker(L10n.text("素材来源"),selection:$assets.text("source")) {
+                    Text(L10n.text("实拍素材")).tag("photograph")
+                    Text(L10n.text("授权素材")).tag("licensed")
+                    Text(L10n.text("程序材质预览")).tag("procedural")
                 }
-                TextField("授权与说明",text:$assets.text("attribution"),axis:.vertical)
+                TextField(L10n.text("授权与说明"),text:$assets.text("attribution"),axis:.vertical)
             }
         }
     }
 
     private var preview: some View {
-        Section("预览与挂点") {
+        Section(L10n.text("预览与挂点")) {
             if let fingerprint {
                 MaterialPreview(session:session,form:form,studio:studio,assets:assets,key:fingerprint,
                                 ready:$ready,mount:Binding(get:{studio["mount"] as? [Double] ?? [0,0,0]},set:{studio["mount"] = $0}))
             }
             triple("rotation",titles:["X 轴朝向（度）","Y 轴朝向（度）","Z 轴朝向（度）"])
             if hanging {
-                Text("点选模型表面设置挂点，或手动调整各轴归一化位置。").font(.footnote)
+                Text(L10n.text("点选模型表面设置挂点，或手动调整各轴归一化位置。")).font(.footnote)
                 triple("mount",titles:["挂点 X","挂点 Y","挂点 Z"])
-                TextField("连接绳长度（mm）",value:$studio.decimal("connectorMm"),format:.number)
+                TextField(L10n.text("连接绳长度（mm）"),value:$studio.decimal("connectorMm"),format:.number)
                 if studio.firstText("motion") == "flexible" {
-                    LabeledContent("固定部分比例") { Slider(value:$studio.decimal("rigidFraction"),in:0.1...0.9,step:0.05) }
+                    LabeledContent(L10n.text("固定部分比例")) { Slider(value:$studio.decimal("rigidFraction"),in:0.1...0.9,step:0.05) }
                 }
             } else {
-                Text("穿绳孔需沿红 X 轴居中，主绳保持同一平面。").font(.footnote)
+                Text(L10n.text("穿绳孔需沿红 X 轴居中，主绳保持同一平面。")).font(.footnote)
             }
             Toggle(hanging ? "已检查外观、尺寸、朝向与挂点" : "已检查外观、尺寸与穿绳方向",isOn:Binding(get:{previewed},set:{ value in confirmed = value ? fingerprint:nil }))
                 .disabled(ready == nil || ready != fingerprint)
@@ -445,17 +445,17 @@ private struct ModelService: View {
     var body: some View {
         NavigationStack {
             Form {
-                Text("Meshy 图生 3D 服务").font(.headline)
+                Text(L10n.text("Meshy 图生 3D 服务")).font(.headline)
                 SecureField("API Key",text:$secret)
-                TextField("模型",text:$model)
-                Text("已有密钥可留空。密钥仅提交到服务端，不保存至本机。").font(.footnote)
+                TextField(L10n.text("模型"),text:$model)
+                Text(L10n.text("已有密钥可留空。密钥仅提交到服务端，不保存至本机。")).font(.footnote)
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
-            }.formStyle(.grouped).disabled(busy).navigationTitle("图生 3D 服务")
+            }.formStyle(.grouped).disabled(busy).navigationTitle(L10n.text("图生 3D 服务"))
                 .onAppear { model = config.firstText("model").isEmpty ? "meshy-7.1" : config.firstText("model") }
                 .toolbar {
-                    ToolbarItem(placement:.cancellationAction) { Button("取消") { dismiss() }.disabled(busy) }
+                    ToolbarItem(placement:.cancellationAction) { Button(L10n.text("取消")) { dismiss() }.disabled(busy) }
                     ToolbarItem(placement:.confirmationAction) {
-                        Button("保存") {
+                        Button(L10n.text("保存")) {
                             busy = true
                             Task {
                                 defer { busy = false; secret = "" }
@@ -502,16 +502,16 @@ private struct MaterialPreview: View {
             if let scene {
                 MaterialCanvas(scene:scene,picking:$picking,size:size,mount:$mount)
                     .frame(minHeight:260).clipShape(RoundedRectangle(cornerRadius:15))
-                    .accessibilityLabel("材料 3D 预览")
+                    .accessibilityLabel(L10n.text("材料 3D 预览"))
                 HStack {
-                    Button("恢复视角") { reload += 1 }
+                    Button(L10n.text("恢复视角")) { reload += 1 }
                     if studio.firstText("part") == "hanging" {
                         Button(picking ? "取消选点" : "点选挂点") { picking.toggle() }
                     }
                 }.buttonStyle(.bordered)
             } else if !issue.isEmpty {
                 Text(issue).foregroundStyle(.secondary)
-                Button("重新载入") { reload += 1 }
+                Button(L10n.text("重新载入")) { reload += 1 }
             } else { ProgressView().frame(minHeight:180) }
         }
         .task(id:key) { await load() }

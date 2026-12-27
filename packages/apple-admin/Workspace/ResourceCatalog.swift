@@ -79,8 +79,6 @@ enum OperationsCatalog {
         case "/masters": return [Resource("法师档案","/admin/temples/masters",temple,detail:true,states:published)]
         case "/masters/accounts":
             return [Resource("已分配账号","/auth/onboarding/managed"),Resource("可分配法师","/auth/onboarding/managed/candidates")]
-        case "/services":
-            return [Resource("本寺服务","/admin/temples/services",detail:true,pages:false), Resource("服务目录","/service-types",pages:false)]
         case "/bookings": return [booking]
         case "/fulfillment":
             return [Resource("履约记录","/bookings/journeys"),booking]

@@ -40,10 +40,15 @@ def examine(app):
     if platform == 'macOS':
         assert 'x86_64' in archs
         subprocess.run(['codesign','--verify','--strict','--deep',str(app)],check=True)
+    resources = base/'Resources' if platform == 'macOS' else base
+    for name in ['zh-Hant.json', 'native/Native-zh-Hant.json']:
+        assert (resources/Path(name).name).read_bytes() == (root/'packages/localization'/name).read_bytes(), (identity,name)
     site = data.get('ASKXUAN_API_BASE_URL') or data.get('ASKXUAN_API_ORIGIN')
     assert site and site.startswith('https://'), identity
     assets = [p for p in base.rglob('*') if p.suffix.lower() in {'.html','.htm','.mjs','.js','.wasm'}]
     if identity=='com.dongfang.customer':
+        for name in ['en.json','ShifangStudies.json','ShifangStudies.mesh']:
+            assert (resources/name).read_bytes() == (root/'apps/ios-customer/DongFangApp/Resources'/name).read_bytes(), name
         # Keep the vendor metadata used by the native attribution view.
         assert (base/'DiyMaterials/sources.json').read_bytes() == (root/'packages/diy-materials/DiyMaterials/sources.json').read_bytes()
     if assets:

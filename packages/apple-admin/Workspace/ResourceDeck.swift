@@ -33,7 +33,7 @@ private struct DirectRecord: View {
         let mapping: [(String,String)] = [
             ("/temple/detail","/temple/list"),("/master/detail","/master/list"),("/user/detail","/user/list"),
             ("/commerce/products/edit","/commerce/products"),("/commerce/materials/edit","/commerce/materials"),
-            ("/commerce/services/edit","/commerce/services"),("/masters/edit","/masters"),("/services/edit","/services"),
+            ("/commerce/services/edit","/commerce/services"),("/masters/edit","/masters"),
             ("/commerce/orders","/commerce/orders"),("/commerce/returns","/commerce/returns"),
             ("/commerce/diy-orders","/commerce/diy-orders"),("/bookings","/bookings"),("/blessing-tasks","/blessing-tasks")]
         for (prefix, source) in mapping where path == prefix || path.hasPrefix(prefix + "/") {
@@ -326,6 +326,11 @@ struct RecordDetail: View {
                         Button(action.title,role:action.destructive ? .destructive : nil) { editor = action }
                     }
                 }
+                if session.role == .platform, session.roles.contains("platform_super"),
+                   let full, !loading, !key.isEmpty, source == "/admin/platform/temples" || source == "/admin/platform/masters" {
+                    ProviderLinks(session:session, kind:source.hasSuffix("/masters") ? "master":"temple",
+                                  id:key, record:full) { changed(); revision += 1 }
+                }
                 if source == "/admin/platform/temples" && OperationCatalog.canEdit(resource,session) {
                     CommerceEnglish(session:session,kind:"temple",id:original.identifier)
                 }
@@ -407,7 +412,15 @@ struct RecordDetail: View {
         do {
             if resource.detail && !key.isEmpty {
                 let detail = try await session.object("GET",source+"/"+key)
-                full = original.merging(detail) { _,latest in latest }
+                if source == "/admin/platform/temples" {
+                    guard let temple = detail["temple"] as? AdminRecord, !temple.firstText("name").isEmpty else {
+                        throw AdminIssue("寺院详情数据结构不完整")
+                    }
+                    full = original.merging(temple) { _,latest in latest }
+                    related = detail.filter { $0.key != "temple" }
+                } else {
+                    full = original.merging(detail) { _,latest in latest }
+                }
             }
             if booking || source == "/admin/platform/service-orders/bookings" {
                 let prefix = booking ? "/bookings/" : source+"/"

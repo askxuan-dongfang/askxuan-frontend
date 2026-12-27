@@ -10,13 +10,16 @@
 		035E1C69261DDFA7AC76C6E8 /* AdminDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 452719EFD374B4422B0BE3A4 /* AdminDisplay.swift */; };
 		041468F181776394D9F5CC3D /* TempleApplicationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 315354AC61AEB4ADD472BD9B /* TempleApplicationView.swift */; };
 		04B889C5A89CE26E67AC8023 /* geometry-tassel.json in Resources */ = {isa = PBXBuildFile; fileRef = 91578D80F9CFB24882DBBC9D /* geometry-tassel.json */; };
+		05952DF8DDB5DA7708661250 /* Native-zh-Hant.json in Resources */ = {isa = PBXBuildFile; fileRef = 9B7A2D3B44CD63D7FA28ABB3 /* Native-zh-Hant.json */; };
 		06090EB51A49168C4D851EDF /* GardenDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92AF6972DF04B9B6BAEFF35 /* GardenDesk.swift */; };
 		0FA0C3BE645FA5E57F17C74A /* CommerceDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E127F3D4E13B8A75E9BBD04 /* CommerceDesk.swift */; };
+		10605AB783CE942224723187 /* TempleServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41DBAC95154B3552AD2F5C36 /* TempleServices.swift */; };
 		1202F9FCD56FA2D4AB792592 /* OperationsEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF820C2DEE264D932CD7E422 /* OperationsEditor.swift */; };
 		12826CD95514A42A92A1516F /* CommerceDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E127F3D4E13B8A75E9BBD04 /* CommerceDesk.swift */; };
 		1380F116D706D71195149EAA /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CF4F48F0AC5E9094C2678AB /* AppLanguage.swift */; };
 		14E2D0BC89EB29569B2A0128 /* geometry-pendant_peace.json in Resources */ = {isa = PBXBuildFile; fileRef = 7D0A1099DEFF3298A1AB19F5 /* geometry-pendant_peace.json */; };
 		173A7E71A9D673B5369419B1 /* geometry-pendant_lotus.json in Resources */ = {isa = PBXBuildFile; fileRef = 91AD2E2E8C1006A23FA4F872 /* geometry-pendant_lotus.json */; };
+		185EE94690C513D2E2F1C891 /* AgentTrialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C822376732BC8855F9C0711 /* AgentTrialView.swift */; };
 		18E789061685576F3D3F6C0A /* geometry-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A519F61D5B16CA914D9B7349 /* geometry-catalog.json */; };
 		194DF595603F7A61333637F3 /* geometry-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A519F61D5B16CA914D9B7349 /* geometry-catalog.json */; };
 		19A93F50ED9F91589BBE95B5 /* AskXuanAdmin.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 95A64F453E49B3C365183631 /* AskXuanAdmin.xcassets */; };
@@ -29,7 +32,9 @@
 		247B4CEC9E1E8F6736D5D3B8 /* GrowthDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD5FDBAEAD048AC8684638B /* GrowthDesk.swift */; };
 		24F5E4FA59E3D3B099A1C114 /* AdminAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36F0D66DDC57B232509D2610 /* AdminAccess.swift */; };
 		25598EBE59BA57809A356CBC /* geometry-three_way.json in Resources */ = {isa = PBXBuildFile; fileRef = 91A6E340B64FE5CD69819647 /* geometry-three_way.json */; };
+		26E7BB3B933C26CD314EF010 /* ProviderLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71713D9C5FC9CC179AAF2799 /* ProviderLinks.swift */; };
 		26F8CCE6D250890A55CF1087 /* geometry-pendant_peace.json in Resources */ = {isa = PBXBuildFile; fileRef = 7D0A1099DEFF3298A1AB19F5 /* geometry-pendant_peace.json */; };
+		2A34C0EF618B1A6D9833514A /* TempleServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41DBAC95154B3552AD2F5C36 /* TempleServices.swift */; };
 		2DFD579A5CBB44221D9A9521 /* AdminApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C8F93040AC17CB3753D4B0C /* AdminApp.swift */; };
 		3347C8391DEADD7F8AC83031 /* AdminAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36F0D66DDC57B232509D2610 /* AdminAccess.swift */; };
 		366983567B43386918EABF19 /* AdminApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C8F93040AC17CB3753D4B0C /* AdminApp.swift */; };
@@ -41,21 +46,28 @@
 		4103764C158ACFEF460DECFA /* ScheduleBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF3C6544FB80171B7C3AA4B3 /* ScheduleBoard.swift */; };
 		415E78F6A5879E40835A49E7 /* geometry-tassel.json in Resources */ = {isa = PBXBuildFile; fileRef = 91578D80F9CFB24882DBBC9D /* geometry-tassel.json */; };
 		425B1612C5A61D6332863AD0 /* geometry-three_way.json in Resources */ = {isa = PBXBuildFile; fileRef = 91A6E340B64FE5CD69819647 /* geometry-three_way.json */; };
+		431A20FDF2ACB4656FE9C871 /* AgentDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91445C96FE136E4C1FDEC223 /* AgentDraft.swift */; };
 		442681B672C59A9604FBE969 /* CommerceRewards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CCB999EA9CEA862A850E3B6 /* CommerceRewards.swift */; };
 		48577F0A9510AFF5B69E166E /* Shifang.mesh in Resources */ = {isa = PBXBuildFile; fileRef = C4E708CCB997E9E3F1BBBB90 /* Shifang.mesh */; };
 		4B4D388C3FE927821CD515A5 /* geometry-pendant_gourd.json in Resources */ = {isa = PBXBuildFile; fileRef = 0652B28D4601CED6637B8037 /* geometry-pendant_gourd.json */; };
 		4D5A28D44E42A8AD03F8DDC9 /* zh-Hant.json in Resources */ = {isa = PBXBuildFile; fileRef = BCF07030B330A96350B239CD /* zh-Hant.json */; };
+		4FB665EB2085009B9156D739 /* EvaluationDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98DCF58FD89FE15BF326D2CD /* EvaluationDesk.swift */; };
 		5569D29EF20EDDFE4748C785 /* CommerceMaterial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4513B7B1682B38438DAE2D55 /* CommerceMaterial.swift */; };
 		57AA08C157AE6EA86655B777 /* geometry-pendant_generic.json in Resources */ = {isa = PBXBuildFile; fileRef = AE318BCA5A160A7087E1B5E1 /* geometry-pendant_generic.json */; };
 		5B47E6D88DACE5F2EF5BCCE2 /* OperationCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF823DC1680E57F07B01D5E /* OperationCatalog.swift */; };
 		5BBA1753BF721FB30FF94433 /* AdminSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EEB85EBABA341285FE00610 /* AdminSession.swift */; };
+		5BCB9D71BB7940721FACD57D /* Native-zh-Hant.json in Resources */ = {isa = PBXBuildFile; fileRef = 9B7A2D3B44CD63D7FA28ABB3 /* Native-zh-Hant.json */; };
 		5C3E31B23F0AA01B6D193B30 /* geometry-buddha_head.json in Resources */ = {isa = PBXBuildFile; fileRef = DE17A371C43FE454A17C9387 /* geometry-buddha_head.json */; };
 		5F6E126B52162B1A31D06D65 /* geometry-pendant_lotus.json in Resources */ = {isa = PBXBuildFile; fileRef = 91AD2E2E8C1006A23FA4F872 /* geometry-pendant_lotus.json */; };
+		5FB439EE624609A0B801F569 /* AgentConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F8438E5F630841452780DBE /* AgentConfiguration.swift */; };
 		63F06AE4CDBB782D7626CAE1 /* BookingConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33FA74E1E856BAF2E269ACBE /* BookingConversation.swift */; };
 		674DE8307A9B73A2DA9A3C69 /* AskXuanSerif-Semibold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 3023489E12E812433BACE6AD /* AskXuanSerif-Semibold.ttf */; };
 		68929423C3184DC3FE042166 /* ShifangSculpture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24FEEC1D88CA5A2EA17143FF /* ShifangSculpture.swift */; };
+		6ABCE7D9B9B1C59E0046A5B4 /* AgentTrialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C822376732BC8855F9C0711 /* AgentTrialView.swift */; };
 		723A875D1305C42EA5C16E97 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CF4F48F0AC5E9094C2678AB /* AppLanguage.swift */; };
+		733B0EA9BFC86D41B357536C /* AgentConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F8438E5F630841452780DBE /* AgentConfiguration.swift */; };
 		75BD8E5D20BA05930646E194 /* ResourceCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F058D072CAB2D6898F4F22 /* ResourceCatalog.swift */; };
+		76D763CE20A2A408BBB89607 /* ServicePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E06A7363DB4B286C2B183C /* ServicePlan.swift */; };
 		7790498174AB7FFB8C8AAC67 /* geometry-tassel_knot.json in Resources */ = {isa = PBXBuildFile; fileRef = 66A30ED8350C710C045011D2 /* geometry-tassel_knot.json */; };
 		7A7B4628A463E8BC92915D25 /* geometry-pendant_woodfish.json in Resources */ = {isa = PBXBuildFile; fileRef = 9C4875BDC41F767C1F80F2EC /* geometry-pendant_woodfish.json */; };
 		7B9BDC5AA0B76692F5922553 /* geometry-pendant_gourd.json in Resources */ = {isa = PBXBuildFile; fileRef = 0652B28D4601CED6637B8037 /* geometry-pendant_gourd.json */; };
@@ -69,16 +81,21 @@
 		93666392AD0476C58DFD50F4 /* geometry-buddha_head.json in Resources */ = {isa = PBXBuildFile; fileRef = DE17A371C43FE454A17C9387 /* geometry-buddha_head.json */; };
 		9819966BD41175C2C544299C /* Shifang.json in Resources */ = {isa = PBXBuildFile; fileRef = 32915255EDDAF5EBC3AC177A /* Shifang.json */; };
 		9870861294A78F2F2A93BDEC /* OperationCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF823DC1680E57F07B01D5E /* OperationCatalog.swift */; };
+		A27DAE2F37704EEECAB5F5FC /* ServicePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E06A7363DB4B286C2B183C /* ServicePlan.swift */; };
+		A3228FF93C499198FD644914 /* ProviderLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71713D9C5FC9CC179AAF2799 /* ProviderLinks.swift */; };
 		AF8A5C91B7D6E298978DF296 /* Common.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DA0C3D1AD9249125B8C4332F /* Common.xcassets */; };
+		B4420E2EBEEA6040B0E3F9F9 /* AgentDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91445C96FE136E4C1FDEC223 /* AgentDraft.swift */; };
 		B76D899E688471EB16B2C5B1 /* ScheduleBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF3C6544FB80171B7C3AA4B3 /* ScheduleBoard.swift */; };
 		BD9CD691EA56D699E6640848 /* AdminSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EEB85EBABA341285FE00610 /* AdminSession.swift */; };
 		BE971F03BC31A3481C60D434 /* Shifang.mesh in Resources */ = {isa = PBXBuildFile; fileRef = C4E708CCB997E9E3F1BBBB90 /* Shifang.mesh */; };
 		C19BD128B4462843299CA109 /* AdminDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 452719EFD374B4422B0BE3A4 /* AdminDisplay.swift */; };
 		C2BF7B104D72A116C83B549A /* geometry-pendant_woodfish.json in Resources */ = {isa = PBXBuildFile; fileRef = 9C4875BDC41F767C1F80F2EC /* geometry-pendant_woodfish.json */; };
 		C2CB6BAD0ADC7325BF9AAA7F /* CommerceMaterial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4513B7B1682B38438DAE2D55 /* CommerceMaterial.swift */; };
+		C39835B31D9F2BECC21EA718 /* EvaluationDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98DCF58FD89FE15BF326D2CD /* EvaluationDesk.swift */; };
 		C7DE583AE6D696833BFC4022 /* AdminUsersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5703B7A9A0ED34046544AEA /* AdminUsersView.swift */; };
 		CB8B61A2FC8E853741145ABE /* AdminProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 721983092525D5E87105CB22 /* AdminProbe.swift */; };
 		CE6E653BCB842F0315FF22A6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 095CFD1FB6C3A36356FD1F74 /* Assets.xcassets */; };
+		CEBDABC74F6BDA193AF9503F /* ProviderDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9564615628963714E1849D51 /* ProviderDirectory.swift */; };
 		D0E61711802B1EB5D3E05B3C /* KnowledgeDocuments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 022F8359B9FBB2ACEC53ECBF /* KnowledgeDocuments.swift */; };
 		D0E8EE65652DEF94C38FB372 /* AIWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D78C6D60FE2C7C333FBD2F8 /* AIWorkspace.swift */; };
 		D10BA2E15E8FB30263589DC1 /* OperationsEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF820C2DEE264D932CD7E422 /* OperationsEditor.swift */; };
@@ -92,6 +109,7 @@
 		EA9219C1DBEC99F2EAC3B477 /* KnowledgeDocuments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 022F8359B9FBB2ACEC53ECBF /* KnowledgeDocuments.swift */; };
 		EB08C2BF57B1A3414842F28E /* GrowthDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD5FDBAEAD048AC8684638B /* GrowthDesk.swift */; };
 		EE08673EBB1530763E1CB40F /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 48566879CFFD3DC357A80FE6 /* OFL.txt */; };
+		F6211B5E9D4756DDE1DCBBFF /* ProviderDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9564615628963714E1849D51 /* ProviderDirectory.swift */; };
 		F73C4C7667FD63DB86A12FFC /* ResourceDeck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF6FB2B359D18B5A15C0F93 /* ResourceDeck.swift */; };
 		F9C343F0BE2C4613E4DDC6CB /* geometry-pendant_generic.json in Resources */ = {isa = PBXBuildFile; fileRef = AE318BCA5A160A7087E1B5E1 /* geometry-pendant_generic.json */; };
 		FA1CDD4A463846E2A42876CB /* BoardReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 857454E3D3C9CB18C6EE67D9 /* BoardReport.swift */; };
@@ -112,15 +130,20 @@
 		315354AC61AEB4ADD472BD9B /* TempleApplicationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TempleApplicationView.swift; sourceTree = "<group>"; };
 		32915255EDDAF5EBC3AC177A /* Shifang.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Shifang.json; sourceTree = "<group>"; };
 		33FA74E1E856BAF2E269ACBE /* BookingConversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookingConversation.swift; sourceTree = "<group>"; };
+		34E06A7363DB4B286C2B183C /* ServicePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServicePlan.swift; sourceTree = "<group>"; };
 		36F0D66DDC57B232509D2610 /* AdminAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminAccess.swift; sourceTree = "<group>"; };
+		41DBAC95154B3552AD2F5C36 /* TempleServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TempleServices.swift; sourceTree = "<group>"; };
 		425490AFF7C47BD66009A53C /* AskXuanTemple.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AskXuanTemple.xcassets; sourceTree = "<group>"; };
 		4513B7B1682B38438DAE2D55 /* CommerceMaterial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommerceMaterial.swift; sourceTree = "<group>"; };
 		452719EFD374B4422B0BE3A4 /* AdminDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminDisplay.swift; sourceTree = "<group>"; };
 		48566879CFFD3DC357A80FE6 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
+		4C822376732BC8855F9C0711 /* AgentTrialView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentTrialView.swift; sourceTree = "<group>"; };
 		4CA1F1DE01B2C5F6E881A726 /* AdminSignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminSignInView.swift; sourceTree = "<group>"; };
 		5D78C6D60FE2C7C333FBD2F8 /* AIWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIWorkspace.swift; sourceTree = "<group>"; };
+		5F8438E5F630841452780DBE /* AgentConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentConfiguration.swift; sourceTree = "<group>"; };
 		66A30ED8350C710C045011D2 /* geometry-tassel_knot.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "geometry-tassel_knot.json"; sourceTree = "<group>"; };
 		6CD5FDBAEAD048AC8684638B /* GrowthDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthDesk.swift; sourceTree = "<group>"; };
+		71713D9C5FC9CC179AAF2799 /* ProviderLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderLinks.swift; sourceTree = "<group>"; };
 		721983092525D5E87105CB22 /* AdminProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminProbe.swift; sourceTree = "<group>"; };
 		7D0A1099DEFF3298A1AB19F5 /* geometry-pendant_peace.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "geometry-pendant_peace.json"; sourceTree = "<group>"; };
 		7FF6FB2B359D18B5A15C0F93 /* ResourceDeck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceDeck.swift; sourceTree = "<group>"; };
@@ -129,11 +152,15 @@
 		8CCB999EA9CEA862A850E3B6 /* CommerceRewards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommerceRewards.swift; sourceTree = "<group>"; };
 		8CF4F48F0AC5E9094C2678AB /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
 		8FF823DC1680E57F07B01D5E /* OperationCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OperationCatalog.swift; sourceTree = "<group>"; };
+		91445C96FE136E4C1FDEC223 /* AgentDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentDraft.swift; sourceTree = "<group>"; };
 		91578D80F9CFB24882DBBC9D /* geometry-tassel.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "geometry-tassel.json"; sourceTree = "<group>"; };
 		91A6E340B64FE5CD69819647 /* geometry-three_way.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "geometry-three_way.json"; sourceTree = "<group>"; };
 		91AD2E2E8C1006A23FA4F872 /* geometry-pendant_lotus.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "geometry-pendant_lotus.json"; sourceTree = "<group>"; };
+		9564615628963714E1849D51 /* ProviderDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderDirectory.swift; sourceTree = "<group>"; };
 		95A64F453E49B3C365183631 /* AskXuanAdmin.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AskXuanAdmin.xcassets; sourceTree = "<group>"; };
+		98DCF58FD89FE15BF326D2CD /* EvaluationDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvaluationDesk.swift; sourceTree = "<group>"; };
 		9B46078B253501548B875CDC /* AdminDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminDashboard.swift; sourceTree = "<group>"; };
+		9B7A2D3B44CD63D7FA28ABB3 /* Native-zh-Hant.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Native-zh-Hant.json"; sourceTree = "<group>"; };
 		9C4875BDC41F767C1F80F2EC /* geometry-pendant_woodfish.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "geometry-pendant_woodfish.json"; sourceTree = "<group>"; };
 		A519F61D5B16CA914D9B7349 /* geometry-catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "geometry-catalog.json"; sourceTree = "<group>"; };
 		A92AF6972DF04B9B6BAEFF35 /* GardenDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GardenDesk.swift; sourceTree = "<group>"; };
@@ -166,20 +193,28 @@
 				8C8F93040AC17CB3753D4B0C /* AdminApp.swift */,
 				9B46078B253501548B875CDC /* AdminDashboard.swift */,
 				452719EFD374B4422B0BE3A4 /* AdminDisplay.swift */,
+				5F8438E5F630841452780DBE /* AgentConfiguration.swift */,
+				91445C96FE136E4C1FDEC223 /* AgentDraft.swift */,
+				4C822376732BC8855F9C0711 /* AgentTrialView.swift */,
 				5D78C6D60FE2C7C333FBD2F8 /* AIWorkspace.swift */,
 				857454E3D3C9CB18C6EE67D9 /* BoardReport.swift */,
 				33FA74E1E856BAF2E269ACBE /* BookingConversation.swift */,
 				2E127F3D4E13B8A75E9BBD04 /* CommerceDesk.swift */,
 				4513B7B1682B38438DAE2D55 /* CommerceMaterial.swift */,
 				8CCB999EA9CEA862A850E3B6 /* CommerceRewards.swift */,
+				98DCF58FD89FE15BF326D2CD /* EvaluationDesk.swift */,
 				A92AF6972DF04B9B6BAEFF35 /* GardenDesk.swift */,
 				6CD5FDBAEAD048AC8684638B /* GrowthDesk.swift */,
 				022F8359B9FBB2ACEC53ECBF /* KnowledgeDocuments.swift */,
 				8FF823DC1680E57F07B01D5E /* OperationCatalog.swift */,
 				BF820C2DEE264D932CD7E422 /* OperationsEditor.swift */,
+				9564615628963714E1849D51 /* ProviderDirectory.swift */,
+				71713D9C5FC9CC179AAF2799 /* ProviderLinks.swift */,
 				C8F058D072CAB2D6898F4F22 /* ResourceCatalog.swift */,
 				7FF6FB2B359D18B5A15C0F93 /* ResourceDeck.swift */,
 				BF3C6544FB80171B7C3AA4B3 /* ScheduleBoard.swift */,
+				34E06A7363DB4B286C2B183C /* ServicePlan.swift */,
+				41DBAC95154B3552AD2F5C36 /* TempleServices.swift */,
 			);
 			name = Workspace;
 			path = "../../packages/apple-admin/Workspace";
@@ -189,6 +224,7 @@
 			isa = PBXGroup;
 			children = (
 				8CF4F48F0AC5E9094C2678AB /* AppLanguage.swift */,
+				9B7A2D3B44CD63D7FA28ABB3 /* Native-zh-Hant.json */,
 			);
 			name = native;
 			path = ../../packages/localization/native;
@@ -390,6 +426,7 @@
 				223BAEF1F3EB2E7632B89728 /* AskXuanSerif-Semibold.ttf in Resources */,
 				CE6E653BCB842F0315FF22A6 /* Assets.xcassets in Resources */,
 				AF8A5C91B7D6E298978DF296 /* Common.xcassets in Resources */,
+				5BCB9D71BB7940721FACD57D /* Native-zh-Hant.json in Resources */,
 				E8CB4E8139578B1D86DD6F8F /* OFL.txt in Resources */,
 				36BE9EE216AD36E652BA942F /* Shifang.json in Resources */,
 				BE971F03BC31A3481C60D434 /* Shifang.mesh in Resources */,
@@ -416,6 +453,7 @@
 				210F6BFDC6764FDB3CC185B9 /* AskXuanTemple.xcassets in Resources */,
 				802D6E53E5621F474391A36B /* Assets.xcassets in Resources */,
 				88347B8D20D08C23ED730112 /* Common.xcassets in Resources */,
+				05952DF8DDB5DA7708661250 /* Native-zh-Hant.json in Resources */,
 				EE08673EBB1530763E1CB40F /* OFL.txt in Resources */,
 				9819966BD41175C2C544299C /* Shifang.json in Resources */,
 				48577F0A9510AFF5B69E166E /* Shifang.mesh in Resources */,
@@ -450,22 +488,30 @@
 				5BBA1753BF721FB30FF94433 /* AdminSession.swift in Sources */,
 				E90AAAFCDFD489518C0A6B91 /* AdminSignInView.swift in Sources */,
 				C7DE583AE6D696833BFC4022 /* AdminUsersView.swift in Sources */,
+				733B0EA9BFC86D41B357536C /* AgentConfiguration.swift in Sources */,
+				B4420E2EBEEA6040B0E3F9F9 /* AgentDraft.swift in Sources */,
+				185EE94690C513D2E2F1C891 /* AgentTrialView.swift in Sources */,
 				1380F116D706D71195149EAA /* AppLanguage.swift in Sources */,
 				3D8F3E6E50B8337E45ADB5CF /* BoardReport.swift in Sources */,
 				85982CA0A8C96C8699FE0671 /* BookingConversation.swift in Sources */,
 				12826CD95514A42A92A1516F /* CommerceDesk.swift in Sources */,
 				5569D29EF20EDDFE4748C785 /* CommerceMaterial.swift in Sources */,
 				442681B672C59A9604FBE969 /* CommerceRewards.swift in Sources */,
+				4FB665EB2085009B9156D739 /* EvaluationDesk.swift in Sources */,
 				23378A92E8E0B464DBD51B53 /* GardenDesk.swift in Sources */,
 				247B4CEC9E1E8F6736D5D3B8 /* GrowthDesk.swift in Sources */,
 				D0E61711802B1EB5D3E05B3C /* KnowledgeDocuments.swift in Sources */,
 				9870861294A78F2F2A93BDEC /* OperationCatalog.swift in Sources */,
 				D10BA2E15E8FB30263589DC1 /* OperationsEditor.swift in Sources */,
+				CEBDABC74F6BDA193AF9503F /* ProviderDirectory.swift in Sources */,
+				A3228FF93C499198FD644914 /* ProviderLinks.swift in Sources */,
 				83DE19A7EE6D38016D3BCF11 /* ResourceCatalog.swift in Sources */,
 				F73C4C7667FD63DB86A12FFC /* ResourceDeck.swift in Sources */,
 				4103764C158ACFEF460DECFA /* ScheduleBoard.swift in Sources */,
+				A27DAE2F37704EEECAB5F5FC /* ServicePlan.swift in Sources */,
 				68929423C3184DC3FE042166 /* ShifangSculpture.swift in Sources */,
 				041468F181776394D9F5CC3D /* TempleApplicationView.swift in Sources */,
+				10605AB783CE942224723187 /* TempleServices.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -483,22 +529,30 @@
 				BD9CD691EA56D699E6640848 /* AdminSession.swift in Sources */,
 				FA3C995DC27120F93BF9AC30 /* AdminSignInView.swift in Sources */,
 				1CF5C8781F550187F0069CA2 /* AdminUsersView.swift in Sources */,
+				5FB439EE624609A0B801F569 /* AgentConfiguration.swift in Sources */,
+				431A20FDF2ACB4656FE9C871 /* AgentDraft.swift in Sources */,
+				6ABCE7D9B9B1C59E0046A5B4 /* AgentTrialView.swift in Sources */,
 				723A875D1305C42EA5C16E97 /* AppLanguage.swift in Sources */,
 				FA1CDD4A463846E2A42876CB /* BoardReport.swift in Sources */,
 				63F06AE4CDBB782D7626CAE1 /* BookingConversation.swift in Sources */,
 				0FA0C3BE645FA5E57F17C74A /* CommerceDesk.swift in Sources */,
 				C2CB6BAD0ADC7325BF9AAA7F /* CommerceMaterial.swift in Sources */,
 				20619FA33CD85EF219E6520B /* CommerceRewards.swift in Sources */,
+				C39835B31D9F2BECC21EA718 /* EvaluationDesk.swift in Sources */,
 				06090EB51A49168C4D851EDF /* GardenDesk.swift in Sources */,
 				EB08C2BF57B1A3414842F28E /* GrowthDesk.swift in Sources */,
 				EA9219C1DBEC99F2EAC3B477 /* KnowledgeDocuments.swift in Sources */,
 				5B47E6D88DACE5F2EF5BCCE2 /* OperationCatalog.swift in Sources */,
 				1202F9FCD56FA2D4AB792592 /* OperationsEditor.swift in Sources */,
+				F6211B5E9D4756DDE1DCBBFF /* ProviderDirectory.swift in Sources */,
+				26E7BB3B933C26CD314EF010 /* ProviderLinks.swift in Sources */,
 				75BD8E5D20BA05930646E194 /* ResourceCatalog.swift in Sources */,
 				DC715CEF7774D93063B82C52 /* ResourceDeck.swift in Sources */,
 				B76D899E688471EB16B2C5B1 /* ScheduleBoard.swift in Sources */,
+				76D763CE20A2A408BBB89607 /* ServicePlan.swift in Sources */,
 				E7CD955C6D3179EF5C2EDD12 /* ShifangSculpture.swift in Sources */,
 				DB0B28B2AF95CF5182B2E549 /* TempleApplicationView.swift in Sources */,
+				2A34C0EF618B1A6D9833514A /* TempleServices.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

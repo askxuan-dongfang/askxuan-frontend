@@ -20,7 +20,6 @@ enum OperationCatalog {
         case "/admin/temples/images": return [.init("url",.picture,"图片"),.init("type",.text,"图片类型"),sort]
         case "/admin/temples/masters","/admin/platform/masters": return masterFields
         case "/auth/onboarding/managed": return [.init("masterCode"),.init("username"),.init("email")]
-        case "/admin/temples/services": return [.init("serviceCode"),.init("price",.number),.init("timeSlots",.strings,"时段（09:00-10:00）"),.init("intentMode",.pick(["inherit","custom"])),.init("intentTags",.strings,optional:true)]
         case "/admin/products": return [.init("name"),.init("categoryId",.integer),.init("description",.memo,optional:true),.init("mainImage",.picture),
             .init("price",.number),.init("marketPrice",.number,optional:true),.init("stock",.integer),.init("tags",optional:true),
             .init("freightTemplateId",.integer,optional:true),.init("isExperience",.boolean,"体验商品"),.init("sourceName",.text,"来源",optional:true),
@@ -101,7 +100,7 @@ enum OperationCatalog {
             add("驳回申请",base+"/review",[reason],fixed:["action":"reject"],danger:true)
         }
         if !id.isEmpty {
-            let editable: Set<String> = ["/admin/temples/masters","/admin/temples/services","/admin/platform/masters",
+            let editable: Set<String> = ["/admin/temples/masters","/admin/platform/masters",
                 "/admin/products","/admin/products/categories","/admin/diy/blessing-services","/admin/diy/materials","/admin/logistics/express",
                 "/admin/logistics/freight-templates","/admin/points/products","/admin/messages/templates",
                 "/admin/marketing/activities","/admin/marketing/coupons","/admin/marketing/banners",
@@ -116,7 +115,7 @@ enum OperationCatalog {
             add("编辑寺院信息",path,[.init("name"),.init("region"),.init("type"),.init("beliefCode"),.init("sect"),.init("address"),.init("coverImage",.picture,optional:true),.init("description",.memo,optional:true)],fixed:row.filter{$0.key=="id"})
         case "/admin/temples/images","/admin/audit/sensitive-words":
             add("删除",target,method:"DELETE",danger:true)
-        case "/admin/temples/masters","/admin/temples/services":
+        case "/admin/temples/masters":
             changeStatus(target,"on_shelf","off_shelf","下架","上架")
         case "/admin/users":
             changeStatus(target,"normal","banned","封禁","解封")

@@ -418,12 +418,12 @@ private struct GrowthDetails: View {
             let row = tasks[i]
             LabeledContent(GrowthLabels.title(row.firstText("kind")), value:"+\(row.amount("award")) · \(GrowthLabels.title(row.firstText("period"))) \(row.amount("limit")) 次")
         }
-        LabeledContent("周期任务月上限",value:config.firstText("monthlyGrowthLimit"))
-        LabeledContent("月优惠上限",value:config.money("monthlyDiscountLimitCents"))
-        LabeledContent("单单商品优惠上限",value:config.money("goodsDiscountCapCents"))
-        LabeledContent("单单服务优惠上限",value:config.money("serviceDiscountCapCents"))
-        LabeledContent("消费观察期",value:"\(config.amount("observationDays")) 天")
-        LabeledContent("礼券有效期",value:"\(config.amount("couponDays")) 天")
+        LabeledContent(L10n.text("周期任务月上限"),value:config.firstText("monthlyGrowthLimit"))
+        LabeledContent(L10n.text("月优惠上限"),value:config.money("monthlyDiscountLimitCents"))
+        LabeledContent(L10n.text("单单商品优惠上限"),value:config.money("goodsDiscountCapCents"))
+        LabeledContent(L10n.text("单单服务优惠上限"),value:config.money("serviceDiscountCapCents"))
+        LabeledContent(L10n.text("消费观察期"),value:"\(config.amount("observationDays")) 天")
+        LabeledContent(L10n.text("礼券有效期"),value:"\(config.amount("couponDays")) 天")
         Text(L10n.text("成长值不可支付、兑换或转赠；随喜、运费、充值、押金、积分和模拟支付不计成长。折扣限已参与的商品和固定价服务，受服务方同意、预算及最低贡献约束。"))
             .font(.footnote).foregroundStyle(.secondary)
     }
@@ -461,7 +461,7 @@ private struct GrowthForm: View {
                     else { fields }
                     if approval {
                         Section(L10n.text("变更理由（提交后由另一位管理员复核）")) {
-                            TextField("请填写 5 至 500 个字",text:$reason,axis:.vertical)
+                            TextField(L10n.text("请填写 5 至 500 个字"),text:$reason,axis:.vertical)
                                 .lineLimit(3...6).onChange(of:reason) { dirty = true }
                         }
                     }
@@ -485,11 +485,11 @@ private struct GrowthForm: View {
             .confirmationDialog(approval ? "将提交给另一位管理员复核。" : "保存后立即生效。",isPresented:$confirm,titleVisibility:.visible) {
                 Button(submitTitle) { Task { await submit() } }
             }
-            .confirmationDialog("放弃未保存的编辑？",isPresented:$discard,titleVisibility:.visible) {
+            .confirmationDialog(L10n.text("放弃未保存的编辑？"),isPresented:$discard,titleVisibility:.visible) {
                 Button(L10n.text("放弃修改"),role:.destructive) { dismiss() }
             }
-            .confirmationDialog("重新载入将覆盖当前草稿。",isPresented:$reloadRules,titleVisibility:.visible) {
-                Button("重新载入当前规则",role:.destructive) { Task { await reload() } }
+            .confirmationDialog(L10n.text("重新载入将覆盖当前草稿。"),isPresented:$reloadRules,titleVisibility:.visible) {
+                Button(L10n.text("重新载入当前规则"),role:.destructive) { Task { await reload() } }
             }
         }
         .managementSheet()
@@ -528,8 +528,8 @@ private struct GrowthForm: View {
         case "budget":
             let existing = edit.initial
             Section(GrowthLabels.title(existing.firstText("kind"))) {
-                LabeledContent("占用",value:existing.money("heldCents"))
-                LabeledContent("已用",value:existing.money("spentCents"))
+                LabeledContent(L10n.text("占用"),value:existing.money("heldCents"))
+                LabeledContent(L10n.text("已用"),value:existing.money("spentCents"))
                 number("预算总额（分）","totalCents")
                 Text(L10n.text("预算默认为零，金额不能低于已用和占用之和。")).font(.footnote)
             }
@@ -563,7 +563,7 @@ private struct GrowthForm: View {
                 if draft.firstText("kind") == "media" {
                     TextField(L10n.text("媒体地址（HTTPS）"),text:text("mediaUrl"))
                     number("时长（秒）","durationSeconds")
-                } else { Text("文章正文需 100 至 60000 个字").font(.footnote).foregroundStyle(.secondary) }
+                } else { Text(L10n.text("文章正文需 100 至 60000 个字")).font(.footnote).foregroundStyle(.secondary) }
             }
             Toggle(L10n.text("开放学习"),isOn:toggle("enabled"))
         case "activities":
@@ -636,7 +636,7 @@ private struct GrowthForm: View {
         Section {
             Button(L10n.text("预览五档核算")) { Task { await preview() } }.managementTab(selected:true)
             if !samples.isEmpty {
-                Text("样例按商品 200 元、服务 100 元和不参与费用 30 元核算，仅供核对规则。").font(.footnote)
+                Text(L10n.text("样例按商品 200 元、服务 100 元和不参与费用 30 元核算，仅供核对规则。")).font(.footnote)
                 if !reviewed { Text(L10n.text("草稿已变化，请重新预览")).foregroundStyle(.orange) }
                 ForEach(samples.indices,id:\.self) { i in
                     let item = samples[i]
@@ -644,7 +644,7 @@ private struct GrowthForm: View {
                     let after = item.valueForGrowth("afterLevel").amount("code")
                     VStack(alignment:.leading) {
                         LabeledContent("成长值 \(item.amount("total"))",value:"L\(before) → L\(after)")
-                        LabeledContent("应付",value:item.valueForGrowth("before").money("payableCents") + " → " + item.valueForGrowth("after").money("payableCents"))
+                        LabeledContent(L10n.text("应付"),value:item.valueForGrowth("before").money("payableCents") + " → " + item.valueForGrowth("after").money("payableCents"))
                     }
                 }
             }

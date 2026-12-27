@@ -407,23 +407,23 @@ private extension GardenWork {
         let paid = records.reduce(0) { $0 + $1.number("paid") }
         let departures = count("departures")
         return DisclosureGroup(room.firstText("title")) {
-            LabeledContent("入场次数", value: String(count("visits")))
-            LabeledContent("平均停留", value: departures == 0 ? "—" : "\(count("staySeconds") / departures) 秒")
-            LabeledContent("许愿 / 还愿", value: "\(count("心愿")) / \(count("fulfilled"))")
-            LabeledContent("AI 成功 / 失败", value: "\(count("replies")) / \(count("errors"))")
-            LabeledContent("付款 / 下单", value: "\(paid) / \(orders)")
-            LabeledContent("付款率", value: orders == 0 ? "—" : (Double(paid) / Double(orders)).formatted(.percent.precision(.fractionLength(1))))
-            LabeledContent("实收净额", value: cash(net("stripe_live")))
-            LabeledContent("模拟净额", value: cash(net("mock")))
+            LabeledContent(L10n.text("入场次数"), value: String(count("visits")))
+            LabeledContent(L10n.text("平均停留"), value: departures == 0 ? "—" : "\(count("staySeconds") / departures) 秒")
+            LabeledContent(L10n.text("许愿 / 还愿"), value: "\(count("心愿")) / \(count("fulfilled"))")
+            LabeledContent(L10n.text("AI 成功 / 失败"), value: "\(count("replies")) / \(count("errors"))")
+            LabeledContent(L10n.text("付款 / 下单"), value: "\(paid) / \(orders)")
+            LabeledContent(L10n.text("付款率"), value: orders == 0 ? "—" : (Double(paid) / Double(orders)).formatted(.percent.precision(.fractionLength(1))))
+            LabeledContent(L10n.text("实收净额"), value: cash(net("stripe_live")))
+            LabeledContent(L10n.text("模拟净额"), value: cash(net("mock")))
         }
     }
 
     @ViewBuilder var workQueue: some View {
         if page == "历史归档" {
-            Picker("历史场地", selection: $room) {
+            Picker(L10n.text("历史场地"), selection: $room) {
                 ForEach(data.gardenRows("archive"), id: \.selfSite) { entry in Text(entry.recordTitle).tag(entry.selfSite) }
             }.onChange(of: room) { reload() }
-            Text("仅供查询，历史场地不作为当前游客入口。").font(.caption).foregroundStyle(.secondary)
+            Text(L10n.text("仅供查询，历史场地不作为当前游客入口。")).font(.caption).foregroundStyle(.secondary)
             ForEach(["events","roster","feedback"], id: \.self) { key in
                 let items = data.gardenRows(key)
                 Section((["events":"活动","roster":"报名","feedback":"反馈"][key] ?? "") + " · \(items.count)") {
@@ -435,11 +435,11 @@ private extension GardenWork {
             }
         } else if page == "分区主页" {
             if let config = data["site"] as? AdminRecord {
-                LabeledContent("分区介绍", value: config.firstText("intro"))
-                LabeledContent("分区公告", value: config.firstText("notice"))
-                LabeledContent("分区状态", value: config.flag("enabled") ? "开放" : "关闭")
+                LabeledContent(L10n.text("分区介绍"), value: config.firstText("intro"))
+                LabeledContent(L10n.text("分区公告"), value: config.firstText("notice"))
+                LabeledContent(L10n.text("分区状态"), value: config.flag("enabled") ? "开放" : "关闭")
             }
-            Button("编辑分区主页") {
+            Button(L10n.text("编辑分区主页")) {
                 var draft = data["site"] as? AdminRecord ?? [:]
                 draft["enabled"] = draft["enabled"] == nil || draft.flag("enabled")
                 action = Operation("保存分区主页", "POST", "/yunxiu/api",
@@ -450,42 +450,42 @@ private extension GardenWork {
             }
         } else {
             Section {
-                TextField("本页查找", text: $search).textFieldStyle(.roundedBorder)
+                TextField(L10n.text("本页查找"), text: $search).textFieldStyle(.roundedBorder)
                 if page == "活动管理" {
                     Text("按 \(zone) 当地时间显示，名额包含待确认和已确认的报名。").font(.caption)
-                    Button("新增活动", systemImage: "plus") { activity = EventDraft(record: [:]) }.managementTab(selected: true)
+                    Button(L10n.text("新增活动"), systemImage: "plus") { activity = EventDraft(record: [:]) }.managementTab(selected: true)
                 }
-                if page == "意见反馈" { Toggle("包含已处理", isOn: $allFeedback) }
+                if page == "意见反馈" { Toggle(L10n.text("包含已处理"), isOn: $allFeedback) }
                 if page == "心愿与还愿" {
-                    Picker("内容类型", selection: $filter) {
-                        Text("已还愿").tag("")
-                        Text("已公开").tag("public")
-                        Text("待审").tag("pending")
+                    Picker(L10n.text("内容类型"), selection: $filter) {
+                        Text(L10n.text("已还愿")).tag("")
+                        Text(L10n.text("已公开")).tag("public")
+                        Text(L10n.text("待审")).tag("pending")
                     }.onChange(of: filter) { reload() }
                 }
                 if page == "报名名册" {
-                    Picker("活动", selection: $event) {
-                        Text("全部活动").tag("")
+                    Picker(L10n.text("活动"), selection: $event) {
+                        Text(L10n.text("全部活动")).tag("")
                         ForEach(data.gardenRows("events"), id: \.identifier) { item in
                             Text(item.recordTitle + " · " + item.firstText("start")).tag(item.identifier)
                         }
                     }
-                    Picker("报名状态", selection: $status) {
-                        Text("全部状态").tag("")
+                    Picker(L10n.text("报名状态"), selection: $status) {
+                        Text(L10n.text("全部状态")).tag("")
                         ForEach(["待确认","确认","驳回","取消"], id: \.self) { Text($0).tag($0) }
                     }
                     HStack {
-                        Button("导出 CSV") { report = AdminExport(rows: roster); export = true }
-                        Button("打印", systemImage: "printer") { printRoster() }
+                        Button(L10n.text("导出 CSV")) { report = AdminExport(rows: roster); export = true }
+                        Button(L10n.text("打印"), systemImage: "printer") { printRoster() }
                     }.buttonStyle(.bordered).disabled(rows.isEmpty)
                 }
                 if queue == "posts" {
-                    Text("仅展示主动提交审核、已公开或遭举报的同房内容。").font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.text("仅展示主动提交审核、已公开或遭举报的同房内容。")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             let items = rows
             ForEach(items.indices, id: \.self) { i in queueRow(items[i]) }
-            if items.isEmpty && !busy && failure.isEmpty { Text("当前条件下没有记录").foregroundStyle(.secondary) }
+            if items.isEmpty && !busy && failure.isEmpty { Text(L10n.text("当前条件下没有记录")).foregroundStyle(.secondary) }
             if index > 1 || data.flag("more") { paginate() }
         }
     }
@@ -525,15 +525,15 @@ private extension GardenWork {
             case "活动管理":
                 Text("\(item.firstText("start")) · 已报名 \(item.number("registered")) / \(item.number("capacity")) 人 · 待确认 \(item.number("pending")) 人")
                 HStack {
-                    Button("编辑") { activity = EventDraft(record: item) }
+                    Button(L10n.text("编辑")) { activity = EventDraft(record: item) }
                     Button(item.flag("open") ? "暂停" : "开放") { act(item.flag("open") ? "暂停报名" : "重新开放报名", "opsToggle") }
                 }
             case "报名名册":
                 Text(item.firstText("alias") + " · " + item.firstText("start") + " · " + current)
                 if current == "待确认" {
                     HStack {
-                        Button("确认报名") { act("确认报名","opsRoster","确认") }
-                        Button("驳回", role:.destructive) { act("驳回报名","opsRoster","驳回",note:true) }
+                        Button(L10n.text("确认报名")) { act("确认报名","opsRoster","确认") }
+                        Button(L10n.text("驳回"), role:.destructive) { act("驳回报名","opsRoster","驳回",note:true) }
                     }
                 }
             case "共修小组":
@@ -541,7 +541,7 @@ private extension GardenWork {
                 Button(item.flag("paused") ? "恢复" : "暂停") { act(item.flag("paused") ? "恢复共修" : "暂停加入与打卡", "opsCircle") }
             case "意见反馈":
                 if item.number("at") == 0 {
-                    Button("登记处理结果") { act("登记处理结果","opsFeedback",note:true) }
+                    Button(L10n.text("登记处理结果")) { act("登记处理结果","opsFeedback",note:true) }
                 } else {
                     Text(gardenDate(item.number("at")) + " · " + item.firstText("note"))
                 }
@@ -550,9 +550,9 @@ private extension GardenWork {
                 Text("到期 \(gardenDate(item.number("expires")))")
                 if item.number("finished") > 0 { Text("已还愿 · \(item.firstText("gratitude"))") }
                 HStack {
-                    if current == "pending" { Button("通过") { act("通过并公开","opsReview","public") } }
-                    if item.number("reports") > 0 { Button("举报不成立") { act("举报不成立","opsReview","clear",note:true) } }
-                    Button("下架", role:.destructive) { act("下架内容","opsReview","hidden",note:true) }
+                    if current == "pending" { Button(L10n.text("通过")) { act("通过并公开","opsReview","public") } }
+                    if item.number("reports") > 0 { Button(L10n.text("举报不成立")) { act("举报不成立","opsReview","clear",note:true) } }
+                    Button(L10n.text("下架"), role:.destructive) { act("下架内容","opsReview","hidden",note:true) }
                 }
             }
         }.font(.callout).buttonStyle(.bordered).padding(.vertical, 6)
@@ -595,32 +595,32 @@ private struct GardenEvent: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("活动名称", text: $title)
-                Picker("殿堂", selection: $hall) {
-                    Text("整个分区").tag("")
+                TextField(L10n.text("活动名称"), text: $title)
+                Picker(L10n.text("殿堂"), selection: $hall) {
+                    Text(L10n.text("整个分区")).tag("")
                     ForEach(home.gardenRows("halls").filter { $0.selfSite == site }, id: \.identifier) {
                         Text($0.firstText("venueTitle") + " · " + $0.firstText("title")).tag($0.identifier)
                     }
                 }
                 DatePicker("开始时间 · \(zone)", selection: $start)
                     .environment(\.timeZone, TimeZone(identifier: zone) ?? .current)
-                Toggle("指定报名截止时间", isOn: $cutoff)
-                if cutoff { DatePicker("截止 · 本机时间",selection:$deadline) }
+                Toggle(L10n.text("指定报名截止时间"), isOn: $cutoff)
+                if cutoff { DatePicker(L10n.text("截止 · 本机时间"),selection:$deadline) }
                 Stepper("名额 \(capacity)", value: $capacity, in: 1...5000)
-                TextField("活动说明", text: $detail, axis: .vertical).lineLimit(2...5)
-                Toggle("开放报名", isOn: $accepting)
+                TextField(L10n.text("活动说明"), text: $detail, axis: .vertical).lineLimit(2...5)
+                Toggle(L10n.text("开放报名"), isOn: $accepting)
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
             }
             .formStyle(.grouped).disabled(saving)
             .navigationTitle(initial["id"] == nil ? "新增活动" : "编辑活动")
             .toolbar {
-                ToolbarItem(placement:.cancellationAction) { Button("取消") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement:.cancellationAction) { Button(L10n.text("取消")) { dismiss() }.disabled(saving) }
                 ToolbarItem(placement:.confirmationAction) {
-                    Button("保存活动") { if accepting { confirm = true } else { save() } }.disabled(saving)
+                    Button(L10n.text("保存活动")) { if accepting { confirm = true } else { save() } }.disabled(saving)
                 }
             }
             .confirmationDialog("确认按 \(zone) 当地时间开放报名？",isPresented:$confirm,titleVisibility:.visible) {
-                Button("开放报名") { save() }
+                Button(L10n.text("开放报名")) { save() }
             }
             .onAppear {
                 guard !initial.isEmpty else { return }
@@ -662,8 +662,8 @@ private extension GardenWork {
         switch page {
         case "在线房间":
             let online = home.gardenRows("online")
-            Text("仅显示当前连接和同游昵称。移出会结束这次连接，不封禁账号。").font(.caption)
-            if online.isEmpty { Text("暂无在线同游").foregroundStyle(.secondary) }
+            Text(L10n.text("仅显示当前连接和同游昵称。移出会结束这次连接，不封禁账号。")).font(.caption)
+            if online.isEmpty { Text(L10n.text("暂无在线同游")).foregroundStyle(.secondary) }
             ForEach(online.indices, id: \.self) { i in
                 let room = online[i]
                 let code = room.selfSite
@@ -672,7 +672,7 @@ private extension GardenWork {
                         HStack {
                             Text(item.firstText("alias") + (item.flag("guest") ? " · 访客" : " · 登录用户"))
                             Spacer()
-                            Button("移出",role:.destructive) {
+                            Button(L10n.text("移出"),role:.destructive) {
                                 perform("移出此同游连接", "opsSession", ["site":code,"id":item.number("id")],
                                         note:true, message:item.firstText("alias"))
                             }.buttonStyle(.bordered)
@@ -682,39 +682,39 @@ private extension GardenWork {
             }
         case "修行记录":
             let rows = data.gardenRows("practice")
-            Text("最近 365 组日期与动作统计，不展示个人修行详情。").font(.footnote)
+            Text(L10n.text("最近 365 组日期与动作统计，不展示个人修行详情。")).font(.footnote)
             ForEach(rows.indices, id: \.self) { i in
                 let row = rows[i]
                 LabeledContent(row.firstText("day") + " · " + row.firstText("title"),
                                value: "\(row.number("people")) 人 · \(row.number("n")) 次")
             }
-            if rows.isEmpty { Text("暂无修行记录").foregroundStyle(.secondary) }
+            if rows.isEmpty { Text(L10n.text("暂无修行记录")).foregroundStyle(.secondary) }
         case "运营授权":
             Section {
-                Text("仅限平台客服或具有运营读取权限的自定义平台岗位。每个账号限一个分区，重新授权将替换原分工。").font(.footnote)
+                Text(L10n.text("仅限平台客服或具有运营读取权限的自定义平台岗位。每个账号限一个分区，重新授权将替换原分工。")).font(.footnote)
                 HStack {
-                    TextField("账号或姓名",text:$search).textFieldStyle(.roundedBorder).onSubmit(searchStaff)
-                    Button("搜索账号",action:searchStaff).buttonStyle(.bordered)
+                    TextField(L10n.text("账号或姓名"),text:$search).textFieldStyle(.roundedBorder).onSubmit(searchStaff)
+                    Button(L10n.text("搜索账号"),action:searchStaff).buttonStyle(.bordered)
                 }
-                Picker("运营人员", selection:$account) {
-                    Text("选择平台账号").tag("")
+                Picker(L10n.text("运营人员"), selection:$account) {
+                    Text(L10n.text("选择平台账号")).tag("")
                     ForEach(staff, id:\.identifier) { item in
                         Text(item.firstText("name","account") + " · " + item.firstText("roleName") + " #" + item.identifier).tag(item.identifier)
                     }
                 }
-                Picker("授权分区", selection:$room) {
-                    Text("请选择").tag(0)
+                Picker(L10n.text("授权分区"), selection:$room) {
+                    Text(L10n.text("请选择")).tag(0)
                     ForEach(rooms,id:\.selfSite) { item in Text(item.recordTitle).tag(item.selfSite) }
                 }
-                Picker("运营岗位",selection:$job) {
+                Picker(L10n.text("运营岗位"),selection:$job) {
                     ForEach(["events","review","operations"], id:\.self) { Text(GardenDirectory.jobs[$0] ?? $0).tag($0) }
                 }
-                Button("确认授权") {
+                Button(L10n.text("确认授权")) {
                     perform("确认授权", "opsGrant", ["account":account,"site":room,"job":job],
                             message:"#\(account) · \(home.roomName(room)) · \(GardenDirectory.jobs[job] ?? "")，原分工将被替换。")
                 }.disabled(account.isEmpty || room == 0).managementTab(selected:true)
             }
-            Section("已授权人员") {
+            Section(L10n.text("已授权人员")) {
                 let authorized = data.gardenRows("staff")
                 ForEach(authorized.indices,id:\.self) { i in
                     let item = authorized[i]
@@ -722,14 +722,14 @@ private extension GardenWork {
                     HStack {
                         Text("#" + uid + " · " + home.roomName(item.selfSite) + " · " + (GardenDirectory.jobs[item.firstText("job")] ?? ""))
                         Spacer()
-                        Button("撤销",role:.destructive) {
+                        Button(L10n.text("撤销"),role:.destructive) {
                             perform("撤销授权", "opsGrant", ["account":uid,"site":item.selfSite,"job":"remove"],message:"账号 #\(uid)")
                         }
                     }
                 }
             }
         case "操作日志":
-            TextField("筛选最近 200 条操作",text:$search).textFieldStyle(.roundedBorder)
+            TextField(L10n.text("筛选最近 200 条操作"),text:$search).textFieldStyle(.roundedBorder)
             let audit = data.gardenRows("audit").filter { row in
                 search.isEmpty || ["actor","action","subject","note"].contains { row.firstText($0).localizedCaseInsensitiveContains(search) }
             }
@@ -740,7 +740,7 @@ private extension GardenWork {
                     Text(item.selfSite == 0 ? "全平台" : home.roomName(item.selfSite))
                 }.font(.callout).padding(.vertical,5)
             }
-            if audit.isEmpty { Text("暂无操作记录").foregroundStyle(.secondary) }
+            if audit.isEmpty { Text(L10n.text("暂无操作记录")).foregroundStyle(.secondary) }
         default: EmptyView()
         }
     }
@@ -766,33 +766,33 @@ private extension GardenWork {
 
     @ViewBuilder var ledger: some View {
         Section {
-            Picker("订单分区", selection:$room) {
-                Text("全部分区").tag(0)
+            Picker(L10n.text("订单分区"), selection:$room) {
+                Text(L10n.text("全部分区")).tag(0)
                 ForEach(rooms,id:\.selfSite) { Text($0.recordTitle).tag($0.selfSite) }
             }.onChange(of:room) { reload() }
-            Picker("统计期间",selection:$days) {
-                Text("全部日期").tag(0)
+            Picker(L10n.text("统计期间"),selection:$days) {
+                Text(L10n.text("全部日期")).tag(0)
                 ForEach([7,30,90,365],id:\.self) { Text("近 \($0) 天").tag($0) }
             }.onChange(of:days) { reload() }
             if page != "追思纪念" {
-                Picker("项目类型",selection:$filter) {
-                    Text("全部项目").tag("")
+                Picker(L10n.text("项目类型"),selection:$filter) {
+                    Text(L10n.text("全部项目")).tag("")
                     ForEach(GardenDirectory.categories.keys.sorted(),id:\.self) { Text(GardenDirectory.categories[$0] ?? $0).tag($0) }
                 }.onChange(of:filter) { reload() }
             }
             if page != "收入与对账" {
-                Picker("订单状态",selection:$status) {
-                    Text("全部状态").tag("")
+                Picker(L10n.text("订单状态"),selection:$status) {
+                    Text(L10n.text("全部状态")).tag("")
                     ForEach(GardenDirectory.orderStates.keys.sorted(),id:\.self) { Text(GardenDirectory.orderStates[$0] ?? $0).tag($0) }
                 }.onChange(of:status) { reload() }
             }
             HStack {
-                TextField("订单号或支付单号",text:$search).textFieldStyle(.roundedBorder).onSubmit { reload() }
-                Button("查询") { reload() }.buttonStyle(.bordered)
+                TextField(L10n.text("订单号或支付单号"),text:$search).textFieldStyle(.roundedBorder).onSubmit { reload() }
+                Button(L10n.text("查询")) { reload() }.buttonStyle(.bordered)
             }
         }
         if page == "收入与对账" {
-            Section("按订单创建日统计，仅计成功退款") {
+            Section(L10n.text("按订单创建日统计，仅计成功退款")) {
                 ForEach(["stripe_live", "stripe_test", "mock"],id:\.self) { mode in
                     let group = totals.filter { $0.firstText("mode") == mode }
                     let revenue = group.reduce(0) { $0 + $1.number("revenue") }
@@ -802,7 +802,7 @@ private extension GardenWork {
                         Text("收款 \(cash(revenue)) · 退款 \(cash(refunded))").foregroundStyle(.secondary)
                     }
                 }
-                Button("导出核对表") {
+                Button(L10n.text("导出核对表")) {
                     let lines: [AdminRecord] = totals.map { item in
                         ["来源":GardenDirectory.payments[item.firstText("mode")] ?? "—", "场地":place(item),
                          "商品":item.firstText("sku"), "订单":item.number("quantity"), "已支付":item.number("paid"),
@@ -811,7 +811,7 @@ private extension GardenWork {
                     report = AdminExport(rows: lines)
                     export = true
                 }.disabled(totals.isEmpty)
-                NavigationLink("支付流水", value: "/finance/payments")
+                NavigationLink(L10n.text("支付流水"), value: "/finance/payments")
             }
             ForEach(totals.indices,id:\.self) { i in
                 let row = totals[i]
@@ -826,7 +826,7 @@ private extension GardenWork {
             Text("当前渠道为\(GardenDirectory.payments[data.firstText("mode")] ?? "未开放")。仅展示订单与权益字段。")
                 .font(.footnote).foregroundStyle(.secondary)
             ForEach(items.indices,id:\.self) { i in orderRow(items[i]) }
-            if items.isEmpty && failure.isEmpty { Text("暂无匹配记录").foregroundStyle(.secondary) }
+            if items.isEmpty && failure.isEmpty { Text(L10n.text("暂无匹配记录")).foregroundStyle(.secondary) }
             if index > 1 || data.flag("more") { paginate() }
         }
     }
@@ -861,9 +861,9 @@ private extension GardenWork {
                 Text("退款记录 " + item.firstText("refund"))
             } else if paid && !source.isEmpty && source == data.firstText("mode") {
                 HStack {
-                    if !item.firstText("expires").isEmpty { Button("补偿延期") { change("extend","补偿延期") } }
-                    if item.firstText("visibility") != "private" { Button("停止展示") { change("hide","停止展示") } }
-                    Button("申请退款",role:.destructive) { change("refund","申请全额退款") }
+                    if !item.firstText("expires").isEmpty { Button(L10n.text("补偿延期")) { change("extend","补偿延期") } }
+                    if item.firstText("visibility") != "private" { Button(L10n.text("停止展示")) { change("hide","停止展示") } }
+                    Button(L10n.text("申请退款"),role:.destructive) { change("refund","申请全额退款") }
                 }.buttonStyle(.bordered)
             }
         }.font(.callout).padding(.vertical,6)
@@ -871,10 +871,10 @@ private extension GardenWork {
 
     @ViewBuilder var voices: some View {
         Section {
-            NavigationLink("模型与接入",value:"/ai/connections/models")
+            NavigationLink(L10n.text("模型与接入"),value:"/ai/connections/models")
             Text(home.flag("modelsReady") ? "语音引擎就绪，模型服务以试答为准。" : "语音引擎未就绪。").font(.footnote)
             if page != "统一风格" {
-                Picker("殿堂", selection:$hall) {
+                Picker(L10n.text("殿堂"), selection:$hall) {
                     ForEach(setup.indices,id:\.self) { i in
                         let row = setup[i]
                         let mode = row.firstText("mode") == "closed" ? "关闭" : (row.flag("custom") ? "独立配置" : "继承全局")
@@ -889,28 +889,28 @@ private extension GardenWork {
                 let n = counts.filter { $0.firstText("kind") == "replies" }.reduce(0) { $0 + $1.number("n") }
                 let errors = counts.filter { $0.firstText("kind") == "errors" }.reduce(0) { $0 + $1.number("n") }
                 let time = counts.filter { $0.firstText("kind") == "replyMs" }.reduce(0) { $0 + $1.number("n") }
-                Section("试答与效果") {
+                Section(L10n.text("试答与效果")) {
                     Text("成功 \(n) · 失败 \(errors) · 平均耗时 " + (n == 0 ? "—" : "\(time / n) ms"))
-                    TextField("模拟提问，请勿包含个人资料",text:$question,axis:.vertical).lineLimit(3...6)
-                    Text("调用平台调试模型，可能消耗额度，记录留在平台调试历史。仅测试文字效果。")
+                    TextField(L10n.text("模拟提问，请勿包含个人资料"),text:$question,axis:.vertical).lineLimit(3...6)
+                    Text(L10n.text("调用平台调试模型，可能消耗额度，记录留在平台调试历史。仅测试文字效果。"))
                         .font(.footnote).foregroundStyle(.secondary)
-                    Button("开始试答") { trial() }
+                    Button(L10n.text("开始试答")) { trial() }
                         .disabled(question.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || question.count > 180)
                     if !answer.isEmpty { Text(answer).textSelection(.enabled) }
                 }
             } else {
                 let global = page == "统一风格"
                 let voices = ["温和女声","清亮女声","柔和女声","沉静女声","沉稳男声","清朗男声","温和男声","浑厚男声"]
-                Section("语气与回应风格") {
-                    Toggle("允许回应",isOn:$enabled)
-                    Picker("音色",selection:$voice) {
+                Section(L10n.text("语气与回应风格")) {
+                    Toggle(L10n.text("允许回应"),isOn:$enabled)
+                    Picker(L10n.text("音色"),selection:$voice) {
                         Text(global ? "随角色" : "继承全局").tag("")
                         ForEach(voices.indices,id:\.self) { i in Text(voices[i]).tag(String(i+45)) }
                     }
                     TextField(global ? "使用系统默认风格" : "留空继承全局",text:$prompt,axis:.vertical).lineLimit(4...10)
                     if !global && !data.firstText("prompt").isEmpty { Text(data.firstText("prompt")).font(.footnote).foregroundStyle(.secondary) }
-                    Button("保存设置") { saveVoice(reset:false) }.disabled(prompt.count > 500)
-                    if !global { Button("恢复继承") { saveVoice(reset:true) } }
+                    Button(L10n.text("保存设置")) { saveVoice(reset:false) }.disabled(prompt.count > 500)
+                    if !global { Button(L10n.text("恢复继承")) { saveVoice(reset:true) } }
                 }
             }
         }
@@ -969,7 +969,7 @@ private struct GardenCatalog: View {
         List {
             if !failure.isEmpty {
                 Text(failure).foregroundStyle(.red)
-                Button("重试") { Task { await load() } }
+                Button(L10n.text("重试")) { Task { await load() } }
             }
             if !notice.isEmpty { Text(notice).foregroundStyle(Color("Jade")) }
             if !config.isEmpty {
@@ -977,31 +977,31 @@ private struct GardenCatalog: View {
                     HStack {
                         TextField("搜索" + page, text:$search).textFieldStyle(.roundedBorder)
                         if !["models","versions","rooms","rewards"].contains(key) {
-                            Button("新增",systemImage:"plus") { selection = .init(index:nil,maintenance:false) }.managementTab(selected:true)
+                            Button(L10n.text("新增"),systemImage:"plus") { selection = .init(index:nil,maintenance:false) }.managementTab(selected:true)
                         }
                     }
                     if ["figures","halls"].contains(key) {
-                        Picker("场地",selection:$scope) {
-                            Text("全部寺院").tag("")
+                        Picker(L10n.text("场地"),selection:$scope) {
+                            Text(L10n.text("全部寺院")).tag("")
                             ForEach(config.gardenRows("venues"),id:\.identifier) { item in Text(item.recordTitle).tag(item.identifier) }
                         }
                     }
                     if key == "models" {
-                        Button("上传 STL", systemImage:"square.and.arrow.up") { importing = true }
-                        Text("单个二进制 STL 不超过 1.5 MB，Y 轴朝上。上传后请绑定造像并发布。").font(.footnote)
+                        Button(L10n.text("上传 STL"), systemImage:"square.and.arrow.up") { importing = true }
+                        Text(L10n.text("单个二进制 STL 不超过 1.5 MB，Y 轴朝上。上传后请绑定造像并发布。")).font(.footnote)
                     }
                     if page == "分区与维护" {
-                        Button("全站维护") { selection = .init(index:nil,maintenance:true) }
-                        Text("要暂停某处场地，请到寺院与场地调整。原有订单及祈愿仍按分区归档。").font(.footnote)
+                        Button(L10n.text("全站维护")) { selection = .init(index:nil,maintenance:true) }
+                        Text(L10n.text("要暂停某处场地，请到寺院与场地调整。原有订单及祈愿仍按分区归档。")).font(.footnote)
                     }
-                    if key == "halls" { Text("新殿堂发布前须绑定造像。排序最前的启用造像为主尊。").font(.footnote) }
-                    if key == "rewards" { Text("已获得的装备与连续日数不受设置变更影响。").font(.footnote) }
+                    if key == "halls" { Text(L10n.text("新殿堂发布前须绑定造像。排序最前的启用造像为主尊。")).font(.footnote) }
+                    if key == "rewards" { Text(L10n.text("已获得的装备与连续日数不受设置变更影响。")).font(.footnote) }
                     if directory.flag("dirty") {
-                        Text("有未发布草稿").font(.callout)
+                        Text(L10n.text("有未发布草稿")).font(.callout)
                         HStack {
-                            Button("放弃草稿",role:.destructive) { versionChange("discard") }
+                            Button(L10n.text("放弃草稿"),role:.destructive) { versionChange("discard") }
                             Spacer()
-                            Button("发布变更") { versionChange("publishVersion") }
+                            Button(L10n.text("发布变更")) { versionChange("publishVersion") }
                         }.buttonStyle(.bordered)
                     }
                 }
@@ -1014,7 +1014,7 @@ private struct GardenCatalog: View {
                             Text(key == "versions" ? "v\(row.number("id")) · \(row.firstText("note"))" : row.firstText("title"))
                                 .font(.headline)
                             Text(caption(row)).font(.callout).foregroundStyle(.secondary)
-                            if row["enabled"] != nil && !row.flag("enabled") { Text("停用").foregroundStyle(.orange) }
+                            if row["enabled"] != nil && !row.flag("enabled") { Text(L10n.text("停用")).foregroundStyle(.orange) }
                         }
                         Spacer()
                         if key == "versions" {
@@ -1026,7 +1026,7 @@ private struct GardenCatalog: View {
                         }
                     }.buttonStyle(.bordered).padding(.vertical,6)
                 }
-                if visible.isEmpty { Text("没有匹配的内容").foregroundStyle(.secondary) }
+                if visible.isEmpty { Text(L10n.text("没有匹配的内容")).foregroundStyle(.secondary) }
             }
         }
         .listStyle(.inset)
@@ -1166,13 +1166,13 @@ private struct GardenCatalogEditor: View {
                             .frame(minHeight:300).id(model.identifier)
                     }
                     if edit.maintenance {
-                        Toggle("暂停十方游览和新下单", isOn: toggle("maintenance"))
+                        Toggle(L10n.text("暂停十方游览和新下单"), isOn: toggle("maintenance"))
                         memo("message","维护提示")
                     } else if key != "models" {
-                        TextField("名称",text:text("title"))
-                        if draft["enabled"] != nil { Toggle("启用",isOn:toggle("enabled")) }
+                        TextField(L10n.text("名称"),text:text("title"))
+                        if draft["enabled"] != nil { Toggle(L10n.text("启用"),isOn:toggle("enabled")) }
                         if draft["sort"] != nil && !["rewards","translations","products"].contains(key) {
-                            TextField("排序",value:integer("sort"),format:.number.grouping(.never))
+                            TextField(L10n.text("排序"),value:integer("sort"),format:.number.grouping(.never))
                         }
                         editor
                     }
@@ -1188,13 +1188,13 @@ private struct GardenCatalogEditor: View {
                 }
                 if key != "models" {
                     ToolbarItem(placement:.confirmationAction) {
-                        Button("保存草稿") { Task { await save() } }.disabled(busy)
+                        Button(L10n.text("保存草稿")) { Task { await save() } }.disabled(busy)
                     }
                 }
             }
             .onAppear { if draft.isEmpty { draft = initial() } }
-            .confirmationDialog("还没有保存这次编辑，离开将放弃修改。",isPresented:$confirm,titleVisibility:.visible) {
-                Button("放弃修改",role:.destructive) { dismiss() }
+            .confirmationDialog(L10n.text("还没有保存这次编辑，离开将放弃修改。"),isPresented:$confirm,titleVisibility:.visible) {
+                Button(L10n.text("放弃修改"),role:.destructive) { dismiss() }
             }
         }.managementSheet().interactiveDismissDisabled(dirty || busy)
     }
@@ -1202,14 +1202,14 @@ private struct GardenCatalogEditor: View {
     @ViewBuilder private var editor: some View {
         switch key {
         case "regions":
-            TextField("国家或地区",text:text("country"))
-            TextField("时区",text:text("zone"))
+            TextField(L10n.text("国家或地区"),text:text("country"))
+            TextField(L10n.text("时区"),text:text("zone"))
             numberedPicker("style","建筑风格",["中式","日式","韩式","泰式","越式","印度式","爪哇式"])
         case "venues":
             options("region","所属地区",config.gardenRows("regions"))
                 .disabled(edit.index != nil && config.gardenRows("halls").contains { $0.firstText("venue") == draft.identifier })
-            TextField("城市",text:text("city"))
-            TextField("信仰与宗派",text:text("tradition"))
+            TextField(L10n.text("城市"),text:text("city"))
+            TextField(L10n.text("信仰与宗派"),text:text("tradition"))
             memo("intro","介绍")
             memo("notice","公告")
         case "halls":
@@ -1219,8 +1219,8 @@ private struct GardenCatalogEditor: View {
             numberedPicker("role","角色原型",prototypes)
             options("model","造像模型",models)
             memo("note","文化介绍")
-            TextField("回应主题",text:text("focus"))
-            Section("造像位置") {
+            TextField(L10n.text("回应主题"),text:text("focus"))
+            Section(L10n.text("造像位置")) {
                 ForEach([("x","左右"),("y","高度"),("z","前后"),("yaw","旋转"),("scale","缩放")],id:\.0) { field, title in
                     let value = Binding<Double>(get:{ (draft[field] as? NSNumber)?.doubleValue ?? 0 }, set:{ draft[field] = $0; dirty = true })
                     let bounds: ClosedRange<Double> = field == "yaw" ? -180...180 : field == "scale" ? 0.3...1.6 : field == "y" ? -0.5...1 : -1...1
@@ -1231,17 +1231,17 @@ private struct GardenCatalogEditor: View {
                 }
             }
         case "products":
-            TextField("商品编号",text:text("sku")).disabled(edit.index != nil)
-            Picker("类型",selection:text("category")) {
+            TextField(L10n.text("商品编号"),text:text("sku")).disabled(edit.index != nil)
+            Picker(L10n.text("类型"),selection:text("category")) {
                 ForEach(GardenDirectory.categories.keys.sorted(),id:\.self) { value in
                     Text(GardenDirectory.categories[value] ?? value).tag(value).disabled(["beads","wood","outfit"].contains(value))
                 }
             }.disabled(edit.index != nil)
-            TextField("价格（分）",value:integer("amountCents"),format:.number.grouping(.never))
+            TextField(L10n.text("价格（分）"),value:integer("amountCents"),format:.number.grouping(.never))
             if terms.contains(draft.firstText("category")) {
-                TextField("有效天数",value:integer("days"),format:.number.grouping(.never))
+                TextField(L10n.text("有效天数"),value:integer("days"),format:.number.grouping(.never))
             }
-            Section("适用场地 · 不选即全部") {
+            Section(L10n.text("适用场地 · 不选即全部")) {
                 ForEach(config.gardenRows("venues"),id:\.identifier) { venue in
                     Toggle(venue.recordTitle,isOn:Binding(get:{ (draft["venues"] as? [String] ?? []).contains(venue.identifier) },set:{ include in
                         var codes = draft["venues"] as? [String] ?? []
@@ -1255,9 +1255,9 @@ private struct GardenCatalogEditor: View {
             if page == "分区与维护" {
                 Stepper("每房人数 \(draft.number("capacity"))",value:integer("capacity"),in:1...20)
             } else {
-                Picker("聆听内容",selection:text("chant")) {
-                    Text("心经节选").tag("sutra")
-                    Text("平安祈愿文").tag("blessing")
+                Picker(L10n.text("聆听内容"),selection:text("chant")) {
+                    Text(L10n.text("心经节选")).tag("sutra")
+                    Text(L10n.text("平安祈愿文")).tag("blessing")
                 }
                 Stepper("整点 \(draft.number("minutes")) 分钟",value:integer("minutes"),in:1...60)
                 Stepper("节庆 \(draft.number("festival")) 分钟",value:integer("festival"),in:1...60)
@@ -1265,12 +1265,12 @@ private struct GardenCatalogEditor: View {
         case "banners":
             options("venue","场地",config.gardenRows("venues"),all:true)
             memo("text","推荐内容")
-            DatePicker("起始时间",selection:date("start"))
-            DatePicker("结束时间",selection:date("end"))
+            DatePicker(L10n.text("起始时间"),selection:date("start"))
+            DatePicker(L10n.text("结束时间"),selection:date("end"))
         case "translations":
             let targets = ["regions","venues","halls","figures","banners"].flatMap { config.gardenRows($0) }
             options("target","内容",targets)
-            Picker("语言",selection:text("lang")) {
+            Picker(L10n.text("语言"),selection:text("lang")) {
                 ForEach(Self.languages.keys.sorted(),id:\.self) { Text(Self.languages[$0] ?? $0).tag($0) }
             }
             ForEach([("city","城市"),("tradition","宗派"),("intro","寺院介绍"),("notice","寺院公告"),
@@ -1328,7 +1328,7 @@ private struct GardenCatalogEditor: View {
     }
     private func options(_ key: String,_ title: String,_ entries: [AdminRecord],all: Bool = false) -> some View {
         Picker(title,selection:text(key)) {
-            if all { Text("全部地区").tag("") }
+            if all { Text(L10n.text("全部地区")).tag("") }
             ForEach(entries,id:\.identifier) { item in Text(item.recordTitle + " · " + item.identifier.prefix(8)).tag(item.identifier) }
         }
     }
@@ -1397,10 +1397,10 @@ private struct GardenMesh: View {
                           antialiasingMode:.multisampling4X)
                     .id(viewID).frame(minHeight:270)
                     .accessibilityLabel(model.recordTitle).clipShape(RoundedRectangle(cornerRadius:12))
-                Button("恢复视角") { reset(); viewID = UUID() }.buttonStyle(.bordered)
+                Button(L10n.text("恢复视角")) { reset(); viewID = UUID() }.buttonStyle(.bordered)
             } else if !error.isEmpty {
                 Text(error).foregroundStyle(.red)
-                Button("重试") { Task { await load() } }
+                Button(L10n.text("重试")) { Task { await load() } }
             } else { ProgressView() }
         }
         .task(id:model.identifier) { await load() }

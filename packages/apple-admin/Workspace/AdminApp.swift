@@ -235,27 +235,30 @@ private struct AdminWorkspace: View {
                 destination(navigation.selected.isEmpty ? session.homePath : navigation.selected)
                     .navigationDestination(for: String.self) { path in destination(path) }
                     .toolbar {
-                        ToolbarItemGroup(placement: .primaryAction) {
-                            Button { navigation.find() } label: { Label(L10n.text("查找功能"), systemImage: "magnifyingglass") }
-                                .accessibilityIdentifier("menu.search")
-                            Button { navigation.revision += 1 } label: {
-                                Label(L10n.text("刷新"), systemImage: "arrow.clockwise")
+                        if !(navigation.trail.last ?? navigation.selected).hasPrefix("/services/edit") {
+                            ToolbarItemGroup(placement: .primaryAction) {
+                                Button { navigation.find() } label: { Label(L10n.text("查找功能"), systemImage: "magnifyingglass") }
+                                    .accessibilityIdentifier("menu.search")
+                                Button { navigation.revision += 1 } label: {
+                                    Label(L10n.text("刷新"), systemImage: "arrow.clockwise")
+                                }
                             }
-                        }
-                        #if os(iOS)
-                        if #available(iOS 27.0, *) {
-                            ToolbarItem(placement:.topBarPinnedTrailing) { accountMenu }.visibilityPriority(.high)
-                        } else {
+                            #if os(iOS)
+                            if #available(iOS 27.0, *) {
+                                ToolbarItem(placement:.topBarPinnedTrailing) { accountMenu }.visibilityPriority(.high)
+                            } else {
+                                ToolbarItem(placement:.primaryAction) { accountMenu }
+                            }
+                            #else
                             ToolbarItem(placement:.primaryAction) { accountMenu }
+                            #endif
                         }
-                        #else
-                        ToolbarItem(placement:.primaryAction) { accountMenu }
-                        #endif
                     }
             }
             .background { Color("Paper").ignoresSafeArea() }
         }
         .environmentObject(draft)
+        .onDisappear { draft.stopMonitoring() }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
             if let path = navigation.deferred, session.canOpen(path) { navigation.show(path) }
@@ -329,6 +332,14 @@ private struct AdminWorkspace: View {
                         GrowthDesk(session:session)
                     } else if CommerceRouting.matches(path) {
                         CommerceDesk(session:session,path:path)
+                    } else if session.role == .temple && path == "/services" {
+                        TempleServices(session:session)
+                    } else if session.role == .temple && (path == "/services/edit" || path.hasPrefix("/services/edit/")) {
+                        let id = path == "/services/edit" ? "" : String(path.dropFirst("/services/edit/".count))
+                        TempleServiceEditor(session:session,id:id) { _ in navigation.show("/services") }
+                            #if os(iOS)
+                            .navigationBarBackButtonHidden()
+                            #endif
                     } else if path == "/schedules" {
                         ScheduleBoard(session: session)
                     } else if path == "/master/create" {

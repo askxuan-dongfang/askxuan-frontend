@@ -22,8 +22,22 @@ private final class FixtureTransport: URLProtocol {
             response = ["roles":[temple ? "temple_admin":"platform_super"],"userId":912,
                 "clientId":temple ? "temple-admin":"platform-admin","authzScope":temple ? "temple":"platform",
                 "permissions":[],"templeCode":temple ? "example":"", "templeName":temple ? "示例寺院":""] as AdminRecord
+        case "/api/v1/admin/platform/temples/1":
+            response = ["temple":["id":"1","name":"示例寺院","beliefCode":"han_buddhism","shelfStatus":"off_shelf","platformStatus":"normal","regionName":"杭州","version":3] as AdminRecord, "services":[item]] as AdminRecord
+        case "/api/v1/admin/platform/masters/1":
+            response = ["id":"1","dharmaName":"示例师傅","manageBy":"temple","regionInherited":true,"platformStatus":"normal"] as AdminRecord
         case "/api/v1/admin/temples/masters":
             response = ["list":[["id":"1","dharmaName":"示例师傅"]],"total":1] as AdminRecord
+        case "/api/v1/service-types":
+            response = ["list":[["code":"S001","name":"祈福","priceRange":"88–188 元"],["code":"S002","name":"供灯"]]]
+        case "/api/v1/intentions/tags":
+            response = ["list":[["code":"peace","name":"求平安"]]]
+        case "/api/v1/admin/temples/services", "/api/v1/admin/temples/services/1":
+            let service:AdminRecord = ["id":1,"serviceCode":"S001","serviceName":"祈福","price":88.50,
+                "status":"on_shelf","intentMode":"custom","intentTags":["peace"],
+                "slots":[["code":"am","label":"上午场","startTime":"09:00","endTime":"11:00","capacity":12,"participationMode":"onsite","status":"enabled"],
+                         ["code":"pm","label":"下午场","startTime":"14:00","endTime":"16:30","capacity":6,"participationMode":"proxy","status":"enabled"]]]
+            if url.path.hasSuffix("/1") { response = service } else { response = ["list":[service]] }
         case "/api/v1/admin/temples/schedules":
             response = ["list":[["revision":1,"status":"available","timeSlots":["09:00-11:00","14:00-16:30"]] as AdminRecord]]
         case "/api/v1/admin/bookings":
@@ -35,7 +49,12 @@ private final class FixtureTransport: URLProtocol {
         case "/api/v1/admin/bookings/report": response = ["totalOrders":12,"totalIncome":860,"completed":7]
         case "/api/v1/admin/temples/info": response = ["name":"示例寺院","id":"example"]
         case "/api/v1/ai/admin/agent":
-            response = ["revision":1,"activeVersion":1,"catalog":[],"draft":["name":"问玄","instruction":"基于已审核的资料回答问题。","skills":[],"maxOutputTokens":2048] as AdminRecord] as AdminRecord
+            let skill:AdminRecord = ["code":"general","enabled":true,"useTool":false,"prompt":"请以中文回答。"]
+            let input: AdminRecord = ["key":"topic","label":"分类","options":[["value":"a","label":"寺院"],["value":"b","label":"师傅"]]]
+            let info:AdminRecord = ["code":"general","name":"日常问事","inputSchema":["fields":[input]]]
+            let agent:AdminRecord = ["name":"问玄","instruction":"基于已审核的资料回答问题。","skills":[skill],"maxOutputTokens":2048,
+                                     "knowledgeEnabled":true,"memoryEnabled":true,"knowledgeBaseIds":["1"]]
+            response = ["revision":1,"activeVersion":1,"draftSaved":true,"runtimeMode":"harness","catalog":[info],"draft":agent] as AdminRecord
         case "/api/v1/ai/admin/knowledge-bases": response = ["list":[item]]
         case "/yunxiu/api": response = ["job":"owner","rooms":[["site":1,"title":"示例场地","zone":"东区"] as AdminRecord],"halls":[],"version":1] as AdminRecord
         default: break
@@ -92,8 +111,9 @@ private final class FixtureTransport: URLProtocol {
                 try? await Task.sleep(for:.milliseconds(75))
             }
             report.append((appeared == path ? "MOUNT " : "MISS ") + path)
-            if ["/dashboard","/commerce/orders","/schedules","/ai","/bookings"].contains(path) {
-                try? await Task.sleep(for:.milliseconds(800))
+            if ["/dashboard","/commerce/orders","/schedules","/ai","/ai/debug","/ai/context","/temple/detail/1","/services","/services/edit/1","/bookings"].contains(path) {
+                // Give the crossfade and first response a chance to render before capturing.
+                try? await Task.sleep(for:.seconds(path == "/services/edit/1" ? 3 : 1.5))
                 let name = prefix + path.split(separator:"/").joined(separator:"-") + ".png"
                 #if os(macOS)
                 if let view = NSApp.windows.first(where:{$0.isVisible && $0.contentView != nil})?.contentView,
@@ -110,7 +130,10 @@ private final class FixtureTransport: URLProtocol {
                 }
                 #endif
             }
-            try? await Task.sleep(for:.milliseconds(250))
+            // The creation form presents a system sheet. Give its open and
+            // close transitions time to finish before replacing the detail.
+            let presentsSheet = path == "/master/create" || path == "/master/detail/1"
+            try? await Task.sleep(for:.milliseconds(presentsSheet ? 1200 : 250))
         }
         for path in missing.sorted() { report.append("UNMAPPED " + path) }
         navigation.show(session.homePath)

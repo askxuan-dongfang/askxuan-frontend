@@ -28,7 +28,7 @@ build_workspace() {
   lipo -verify_arch arm64 "$app_bundle/Contents/MacOS/$name"
   lipo -verify_arch x86_64 "$app_bundle/Contents/MacOS/$name"
   test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$app_bundle/Contents/Info.plist")" = "$icon"
-  ditto -c -k --sequesterRsrc --keepParent "$app_bundle" "$archive"
+  ditto -c -k --norsrc --keepParent "$app_bundle" "$archive"
   printf '已生成 %s\n' "$archive"
 }
 
