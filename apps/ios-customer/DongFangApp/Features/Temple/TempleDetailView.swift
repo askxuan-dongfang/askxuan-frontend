@@ -28,14 +28,12 @@ struct TempleDetailView: View {
                     } else {
                         tabBar
                         tabContent
+                        NativePublicReviews(master: false, code: templeId)
                     }
                     Spacer(minLength: 100)
                 }
             }
             .ignoresSafeArea(edges: .top)
-
-            if viewModel.temple != nil {
-            }
 
             if viewModel.isLoading, viewModel.temple == nil {
                 ProgressView(L10n.text("正在加载寺院信息"))

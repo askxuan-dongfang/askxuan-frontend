@@ -7,6 +7,8 @@ struct AiDiscoveryView: View {
         !viewModel.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !viewModel.selectedImages.isEmpty
     }
     @ObservedObject private var auth = AuthStore.shared
+    @State private var naming = AiNamingInput()
+    @State private var decision = AiDecisionInput()
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -32,6 +34,21 @@ struct AiDiscoveryView: View {
                 }
                 AiTopicEntrances()
                 if auth.isLoggedIn {
+                    HStack(spacing: 12) {
+                        NavigationLink(L10n.text("姓名灵感")) {
+                            AiExperienceView(skill: "naming", naming: $naming, decision: $decision)
+                        }
+                        Spacer()
+                        NavigationLink(L10n.text("两难梳理")) {
+                            AiExperienceView(skill: "decision", naming: $naming, decision: $decision)
+                        }
+                        Spacer()
+                        NavigationLink(L10n.text("我的手记")) {
+                            AiNotebookView().toolbar(.visible, for: .navigationBar)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .font(AppTypography.body).tint(Color.accentDefault)
                     DisclosureGroup(L10n.text("也可以直接问 AI")) {
                         VStack(alignment: .leading, spacing: 12) {
                             TextField(L10n.text("说说你关心的事"), text: $viewModel.input, axis: .vertical)

@@ -1,0 +1,1751 @@
+{
+  "visitors": [
+    {
+      "id": 1,
+      "name": "玉兰青荷",
+      "country": "中国"
+    },
+    {
+      "id": 2,
+      "name": "松风行客",
+      "country": "中国"
+    },
+    {
+      "id": 3,
+      "name": "梅枝听愿",
+      "country": "日本"
+    },
+    {
+      "id": 4,
+      "name": "晴岚问候",
+      "country": "韩国"
+    },
+    {
+      "id": 5,
+      "name": "金穗捧莲",
+      "country": "泰国"
+    },
+    {
+      "id": 6,
+      "name": "竹影远行",
+      "country": "越南"
+    },
+    {
+      "id": 7,
+      "name": "绛红静祷",
+      "country": "印度"
+    },
+    {
+      "id": 8,
+      "name": "花篮长者",
+      "country": "印度尼西亚"
+    }
+  ],
+  "tours": [
+    {
+      "site": 21,
+      "avatar": 1,
+      "reading": [
+        "观自在菩萨",
+        "行深般若波罗蜜多时",
+        "照见五蕴皆空",
+        "度一切苦厄",
+        "舍利子，色不异空",
+        "空不异色",
+        "色即是空",
+        "空即是色",
+        "受想行识",
+        "亦复如是"
+      ],
+      "points": [
+        {
+          "id": 0,
+          "title": "大雄宝殿",
+          "x": 0,
+          "z": -15
+        },
+        {
+          "id": 1,
+          "title": "药师殿",
+          "x": -13,
+          "z": -10
+        },
+        {
+          "id": 2,
+          "title": "天王殿",
+          "x": 13,
+          "z": -10
+        },
+        {
+          "id": 3,
+          "title": "法轮殿",
+          "x": -16,
+          "z": 4
+        },
+        {
+          "id": 4,
+          "title": "万福阁",
+          "x": 16,
+          "z": 4
+        },
+        {
+          "id": 5,
+          "title": "正殿",
+          "x": 0,
+          "z": 18
+        },
+        {
+          "id": 6,
+          "title": "钟楼",
+          "x": -7,
+          "z": -5
+        },
+        {
+          "id": 7,
+          "title": "祈愿树",
+          "x": 7,
+          "z": -5
+        },
+        {
+          "id": 8,
+          "title": "莲池",
+          "x": -8,
+          "z": 6
+        },
+        {
+          "id": 9,
+          "title": "煮茶亭",
+          "x": 8,
+          "z": 6
+        },
+        {
+          "id": 10,
+          "title": "舍利塔",
+          "x": -8.8,
+          "z": 0.8
+        },
+        {
+          "id": 11,
+          "title": "陶坊",
+          "x": -10,
+          "z": 13
+        },
+        {
+          "id": 12,
+          "title": "共建雨廊",
+          "x": 10,
+          "z": 13
+        },
+        {
+          "id": 13,
+          "title": "山门",
+          "x": 0,
+          "z": 11
+        },
+        {
+          "id": 14,
+          "title": "灯台",
+          "x": 4.82,
+          "z": -8.65
+        },
+        {
+          "id": 15,
+          "title": "香炉",
+          "x": -4.82,
+          "z": -8.65
+        }
+      ]
+    },
+    {
+      "site": 22,
+      "avatar": 2,
+      "reading": [
+        "愿今日心静如水",
+        "愿所行常怀善意",
+        "愿亲人平安",
+        "愿远行有归期",
+        "愿一言一行皆有分寸",
+        "愿所遇皆得安宁"
+      ],
+      "points": [
+        {
+          "id": 0,
+          "title": "玉皇殿",
+          "x": 0,
+          "z": -16.4
+        },
+        {
+          "id": 1,
+          "title": "三清阁",
+          "x": -12.674999999999999,
+          "z": -9.2
+        },
+        {
+          "id": 2,
+          "title": "正殿",
+          "x": 12.674999999999999,
+          "z": -10.8
+        },
+        {
+          "id": 3,
+          "title": "天上圣母殿",
+          "x": -15.6,
+          "z": 4.8
+        },
+        {
+          "id": 4,
+          "title": "文昌帝君殿",
+          "x": 15.6,
+          "z": 3.2
+        },
+        {
+          "id": 6,
+          "title": "钟楼",
+          "x": -6.825,
+          "z": -5.8
+        },
+        {
+          "id": 7,
+          "title": "祈愿树",
+          "x": 6.825,
+          "z": -4.2
+        },
+        {
+          "id": 8,
+          "title": "莲池",
+          "x": -7.8,
+          "z": 5.2
+        },
+        {
+          "id": 9,
+          "title": "煮茶亭",
+          "x": 7.8,
+          "z": 6.8
+        },
+        {
+          "id": 10,
+          "title": "舍利塔",
+          "x": -8.8,
+          "z": 0.8
+        },
+        {
+          "id": 11,
+          "title": "陶坊",
+          "x": -10,
+          "z": 13
+        },
+        {
+          "id": 12,
+          "title": "共建雨廊",
+          "x": 10,
+          "z": 13
+        },
+        {
+          "id": 13,
+          "title": "山门",
+          "x": 2,
+          "z": 11
+        },
+        {
+          "id": 14,
+          "title": "灯台",
+          "x": 4.82,
+          "z": -8.65
+        },
+        {
+          "id": 15,
+          "title": "香炉",
+          "x": -4.82,
+          "z": -8.65
+        }
+      ]
+    },
+    {
+      "site": 23,
+      "avatar": 3,
+      "reading": [
+        "观自在菩萨",
+        "行深般若波罗蜜多时",
+        "照见五蕴皆空",
+        "度一切苦厄",
+        "舍利子，色不异空",
+        "空不异色",
+        "色即是空",
+        "空即是色",
+        "受想行识",
+        "亦复如是"
+      ],
+      "points": [
+        {
+          "id": 0,
+          "title": "凤凰堂",
+          "x": 0,
+          "z": -15
+        },
+        {
+          "id": 1,
+          "title": "金堂",
+          "x": -15,
+          "z": -7
+        },
+        {
+          "id": 6,
+          "title": "钟楼",
+          "x": 7,
+          "z": -4
+        },
+        {
+          "id": 7,
+          "title": "祈愿树",
+          "x": -6,
+          "z": -5
+        },
+        {
+          "id": 8,
+          "title": "莲池",
+          "x": 8,
+          "z": 6
+        },
+        {
+          "id": 9,
+          "title": "煮茶亭",
+          "x": -7,
+          "z": 4.5
+        },
+        {
+          "id": 10,
+          "title": "舍利塔",
+          "x": -8.8,
+          "z": 0.8
+        },
+        {
+          "id": 11,
+          "title": "陶坊",
+          "x": -10,
+          "z": 13
+        },
+        {
+          "id": 12,
+          "title": "共建雨廊",
+          "x": 10,
+          "z": 13
+        },
+        {
+          "id": 13,
+          "title": "山门",
+          "x": 0,
+          "z": 11
+        },
+        {
+          "id": 14,
+          "title": "灯台",
+          "x": 4.82,
+          "z": -8.65
+        },
+        {
+          "id": 15,
+          "title": "香炉",
+          "x": -4.82,
+          "z": -8.65
+        }
+      ]
+    },
+    {
+      "site": 24,
+      "avatar": 4,
+      "reading": [
+        "观自在菩萨",
+        "行深般若波罗蜜多时",
+        "照见五蕴皆空",
+        "度一切苦厄",
+        "舍利子，色不异空",
+        "空不异色",
+        "色即是空",
+        "空即是色",
+        "受想行识",
+        "亦复如是"
+      ],
+      "points": [
+        {
+          "id": 0,
+          "title": "大雄殿",
+          "x": 0,
+          "z": -15
+        },
+        {
+          "id": 1,
+          "title": "极乐殿",
+          "x": -11,
+          "z": -13
+        },
+        {
+          "id": 2,
+          "title": "毗卢殿",
+          "x": 15,
+          "z": -8
+        },
+        {
+          "id": 6,
+          "title": "钟楼",
+          "x": -8,
+          "z": -5
+        },
+        {
+          "id": 7,
+          "title": "祈愿树",
+          "x": 7,
+          "z": -6
+        },
+        {
+          "id": 8,
+          "title": "莲池",
+          "x": -8,
+          "z": 6
+        },
+        {
+          "id": 9,
+          "title": "煮茶亭",
+          "x": 7,
+          "z": 4
+        },
+        {
+          "id": 10,
+          "title": "舍利塔",
+          "x": -8.8,
+          "z": 0.8
+        },
+        {
+          "id": 11,
+          "title": "陶坊",
+          "x": -10,
+          "z": 13
+        },
+        {
+          "id": 12,
+          "title": "共建雨廊",
+          "x": 10,
+          "z": 13
+        },
+        {
+          "id": 13,
+          "title": "山门",
+          "x": 0,
+          "z": 11
+        },
+        {
+          "id": 14,
+          "title": "灯台",
+          "x": 4.82,
+          "z": -8.65
+        },
+        {
+          "id": 15,
+          "title": "香炉",
+          "x": -4.82,
+          "z": -8.65
+        }
+      ]
+    },
+    {
+      "site": 25,
+      "avatar": 5,
+      "reading": [
+        "观自在菩萨",
+        "行深般若波罗蜜多时",
+        "照见五蕴皆空",
+        "度一切苦厄",
+        "舍利子，色不异空",
+        "空不异色",
+        "色即是空",
+        "空即是色",
+        "受想行识",
+        "亦复如是"
+      ],
+      "points": [
+        {
+          "id": 0,
+          "title": "正殿",
+          "x": 0,
+          "z": -15
+        },
+        {
+          "id": 1,
+          "title": "卧佛殿",
+          "x": -12,
+          "z": -11
+        },
+        {
+          "id": 6,
+          "title": "钟楼",
+          "x": 7,
+          "z": -6
+        },
+        {
+          "id": 7,
+          "title": "祈愿树",
+          "x": -7,
+          "z": -6
+        },
+        {
+          "id": 8,
+          "title": "莲池",
+          "x": 8,
+          "z": 5
+        },
+        {
+          "id": 9,
+          "title": "煮茶亭",
+          "x": -8,
+          "z": 5
+        },
+        {
+          "id": 10,
+          "title": "舍利塔",
+          "x": -8.8,
+          "z": 0.8
+        },
+        {
+          "id": 11,
+          "title": "陶坊",
+          "x": -10,
+          "z": 13
+        },
+        {
+          "id": 12,
+          "title": "共建雨廊",
+          "x": 10,
+          "z": 13
+        },
+        {
+          "id": 13,
+          "title": "山门",
+          "x": 0,
+          "z": 11
+        },
+        {
+          "id": 14,
+          "title": "灯台",
+          "x": 4.82,
+          "z": -8.65
+        },
+        {
+          "id": 15,
+          "title": "香炉",
+          "x": -4.82,
+          "z": -8.65
+        }
+      ]
+    },
+    {
+      "site": 26,
+      "avatar": 6,
+      "reading": [
+        "观自在菩萨",
+        "行深般若波罗蜜多时",
+        "照见五蕴皆空",
+        "度一切苦厄",
+        "舍利子，色不异空",
+        "空不异色",
+        "色即是空",
+        "空即是色",
+        "受想行识",
+        "亦复如是"
+      ],
+      "points": [
+        {
+          "id": 0,
+          "title": "法主殿",
+          "x": 0,
+          "z": -16.4
+        },
+        {
+          "id": 1,
+          "title": "三世殿",
+          "x": -13.65,
+          "z": -7.2
+        },
+        {
+          "id": 6,
+          "title": "钟楼",
+          "x": -6.825,
+          "z": -5.8
+        },
+        {
+          "id": 7,
+          "title": "祈愿树",
+          "x": 7.8,
+          "z": -4.2
+        },
+        {
+          "id": 8,
+          "title": "莲池",
+          "x": 7.8,
+          "z": 5.2
+        },
+        {
+          "id": 9,
+          "title": "煮茶亭",
+          "x": -7.8,
+          "z": 5.8
+        },
+        {
+          "id": 10,
+          "title": "舍利塔",
+          "x": -8.8,
+          "z": 0.8
+        },
+        {
+          "id": 11,
+          "title": "陶坊",
+          "x": -10,
+          "z": 13
+        },
+        {
+          "id": 12,
+          "title": "共建雨廊",
+          "x": 10,
+          "z": 13
+        },
+        {
+          "id": 13,
+          "title": "山门",
+          "x": 2,
+          "z": 11
+        },
+        {
+          "id": 14,
+          "title": "灯台",
+          "x": 4.82,
+          "z": -8.65
+        },
+        {
+          "id": 15,
+          "title": "香炉",
+          "x": -4.82,
+          "z": -8.65
+        }
+      ]
+    },
+    {
+      "site": 27,
+      "avatar": 7,
+      "reading": [
+        "观自在菩萨",
+        "行深般若波罗蜜多时",
+        "照见五蕴皆空",
+        "度一切苦厄",
+        "舍利子，色不异空",
+        "空不异色",
+        "色即是空",
+        "空即是色",
+        "受想行识",
+        "亦复如是"
+      ],
+      "points": [
+        {
+          "id": 0,
+          "title": "说法殿",
+          "x": 0,
+          "z": -15
+        },
+        {
+          "id": 6,
+          "title": "钟楼",
+          "x": -7,
+          "z": -5
+        },
+        {
+          "id": 7,
+          "title": "祈愿树",
+          "x": 7,
+          "z": -5
+        },
+        {
+          "id": 8,
+          "title": "莲池",
+          "x": -7,
+          "z": 6
+        },
+        {
+          "id": 9,
+          "title": "煮茶亭",
+          "x": 7,
+          "z": 6
+        },
+        {
+          "id": 10,
+          "title": "舍利塔",
+          "x": -8.8,
+          "z": 0.8
+        },
+        {
+          "id": 11,
+          "title": "陶坊",
+          "x": -10,
+          "z": 13
+        },
+        {
+          "id": 12,
+          "title": "共建雨廊",
+          "x": 10,
+          "z": 13
+        },
+        {
+          "id": 13,
+          "title": "山门",
+          "x": 0,
+          "z": 11
+        },
+        {
+          "id": 14,
+          "title": "灯台",
+          "x": 4.82,
+          "z": -8.65
+        },
+        {
+          "id": 15,
+          "title": "香炉",
+          "x": -4.82,
+          "z": -8.65
+        }
+      ]
+    },
+    {
+      "site": 28,
+      "avatar": 8,
+      "reading": [
+        "观自在菩萨",
+        "行深般若波罗蜜多时",
+        "照见五蕴皆空",
+        "度一切苦厄",
+        "舍利子，色不异空",
+        "空不异色",
+        "色即是空",
+        "空即是色",
+        "受想行识",
+        "亦复如是"
+      ],
+      "points": [
+        {
+          "id": 0,
+          "title": "法堂",
+          "x": 0,
+          "z": -15.7
+        },
+        {
+          "id": 6,
+          "title": "钟楼",
+          "x": -8,
+          "z": -5
+        },
+        {
+          "id": 7,
+          "title": "祈愿树",
+          "x": 7,
+          "z": -6
+        },
+        {
+          "id": 8,
+          "title": "莲池",
+          "x": -6.25,
+          "z": 5.75
+        },
+        {
+          "id": 9,
+          "title": "煮茶亭",
+          "x": 9,
+          "z": 5
+        },
+        {
+          "id": 10,
+          "title": "舍利塔",
+          "x": 8.8,
+          "z": 0.8
+        },
+        {
+          "id": 11,
+          "title": "陶坊",
+          "x": 10,
+          "z": 13
+        },
+        {
+          "id": 12,
+          "title": "共建雨廊",
+          "x": -10,
+          "z": 13
+        },
+        {
+          "id": 13,
+          "title": "山门",
+          "x": -2,
+          "z": 11
+        },
+        {
+          "id": 14,
+          "title": "灯台",
+          "x": 4.82,
+          "z": -8.65
+        },
+        {
+          "id": 15,
+          "title": "香炉",
+          "x": -4.82,
+          "z": -8.65
+        }
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "title": "林间空处，正好让光落下来。",
+      "note": "去读一页书，留一句自己的注解。"
+    },
+    {
+      "title": "当一片叶子落地，秋天才有了声音。",
+      "note": "去听一声钟，再等它慢慢消散。"
+    },
+    {
+      "title": "每一扇窗里的光，都有自己的来处。",
+      "note": "为曾帮助过自己的人留一盏灯。"
+    },
+    {
+      "title": "路转弯的地方，常常有树。",
+      "note": "走到祈愿树旁，写一件可能的小事。"
+    },
+    {
+      "title": "手捧热茶，别忘了慢慢喝。",
+      "note": "休息片刻，给同伴添一杯茶。"
+    },
+    {
+      "title": "云从山上来，又向别处去。",
+      "note": "在静坐中给自己一次完整的呼吸。"
+    },
+    {
+      "title": "瓦片还带着白日的暖意。",
+      "note": "一起完成今天的一段屋檐。"
+    },
+    {
+      "title": "一朵莲花，只需要一小片水面。",
+      "note": "到池畔找一个安静的角落。"
+    },
+    {
+      "title": "好久不见的人，也在记忆里生活。",
+      "note": "写一句想对故人说的话。"
+    },
+    {
+      "title": "一阵清风穿过花窗。",
+      "note": "从门前向外看看另一片天空。"
+    },
+    {
+      "title": "远山层层叠叠，脚下只需一步。",
+      "note": "不赶路，沿石塔慢慢走。"
+    },
+    {
+      "title": "松针落在旧书上。",
+      "note": "读一页异地的寺院手记。"
+    },
+    {
+      "title": "新芽总是先从最细的枝条冒出来。",
+      "note": "想好一个小愿望，写给自己。"
+    },
+    {
+      "title": "当风停下，水波还在继续。",
+      "note": "听听院里最轻的一种声音。"
+    },
+    {
+      "title": "石阶弯弯，也能带人到达。",
+      "note": "找到院里的正殿。"
+    },
+    {
+      "title": "有人来，有人走，茶总是温的。",
+      "note": "留下今天的第一杯茶。"
+    },
+    {
+      "title": "晚风穿过山门。",
+      "note": "选一个新地方，去看一场天色。"
+    },
+    {
+      "title": "不必同时点亮所有的灯。",
+      "note": "只想一个人，为对方点灯。"
+    },
+    {
+      "title": "风起时，先听树梢。",
+      "note": "在莲池边安静坐一会儿。"
+    },
+    {
+      "title": "水映月明，路自脚下。",
+      "note": "为今天想起的人点一盏灯。"
+    },
+    {
+      "title": "一片瓦，也能替人遮雨。",
+      "note": "去陶坊取瓦，帮大家修一段雨廊。"
+    },
+    {
+      "title": "把余温留给后来的人。",
+      "note": "去茶亭留下一杯热茶。"
+    },
+    {
+      "title": "山间回声，慢一点才能听清。",
+      "note": "去钟楼旁听一声钟鸣。"
+    },
+    {
+      "title": "新叶不急着成为树荫。",
+      "note": "给未来的自己留一句话。"
+    },
+    {
+      "title": "绕过一座塔，看见四面的山。",
+      "note": "去舍利塔走一圈。"
+    }
+  ],
+  "directory": {
+    "version": 1,
+    "maintenance": false,
+    "message": "",
+    "places": [
+      {
+        "id": "lingyin",
+        "site": 21,
+        "hall": 0,
+        "room": "华夏佛殿",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v0",
+        "reference": "灵隐寺",
+        "city": "杭州",
+        "title": "大雄宝殿",
+        "name": "释迦牟尼佛",
+        "note": "灵隐寺侧前方实拍。右手拇食相接，头部下倾，膝前有层叠垂衣。另一侧按体量推定。",
+        "model": "lingyin",
+        "chant": "sutra"
+      },
+      {
+        "id": "medicine",
+        "site": 21,
+        "hall": 1,
+        "room": "华夏佛殿",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v0",
+        "reference": "灵隐寺",
+        "city": "杭州",
+        "title": "药师殿",
+        "name": "药师佛",
+        "note": "三尊同框。药器、青色发髻与合拢的手臂按图重塑。侍像下身有遮挡。",
+        "model": "medicine",
+        "chant": "sutra"
+      },
+      {
+        "id": "budai",
+        "site": 21,
+        "hall": 2,
+        "room": "华夏佛殿",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v0",
+        "reference": "灵隐寺",
+        "city": "杭州",
+        "title": "天王殿",
+        "name": "弥勒菩萨",
+        "note": "布袋弥勒露腹笑坐。对照高举的念珠、侧肩与前倾头部。下摆在供案之后。",
+        "model": "budai",
+        "chant": "sutra"
+      },
+      {
+        "id": "teacher",
+        "site": 21,
+        "hall": 3,
+        "room": "华夏佛殿",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v1",
+        "reference": "雍和宫",
+        "city": "北京",
+        "title": "法轮殿",
+        "name": "宗喀巴大师",
+        "note": "尖顶黄帽、胸前法印与双层莲台。青莲和背光按照片重塑。",
+        "model": "teacher",
+        "chant": "sutra"
+      },
+      {
+        "id": "maitreya",
+        "site": 21,
+        "hall": 4,
+        "room": "华夏佛殿",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v1",
+        "reference": "雍和宫",
+        "city": "北京",
+        "title": "万福阁",
+        "name": "弥勒菩萨",
+        "note": "寺方上身局部。以冠、蓝色肩饰、垂珠及斜帛定形。照片未覆盖的下身按立像补塑。",
+        "model": "maitreya",
+        "chant": "sutra"
+      },
+      {
+        "id": "guanyin",
+        "site": 21,
+        "hall": 5,
+        "room": "华夏佛殿",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v2",
+        "reference": "艋舺龙山寺",
+        "city": "台北",
+        "title": "正殿",
+        "name": "观世音菩萨",
+        "note": "正殿实拍。按冠、披巾、法印、经卷与火焰背光重塑，供案前另两尊小像不计入主尊。",
+        "model": "guanyin",
+        "chant": "sutra"
+      },
+      {
+        "id": "jade",
+        "site": 22,
+        "hall": 0,
+        "room": "道观与民俗",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v3",
+        "reference": "白云观",
+        "city": "北京",
+        "title": "玉皇殿",
+        "name": "玉皇大帝",
+        "note": "从玉皇殿门外拍摄的坐像。按深色外袍、朱色中衣、双手捧笏和垂足坐姿设计，暗部纹样为推定。",
+        "model": "jade",
+        "chant": "blessing"
+      },
+      {
+        "id": "threePure",
+        "site": 22,
+        "hall": 1,
+        "room": "道观与民俗",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v3",
+        "reference": "白云观",
+        "city": "北京",
+        "title": "三清阁",
+        "name": "三清尊神",
+        "note": "元始天尊居中，灵宝天尊持太极图，道德天尊执扇。三尊分别取材，合组为虚拟编排。",
+        "model": "threePure",
+        "chant": "blessing"
+      },
+      {
+        "id": "guan",
+        "site": 22,
+        "hall": 2,
+        "room": "道观与民俗",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v4",
+        "reference": "祀典武庙",
+        "city": "台南",
+        "title": "正殿",
+        "name": "关圣帝君",
+        "note": "正殿实拍。肃容、长髯、笏板、朝珠和黄绿披绶。服饰下方被前景遮住。",
+        "model": "guan",
+        "chant": "blessing"
+      },
+      {
+        "id": "mazu",
+        "site": 22,
+        "hall": 3,
+        "room": "道观与民俗",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v2",
+        "reference": "艋舺龙山寺",
+        "city": "台北",
+        "title": "天上圣母殿",
+        "name": "天上圣母",
+        "note": "实拍中，妈祖双手交叠持青玉笏，珠旒垂至额前。被遮挡的下摆与座椅为补作。",
+        "model": "mazu",
+        "chant": "blessing"
+      },
+      {
+        "id": "wen",
+        "site": 22,
+        "hall": 4,
+        "room": "道观与民俗",
+        "region": "中国",
+        "zone": "Asia/Shanghai",
+        "venue": "v2",
+        "reference": "艋舺龙山寺",
+        "city": "台北",
+        "title": "文昌帝君殿",
+        "name": "文昌帝君",
+        "note": "朱冠配双穗，长髯分束垂下。肩上的金纹和蓝色云肩取自殿内实拍。",
+        "model": "wen",
+        "chant": "blessing"
+      },
+      {
+        "id": "amida",
+        "site": 23,
+        "hall": 0,
+        "room": "日本佛堂",
+        "region": "日本",
+        "zone": "Asia/Tokyo",
+        "venue": "v5",
+        "reference": "平等院",
+        "city": "宇治",
+        "title": "凤凰堂",
+        "name": "阿弥陀如来",
+        "note": "凤凰堂局部、开脸、定印及侧面分图。按深褐漆金、双手定印、宽莲座和透空背光重塑。",
+        "model": "amida",
+        "chant": "sutra"
+      },
+      {
+        "id": "yakushi",
+        "site": 23,
+        "hall": 1,
+        "room": "日本佛堂",
+        "region": "日本",
+        "zone": "Asia/Tokyo",
+        "venue": "v6",
+        "reference": "药师寺",
+        "city": "奈良",
+        "title": "金堂",
+        "name": "药师如来",
+        "note": "寺方侧前方三尊与奈良县实拍。深铜色、偏腰胁侍和长形背光，金堂方座另做。",
+        "model": "yakushi",
+        "chant": "sutra"
+      },
+      {
+        "id": "silla",
+        "site": 24,
+        "hall": 0,
+        "room": "韩国佛殿",
+        "region": "韩国",
+        "zone": "Asia/Seoul",
+        "venue": "v7",
+        "reference": "佛国寺",
+        "city": "庆州",
+        "title": "大雄殿",
+        "name": "释迦牟尼佛",
+        "note": "大雄殿中尊右手抬至胸前，左掌置于膝上。保留原收录范围，只作中尊。",
+        "model": "silla",
+        "chant": "sutra"
+      },
+      {
+        "id": "amitabha",
+        "site": 24,
+        "hall": 1,
+        "room": "韩国佛殿",
+        "region": "韩国",
+        "zone": "Asia/Seoul",
+        "venue": "v7",
+        "reference": "佛国寺",
+        "city": "庆州",
+        "title": "极乐殿",
+        "name": "阿弥陀如来",
+        "note": "右掌靠近膝部、左掌上举，偏袒右肩，薄衣褶线。另核对侧面和手部特写。",
+        "model": "amitabha",
+        "chant": "sutra"
+      },
+      {
+        "id": "biro",
+        "site": 24,
+        "hall": 2,
+        "room": "韩国佛殿",
+        "region": "韩国",
+        "zone": "Asia/Seoul",
+        "venue": "v7",
+        "reference": "佛国寺",
+        "city": "庆州",
+        "title": "毗卢殿",
+        "name": "毗卢遮那佛",
+        "note": "两手在胸前结智拳印，右手向上，左手相握。衣褶从左肩垂落。",
+        "model": "biro",
+        "chant": "sutra"
+      },
+      {
+        "id": "thai",
+        "site": 25,
+        "hall": 0,
+        "room": "泰国佛殿",
+        "region": "泰国",
+        "zone": "Asia/Bangkok",
+        "venue": "v8",
+        "reference": "卧佛寺",
+        "city": "曼谷",
+        "title": "正殿",
+        "name": "释迦牟尼佛",
+        "note": "正殿远景。按双掌相叠、尖顶宝伞、垂帛和多层金台构图，细部装饰为补作。",
+        "model": "thai",
+        "chant": "sutra"
+      },
+      {
+        "id": "reclining",
+        "site": 25,
+        "hall": 1,
+        "room": "泰国佛殿",
+        "region": "泰国",
+        "zone": "Asia/Bangkok",
+        "venue": "v8",
+        "reference": "卧佛寺",
+        "city": "曼谷",
+        "title": "卧佛殿",
+        "name": "涅槃佛",
+        "note": "殿内沿长轴拍摄，辅以头部和右臂实拍。完整姿势以侧卧方向展开，足底纹饰简化。",
+        "model": "reclining",
+        "chant": "sutra"
+      },
+      {
+        "id": "viet",
+        "site": 26,
+        "hall": 0,
+        "room": "越南佛殿",
+        "region": "越南",
+        "zone": "Asia/Ho_Chi_Minh",
+        "venue": "v9",
+        "reference": "拜顶寺",
+        "city": "宁平",
+        "title": "法主殿",
+        "name": "释迦牟尼佛",
+        "note": "法主殿前景。右掌高举，左手在膝前，尖拱多层金色背光。",
+        "model": "viet",
+        "chant": "sutra"
+      },
+      {
+        "id": "threeTimes",
+        "site": 26,
+        "hall": 1,
+        "room": "越南佛殿",
+        "region": "越南",
+        "zone": "Asia/Ho_Chi_Minh",
+        "venue": "v9",
+        "reference": "拜顶寺",
+        "city": "宁平",
+        "title": "三世殿",
+        "name": "三世佛",
+        "note": "三世殿合照。依外侧两尊不同手势、中央定印和三座拱形背光布置。供案遮挡了座下部分。",
+        "model": "threeTimes",
+        "chant": "sutra"
+      },
+      {
+        "id": "sarnath",
+        "site": 27,
+        "hall": 0,
+        "room": "印度佛殿",
+        "region": "印度",
+        "zone": "Asia/Kolkata",
+        "venue": "v10",
+        "reference": "新根本香室精舍",
+        "city": "鹿野苑",
+        "title": "说法殿",
+        "name": "释迦牟尼佛",
+        "note": "参考鹿野苑新根本香室精舍殿内正照，盘坐、胸前转法轮印与团花背屏。指尖和龛背为推定。",
+        "model": "sarnath",
+        "chant": "sutra"
+      },
+      {
+        "id": "watugong",
+        "site": 28,
+        "hall": 0,
+        "room": "爪哇佛殿",
+        "region": "印度尼西亚",
+        "zone": "Asia/Jakarta",
+        "venue": "v11",
+        "reference": "瓦图贡菩提伽耶寺",
+        "city": "三宝垄",
+        "title": "法堂",
+        "name": "释迦牟尼佛",
+        "note": "以三宝垄法堂金色垂足像和双侧立侍的实拍为参照，胸前说法印、垂衣和深色高座分别建模。侧背与侍者细节推定。",
+        "model": "watugong",
+        "chant": "sutra"
+      }
+    ]
+  },
+  "meshes": {
+    "lingyin": {
+      "count": 19420,
+      "indices": 99132,
+      "across": 1.0009765625,
+      "offset": 0,
+      "length": 284942
+    },
+    "medicine": {
+      "count": 19635,
+      "indices": 100791,
+      "across": 1.275390625,
+      "offset": 284942,
+      "length": 294709
+    },
+    "budai": {
+      "count": 18511,
+      "indices": 100869,
+      "across": 1.0009765625,
+      "offset": 579651,
+      "length": 285871
+    },
+    "teacher": {
+      "count": 26714,
+      "indices": 99987,
+      "across": 1.0009765625,
+      "offset": 865522,
+      "length": 296942
+    },
+    "maitreya": {
+      "count": 18524,
+      "indices": 100392,
+      "across": 1.0009765625,
+      "offset": 1162464,
+      "length": 287078
+    },
+    "guanyin": {
+      "count": 18488,
+      "indices": 97518,
+      "across": 1.0009765625,
+      "offset": 1449542,
+      "length": 283893
+    },
+    "jade": {
+      "count": 21610,
+      "indices": 101853,
+      "across": 1.0009765625,
+      "offset": 1733435,
+      "length": 288846
+    },
+    "threePure": {
+      "count": 21830,
+      "indices": 101586,
+      "across": 2.091796875,
+      "offset": 2022281,
+      "length": 299410
+    },
+    "guan": {
+      "count": 23118,
+      "indices": 101892,
+      "across": 1.0009765625,
+      "offset": 2321691,
+      "length": 299483
+    },
+    "mazu": {
+      "count": 26351,
+      "indices": 101022,
+      "across": 1.0009765625,
+      "offset": 2621174,
+      "length": 317108
+    },
+    "wen": {
+      "count": 24126,
+      "indices": 100998,
+      "across": 1.0009765625,
+      "offset": 2938282,
+      "length": 300852
+    },
+    "amida": {
+      "count": 19657,
+      "indices": 97512,
+      "across": 1.0009765625,
+      "offset": 3239134,
+      "length": 282551
+    },
+    "yakushi": {
+      "count": 21662,
+      "indices": 101307,
+      "across": 1.2353515625,
+      "offset": 3521685,
+      "length": 302713
+    },
+    "silla": {
+      "count": 20319,
+      "indices": 101937,
+      "across": 1.0009765625,
+      "offset": 3824398,
+      "length": 293261
+    },
+    "amitabha": {
+      "count": 19251,
+      "indices": 101817,
+      "across": 1.0009765625,
+      "offset": 4117659,
+      "length": 287829
+    },
+    "biro": {
+      "count": 19222,
+      "indices": 101937,
+      "across": 1.0009765625,
+      "offset": 4405488,
+      "length": 288689
+    },
+    "thai": {
+      "count": 22145,
+      "indices": 101889,
+      "across": 1.0009765625,
+      "offset": 4694177,
+      "length": 290911
+    },
+    "reclining": {
+      "count": 21567,
+      "indices": 101835,
+      "across": 3.20703125,
+      "offset": 4985088,
+      "length": 282893
+    },
+    "viet": {
+      "count": 19223,
+      "indices": 97935,
+      "across": 1.0009765625,
+      "offset": 5267981,
+      "length": 278436
+    },
+    "threeTimes": {
+      "count": 19872,
+      "indices": 101430,
+      "across": 2.6220703125,
+      "offset": 5546417,
+      "length": 302301
+    },
+    "sarnath": {
+      "count": 20471,
+      "indices": 100221,
+      "across": 1.0009765625,
+      "offset": 5848718,
+      "length": 286380
+    },
+    "watugong": {
+      "count": 23518,
+      "indices": 100446,
+      "across": 1.1845703125,
+      "offset": 6135098,
+      "length": 304493
+    },
+    "pilgrim-1-body": {
+      "count": 10837,
+      "indices": 61575,
+      "across": 1,
+      "offset": 6439591,
+      "length": 185300
+    },
+    "pilgrim-1-footL": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 6624891,
+      "length": 3040
+    },
+    "pilgrim-1-footR": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 6627931,
+      "length": 3046
+    },
+    "pilgrim-1-armR": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 6630977,
+      "length": 11668
+    },
+    "pilgrim-1-armL": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 6642645,
+      "length": 11668
+    },
+    "pilgrim-1-greet": {
+      "count": 13162,
+      "indices": 74781,
+      "across": 1,
+      "offset": 6654313,
+      "length": 218139
+    },
+    "pilgrim-2-body": {
+      "count": 10438,
+      "indices": 59499,
+      "across": 1,
+      "offset": 6872452,
+      "length": 178691
+    },
+    "pilgrim-2-footL": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 7051143,
+      "length": 3042
+    },
+    "pilgrim-2-footR": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 7054185,
+      "length": 3045
+    },
+    "pilgrim-2-armR": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 7057230,
+      "length": 11673
+    },
+    "pilgrim-2-armL": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 7068903,
+      "length": 11673
+    },
+    "pilgrim-2-greet": {
+      "count": 12763,
+      "indices": 72705,
+      "across": 1,
+      "offset": 7080576,
+      "length": 211979
+    },
+    "pilgrim-3-body": {
+      "count": 14503,
+      "indices": 80043,
+      "across": 1,
+      "offset": 7292555,
+      "length": 222708
+    },
+    "pilgrim-3-footL": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 7515263,
+      "length": 3055
+    },
+    "pilgrim-3-footR": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 7518318,
+      "length": 3063
+    },
+    "pilgrim-3-armR": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 7521381,
+      "length": 11676
+    },
+    "pilgrim-3-armL": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 7533057,
+      "length": 11674
+    },
+    "pilgrim-3-greet": {
+      "count": 16828,
+      "indices": 93249,
+      "across": 1,
+      "offset": 7544731,
+      "length": 254859
+    },
+    "pilgrim-4-body": {
+      "count": 11268,
+      "indices": 64047,
+      "across": 1,
+      "offset": 7799590,
+      "length": 187409
+    },
+    "pilgrim-4-footL": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 7986999,
+      "length": 3055
+    },
+    "pilgrim-4-footR": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 7990054,
+      "length": 3056
+    },
+    "pilgrim-4-armR": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 7993110,
+      "length": 11675
+    },
+    "pilgrim-4-armL": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 8004785,
+      "length": 11671
+    },
+    "pilgrim-4-greet": {
+      "count": 13593,
+      "indices": 77253,
+      "across": 1,
+      "offset": 8016456,
+      "length": 220552
+    },
+    "pilgrim-5-body": {
+      "count": 12020,
+      "indices": 68007,
+      "across": 1,
+      "offset": 8237008,
+      "length": 193599
+    },
+    "pilgrim-5-footL": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 8430607,
+      "length": 3055
+    },
+    "pilgrim-5-footR": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 8433662,
+      "length": 3064
+    },
+    "pilgrim-5-armR": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 8436726,
+      "length": 11681
+    },
+    "pilgrim-5-armL": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 8448407,
+      "length": 11679
+    },
+    "pilgrim-5-greet": {
+      "count": 14345,
+      "indices": 81213,
+      "across": 1,
+      "offset": 8460086,
+      "length": 226153
+    },
+    "pilgrim-6-body": {
+      "count": 11896,
+      "indices": 66531,
+      "across": 1,
+      "offset": 8686239,
+      "length": 194066
+    },
+    "pilgrim-6-footL": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 8880305,
+      "length": 3055
+    },
+    "pilgrim-6-footR": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 8883360,
+      "length": 3057
+    },
+    "pilgrim-6-armR": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 8886417,
+      "length": 11657
+    },
+    "pilgrim-6-armL": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 8898074,
+      "length": 11657
+    },
+    "pilgrim-6-greet": {
+      "count": 14221,
+      "indices": 79737,
+      "across": 1,
+      "offset": 8909731,
+      "length": 226233
+    },
+    "pilgrim-7-body": {
+      "count": 13293,
+      "indices": 74757,
+      "across": 1,
+      "offset": 9135964,
+      "length": 209689
+    },
+    "pilgrim-7-footL": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 9345653,
+      "length": 3055
+    },
+    "pilgrim-7-footR": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 9348708,
+      "length": 3065
+    },
+    "pilgrim-7-armR": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 9351773,
+      "length": 11655
+    },
+    "pilgrim-7-armL": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 9363428,
+      "length": 11656
+    },
+    "pilgrim-7-greet": {
+      "count": 15618,
+      "indices": 87963,
+      "across": 1,
+      "offset": 9375084,
+      "length": 241239
+    },
+    "pilgrim-8-body": {
+      "count": 14854,
+      "indices": 83385,
+      "across": 1,
+      "offset": 9616323,
+      "length": 229796
+    },
+    "pilgrim-8-footL": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 9846119,
+      "length": 3055
+    },
+    "pilgrim-8-footR": {
+      "count": 177,
+      "indices": 1017,
+      "across": 1,
+      "offset": 9849174,
+      "length": 3056
+    },
+    "pilgrim-8-armR": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 9852230,
+      "length": 11652
+    },
+    "pilgrim-8-armL": {
+      "count": 783,
+      "indices": 4038,
+      "across": 1,
+      "offset": 9863882,
+      "length": 11651
+    },
+    "pilgrim-8-greet": {
+      "count": 17179,
+      "indices": 96591,
+      "across": 1,
+      "offset": 9875533,
+      "length": 261879
+    }
+  }
+}

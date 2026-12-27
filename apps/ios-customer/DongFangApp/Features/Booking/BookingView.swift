@@ -447,11 +447,7 @@ struct BookingView: View {
 
     // MARK: - 底部 CTA
     private var bottomCTA: some View {
-		let serviceFee = Int(viewModel.serviceFee)
-        let merit = viewModel.finalMeritMoney
-        let total = serviceFee + Int(merit)
-
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             Button {
                 guard viewModel.canSubmit else { return }
                 Task { await viewModel.submit() }
@@ -465,7 +461,7 @@ struct BookingView: View {
                         Image(systemName: "creditcard")
                             .font(.system(size: 18))
                     }
-                    Text(L10n.text("确认预约并支付 ¥\(Int(viewModel.displayTotal))"))
+                    Text(L10n.text("确认预约并支付") + " ¥" + String(format: "%.2f", Double(viewModel.displayTotal)))
                         .font(AppTypography.reading.weight(.semibold))
                 }
                 .foregroundStyle(Color.white)

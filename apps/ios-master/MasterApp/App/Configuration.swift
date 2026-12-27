@@ -2,7 +2,7 @@
 //  Configuration.swift
 //  MasterApp
 //
-//  环境与全局配置：构建设置指向公网 IP HTTPS Demo。
+//  环境与全局配置：构建设置指向站点 HTTPS 服务。
 //
 
 import Foundation
@@ -23,8 +23,8 @@ enum AppEnvironment {
 
     var displayName: String {
         switch self {
-        case .debug:   return "Debug（公网 IP Demo）"
-        case .release: return "Release（公网 IP）"
+        case .debug:   return "Debug（站点联调）"
+        case .release: return "Release（站点）"
         }
     }
 }
@@ -32,7 +32,7 @@ enum AppEnvironment {
 /// 全局配置
 enum AppConfig {
     /// API BaseURL（已包含版本前缀 /api/v1）
-    /// - Debug/Release：构建设置中的公网 IP HTTPS 地址
+    /// - Debug/Release：构建设置中的站点 HTTPS 地址
     static let baseURL: URL = {
         #if DEBUG
         if let value=ProcessInfo.processInfo.environment["ASKXUAN_JOURNEY_API_URL"], let url=URL(string:value), ["localhost","127.0.0.1"].contains(url.host ?? "") { return url }
@@ -44,9 +44,22 @@ enum AppConfig {
         #if DEBUG
         return URL(string: "http://localhost:8080/api/v1")!
         #else
-        return URL(string: "https://101.96.228.71/api/v1")!
+        return URL(string: "https://master.eliaukcloud.cn:8443/api/v1")!
         #endif
     }()
+
+    static var usingLocalFixture: Bool {
+        #if DEBUG
+        ["localhost", "127.0.0.1"].contains(baseURL.host ?? "")
+        #else
+        false
+        #endif
+    }
+
+    static var fixtureScreen: String? {
+        guard usingLocalFixture else { return nil }
+        return ProcessInfo.processInfo.environment["ASKXUAN_NATIVE_SCREEN"]
+    }
 
     static let openIMAPIURL: String = {
         if let value = Bundle.main.object(forInfoDictionaryKey: "OPENIM_API_URL") as? String, !value.isEmpty {
@@ -55,7 +68,7 @@ enum AppConfig {
         #if DEBUG
         return "http://localhost:10002"
         #else
-        return "https://101.96.228.71/openim-api"
+        return "https://master.eliaukcloud.cn:8443/openim-api"
         #endif
     }()
 
@@ -66,7 +79,7 @@ enum AppConfig {
         #if DEBUG
         return "ws://localhost:10001"
         #else
-        return "wss://101.96.228.71/openim-ws"
+        return "wss://master.eliaukcloud.cn:8443/openim-ws"
         #endif
     }()
 
@@ -78,7 +91,7 @@ enum AppConfig {
         #if DEBUG
         return "ws://localhost:8080/ws"
         #else
-        return "wss://101.96.228.71/ws"
+        return "wss://master.eliaukcloud.cn:8443/ws"
         #endif
     }()
 

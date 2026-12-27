@@ -28,16 +28,33 @@ struct DongFangApp: App {
         AppTheme.configureAppearance()
         configureSmokeCredentials()
         // 初始化 OpenIM SDK（App 启动一次）
-        OpenIMManager.shared.initialize()
+        if !AppConfig.usingLocalFixture { OpenIMManager.shared.initialize() }
         // 如果已登录且有持久化的 imToken，自动恢复 OpenIM SDK 登录
         // 避免 app 重启后 WS 连接断开导致消息发送失败
-        restoreOpenIMLoginIfNeeded()
+        if !AppConfig.usingLocalFixture { restoreOpenIMLoginIfNeeded() }
     }
+
+    private struct PaymentReturn: Identifiable { let id: String }
+    @State private var payment: PaymentReturn?
 
     var body: some Scene {
         WindowGroup {
             Group {
-                if nativeDiyPreview {
+                if let screen = AppConfig.fixtureScreen {
+                    NavigationStack {
+                        switch screen {
+                        case "shifang": ShifangView()
+                        case "tour":
+                            if let map = ShifangMaps.data?.tours.first, let archive = ShifangArchive.bundled {
+                                ShifangTour(map: map, places: archive.directory.places.filter { $0.site == map.site }, room: ShifangRoom()) { _ in }
+                            }
+                        case "liuyao": AiChartStudio(code: "liuyao", title: "六爻", skill: nil) { _ in }
+                        case "chat": ChatExperienceView(conversationID: "LOCAL-CHAT", role: "customer", accountID: authStore.userId)
+                        case "announcements": NativeAnnouncementList(role: "customer")
+                        default: MainTabView()
+                        }
+                    }
+                } else if nativeDiyPreview {
                     NavigationStack { DiyDesignView() }
                 } else if nativeParityPreview {
                     NavigationStack { CreatorWalletView() }
@@ -59,10 +76,41 @@ struct DongFangApp: App {
                 .tint(Color.brandDefault)
                 .task { await chatNotifications.refresh(); await chatNotifications.monitor() }
                 .onChange(of: authStore.isLoggedIn) { _,_ in Task { await chatNotifications.refresh() } }
+                .onOpenURL { url in
+                    guard url.scheme == "askxuan-customer", url.host == "open",
+                          ["/c/payments/return", "/c/payment-return"].contains(url.path),
+                          let number = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "payment" })?.value,
+                          !number.isEmpty, number.count <= 100,
+                          number.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return }
+                    NotificationCenter.default.post(name: Notification.Name("AskXuanPaymentReturn"), object: url)
+                    payment = PaymentReturn(id: number)
+                }
+                .sheet(item: $payment) { info in
+                    NavigationStack {
+                        NativePaymentResult(paymentNo: info.id).toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(L10n.text("完成")) { payment = nil }
+                            }
+                        }
+                    }
+                }
                 .fullScreenCover(item: $chatNotifications.destination) { destination in
                     if let who=chatNotifications.identity() {
-                        ChatExperienceView(conversationID:destination.id,role:who.role,accountID:who.accountID,userID:who.userID,token:who.token,nickname:who.nickname)
-                            .appVisualDefaults()
+                        NavigationStack {
+                            Group {
+                                switch destination.kind {
+                                case .chat: ChatExperienceView(conversationID: destination.id, role: who.role, accountID: who.accountID)
+                                case .announcement: NativeAnnouncementList(role: who.role)
+                                case .message: NativeMessageCenterView()
+                                }
+                            }
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button(L10n.text("关闭"), systemImage: "xmark") { chatNotifications.destination = nil }
+                                }
+                            }
+                        }
+                        .appVisualDefaults()
                     }
                 }
         }

@@ -14,6 +14,10 @@ struct HomeView: View {
     @StateObject private var viewModel = HomeViewModel()
     @EnvironmentObject private var authStore: AuthStore
     @State private var currentBanner: Int = 0
+    @State private var touchingBanner = false
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private let pageInset: CGFloat = 16
     private let columnSpacing: CGFloat = 12
@@ -33,11 +37,15 @@ struct HomeView: View {
                     if let error = viewModel.errorMessage {
                         HStack { Text(L10n.lookup(L10n.text("部分内容加载失败：") + error)).font(AppTypography.caption); Spacer(); Button(L10n.text("重试")) { Task { await viewModel.load() } } }.padding(16).appCardSurface().padding(.horizontal, pageInset)
                     }
-                    intentionSection(width: viewportWidth)
+                    if !viewModel.intentionEntries.isEmpty { intentionSection(width: viewportWidth) }
                     diySection
                     pointsSection
                     hotTemplesSection(width: viewportWidth)
                     hotMastersSection(width: viewportWidth)
+                    NavigationLink { NativeHomeCourtyard() } label: {
+                        Label(L10n.text("庭院导览"), systemImage: "building.columns")
+                            .font(AppTypography.body).frame(maxWidth: .infinity, minHeight: 48)
+                    }.buttonStyle(.bordered).padding(.horizontal, pageInset)
                     Color.clear.frame(height: AppSpacing.navBottom + 32)
                 }
                 .padding(.top, AppSpacing.sm)
@@ -127,6 +135,14 @@ struct HomeView: View {
 
             Spacer()
 
+            NavigationLink { ShifangView() } label: {
+                Label(L10n.text("在线祈福"), systemImage: "mountain.2")
+                    .font(AppTypography.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentDefault)
+                    .padding(.horizontal, 10).frame(minHeight: 34)
+                    .background(Color.accentDefault.opacity(0.09), in: Capsule())
+                    .frame(minHeight: 44)
+            }.buttonStyle(CardPressButtonStyle()).accessibilityIdentifier("home-shifang")
             NavigationLink { NativeGlobalSearchView() } label: {
                 Image(systemName: "magnifyingglass")
                     .font(AppTypography.reading.weight(.medium))
@@ -165,6 +181,18 @@ struct HomeView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: viewModel.banners.count > 1 ? .automatic : .never))
         .frame(height: 184).padding(.horizontal, pageInset)
+        .simultaneousGesture(DragGesture(minimumDistance: 0)
+            .onChanged { _ in touchingBanner = true }
+            .onEnded { _ in touchingBanner = false })
+        .onChange(of: viewModel.banners.count) { _, count in
+            if currentBanner >= count { currentBanner = 0 }
+        }
+        .task(id: "\(currentBanner)-\(touchingBanner)-\(phase)-\(voiceOver)-\(reduceMotion)-\(viewModel.banners.count)") {
+            guard !touchingBanner, !voiceOver, !reduceMotion, phase == .active, viewModel.banners.count > 1 else { return }
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            guard viewModel.banners.count > 1 else { return }
+            withAnimation(AppMotion.reveal) { currentBanner = (currentBanner + 1) % viewModel.banners.count }
+        }
     }
 
     private func entryCardsSection(width: CGFloat) -> some View {
@@ -918,11 +946,23 @@ struct NativeDiscoveryDestination: View {
                 if let id = identifier { TempleDetailView(templeId: id, templeName: title) } else { TempleListView() }
             case "masters":
                 if let id = identifier { MasterProfileView(masterId: id) } else { MasterListView() }
-            case "diy": DiyBraceletView()
+            case "diy":
+                if let identifier, let id = Int64(identifier) { DiyDetailView(designId: id) }
+                else if identifier == "orders" { OrderListView(initialStatus: "diy").requireAuth(title: L10n.text("登录后查看定制订单")) }
+                else if identifier == "editor" { DiyDesignView() }
+                else { DiyBraceletView() }
+            case "quiet": ShifangView()
+            case "announcements": NativeAnnouncementList(role: "customer")
+            case "messages": NativeMessageCenterView()
+            case "records", "wallet": WalletView().requireAuth(title: L10n.text("登录后查看收支记录"))
             case "growth":
                 if routeTab == "rules" { GrowthView(initialTab: "rules", publicRead: true) }
                 else { GrowthView(initialTab: routeTab ?? "overview").requireAuth(title: L10n.text("登录后查看我的成长")) }
-            case "ai": AiDivinationView().requireAuth(title: L10n.text("登录后开启 AI 问事"))
+            case "ai": NativeQuestionPortal(section: identifier == "charts" ? "命盘" : "探索")
+            case "courtyard": NativeHomeCourtyard()
+            case "community":
+                if let identifier { CommunityPostDetailView(postId: identifier) }
+                else { VStack(spacing: 0) { DFTopNavBar("大师广场"); ChatView(initialTab: 2) } }
             case "shop":
                 if identifier == nil { ShopView() }
                 else if let product { ShopProductDetailView(product: product) }
@@ -1070,6 +1110,7 @@ private struct NativeGlobalSearchDestination: View {
                 IntentionHubView(entry: IntentionEntry(tag: intention))
             } else {
                 switch path {
+                case "/yunxiu", "/c/quiet": ShifangView()
                 case "/c/points": PointsView()
                 case "/c/growth":
                     if tab == "rules" { GrowthView(initialTab: "rules", publicRead: true) }
@@ -1089,6 +1130,77 @@ private struct NativeGlobalSearchDestination: View {
                         CommunityPostDetailView(postId: parts[3])
                     } else { NativeDiscoveryDestination(route: result.route, title: result.title) }
                 }
+            }
+        }
+    }
+}
+
+// Alternative courtyard entry. Reuse native destinations, including their account gates.
+private struct NativeHomeCourtyard: View {
+    @State private var question = ""
+    @EnvironmentObject private var auth: AuthStore
+    var body: some View {
+        List {
+            Section(L10n.text("问事")) {
+                TextField(L10n.text("输入问题"), text: $question, axis: .vertical).lineLimit(1...4)
+                NavigationLink(L10n.text("问 AI")) {
+                    NativeQuestionPortal(section: "问 AI", draft: question)
+                }.disabled(question.count > 200)
+                NavigationLink(L10n.text("专题解读")) { NativeQuestionPortal(section: "探索") }
+                NavigationLink(L10n.text("师傅咨询")) { MasterListView() }
+            }
+            Section(L10n.text("手串定制")) {
+                NavigationLink(L10n.text("开始设计")) { DiyDesignView() }
+                NavigationLink(L10n.text("设计广场")) { DiyBraceletView(initialSection: .plaza) }
+                NavigationLink(L10n.text("我的设计")) {
+                    DiyMyDesignsView().requireAuth(title: L10n.text("登录后查看我的设计"))
+                }
+            }
+            Section(L10n.text("寺院服务")) {
+                NavigationLink(L10n.text("到寺预约")) { TempleListView() }
+                NavigationLink(L10n.text("委托代办")) { ServicesView().toolbar(.visible, for: .navigationBar) }
+                NavigationLink(L10n.text("殿堂导览")) { ShifangView() }
+            }
+            Section(L10n.text("法物流通处")) {
+                NavigationLink(L10n.text("商城")) { VStack(spacing: 0) { DFTopNavBar("商城"); ShopView() } }
+                NavigationLink(L10n.text("我的订单")) {
+                    ShopOrderListView().requireAuth(title: L10n.text("登录后查看订单"))
+                }
+            }
+            Section(L10n.text("积分活动")) {
+                ForEach(Array(["积分转盘","积分商城","积分奖池"].enumerated()), id: \.offset) { mode, title in
+                    NavigationLink(L10n.lookup(title)) {
+                        PointsView(initialMode: mode).requireAuth(title: L10n.text("登录后使用积分中心"))
+                    }
+                }
+            }
+            if auth.isLoggedIn {
+                Section {
+                    NavigationLink(L10n.text("服务订单")) { OrderListView(initialStatus: "booking") }
+                    NavigationLink(L10n.text("收支记录")) { WalletView() }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden).background(Color.bgPrimary)
+        .workspaceTitle(L10n.text("庭院导览")).toolbar(.visible, for: .navigationBar)
+    }
+}
+
+private struct NativeQuestionPortal: View {
+    let section: String
+    var draft = ""
+    var body: some View {
+        VStack(spacing: 0) {
+            DFTopNavBar("问玄")
+            AiDivinationView(initialSection: section, initialQuestion: draft)
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(for: AiNativeRoute.self) { route in
+            switch route {
+            case .topic(let code): AiReportTopicEntry(code: code)
+            case .example(let code):
+                if let sample = AiReportCatalog.examples.first(where: { $0.code == code }) { AiReportExampleView(example: sample) }
+            case .report(let id): AiReportWorkspace(reportID: id).requireAuth(title: L10n.text("登录后查看报告"))
             }
         }
     }

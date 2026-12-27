@@ -603,7 +603,7 @@ struct ShopCheckoutView: View {
             HStack(spacing: AppSpacing.md) {
                 Text("¥\(checkoutTotal, specifier: "%.2f")")
                     .font(.system(size: 20, weight: .semibold)).foregroundStyle(.brandDefault)
-                DFPrimaryButton(title: L10n.text("提交并模拟支付"), icon: "creditcard",
+                DFPrimaryButton(title: L10n.text("提交订单并支付"), icon: "creditcard",
                                 isEnabled: viewModel.selectedAddressId != nil && !checkoutItems.isEmpty,
                                 isLoading: viewModel.isSubmitting) {
                     Task {
@@ -644,14 +644,14 @@ struct ShopPaymentResultView: View {
             VStack(spacing: AppSpacing.sm) {
                 Text(L10n.lookup(succeeded ? L10n.text("支付成功") : L10n.text("支付结果待确认")))
                     .font(.system(size: 24, weight: .semibold)).foregroundStyle(.textPrimary)
-                Text(L10n.lookup(order.isExperience ? L10n.text("体验订单已记录，支付和物流均为模拟，不实际扣款、发货或发放消费积分。") : (succeeded ? L10n.text("本次使用本地模拟支付，订单已进入待发货流程。") : L10n.text("支付单已创建，可稍后在订单中查询结果。"))))
+                Text(L10n.lookup(order.isExperience ? L10n.text("体验订单已记录，支付和物流均为模拟，不实际扣款、发货或发放消费积分。") : (succeeded ? L10n.text("订单已支付，可在商城订单中查看履约进度。") : L10n.text("支付单已创建，可稍后在订单中查询结果。"))))
                     .font(AppTypography.supporting).foregroundStyle(.textSecondary).multilineTextAlignment(.center)
             }
             VStack(spacing: AppSpacing.sm) {
                 resultRow("订单号", order.orderNo)
                 resultRow("支付单号", payment.paymentNo)
                 resultRow("实付金额", "¥\(String(format: "%.2f", payment.amount))")
-                resultRow("支付渠道", payment.channel == "mock" ? "本地模拟支付" : payment.channel)
+                resultRow("支付渠道", CashPayment.channelTitle(payment.channel))
             }
             .padding(AppSpacing.lg).background(Color.bgSecondary)
             .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg))
@@ -761,6 +761,9 @@ struct ShopOrderDetailView: View {
                 }
                 Section(L10n.text("商品清单")) {ForEach(order.items ?? []) {item in HStack{Text(item.productName);Spacer();Text("×\(item.quantity)");Text(L10n.lookup(String(format:"¥%.2f",item.price*Double(item.quantity))))}}}
                 if order.status=="pending_payment" {Section{Text(L10n.text("继续支付已有订单，在收银台选择支付方式。")).font(.footnote);Button(L10n.text("继续支付")){Task{await act("pay")}}.disabled(busy)}}
+                if order.status == "completed" {
+                    NavigationLink(L10n.text("评价本次体验")) { NativeOrderReview(kind: "shop_order", orderID: order.id) }
+                }
                 if order.status=="shipped" {Button(L10n.text("确认收货")){confirmReceipt=true}.disabled(busy)}
                 if ["paid","shipped","completed"].contains(order.status) && !returns.contains(where:{$0.status != "rejected"}) {Section(L10n.text("申请售后")) {TextField(L10n.text("填写退货或退款原因"),text:$reason,axis:.vertical).lineLimit(3...5);Button(L10n.text("提交售后申请")){Task{await act("return")}}.disabled(busy||reason.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)}}
                 ForEach(returns){r in Section(L10n.text("售后进度")) {
@@ -781,7 +784,7 @@ struct ShopOrderDetailView: View {
         guard !busy,let order else{return};busy=true;errorMessage=nil
         do{
             switch action {
-            case "pay":let result:PaymentCreateResult=try await APIClient.shared.request(.paymentCreate(PaymentCreateRequest(orderType:"shop_order",orderNo:order.orderNo,amount:order.payAmount,channel:"mock",userId:AuthStore.shared.userId)));let paid:PaymentRecord=try await APIClient.shared.request(.paymentById(result.id));if paid.status != "success" {errorMessage="支付结果待确认，请刷新订单"}
+            case "pay": _ = try await CashCheckout.pay("shop_order", order.orderNo)
             case "confirm":let _:ShopOrder=try await APIClient.shared.request(.shopOrderConfirm(orderId))
             case "return":let _:ShopReturnCreated=try await APIClient.shared.request(.shopReturnCreate(orderId,reason));reason=""
             case "ship":let _:PointsActionResult=try await APIClient.shared.request(.shopReturnShip(returnId,carrier,tracking))

@@ -93,7 +93,7 @@ struct AccountEntryFields: View {
                     TextField("", text: $email).keyboardType(.emailAddress).textContentType(.emailAddress)
                         .accessibilityLabel(L10n.text("邮箱")).accountFieldSurface()
                         .focused($field, equals: .email).submitLabel(.next)
-                        .onSubmit { field = mode == "register" ? .username : .password }
+                        .onSubmit { field = mode == "register" ? .username : mode == "emailCode" ? .captcha : .password }
                         .onChange(of: email) { _, _ in code = "" }
                 }
             }
@@ -104,13 +104,15 @@ struct AccountEntryFields: View {
                         .focused($field, equals: .username).submitLabel(.next).onSubmit { field = .password }
                 }
             }
-            AccountPasswordField(title: mode == "reset" ? L10n.text("新密码") : L10n.text("密码"),
-                                 password: $password, current: mode == "login")
-                .focused($field, equals: .password).submitLabel(.next).onSubmit { field = .captcha }
-                .id(mode)
-            if mode != "login" {
-                Text(L10n.text("12–128 个字符，可使用密码管理器生成"))
-                    .font(.footnote).foregroundStyle(Color.textSecondary).padding(.top, -10)
+            if mode != "emailCode" {
+                AccountPasswordField(title: mode == "reset" ? L10n.text("新密码") : L10n.text("密码"),
+                                     password: $password, current: mode == "login")
+                    .focused($field, equals: .password).submitLabel(.next).onSubmit { field = .captcha }
+                    .id(mode)
+                if mode != "login" {
+                    Text(L10n.text("12–128 个字符，可使用密码管理器生成"))
+                        .font(.footnote).foregroundStyle(Color.textSecondary).padding(.top, -10)
+                }
             }
             AccountInput(title: L10n.text("图片验证码")) {
                 HStack(spacing: 10) {

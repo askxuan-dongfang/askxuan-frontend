@@ -419,14 +419,6 @@ struct DiyOrderAvailabilityRequest: Codable {
     let items: [DiyOrderItem]?
 }
 
-struct PaymentCreateRequest: Codable {
-    let orderType: String
-    let orderNo: String
-    let amount: Double
-    let channel: String
-    let userId: String
-}
-
 struct PaymentCreateResult: Codable {
     let id: Int64
     let paymentNo: String
@@ -514,7 +506,11 @@ struct DiyPhysicalLayout {
     let innerMm: Double
     init(slots: [DiyBeadSlot], wrist: Double = 160, allowance: Double = 8) {
         let physical = slots.map(DiyGeometry.dimensions)
-        let widths = physical.map { max($0.pitchMm, $0.spacingMm) }
+        // The cord only touches a pendant at its bail. Its body hangs underneath.
+        let suspended = slots.map(DiyGeometry.isSuspended)
+        let widths = physical.enumerated().map { i, size in
+            suspended[i] ? size.pitchMm : max(size.pitchMm, size.spacingMm)
+        }
         let totalPitch = physical.reduce(0) { $0 + $1.pitchMm }
         let mean = totalPitch > 0 ? physical.reduce(0) { $0 + $1.radialMm * $1.pitchMm } / totalPitch : 10
         var r = (wrist + allowance) / (Double.pi * 2) + mean / 2
@@ -530,10 +526,23 @@ struct DiyPhysicalLayout {
             r = max(r, high)
         }
         let steps = chords.map { 2 * asin(min(1, $0 / (2 * r))) }
-        let gap = slots.isEmpty ? 0 : max(0, Double.pi * 2 - steps.reduce(0, +)) / Double(slots.count)
+        let slack = max(0, Double.pi * 2 - steps.reduce(0, +))
+        let clearance = steps.indices.map { i -> Double in
+            let next = (i + 1) % slots.count
+            guard suspended[i] && suspended[next] else { return 0 }
+            let width = (physical[i].spacingMm + physical[next].spacingMm) / 2
+            let needed = 2 * asin(min(1, width / (2 * r))) - steps[i]
+            return min(3 * slack / Double(slots.count), max(0, needed))
+        }
+        let requested = clearance.reduce(0, +)
+        let share = requested > 0 ? min(1, slack / requested) : 0
+        let gap = slots.isEmpty ? 0 : max(0, slack - requested) / Double(slots.count)
         var angle = -Double.pi / 2
         var result: [Double] = []
-        for step in steps { result.append(angle); angle += step + gap }
+        for i in steps.indices {
+            result.append(angle)
+            angle += steps[i] + clearance[i] * share + gap
+        }
         radius = r; angles = result; innerMm = max(0, totalPitch - Double.pi * mean)
     }
 }

@@ -36,7 +36,7 @@ final class BookingsViewModel: ObservableObject {
     private var generation = 0
 
     init(date: String? = nil, status: BookingStatus? = nil, apiClient: APIClient = .shared) {
-        filter = Filter(status: status, date: date)
+        filter = Filter(status: status ?? (date == nil ? .pending : nil), date: date)
         self.apiClient = apiClient
     }
 
@@ -55,7 +55,8 @@ final class BookingsViewModel: ObservableObject {
             if page == 1 {
                 bookings = resp.list
             } else {
-                bookings.append(contentsOf: resp.list)
+                let existing = Set(bookings.map(\.id))
+                bookings.append(contentsOf: resp.list.filter { !existing.contains($0.id) })
             }
             total = resp.total
             nextPage = bookings.count < resp.total ? page + 1 : nil
@@ -73,24 +74,34 @@ private struct TabFilterItem {
 
 struct BookingsView: View {
     @Namespace private var filterSelection
+    private let pushed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var viewModel: BookingsViewModel
 
     private let tabs: [TabFilterItem] = [
         TabFilterItem(title: L10n.text("全部"), status: nil),
-        TabFilterItem(title: L10n.text("待确认"), status: .pending),
+        TabFilterItem(title: L10n.text("待处理"), status: .pending),
         TabFilterItem(title: L10n.text("已确认"), status: .confirmed),
         TabFilterItem(title: L10n.text("进行中"), status: .inProgress),
         TabFilterItem(title: L10n.text("待确认回执"), status: .pendingReceipt),
-        TabFilterItem(title: L10n.text("已完成"), status: .completed)
+        TabFilterItem(title: L10n.text("已完成"), status: .completed),
+        TabFilterItem(title: L10n.text("已取消"), status: .cancelled)
     ]
 
     init(date: String? = nil, status: BookingStatus? = nil) {
+        pushed = date != nil || status != nil
         _viewModel = StateObject(wrappedValue: BookingsViewModel(date: date, status: status))
     }
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                Text(L10n.text("预约")).font(AppTypography.section)
+                Spacer()
+                NavigationLink { CalendarView() } label: {
+                    Image(systemName: "calendar").frame(width: 44, height: 44)
+                }.accessibilityLabel(L10n.text("日程管理"))
+            }.padding(.horizontal, AppSpacing.pageHorizontal)
             if let date = viewModel.filter.date {
                 HStack { Text(L10n.lookup(date + L10n.text(" 的预约"))).font(.caption); Spacer(); Button(L10n.text("所有日期")) { viewModel.filter.date = nil } }.padding(.horizontal).frame(minHeight: 44)
             }
@@ -98,7 +109,8 @@ struct BookingsView: View {
             bookingList
         }
         .background(Color.bgPrimary)
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(pushed ? .visible : .hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: viewModel.filter) { await viewModel.load() }
         .refreshable { await viewModel.load() }
     }

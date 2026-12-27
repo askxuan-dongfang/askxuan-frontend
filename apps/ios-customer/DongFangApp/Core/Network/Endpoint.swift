@@ -241,7 +241,6 @@ enum Endpoint {
     case diyOrderById(Int64)
 
     // MARK: - 支付
-    case paymentCreate(PaymentCreateRequest)
     case paymentById(Int64)
 
     // MARK: - AI 问事
@@ -383,7 +382,7 @@ enum Endpoint {
         case .rewardJoin(let id, _, _, _): return "marketing/rewards/campaigns/\(id)/join"
         case .rewardClaim(let id, _): return "marketing/rewards/orders/\(id)/claim"
         case .rewardComplete(let id): return "marketing/rewards/orders/\(id)/complete"
-        case .wallet: return "payments/wallet"
+        case .wallet: return "payments/records"
         case .pointsAccount: return "points"
         case .pointsLedger: return "points/ledger"
         case .pointsProducts: return "points/products"
@@ -434,7 +433,6 @@ enum Endpoint {
         case .diyOrderCreateFromDesign(let id, _): return "diy/designs/\(id)/order"
         case .diyOrders:                return "diy/orders"
         case .diyOrderById(let id):     return "diy/orders/\(id)"
-        case .paymentCreate:            return "payments"
         case .paymentById(let id):      return "payments/\(id)"
         // AI 问事
         case .aiSkills:                 return "ai/skills"
@@ -530,7 +528,7 @@ enum Endpoint {
              .userProfile, .addressList, .reviews, .reviewRatings, .myCoupons:
             return .GET
         case .shopReturnCreate, .pointsRedeem, .pointsOrderAction, .createBooking, .bookingReviewCreate, .bookingChatSend, .chatSend, .consultationCreate, .consultationPay,
-             .diyDesignSave, .diyOrderCreate, .diyOrderAvailability, .diyOrderCreateFromDesign, .paymentCreate,
+             .diyDesignSave, .diyOrderCreate, .diyOrderAvailability, .diyOrderCreateFromDesign,
              .shopOrderCreate,
 			 .aiSessionCreate, .aiSendMessage, .aiRetryMessage, .mediaUploadCredential, .mediaComplete, .communityPostLike,
              .communityCommentCreate, .communityMasterFollow,
@@ -713,7 +711,6 @@ enum Endpoint {
         case .diyOrderCreate(let req):         return AnyEncodable(req)
         case .diyOrderAvailability(let req):   return AnyEncodable(req)
         case .diyOrderCreateFromDesign(_, let req): return AnyEncodable(req)
-        case .paymentCreate(let req):          return AnyEncodable(req)
         case .shopOrderCreate(let req):        return AnyEncodable(req)
         case .aiSessionCreate(let req):        return AnyEncodable(req)
         case .aiSendMessage(let req):          return AnyEncodable(req)
@@ -785,6 +782,8 @@ struct AiSessionCreateRequest: Encodable {
     let question: String?
     let inputs: [String: String]
 	let attachments: [AiImageAttachment]
+    var chartIds: [Int64]? = nil
+    var webSearch: Bool? = nil
 }
 
 struct AiMessageSendRequest: Encodable {
@@ -793,6 +792,8 @@ struct AiMessageSendRequest: Encodable {
     let content: String
     let inputs: [String: String]
 	let attachments: [AiImageAttachment]
+    var chartIds: [Int64]? = nil
+    var webSearch: Bool? = nil
 }
 
 struct AiImageAttachment: Codable, Identifiable {

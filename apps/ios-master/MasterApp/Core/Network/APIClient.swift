@@ -112,18 +112,6 @@ final class APIClient {
         }
     }
 
-    /// Recover an expired embedded token once; server revocation always ends the captured login.
-    func recoverEmbeddedSession(_ context: AuthRequestSession, allowsRefresh: Bool, terminalRevocation: Bool = false) async throws -> AuthRequestSession {
-        var initialAttempt = true
-        return try await withSessionRecovery(context, allowsRefresh: allowsRefresh) { current in
-            if initialAttempt {
-                initialAttempt = false
-                throw AuthenticationFailure(code: terminalRevocation ? 40105 : 40102, message: L10n.text("登录已过期，请重新登录"))
-            }
-            return current
-        }
-    }
-
     private func withSessionRecovery<T>(_ context: AuthRequestSession, usesSession: Bool = true, allowsRefresh: Bool = true,
                                          operation: (AuthRequestSession) async throws -> T) async throws -> T {
         do {

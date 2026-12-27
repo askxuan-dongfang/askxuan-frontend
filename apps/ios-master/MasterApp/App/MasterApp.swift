@@ -19,7 +19,7 @@ struct MasterApp: App {
     init() {
         NativeChatNotifications.shared.configure {
             let a=AuthStore.shared
-            guard a.isLoggedIn,let token=a.token,let master=a.masterId,let user=a.userId else{return nil}
+            guard a.isLoggedIn,!a.isApplicant,let token=a.token,let master=a.masterId,let user=a.userId else{return nil}
             return ChatNotificationIdentity(role:"master",accountID:master,userID:user,token:token,nickname:a.nickname ?? "")
         }
         // 配置 APIClient 的 BaseURL
@@ -28,10 +28,10 @@ struct MasterApp: App {
         AppTheme.configureAppearance()
         configureSmokeCredentials()
         // 初始化 OpenIM SDK（App 启动一次）
-        OpenIMManager.shared.initialize()
+        if !AppConfig.usingLocalFixture { OpenIMManager.shared.initialize() }
         // 如果已登录且有持久化的 imToken，自动恢复 OpenIM SDK 登录
         // 避免 app 重启后 WS 连接断开导致消息收发失败
-        restoreOpenIMLoginIfNeeded()
+        if !AppConfig.usingLocalFixture { restoreOpenIMLoginIfNeeded() }
     }
 
     var body: some Scene {
@@ -47,8 +47,21 @@ struct MasterApp: App {
                 .onChange(of: authStore.isLoggedIn) { _,_ in Task { await chatNotifications.refresh() } }
                 .fullScreenCover(item: $chatNotifications.destination) { destination in
                     if let who=chatNotifications.identity() {
-                        ChatExperienceView(conversationID:destination.id,role:who.role,accountID:who.accountID,userID:who.userID,token:who.token,nickname:who.nickname)
-                            .appVisualDefaults()
+                        NavigationStack {
+                            Group {
+                                switch destination.kind {
+                                case .chat: ChatExperienceView(conversationID: destination.id, role: who.role, accountID: who.accountID)
+                                case .announcement: NativeAnnouncementList(role: who.role)
+                                case .message: MessagesView(initialTab: 0)
+                                }
+                            }
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button(L10n.text("关闭"), systemImage: "xmark") { chatNotifications.destination = nil }
+                                }
+                            }
+                        }
+                        .appVisualDefaults()
                     }
                 }
         }
@@ -57,7 +70,18 @@ struct MasterApp: App {
     /// 根视图：根据登录态切换
     @ViewBuilder
     private func RootView() -> some View {
-        if let id=JourneyHost.smokeBooking {
+        if let screen = AppConfig.fixtureScreen, authStore.isLoggedIn {
+            NavigationStack {
+                switch screen {
+                case "chat": ChatExperienceView(conversationID: "LOCAL-CHAT", role: "master", accountID: authStore.masterId ?? "")
+                case "announcements": NativeAnnouncementList(role: "master")
+                case "earnings": EarningsView()
+                case "pricing": PricingView()
+                case "services": ServiceTagsView()
+                default: MainTabView()
+                }
+            }
+        } else if let id=JourneyHost.smokeBooking {
             NavigationStack { JourneyDetailView(bookingId:id) }
         } else if authStore.isLoggedIn && authStore.isApplicant {
             MasterOnboardingView().environmentObject(authStore)

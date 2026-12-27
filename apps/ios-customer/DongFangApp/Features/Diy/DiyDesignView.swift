@@ -336,7 +336,7 @@ struct DiyDesignView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
                         ForEach(filteredMaterials) { material in materialCard(material) }
                     }.padding(.horizontal, 10)
-                    Link(L10n.text("材质素材来源"), destination: URL(string: "/assets/diy/materials-v2/credits.html", relativeTo: AppConfig.baseURL)!.absoluteURL)
+                    NavigationLink(L10n.text("材质素材来源")) { DiyMaterialCredits() }
                         .font(.caption2).foregroundStyle(Color.textSecondary).padding(.vertical, 12)
                 }
                 }.scrollDismissesKeyboard(.interactively)
@@ -822,7 +822,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
         view.allowsCameraControl = false
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
-        view.preferredFramesPerSecond = 30
+        view.preferredFramesPerSecond = 60
         view.isPlaying = false
         view.accessibilityLabel = L10n.text("手串 3D 工作台")
         view.accessibilityIdentifier = "diy-3d-stage"
@@ -1041,13 +1041,18 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 let geometrySignature = bead.hashValue ^ layout.radius.hashValue
                 if signatures[bead.id] != geometrySignature {
                     signatures[bead.id] = geometrySignature
-                    let accessory = studio == nil ? physical.kind.flatMap { DiyMaterialAppearance.accessoryGeometry($0) } : nil
+                    let carving = studio == nil ? physical.kind.flatMap(DiyMaterialAppearance.carvedCharm) : nil
+                    let accessory = carving ?? (studio == nil ? physical.kind.flatMap { DiyMaterialAppearance.accessoryGeometry($0) } : nil)
                     let geometry: SCNGeometry
                     if let studio { geometry = studioGeometry(studio) ?? SCNGeometry() }
                     else { geometry = accessory ?? DiyMaterialAppearance.geometry(radius: CGFloat(physical.diameterMm * scale / 2), shape: bead.shape ?? "round", axialLength: CGFloat(physical.pitchMm * scale)) }
                     let material = SCNMaterial(); material.lightingModel = .physicallyBased
                     material.diffuse.contents = texture(bead); DiyMaterialAppearance.apply(bead, to: material)
-                    if studio?.source != "generated" { geometry.materials = [material] }
+                    if carving != nil {
+                        material.isDoubleSided = true
+                        material.roughness.contents = physical.kind == "pendant_gourd" ? 0.4 : 0.29
+                        geometry.materials = [material, DiyMaterialAppearance.metalLink()]
+                    } else if studio?.source != "generated" { geometry.materials = [material] }
                     node.geometry = nil; node.childNodes.forEach { $0.removeFromParentNode() }
                     let body = SCNNode(geometry: geometry); body.name = "body"
                     let vertices = DiyMaterialAppearance.vertices(of: geometry)
@@ -1064,7 +1069,19 @@ struct DiyNativeStage3D: UIViewRepresentable {
                             template: geometry, vertices: vertices.map { ($0 - origin) * diameter },
                             normals: DiyMaterialAppearance.vertices(of: geometry, semantic: .normal), scale: scale
                         )
-                        let connector = SCNNode(); connector.name = "connector"; node.addChildNode(connector)
+                        let connector = SCNNode()
+                        connector.name = "connector"
+                        node.addChildNode(connector)
+                        if carving != nil {
+                            let ring = SCNTorus(ringRadius: CGFloat(0.72 * scale), pipeRadius: CGFloat(0.245 * scale))
+                            ring.materials = [DiyMaterialAppearance.metalLink()]
+                            let eye = SCNNode(geometry: ring)
+                            eye.name = "eye"
+                            node.addChildNode(eye)
+                            let link = SCNTorus(ringRadius: CGFloat(0.9 * scale), pipeRadius: CGFloat(0.20 * scale))
+                            link.materials = [DiyMaterialAppearance.metalLink()]
+                            connector.geometry = link
+                        }
                     }
                     node.addChildNode(body); bodyVertices[bead.id] = vertices
                     let assets = DiyRenderAssets.parse(bead.renderAssets)
@@ -1079,6 +1096,10 @@ struct DiyNativeStage3D: UIViewRepresentable {
                         highlight.cullMode = .front; highlight.writesToDepthBuffer = false
                         outlineGeometry.materials = [highlight]; body.addChildNode(outline)
                     }
+                }
+                if let eye = node.childNode(withName: "eye", recursively: false) {
+                    let tangent = orientation.act(SIMD3<Float>(Float(sin(angle)), 0, Float(-cos(angle))))
+                    eye.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: tangent)
                 }
                 if let profile = hangingProfile {
                     let anchor = SIMD3<Double>(worldAnchor), diameter = physical.diameterMm * scale
@@ -1153,8 +1174,16 @@ struct DiyNativeStage3D: UIViewRepresentable {
                     let highlighted = SCNGeometry(sources: sources, elements: template.elements); highlighted.materials = [material]; outline.geometry = highlighted
                 }
                 if let connector = node.childNode(withName: "connector", recursively: false) {
-                    connector.geometry = DiyMaterialAppearance.cordGeometry(points: [SIMD3<Double>.zero, (chain.points[1] - anchor) / mesh.scale], scale: mesh.scale)
-                    connector.geometry?.materials = cord.geometry?.materials ?? []
+                    if let ring = connector.geometry as? SCNTorus {
+                        let delta = SIMD3<Float>(chain.points[1] - anchor)
+                        connector.simdPosition = delta * 0.5
+                        let direction = simd_normalize(delta)
+                        connector.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 0, 1), to: direction)
+                        connector.scale.z = simd_length(delta) / Float(2 * ring.ringRadius)
+                    } else {
+                        connector.geometry = DiyMaterialAppearance.cordGeometry(points: [SIMD3<Double>.zero, (chain.points[1] - anchor) / mesh.scale], scale: mesh.scale)
+                        connector.geometry?.materials = cord.geometry?.materials ?? []
+                    }
                 }
             }
         }
@@ -1167,7 +1196,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
             guard settlingLink == nil else { return }
             lastFrame = CACurrentMediaTime()
             let link = CADisplayLink(target: self, selector: #selector(settle(_:)))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
             link.add(to: .main, forMode: .common); settlingLink = link; view?.isPlaying = true
         }
         @objc private func settle(_ link: CADisplayLink) {
@@ -1396,4 +1425,38 @@ private final class DiyDirectDragGestureRecognizer: UIGestureRecognizer {
 private final class DiyBeadAccessibilityElement: UIAccessibilityElement {
     var activate: (() -> Void)?
     override func accessibilityActivate() -> Bool { activate?(); return activate != nil }
+}
+
+
+// Source credits mirrored from the shared DiyMaterials distribution.
+private struct DiyMaterialCredits: View {
+    struct Entry { let title, note: String; let links: [String] }
+    private static let sources = [
+        Entry(title: "Rosewood veneer", note: "Jenelle van Heerden · CC0 实物木皮 PBR 扫描参考，不代表小叶紫檀木种鉴定", links: ["https://creativecommons.org/publicdomain/zero/1.0/", "https://polyhaven.com/a/rosewood_veneer1"]),
+        Entry(title: "Studio Small 09", note: "Sergej Majboroda · CC0 真实摄影棚 HDRI", links: ["https://creativecommons.org/publicdomain/zero/1.0/", "https://polyhaven.com/a/studio_small_09"]),
+        Entry(title: "虎眼石", note: "Jonathan Zander · CC BY-SA 3.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/3.0/", "https://commons.wikimedia.org/wiki/File:Polished_Tiger%27s_eye_Macro.JPG"]),
+        Entry(title: "凤眼菩提种子", note: "Christopher J. Fynn · CC BY-SA 4.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/4.0/", "https://commons.wikimedia.org/wiki/File:Bodhi_seed_mala.jpg"]),
+        Entry(title: "软玉", note: "James St. John · CC BY 2.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by/2.0/", "https://commons.wikimedia.org/wiki/File:Nephrite_jade_%28Precambrian%29_%28Granite_Mountains%2C_Fremont_County%2C_Wyoming%2C_USA%29_5.jpg"]),
+        Entry(title: "波罗的海琥珀", note: "W.carter · CC BY-SA 4.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/4.0/", "https://commons.wikimedia.org/wiki/File:Tumble-polished_Baltic_amber_2.jpg"]),
+        Entry(title: "红玉髓", note: "jaja_1985 · CC BY 2.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by/2.0/", "https://commons.wikimedia.org/wiki/File:Carnelian_-_tumble_polished_stone.jpg"]),
+        Entry(title: "绿松石", note: "Géry PARENT · Public domain 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/publicdomain/mark/1.0/", "https://commons.wikimedia.org/wiki/File:Turquoise_polie_%28USA%29.jpg"]),
+        Entry(title: "青金石", note: "Adam Ognisty · CC BY-SA 3.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/3.0/", "https://commons.wikimedia.org/wiki/File:2_lapis_lazuli.jpg"]),
+        Entry(title: "粉晶", note: "Ba7rainsun · CC BY-SA 4.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/4.0/", "https://commons.wikimedia.org/wiki/File:Rosecuartezar.jpg"]),
+        Entry(title: "配件模型与缩略图", note: "AskXuan 自建程序模型：三通、母珠佛头、莲花、葫芦、平安扣、木鱼吊坠及流苏。两端读取相同网格、尺寸和连接参数；缩略图来自同一网格的离线投影。不是在售 SKU 扫描或尺寸鉴定，雕刻细节仅作搭配示意。", links: [])
+    ]
+    var body: some View {
+        List {
+            Text(L10n.text("实拍和扫描素材仅供搭配参考，不作为在售商品、产地或品级证明。"))
+            ForEach(Self.sources, id: \.title) { source in
+                Section(source.title) {
+                    Text(source.note)
+                    ForEach(Array(source.links.enumerated()), id: \.offset) { i, raw in
+                        if let url = URL(string: raw) {
+                            Link(L10n.lookup(i == 0 ? "许可说明" : "原始来源"), destination: url)
+                        }
+                    }
+                }
+            }
+        }.workspaceTitle(L10n.text("材质素材来源")).toolbar(.visible, for: .navigationBar)
+    }
 }

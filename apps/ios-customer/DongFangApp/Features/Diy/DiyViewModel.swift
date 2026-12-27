@@ -645,19 +645,13 @@ final class DiyViewModel: ObservableObject {
         }
     }
 
-    func createPayment(for order: DiyOrder, channel: String) async -> PaymentCreateResult? {
+    func createPayment(for order: DiyOrder) async -> PaymentCreateResult? {
+        guard !isSubmitting else { return nil }
         isSubmitting = true
         errorMessage = nil
         defer { isSubmitting = false }
         do {
-            return try await apiClient.request(
-                .paymentCreate(PaymentCreateRequest(
-                    orderType: "diy_order",
-                    orderNo: order.orderNo,
-                    amount: order.totalFee,
-                    channel: channel,
-                    userId: authStore.userId
-                )))
+            return try await CashCheckout.pay("diy_order", order.orderNo)
         } catch {
             errorMessage = error.localizedDescription
             return nil

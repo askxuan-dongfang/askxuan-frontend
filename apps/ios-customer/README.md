@@ -1,71 +1,36 @@
-# 问玄东方 · 信众 iOS
+# 问玄东方 · 用户端 iOS
 
-> 本目录保留旧版 SwiftUI 实现。与最新网页同步的应用使用[四角色 iOS 工程](../ios/README.md)。新旧版本沿用相同的应用标识，在同一设备上安装会替换另一版本。
-
-当前产品版本：`0.0.1`。
-
-当前信众原生 App，使用 Swift、SwiftUI、MVVM 与 CocoaPods。入口为 `DongFangApp.xcworkspace`。
-
-- Bundle ID：`com.dongfang.customer`。
-- 当前工程最低部署目标：iOS 17.0。
-- 源码包含 iOS 26 `glassEffect` 的可用性分支，构建需要支持这些 API 的 Xcode / SDK；低版本运行时回退由源码处理。
-- 页面、接口与状态以 `DongFangApp/Features`、`Core/Network` 和[产品手册](../../../askXuan-docs/docs/guides/手册目录.md)为准，不固定宣称页面总数。
+在 Xcode 打开 [DongFangApp.xcworkspace](DongFangApp.xcworkspace)。用户端使用 SwiftUI、UIKit、SceneKit 和原生网络请求，应用标识为 `com.dongfang.customer`，最低支持 iOS 17。应用内的业务页面、造像与命盘均由原生视图绘制。用户主动选择真实银行卡支付后，系统打开支付服务商的托管收银台。返回应用后重新向服务端核对订单。
 
 ## 打开与构建
 
-在本目录操作；已有工程日常直接打开 workspace。Pods 缺失时先执行 `pod install`，并保留 `Podfile.lock`：
+日常使用已生成的工作区。没有 Pods 时在此目录运行 `pod install`，保留现有锁定版本。Swift Package Manager 会按工程设置解析 WebRTC 159.0.0。新增源码或资源后，先执行 `xcodegen generate`，再执行 `pod install` 并复核工程差异。
 
-```bash
-pod install
-open DongFangApp.xcworkspace
-```
-
-使用已安装的 iOS Simulator SDK 做命令行构建：
-
-```bash
+```sh
 xcodebuild -workspace DongFangApp.xcworkspace \
-  -scheme DongFangApp \
-  -configuration Debug \
+  -scheme DongFangApp -configuration Debug \
   -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath ./build \
+  -derivedDataPath "$(mktemp -d /private/tmp/askxuan-customer.XXXXXXXX)" \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-`build/` 清理后由上述命令或 Xcode Build/Run 重建。构建完成不等于已在模拟器或真机运行；运行时选择本机实际安装的设备。
+应用从 Info.plist 的 `ASKXUAN_API_BASE_URL`、`OPENIM_API_URL`、`OPENIM_WS_URL` 读取服务地址。主 API 自带 `/api/v1`。调试环境使用本机测试服务时，再启用定向预览。真实设备需要签名、可达的联调服务和对应的推送环境。
 
-`project.yml` 提供 XcodeGen 配置。仅在有意更新工程时使用 `xcodegen generate`，随后核对生成差异及 CocoaPods 集成；日常恢复构建缓存不需要重新生成工程。当前已提交 `.xcodeproj` 还含 API/OpenIM 构建设置，不能假设重新生成后完全等价。
+## 用户页面
 
-## 后端联调
+- 「我的 → 外观与语言」可以跟随系统、选择简体中文、繁体中文或 English。英文资源位于 `DongFangApp/Resources/en.json`，业务数据保留服务端原文。
+- 首页的「在线祈福」进入问玄·十方。可切换地区与殿堂、旋转和缩放造像，进入原生庭院点选地面行走、选择八位香客、切换全景、进入各殿观像，使用抽签、静修、同游、许愿与还愿、活动报名、共修、家人称呼、语音与文字回应。随喜供养由服务器定价，先创建订单，再明确确认支付。
+- 「问玄 → 命盘」读取五组公开示例。登录后按服务器提供的技能和字段起盘，支持小六壬北京时间与手填农历、六爻逐次投币等方式。可从问事及已解锁报告保存原盘，查找、删除、对照命盘，携带一张或两张盘提问。
+- 「东方珠作」沿用原生 3D 编辑器和重力模拟。手串按吊扣宽度计入绳长，邻近挂件共享空隙。库存葫芦与平安扣使用独立车削曲面和金属扣，保留商家配置的自定义模型。
+- 「我的 → 收支记录」分开显示真实和模拟记录，可重新查询银行卡支付、关闭待付单及查看关联订单。支付状态只采信服务端，应用不会按回跳参数将订单标成已支付。创作收益单独展示。
+- 「我的 → 消息」可进入公告、管理通知、查看业务消息和处理未读状态。
 
-`App/Configuration.swift` 从 Info.plist 读取 `ASKXUAN_API_BASE_URL`、`OPENIM_API_URL`、`OPENIM_WS_URL`。当前 `.xcodeproj` 的 Debug/Release 构建设置均指向 `https://101.96.228.71` 下的 API/OpenIM 路径，不能笼统按“Debug 默认本机”使用。
+## 十方资源与联调
 
-本地或真机联调时在构建设置中调整这三个地址，并核对产物 Info.plist；主 API 包含 `/api/v1`。模拟器可访问本机 localhost，真机应使用可达的局域网地址。网关和即时通信准备方法见[后端 README](../../../askXuan-backend/README.md)。
+[十方原生资源](../../packages/shifang-native/)中的房间目录与压缩网格取自 [web-garden](../web-garden/) 的同一套发布资源，含七个地区、八个虚拟场地和二十二份殿堂网格及八种香客造型。安装十方站点依赖后，在本目录运行 `node Tests/sync-shifang.mjs` 重新生成。命盘合成示例与独立 H5 的 `src/components/ai/examples/plates.json` 对应。
 
-真机安装需要配置签名和设备；推送、音视频及完整业务流程仍需对应设备验收。网站部署不代表原生 App 已分发或上架。
+进入十方时优先读取 `/yunxiu/park/directory.json` 的已发布目录。服务未升级或请求失败时，显示随应用提供的目录并标明状态。服务器公告维护时不展示殿堂。账号操作走 `/yunxiu/api`，同游使用短期入场凭证连接 `/yunxiu/park/garden`。语音需麦克风授权和可用的听写服务。
 
-## 视觉与资源
+## 验证边界
 
-`DesignSystem/Tokens.swift` 维护本端语义色与 Dynamic Type 文字角色，支持浅色米白松绿和深色深棕朱砂。公共设计数据来自 `packages/design-tokens`，共享衬线 TTF 通过工程资源引用；不要用基础生成示例覆盖现有扩展的 `Tokens.swift`。
-
-登录标识与 DIY 标识位于 `Resources/Assets.xcassets` 的 `brand-logo` / `brand-atelier`，应用图标为 `AppIcon`，均从 `packages/brand` 同步。构建使用当前 Asset Catalog 中的已同步资源。
-
-## AI 问事（2026-09-21）
-
-AI 页默认进入「发现」，可切换「问事／手记」。姓名灵感支持字义来源、收藏和双候选比较；两难梳理支持因素权重、评分和硬约束。两种体验共用 H5 的服务端规则与私密手记接口，结果不在手机端另算。输入修改后必须重新生成才能保存；网络失败保留输入，保存重试复用幂等键。
-
-聊天输入和体验表单草稿保留在当前 AI 页面内存，退出账号会清除；长期记录须主动保存到手记。原生返回手势、系统导航、Dynamic Type、浅深主题及减少动态效果保留。功能依赖后端增量迁移 `20260921_ai_experiences.sql` 及对应 AI 服务版本。
-
-新增回归：`DongFangAppTests/AiExperienceTests.swift`，覆盖 JSON 契约、幂等键、硬约束快照与原生组件渲染。使用最新源码后，依次 `xcodegen generate`、`pod install`，再打开 **DongFangApp.xcworkspace** 构建；不要直接打开 xcodeproj，否则可能缺少 OpenIMSDK 依赖。
-
-本轮验收：模拟器 SDK 编译、iPhone SDK 无签名编译均通过；`scripts/test-ai-experiences.sh` 使用原生 Swift 模型连接本机隔离代理（18198）验证实际响应，执行前需启动后端 `scripts/dev/ai-experiences` 测试环境。XCTest 目标编译完成，但模拟器测试启动停滞，未计为界面测试通过；手机上的导航、键盘与动态字号仍需安装后验收。
-
-## 2026-09-29：专题报告与 H5 对齐
-
-AI问事默认展示「专题」，保留「问 AI」「我的报告」。十二份公开示例与 H5 `fbf0391c0c80` 使用相同原创内容；`Resources/AiReportExamples.json` 是该发布的本地快照，不调用模型，不包含个人报告。个人报告及会话仍需登录。
-
-- 原生表单支持双方公农历、动态字段、数值范围、干支与起卦数字校验，以及系统照片选择。
-- 解锁报告支持四柱、五行数量、大运、宫位、卦爻、牌阵、配对和明细表。PDF 导出完整展开数据，当前为图像分页；文字分享提供正文。
-- 报告追问连接生产 Harness，保留原始报告；可补充资料、停止运行、查看工具与上下文预算。原生导航和侧滑手势保留，装饰图形不再持续循环动画。
-- API 默认仍为生产配置；本地验收不得用真实付费或个人资料冒充合成测试。无签名构建和模拟器测试不代表手机已安装。
-
-新增回归位于 `DongFangAppTests/AiReportParityTests.swift`；游客示例与返回流程位于 `DiscoveryNavigationTests.testReportFirstGuestExamplesAndNativeBack`。在 Xcode 的 Test 导航器中选择这两组执行；使用 workspace 并安装 Pods。当前工程已生成，新检出只需 `pod install` 后打开 workspace，新增源码时再运行 XcodeGen 并重新安装 Pods。
+在 Xcode 的 DongFangAppTests 中运行 `AppleParityTests`、`AiReportParityTests`、`DiyGeometryTests`、`H5ParityTests`。模型解码与界面检查、真实服务联调、真机支付与通知验收分别记录。十方庭院使用共享坐标、造像及香客模型。原生建筑简化呈现，人物细部编辑、完整实时场景陈列和语音连续对话等功能仍有差距。

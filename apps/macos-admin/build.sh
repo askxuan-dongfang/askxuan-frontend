@@ -5,8 +5,12 @@ app_root="$(cd "$(dirname "$0")" && pwd)"
 output_dir="${1:?Usage: build.sh /absolute/output-directory}"
 mkdir -p "$output_dir"
 output_dir="$(cd "$output_dir" && pwd)"
-derived="$(mktemp -d "${TMPDIR:-/tmp}/askxuan-mac.XXXXXXXX")"
-trap 'rm -rf "$derived"' EXIT
+if [[ -n "${ASKXUAN_DERIVED_DATA:-}" ]]; then
+  derived="$ASKXUAN_DERIVED_DATA"
+else
+  derived="$(mktemp -d "${TMPDIR:-/tmp}/askxuan-mac.XXXXXXXX")"
+  trap 'rm -rf "$derived"' EXIT
+fi
 
 build_workspace() {
   local scheme="$1" name="$2" icon="$3"
@@ -15,9 +19,9 @@ build_workspace() {
     printf '输出目录中已存在 %s，请选择空目录。\n' "$name" >&2
     return 1
   fi
-  xcodebuild -quiet -project "$app_root/AskXuanAdmin.xcodeproj" -scheme "$scheme" \
+  xcodebuild -quiet -jobs 2 -project "$app_root/AskXuanAdmin.xcodeproj" -scheme "$scheme" \
     -configuration Release -derivedDataPath "$derived" -destination 'generic/platform=macOS' \
-    ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+    ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO 'OTHER_SWIFT_FLAGS=$(inherited) -j2' build
   ditto "$derived/Build/Products/Release/$name.app" "$app_bundle"
   codesign --force --sign - --options runtime --entitlements "$app_root/AskXuanAdmin/AskXuanAdmin.entitlements" "$app_bundle"
   codesign --verify --deep --strict "$app_bundle"

@@ -1,86 +1,42 @@
-// ================================================================
-//  问玄东方App - Design Tokens (Auto-generated + 项目扩展)
-//  Source: packages/design-tokens/tokens.json
-//  Do not edit manually; run `npm run gen:ios` to regenerate.
-// ================================================================
-
+// Screen colors follow packages/design-tokens/web.css. Typography scales with Dynamic Type.
 import SwiftUI
 import UIKit
 
 // MARK: - Colors
 enum AppPalette {
-    static let bgPrimary = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 28/255.0, green: 18/255.0, blue: 16/255.0, alpha: 1) : UIColor(red: 246/255.0, green: 243/255.0, blue: 236/255.0, alpha: 1)
+    private static func adaptive(_ light: UInt32, _ dark: UInt32, alpha: CGFloat = 1) -> UIColor {
+        UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat(rgb >> 16) / 255,
+                           green: CGFloat(rgb >> 8 & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: alpha)
+        }
     }
-    static let bgSecondary = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 42/255.0, green: 30/255.0, blue: 26/255.0, alpha: 1) : UIColor(red: 255/255.0, green: 253/255.0, blue: 248/255.0, alpha: 1)
-    }
-    static let bgTertiary = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 58/255.0, green: 44/255.0, blue: 37/255.0, alpha: 1) : UIColor(red: 239/255.0, green: 237/255.0, blue: 227/255.0, alpha: 1)
-    }
-    static let bgElevated = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 68/255.0, green: 52/255.0, blue: 44/255.0, alpha: 1) : UIColor(red: 231/255.0, green: 231/255.0, blue: 218/255.0, alpha: 1)
-    }
-    static let brandDefault = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 196/255.0, green: 90/255.0, blue: 60/255.0, alpha: 1) : UIColor(red: 40/255.0, green: 77/255.0, blue: 67/255.0, alpha: 1)
-    }
-    static let brandLight = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 212/255.0, green: 115/255.0, blue: 90/255.0, alpha: 1) : UIColor(red: 66/255.0, green: 106/255.0, blue: 89/255.0, alpha: 1)
-    }
-    static let brandDark = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 166/255.0, green: 72/255.0, blue: 48/255.0, alpha: 1) : UIColor(red: 30/255.0, green: 60/255.0, blue: 52/255.0, alpha: 1)
-    }
-    static let accentDefault = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 200/255.0, green: 169/255.0, blue: 110/255.0, alpha: 1) : UIColor(red: 132/255.0, green: 103/255.0, blue: 61/255.0, alpha: 1)
-    }
-    static let accentLight = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 212/255.0, green: 188/255.0, blue: 138/255.0, alpha: 1) : UIColor(red: 137/255.0, green: 107/255.0, blue: 64/255.0, alpha: 1)
-    }
-    static let accentDark = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 168/255.0, green: 138/255.0, blue: 80/255.0, alpha: 1) : UIColor(red: 114/255.0, green: 86/255.0, blue: 47/255.0, alpha: 1)
-    }
-    static let cinnabarDefault = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 181/255.0, green: 69/255.0, blue: 58/255.0, alpha: 1) : UIColor(red: 160/255.0, green: 75/255.0, blue: 58/255.0, alpha: 1)
-    }
-    static let cinnabarLight = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 204/255.0, green: 90/255.0, blue: 79/255.0, alpha: 1) : UIColor(red: 181/255.0, green: 97/255.0, blue: 77/255.0, alpha: 1)
-    }
-    static let textPrimary = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 240/255.0, green: 230/255.0, blue: 218/255.0, alpha: 1) : UIColor(red: 37/255.0, green: 62/255.0, blue: 54/255.0, alpha: 1)
-    }
-    static let textSecondary = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 197/255.0, green: 176/255.0, blue: 151/255.0, alpha: 1) : UIColor(red: 102/255.0, green: 115/255.0, blue: 108/255.0, alpha: 1)
-    }
-    static let textTertiary = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 138/255.0, green: 122/255.0, blue: 106/255.0, alpha: 1) : UIColor(red: 116/255.0, green: 128/255.0, blue: 120/255.0, alpha: 1)
-    }
-    static let textOnBrand = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 255/255.0, green: 255/255.0, blue: 255/255.0, alpha: 1) : UIColor(red: 255/255.0, green: 255/255.0, blue: 255/255.0, alpha: 1)
-    }
-    static let textOnAccent = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 28/255.0, green: 18/255.0, blue: 16/255.0, alpha: 1) : UIColor(red: 255/255.0, green: 255/255.0, blue: 255/255.0, alpha: 1)
-    }
-    static let borderDefault = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 200/255.0, green: 169/255.0, blue: 110/255.0, alpha: 0.15) : UIColor(red: 40/255.0, green: 77/255.0, blue: 67/255.0, alpha: 0.14)
-    }
-    static let borderStrong = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 200/255.0, green: 169/255.0, blue: 110/255.0, alpha: 0.3) : UIColor(red: 40/255.0, green: 77/255.0, blue: 67/255.0, alpha: 0.3)
-    }
-    static let borderDivider = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 200/255.0, green: 169/255.0, blue: 110/255.0, alpha: 0.08) : UIColor(red: 40/255.0, green: 77/255.0, blue: 67/255.0, alpha: 0.08)
-    }
-    static let stateSuccess = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 91/255.0, green: 140/255.0, blue: 90/255.0, alpha: 1) : UIColor(red: 53/255.0, green: 112/255.0, blue: 82/255.0, alpha: 1)
-    }
-    static let stateWarning = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 212/255.0, green: 168/255.0, blue: 67/255.0, alpha: 1) : UIColor(red: 144/255.0, green: 109/255.0, blue: 55/255.0, alpha: 1)
-    }
-    static let stateError = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 196/255.0, green: 90/255.0, blue: 60/255.0, alpha: 1) : UIColor(red: 160/255.0, green: 75/255.0, blue: 58/255.0, alpha: 1)
-    }
-    static let stateInfo = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 143/255.0, green: 174/255.0, blue: 203/255.0, alpha: 1) : UIColor(red: 66/255.0, green: 106/255.0, blue: 137/255.0, alpha: 1)
-    }
+
+    static let bgPrimary = adaptive(0xF8F6EF, 0x151E20)
+    static let bgSecondary = adaptive(0xFFFCF6, 0x1C292A)
+    static let bgTertiary = adaptive(0xE9EEE7, 0x243537)
+    static let bgElevated = adaptive(0xF0EDE4, 0x2A3E3F)
+    static let brandDefault = adaptive(0x235E50, 0x86D1BC)
+    static let brandLight = adaptive(0x216958, 0x85D2BC)
+    static let brandDark = adaptive(0x184B40, 0x67AD9A)
+    static let accentDefault = adaptive(0x835F2B, 0xEDC686)
+    static let accentLight = adaptive(0x896B40, 0xD4BC8A)
+    static let accentDark = adaptive(0x72562F, 0xA89050)
+    static let cinnabarDefault = adaptive(0xA33827, 0xFF9D81)
+    static let cinnabarLight = adaptive(0xB5614D, 0xFFAC98)
+    static let textPrimary = adaptive(0x1B3935, 0xF6EFDF)
+    static let textSecondary = adaptive(0x526961, 0xBAC7C2)
+    static let textTertiary = adaptive(0x5A6B65, 0x9DAEA9)
+    static let textOnBrand = adaptive(0xFFFDF8, 0x12332C)
+    static let textOnAccent = adaptive(0xFFFDF8, 0x151E20)
+    static let borderDefault = adaptive(0x28342A, 0xF6E6C0, alpha: 0.1569)
+    static let borderStrong = adaptive(0x28342A, 0xF6E6C0, alpha: 0.3)
+    static let borderDivider = adaptive(0x28342A, 0xF6E6C0, alpha: 0.09)
+    static let stateSuccess = adaptive(0x357052, 0x85D2BC)
+    static let stateWarning = adaptive(0x906D37, 0xEDC686)
+    static let stateError = adaptive(0xA33827, 0xFF9D81)
+    static let stateInfo = adaptive(0x426A89, 0x8FAECB)
 }
 
 extension Color {
@@ -288,6 +244,10 @@ enum AppTheme: String, CaseIterable, Identifiable {
     }
 
     static func configureAppearance() {
+        if #available(iOS 26.0, *) {
+            UINavigationBar.appearance().tintColor = AppPalette.brandDefault
+            return
+        }
         let tab = UITabBarAppearance()
         tab.configureWithOpaqueBackground()
         tab.backgroundColor = AppPalette.bgPrimary.withAlphaComponent(0.95)

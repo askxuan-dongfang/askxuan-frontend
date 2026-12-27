@@ -122,7 +122,7 @@ struct ProfileView: View {
                     HStack(spacing: 14) {
                         Image(systemName: "wallet.bifold").font(.title2).foregroundStyle(Color.accentDefault)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(L10n.text("我的钱包")).font(AppTypography.body).foregroundStyle(Color.textPrimary)
+                            Text(L10n.text("收支记录")).font(AppTypography.body).foregroundStyle(Color.textPrimary)
                             Text(L10n.text("创作收益 · 消费账单 · 退款进度")).font(AppTypography.caption).foregroundStyle(Color.textSecondary)
                         }
                         Spacer(); Image(systemName: "chevron.right").foregroundStyle(Color.textTertiary)

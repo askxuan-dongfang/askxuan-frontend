@@ -48,21 +48,22 @@ struct ProfileView: View {
     var showsBackButton: Bool = false
 
     @StateObject private var viewModel = ProfileViewModel()
+    @State private var confirmingLogout = false
 
     private let menuItems: [ProfileMenuItem] = [
         ProfileMenuItem(icon: "star.fill", label: L10n.text("专长管理"),
                      iconColor: Color(hex: "5B7AAA"),
                      iconBgColor: Color(hex: "5B7AAA").opacity(0.12),
                      extra: nil),
-        ProfileMenuItem(icon: "tag.fill", label: L10n.text("服务标签"),
+        ProfileMenuItem(icon: "tag.fill", label: L10n.text("服务与价格"),
                      iconColor: Color(hex: "7A8FA6"),
                      iconBgColor: Color(hex: "7A8FA6").opacity(0.12),
                      extra: nil),
-        ProfileMenuItem(icon: "yensign", label: L10n.text("服务定价"),
+        ProfileMenuItem(icon: "yensign", label: L10n.text("参考档位与说明"),
                      iconColor: .brandDefault,
                      iconBgColor: Color.brandDefault.opacity(0.12),
                      extra: nil),
-        ProfileMenuItem(icon: "creditcard.fill", label: L10n.text("我的钱包"),
+        ProfileMenuItem(icon: "creditcard.fill", label: L10n.text("我的收支记录"),
                      iconColor: .stateWarning,
                      iconBgColor: Color.stateWarning.opacity(0.12),
                      extra: nil),
@@ -96,6 +97,12 @@ struct ProfileView: View {
                 .padding(.horizontal, AppSpacing.lg)
                 .padding(.top, AppSpacing.lg)
                 menuGroup
+                Button(L10n.text("退出登录"), role: .destructive) { confirmingLogout = true }
+                    .frame(minHeight: 48).padding(.top, 12)
+                    .confirmationDialog(L10n.text("确认退出登录？"), isPresented: $confirmingLogout, titleVisibility: .visible) {
+                        Button(L10n.text("退出登录"), role: .destructive) { AuthStore.shared.logout() }
+                        Button(L10n.text("取消"), role: .cancel) {}
+                    }
             }
             .padding(.bottom, 70)
         }

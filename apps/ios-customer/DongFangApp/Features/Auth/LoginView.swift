@@ -6,6 +6,7 @@ private struct IdentityCaptcha: Decodable {
 }
 private struct IdentityOptions: Decodable {
   let emailEnabled: Bool
+  let emailLogin: Bool?
   let smsEnabled: Bool
   let agreementVersion: String
 }
@@ -61,11 +62,11 @@ struct LoginView: View {
         HStack(spacing: 12) {
           Image("brand-logo").resizable().scaledToFit().frame(width: 44, height: 44)
             .accessibilityHidden(true)
-          Text(mode == "reset" ? L10n.text("找回密码") : L10n.text("问玄东方"))
+          Text(mode == "emailCode" ? L10n.text("邮箱验证码登录") : mode == "reset" ? L10n.text("找回密码") : L10n.text("问玄东方"))
             .font(AppTypography.title(24)).foregroundStyle(Color.textPrimary)
             .accessibilityAddTraits(.isHeader)
         }
-        if !master && mode != "reset" {
+        if !master && (mode == "login" || mode == "register") {
           Picker(L10n.text("认证方式"), selection: $mode) {
             Text(L10n.text("账号登录")).tag("login")
             Text(L10n.text("邮箱注册")).tag("register")
@@ -101,12 +102,17 @@ struct LoginView: View {
           HStack {
             Spacer()
             if busy && !sendingCode { ProgressView() }
-            Text(L10n.lookup(busy && !sendingCode ? L10n.text("正在处理…") : mode == "login" ? L10n.text("登录") : mode == "register" ? L10n.text("注册") : L10n.text("重置密码")))
+            Text(L10n.lookup(busy && !sendingCode ? L10n.text("正在处理…") : (mode == "login" || mode == "emailCode") ? L10n.text("登录") : mode == "register" ? L10n.text("注册") : L10n.text("重置密码")))
             Spacer()
           }.frame(minHeight: 36)
         }.buttonStyle(.borderedProminent).tint(Color.brandDefault).disabled(
           busy || captcha == nil || (mode != "login" && options?.emailEnabled != true))
           .accessibilityIdentifier("login-submit")
+        if mode == "login" && options?.emailLogin == true {
+          Button(L10n.text("邮箱验证码登录")) { mode = "emailCode" }
+            .frame(minHeight: 44).disabled(busy)
+            .accessibilityIdentifier("login-email-code")
+        }
         Button(L10n.lookup(mode == "login" ? L10n.text("忘记密码") : L10n.text("返回登录"))) { mode = mode == "login" ? "reset" : "login" }
           .frame(minHeight: 44).disabled(busy)
           .accessibilityIdentifier("login-recovery")
@@ -199,7 +205,7 @@ struct LoginView: View {
     do {
       var body = proof
       body.merge([
-        "email": email, "purpose": mode == "register" ? "register" : "reset",
+        "email": email, "purpose": mode == "emailCode" ? "login" : mode == "register" ? "register" : "reset",
         "domain": master ? "admin" : "user",
       ]) { _, new in new }
       let result: IdentityNotice = try await APIClient.shared.request(
@@ -225,7 +231,7 @@ struct LoginView: View {
       failure = "用户名需为 4–32 位英文字母或数字，以字母开头"
       return
     }
-    if mode != "login" && !(12...128).contains(password.count) {
+    if mode != "login" && mode != "emailCode" && !(12...128).contains(password.count) {
       failure = "密码需为 12–128 个字符"
       return
     }
@@ -238,7 +244,14 @@ struct LoginView: View {
         "code": code, "domain": master ? "admin" : "user",
         "agreementVersion": options?.agreementVersion ?? "",
       ]) { _, new in new }
-      if mode == "register" {
+      if mode == "emailCode" {
+        var emailProof = proof
+        emailProof["email"] = email
+        emailProof["code"] = code
+        let result: IdentityLogin = try await APIClient.shared.request(.accountAuth(path: "email/login", body: emailProof))
+        try await accept(result)
+        dismiss()
+      } else if mode == "register" {
         body["registrationMode"] = "loginRequired"
         let _: IdentityNotice = try await APIClient.shared.request(.accountAuth(path: "email/register", body: body))
         account = username.lowercased()

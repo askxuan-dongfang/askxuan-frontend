@@ -20,7 +20,7 @@ struct AnyEncodable: Encodable {
 }
 enum Endpoint {
     case data, login, authRefresh(refreshToken: String)
-    case paymentCreate(PaymentReference), createBooking, masterBooking, consultationCreate
+    case createBooking, masterBooking, consultationCreate
     var path: String {
         switch self {
         case .data: return "data"
@@ -37,7 +37,6 @@ enum Endpoint {
 }
 // Keep the production APIClient's checkout references available to this CLI harness.
 // These tests exercise auth recovery only; invoking a checkout must fail explicitly.
-struct PaymentReference { let orderType: String; let orderNo: String }
 struct PaymentCreateResult: Decodable {}
 struct CreateBookingResponse: Decodable { let id: String; let paymentStatus: String? }
 typealias DirectBookingResponse = CreateBookingResponse
@@ -270,19 +269,46 @@ func cancelled(_ result: Result<Value, Error>) -> Bool {
         do { _ = try await client().sessionData(for: URLRequest(url: URL(string: "https://other.invalid/attachment")!)) } catch { }
         try check("raw chat client refuses bearer transmission to other origin", await blockedRaw.get("sent") == 0)
 
-        store.signIn(refresh: "refresh"); StubProtocol.respond = { _ in .fresh }
-        let bridge = client(); let embedded = try await bridge.recoverEmbeddedSession(store.requestSession, allowsRefresh: true)
-        try check("embedded session expiry refreshes host credentials once", embedded.accessToken == "fresh" && store.expirationCount == 0)
-        do { _ = try await bridge.recoverEmbeddedSession(embedded, allowsRefresh: false) } catch { }
-        try check("second embedded expiry goes directly to login", store.expirationCount == 1)
-        store.signIn(refresh: "refresh"); let revokedBridgeCounts = Counts()
-        StubProtocol.respond = { _ in _ = await revokedBridgeCounts.add("requests"); return .fresh }
-        do { _ = try await bridge.recoverEmbeddedSession(store.requestSession, allowsRefresh: true, terminalRevocation: true) } catch { }
-        let revokedBridgeRequestCount = await revokedBridgeCounts.get("requests")
-        try check("embedded terminal revocation never refreshes the native host", store.expirationCount == 1 && revokedBridgeRequestCount == 0)
-        store.signIn(refresh: "refresh"); let oldEmbedded = store.requestSession; store.signIn("new-login")
-        do { _ = try await client().recoverEmbeddedSession(oldEmbedded, allowsRefresh: true) } catch { }
-        try check("stale WebView expiry cannot clear new login", store.expirationCount == 0 && store.requestSession.accessToken == "new-login")
+        store.signIn(refresh: "refresh")
+        let sendCounts = Counts()
+        let body = Data("synthetic native message".utf8)
+        var send = URLRequest(url: AppConfig.baseURL.appendingPathComponent("chats/fixture/messages"))
+        send.httpMethod = "POST"
+        send.httpBody = body
+        StubProtocol.respond = { req in
+            if req.url!.path.hasSuffix("refresh") { return .fresh }
+            var delivered = req.httpBody
+            if let stream = req.httpBodyStream {
+                stream.open()
+                defer { stream.close() }
+                var buffer = [UInt8](repeating: 0, count: body.count + 1)
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count > 0 { delivered = Data(buffer.prefix(count)) }
+            }
+            if req.httpMethod == "POST" && delivered == body { _ = await sendCounts.add("post") }
+            if req.value(forHTTPHeaderField: "Authorization") == "Bearer fresh" { return .ok }
+            return .failure(40102)
+        }
+        _ = try await client().sessionData(for: send)
+        try check("native retry preserves the original message and method", await sendCounts.get("post") == 2)
+        try check("native message retries with refreshed credentials", store.requestSession.accessToken == "fresh")
+
+        store.signIn(refresh: "refresh")
+        let revokedMessage = Counts()
+        StubProtocol.respond = { _ in _ = await revokedMessage.add("sent"); return .failure(40105) }
+        do { _ = try await client().sessionData(for: send) } catch {}
+        try check("native revocation never attempts refresh", await revokedMessage.get("sent") == 1 && store.expirationCount == 1)
+
+        store.signIn()
+        let scoped = Counts()
+        StubProtocol.respond = { _ in _ = await scoped.add("sent"); return .ok }
+        let origin = AppConfig.baseURL.deletingLastPathComponent().deletingLastPathComponent()
+        do { _ = try await client().sessionData(for: URLRequest(url: origin.appendingPathComponent("yunxiu/other"))) } catch {}
+        try check("raw requests refuse unrelated same-origin web paths", await scoped.get("sent") == 0)
+        #if !MASTER
+        _ = try await client().sessionData(for: URLRequest(url: origin.appendingPathComponent("yunxiu/api")))
+        try check("customer can call the exact Shifang API", await scoped.get("sent") == 1)
+        #endif
 
         #if !MASTER
         store.signIn(); StubProtocol.respond = { _ in .failure(40102) }

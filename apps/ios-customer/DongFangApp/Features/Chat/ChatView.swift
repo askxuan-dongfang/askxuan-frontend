@@ -27,7 +27,7 @@ struct ChatView: View {
     @ObservedObject private var chatNotifications=NativeChatNotifications.shared
     @State private var liveRooms: [LiveRoom] = []
 
-    private let tabTitles = ["我的收藏", "我的私聊", "大师广场"]
+    private let tabTitles = ["我的关注", "我的私聊", "大师广场"]
 
     init(initialTab: Int? = nil) {
         if let initialTab, (0...2).contains(initialTab) { _selectedTab = State(initialValue: initialTab) }
@@ -68,6 +68,11 @@ struct ChatView: View {
                 .foregroundStyle(Color.accentDefault)
 
             HStack(spacing: 6) {
+                NavigationLink {
+                    NativeMessageCenterView()
+                } label: {
+                    Image(systemName: "bell").frame(width: 44, height: 44)
+                }.accessibilityLabel(L10n.text("消息中心"))
                 Spacer()
                 connectionIndicator
             }
@@ -112,7 +117,8 @@ struct ChatView: View {
     // MARK: - 子 Tab
     private var subTabs: some View {
         HStack(spacing: 0) {
-            ForEach(Array(tabTitles.enumerated()), id: \.offset) { index, title in
+            ForEach([1, 0, 2], id: \.self) { index in
+                let title = tabTitles[index]
                 let isSelected = selectedTab == index
                 Button {
                     AppMotion.perform {

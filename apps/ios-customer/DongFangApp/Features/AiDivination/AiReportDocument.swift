@@ -116,7 +116,7 @@ struct AiReportBlockView: View {
                 }
             }
         case "pillars", "pairs", "cards":
-            LazyVGrid(columns: block.kind == "pillars" && !typeSize.isAccessibilitySize ? Array(repeating: GridItem(.flexible(minimum: 0), spacing: 8), count: 4) : [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : 135))], spacing: 10) {
+            LazyVGrid(columns: items.count == 1 ? [GridItem(.flexible())] : block.kind == "pillars" && !typeSize.isAccessibilitySize ? Array(repeating: GridItem(.flexible(minimum: 0), spacing: 8), count: 4) : [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : 135))], spacing: 10) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in tile(item) }
             }
         default:

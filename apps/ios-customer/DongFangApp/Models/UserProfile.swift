@@ -173,6 +173,10 @@ struct UserReview: Codable, Identifiable {
     let images: String
     let status: String
     let createTime: String
+    var masterReply: String? = nil
+    var imageURLs: [String] {
+        (try? JSONDecoder().decode([String].self, from: Data(images.utf8))) ?? []
+    }
 }
 
 struct UserCoupon: Codable, Identifiable {

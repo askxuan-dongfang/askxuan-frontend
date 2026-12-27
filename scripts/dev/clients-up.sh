@@ -114,10 +114,14 @@ echo "  寺院管理台：  http://127.0.0.1:5173/login"
 echo "  商城业务：    http://127.0.0.1:5175/commerce/dashboard"
 echo "  统一管理台：  http://127.0.0.1:5175/login"
 echo
-echo "四款 iOS 应用共用 $ROOT_DIR/apps/ios/AskXuan.xcodeproj"
+echo "用户端 $ROOT_DIR/apps/ios-customer/DongFangApp.xcworkspace"
+echo "大师端 $ROOT_DIR/apps/ios-master/MasterApp.xcworkspace"
+echo "两款 iOS 管理应用共用 $ROOT_DIR/apps/ios/AskXuan.xcodeproj"
 echo "两款 Mac 应用共用 $ROOT_DIR/apps/macos-admin/AskXuanAdmin.xcodeproj"
 if [ "${OPEN_IOS:-0}" = "1" ]; then
   open "$ROOT_DIR/apps/ios/AskXuan.xcodeproj"
+  open "$ROOT_DIR/apps/ios-customer/DongFangApp.xcworkspace"
+  open "$ROOT_DIR/apps/ios-master/MasterApp.xcworkspace"
 else
   echo "  使用 OPEN_IOS=1 make clients-up 可同时打开 iOS 工程"
 fi

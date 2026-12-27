@@ -147,6 +147,9 @@ final class AiDivinationViewModel: ObservableObject {
     @Published var input = ""
     @Published var selectedSessionId: Int64?
     @Published var selectedSkillCode = "general"
+    @Published var chartIDs: [Int64] = []
+    @Published var webSearch = false
+    @Published var webSearchAvailable = false
     @Published var structuredInputs: [String: String] = [:]
     @Published var isLoading = false
     @Published var isSending = false
@@ -182,6 +185,9 @@ final class AiDivinationViewModel: ObservableObject {
     func bootstrap() async {
         guard authStore.isLoggedIn else { return }
         let userId = authStore.userId
+        struct Capabilities: Decodable { let webSearchAvailable: Bool }
+        let capabilities: Capabilities? = try? await CashAPI.request("ai/capabilities")
+        webSearchAvailable = capabilities?.webSearchAvailable == true
         await loadSkills()
         if sessions.isEmpty { await loadSessions(selectMostRecent: false) }
         let catalog: AiModelListResponse? = try? await apiClient.request(.aiModels)
@@ -220,6 +226,7 @@ final class AiDivinationViewModel: ObservableObject {
     func selectSession(_ id: Int64) async {
         selectionEpoch += 1; isSending = false; messages = []; input = ""
         selectedSessionId = id
+        chartIDs = []
         errorMessage = nil
 		selectedImages = []
         await loadMessages()
@@ -229,6 +236,7 @@ final class AiDivinationViewModel: ObservableObject {
     func newConversation() {
         selectionEpoch += 1; isSending = false; isLoading = false; selectedImages = []
         selectedSessionId = nil
+        chartIDs = []
         selectedSkillCode = "general"
         structuredInputs = [:]
         messages = []
@@ -272,7 +280,8 @@ final class AiDivinationViewModel: ObservableObject {
                         userId: authStore.userId,
 						content: question,
 						inputs: confirmedInputs,
-						attachments: attachments
+						attachments: attachments,
+                        chartIds: chartIDs, webSearch: webSearchAvailable && webSearch
                     ))
                 )
                 pendingMessageId = result.messageId
@@ -283,7 +292,8 @@ final class AiDivinationViewModel: ObservableObject {
                         skillCode: "general",
 						question: question,
 						inputs: confirmedInputs,
-						attachments: attachments
+						attachments: attachments,
+                        chartIds: chartIDs, webSearch: webSearchAvailable && webSearch
                     ))
                 )
                 sessionId = result.id
@@ -439,11 +449,19 @@ struct AiChatFollow {
 struct AiDivinationView: View {
     @StateObject private var viewModel = AiDivinationViewModel()
     @ObservedObject private var auth = AuthStore.shared
-    @State private var section = "探索"
+    @State private var section: String
+
+    @State private var pendingQuestion: String
+
+    init(initialSection: String = "探索", initialQuestion: String = "") {
+        _pendingQuestion = State(initialValue: initialQuestion)
+        _section = State(initialValue: initialSection)
+    }
     @State private var linkedReportID: Int64?
     @State private var clarification: AiClarification?
     @State private var clarificationSession: Int64?
     @State private var isDrawerOpen = false
+    @State private var pickingCharts = false
     @State private var deletionTarget: AiConversation?
     @State private var confirmDeletion = false
     @State private var chatFollow = AiChatFollow()
@@ -454,10 +472,18 @@ struct AiDivinationView: View {
         ZStack(alignment: .leading) {
             VStack(spacing: 0) {
                 Picker(L10n.text("AI 问事栏目"), selection: $section) {
-                    ForEach(["探索", "问 AI", "我的报告"], id: \.self) { Text(L10n.lookup($0)).tag($0) }
+                    ForEach(["探索", "问 AI", "命盘", "我的报告"], id: \.self) { Text(L10n.lookup($0)).tag($0) }
                 }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 10)
                 if section == "探索" {
                     AiDiscoveryView(viewModel: viewModel) { section = "问 AI" }
+                } else if section == "命盘" {
+                    AiChartLibrary(model: viewModel) { ids, question in
+                        viewModel.newConversation()
+                        viewModel.chartIDs = ids
+                        viewModel.input = question
+                        section = "问 AI"
+                        Task { await viewModel.send() }
+                    }
                 } else if !auth.isLoggedIn {
                     LoginRequiredView(icon: "sparkles", title: L10n.text("登录后使用 ") + section, subtitle: L10n.text("专题示例可直接阅读，个人报告和会话仅自己可见"), isPresented: .constant(false))
                 } else if section == "我的报告" {
@@ -472,6 +498,13 @@ struct AiDivinationView: View {
             }
             .background(Color.bgPrimary)
         }
+        .sheet(isPresented: $pickingCharts) {
+            NavigationStack {
+                AiChartLibrary(model: viewModel, selectOnly: true)
+                    .workspaceTitle(L10n.text("我的命盘"))
+                    .toolbar { Button(L10n.text("完成")) { pickingCharts = false } }
+            }
+        }
         .sheet(isPresented: $isDrawerOpen) {
             historyDrawer
                 .appSheetSurface()
@@ -483,7 +516,10 @@ struct AiDivinationView: View {
                 } message: { Text(L10n.text("会话将从历史问事移除。已购买的专题报告仍可在「我的报告」阅读。")) }
         }
         .navigationBarHidden(true)
-        .task(id: auth.userId) { await viewModel.bootstrap() }
+        .task(id: auth.userId) {
+            if !pendingQuestion.isEmpty { viewModel.input = pendingQuestion; pendingQuestion = "" }
+            await viewModel.bootstrap()
+        }
         .boardVisit(.ai)
         .sheet(item: $clarification) { value in
             AiClarificationView(clarification: value) { inputs in
@@ -620,6 +656,22 @@ struct AiDivinationView: View {
                         Button(L10n.text("补充资料并继续")) { clarificationSession = message.sessionId; clarification = value }.buttonStyle(SecondaryActionButtonStyle()).disabled(viewModel.isSending)
                     }
                     if message.status == "pending" { Button(L10n.text("停止生成")) { Task { await viewModel.stop(message) } }.font(.caption) }
+                    if let charts = message.agent?.charts, !charts.isEmpty {
+                        DisclosureGroup(L10n.text("查看原盘")) { ChartBlocks(blocks: charts) }
+                        SaveAiChart(source: "messageId", id: message.id)
+                    }
+                    if let count = message.agent?.memoryCount, count > 0 {
+                        Text(L10n.text("已参考本人授权的记忆 · \(count)")).font(.caption)
+                    }
+                    if let references = message.agent?.references, !references.isEmpty {
+                        DisclosureGroup(L10n.text("参考资料")) {
+                            ForEach(references, id: \.citation) { citation in
+                                Text(citation.title).font(.headline)
+                                Text(citation.text).font(.footnote).textSelection(.enabled)
+                                Text(citation.locator).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     if message.agent != nil { AiTraceView(message: message) }
                 }
                 if message.role == "assistant", let model = message.model, !model.isEmpty {
@@ -640,6 +692,18 @@ struct AiDivinationView: View {
 
     private var composer: some View {
         VStack(spacing: 8) {
+            HStack {
+                Button { pickingCharts = true } label: {
+                    Label(viewModel.chartIDs.isEmpty ? L10n.text("选择命盘") : L10n.text("已选命盘 · \(viewModel.chartIDs.count)"), systemImage: "circle.hexagongrid")
+                }
+                if !viewModel.chartIDs.isEmpty {
+                    Button(L10n.text("清除")) { viewModel.chartIDs = [] }
+                }
+                Spacer()
+                if viewModel.webSearchAvailable {
+                    Toggle(L10n.text("联网搜索"), isOn: $viewModel.webSearch).fixedSize().controlSize(.small)
+                }
+            }.font(.footnote).disabled(viewModel.isSending)
             if let errorMessage = viewModel.errorMessage {
                 Text(L10n.lookup(errorMessage))
                     .font(AppTypography.caption)

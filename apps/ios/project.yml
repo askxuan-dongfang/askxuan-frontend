@@ -19,66 +19,34 @@ settings:
     GENERATE_INFOPLIST_FILE: NO
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: Jade
-    ASKXUAN_CUSTOMER_BASE_URL: https://wenxuan.eliaukcloud.cn:8443
-    ASKXUAN_MASTER_BASE_URL: https://master.eliaukcloud.cn:8443
-    ASKXUAN_ADMIN_BASE_URL: https://admin.eliaukcloud.cn:8443
+    ASKXUAN_API_ORIGIN: https://admin.eliaukcloud.cn:8443
 targetTemplates:
-  Portal:
+  Workspace:
     type: application
     platform: iOS
     sources:
-      - path: ../../packages/apple-portal/Core
-      - path: ../../packages/apple-portal/Personal
-      - path: ../../packages/apple-portal/Management
-      - path: ../../packages/apple-portal/Tests/SimulatorProbe.swift
+      - path: ../../packages/diy-materials/DiyMaterials
+        includes: ["geometry-*.json"]
+        buildPhase: resources
+      - path: ../../packages/shifang-native/ShifangSculpture.swift
+      - path: ../../packages/shifang-native/Shifang.mesh
+        buildPhase: resources
+      - path: ../../packages/shifang-native/Shifang.json
+        buildPhase: resources
+      - path: ../../packages/apple-admin/Tests/AdminProbe.swift
+      - path: ../../packages/apple-admin/Workspace
+      - path: ../../packages/apple-admin/Identity
+        includes: ["**/*.swift"]
+      - path: ../../packages/localization/native
+      - path: ../../packages/localization/zh-Hant.json
+        buildPhase: resources
+      - path: ../../packages/design-tokens/fonts
+        includes: ["AskXuanSerif-Medium.ttf", "AskXuanSerif-Semibold.ttf", "OFL.txt"]
+        buildPhase: resources
       - path: Resources/Common.xcassets
-  InterfaceChecks:
-    type: bundle.ui-testing
-    platform: iOS
-    sources: [UITests]
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_FILE: ""
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
-        PRODUCT_BUNDLE_IDENTIFIER: com.askxuan.tests.$(TARGET_NAME)
-  Personal:
-    settings:
-      base:
-        CODE_SIGN_ENTITLEMENTS: Resources/Messages.entitlements
-        APS_ENVIRONMENT: production
-      configs:
-        Debug:
-          APS_ENVIRONMENT: development
 targets:
-  AskXuanCustomer:
-    scheme:
-      testTargets: [AskXuanCustomerUITests]
-    templates: [Portal, Personal]
-    sources: [Resources/customer.xcassets]
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.dongfang.customer
-        DISPLAY_NAME: 问玄东方
-        ASKXUAN_ROLE: customer
-        ASKXUAN_SCHEME: askxuan-customer
-        ASKXUAN_WEB_BASE_URL: $(ASKXUAN_CUSTOMER_BASE_URL)
-  AskXuanMaster:
-    scheme:
-      testTargets: [AskXuanMasterUITests]
-    templates: [Portal, Personal]
-    sources: [Resources/master.xcassets]
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.askxuan.master
-        DISPLAY_NAME: 问玄大师
-        ASKXUAN_ROLE: master
-        ASKXUAN_SCHEME: askxuan-master
-        ASKXUAN_WEB_BASE_URL: $(ASKXUAN_MASTER_BASE_URL)
   AskXuanAdmin:
-    scheme:
-      testTargets: [AskXuanAdminUITests]
-    templates: [Portal]
+    templates: [Workspace]
     sources: [Resources/platform.xcassets]
     settings:
       base:
@@ -86,11 +54,8 @@ targets:
         DISPLAY_NAME: 问玄管理台
         ASKXUAN_ROLE: platform
         ASKXUAN_SCHEME: askxuan-admin
-        ASKXUAN_WEB_BASE_URL: $(ASKXUAN_ADMIN_BASE_URL)
   AskXuanTemple:
-    scheme:
-      testTargets: [AskXuanTempleUITests]
-    templates: [Portal]
+    templates: [Workspace]
     sources: [Resources/temple.xcassets]
     settings:
       base:
@@ -98,36 +63,12 @@ targets:
         DISPLAY_NAME: 问玄寺院
         ASKXUAN_ROLE: temple
         ASKXUAN_SCHEME: askxuan-temple
-        ASKXUAN_WEB_BASE_URL: $(ASKXUAN_ADMIN_BASE_URL)
-  AskXuanCustomerUITests:
-    templates: [InterfaceChecks]
-    dependencies:
-      - target: AskXuanCustomer
-    settings:
-      base:
-        TEST_TARGET_NAME: AskXuanCustomer
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) CUSTOMER
-  AskXuanMasterUITests:
-    templates: [InterfaceChecks]
-    dependencies:
-      - target: AskXuanMaster
-    settings:
-      base:
-        TEST_TARGET_NAME: AskXuanMaster
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) MASTER
-  AskXuanAdminUITests:
-    templates: [InterfaceChecks]
-    dependencies:
-      - target: AskXuanAdmin
-    settings:
-      base:
-        TEST_TARGET_NAME: AskXuanAdmin
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) PLATFORM
-  AskXuanTempleUITests:
-    templates: [InterfaceChecks]
-    dependencies:
-      - target: AskXuanTemple
-    settings:
-      base:
-        TEST_TARGET_NAME: AskXuanTemple
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) TEMPLE
+schemes:
+  AskXuanAdmin:
+    build:
+      targets:
+        AskXuanAdmin: all
+  AskXuanTemple:
+    build:
+      targets:
+        AskXuanTemple: all

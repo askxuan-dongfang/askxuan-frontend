@@ -1,3 +1,4 @@
+import { visitorDirectory } from './directory.js'
 import { cityWeather } from './weather.mjs'
 import { createHash, randomBytes } from 'node:crypto'
 import { templeSpeech } from './speech.mjs'
@@ -80,6 +81,12 @@ export function gardenServer(html, file = ':memory:', hosting = null) {
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const path = req.url.split('?')[0]
+    if (path === '/directory.json') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
+      const language = new URL(req.url, 'http://localhost').searchParams.get('lang') || 'zh-CN'
+      const catalog = visitorDirectory(data.ops.pub.catalog(), data.active, language)
+      return res.writeHead(200, { 'Content-Type': 'application/json;charset=utf-8' }).end(JSON.stringify(catalog))
+    }
     const asset=path.match(/^\/sculpture\/(stl-[a-f0-9-]+)$/)
     if(asset){
       const bytes=data.ops.pub.mesh(asset[1])

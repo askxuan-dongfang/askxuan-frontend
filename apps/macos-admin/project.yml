@@ -13,19 +13,32 @@ settings:
     DEVELOPMENT_TEAM: DQ3YY8MTFW
     ENABLE_HARDENED_RUNTIME: YES
     GENERATE_INFOPLIST_FILE: YES
-    ASKXUAN_CUSTOMER_BASE_URL: https://wenxuan.eliaukcloud.cn:8443
-    ASKXUAN_WEB_BASE_URL: https://admin.eliaukcloud.cn:8443
+    ASKXUAN_API_ORIGIN: https://admin.eliaukcloud.cn:8443
 targetTemplates:
   Workspace:
     type: application
     platform: macOS
     sources:
-      - path: AskXuanAdmin
-      - path: ../../packages/apple-portal/Core/PortalRoute.swift
-      - path: ../../packages/apple-portal/Management/ManagementBridge.swift
+      - path: AskXuanAdmin/Assets.xcassets
+      - path: ../../packages/diy-materials/DiyMaterials
+        includes: ["geometry-*.json"]
+        buildPhase: resources
+      - path: ../../packages/shifang-native/ShifangSculpture.swift
+      - path: ../../packages/shifang-native/Shifang.mesh
+        buildPhase: resources
+      - path: ../../packages/shifang-native/Shifang.json
+        buildPhase: resources
+      - path: ../../packages/apple-admin/Tests/AdminProbe.swift
+      - path: ../../packages/apple-admin/Workspace
+      - path: ../../packages/apple-admin/Identity
+        includes: ["**/*.swift"]
       - path: ../../packages/localization/native
       - path: ../../packages/localization/zh-Hant.json
         buildPhase: resources
+      - path: ../../packages/design-tokens/fonts
+        includes: ["AskXuanSerif-Medium.ttf", "AskXuanSerif-Semibold.ttf", "OFL.txt"]
+        buildPhase: resources
+      - path: ../ios/Resources/Common.xcassets
     settings:
       base:
         INFOPLIST_FILE: AskXuanAdmin/Info.plist
@@ -35,6 +48,7 @@ targetTemplates:
         PRODUCT_MODULE_NAME: $(TARGET_NAME)
 targets:
   AskXuanAdmin:
+    sources: [AskXuanAdmin/AskXuanAdmin.xcassets]
     templates: [Workspace]
     productName: 问玄管理台
     settings:
@@ -45,6 +59,7 @@ targets:
         ASKXUAN_ROLE: platform
         ASKXUAN_SCHEME: askxuan-admin
   AskXuanTemple:
+    sources: [AskXuanAdmin/AskXuanTemple.xcassets]
     templates: [Workspace]
     productName: 问玄寺院
     settings:
@@ -54,39 +69,12 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: TempleIcon
         ASKXUAN_ROLE: temple
         ASKXUAN_SCHEME: askxuan-temple
-  AskXuanAdminTests:
-    type: bundle.unit-test
-    platform: macOS
-    sources: [Tests]
-    dependencies:
-      - target: AskXuanAdmin
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.askxuan.admin.mac.tests
-  AskXuanTempleTests:
-    type: bundle.unit-test
-    platform: macOS
-    sources: [Tests]
-    dependencies:
-      - target: AskXuanTemple
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.askxuan.temple.mac.tests
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) TEMPLE_ADMIN
 schemes:
   AskXuanAdmin:
     build:
       targets:
         AskXuanAdmin: all
-    test:
-      environmentVariables:
-        ASKXUAN_MAC_TEST_ORIGIN: $(ASKXUAN_MAC_TEST_ORIGIN)
-      targets: [AskXuanAdminTests]
   AskXuanTemple:
     build:
       targets:
         AskXuanTemple: all
-    test:
-      environmentVariables:
-        ASKXUAN_MAC_TEST_ORIGIN: $(ASKXUAN_MAC_TEST_ORIGIN)
-      targets: [AskXuanTempleTests]

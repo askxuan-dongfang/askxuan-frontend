@@ -49,12 +49,12 @@ final class AiReportContractTests: XCTestCase {
             XCTAssertEqual(CashAPI.money(report.priceCents), String(format: "%.2f", Double(cents) / 100))
         }
     }
-    func testReportCheckoutUsesConfiguredWalletLedgerAndRejectsNonDebitingMock() throws {
-        let data = Data(#"{"amountCents":990,"availableCents":2000,"balanceEnabled":true,"mockEnabled":true,"experience":false,"mode":"demo","balanceChannel":"demo_balance"}"#.utf8)
+    func testCheckoutRespectsMutuallyExclusiveProviderFlags() throws {
+        let data = Data(#"{"amountCents":990,"stripeEnabled":false,"mockEnabled":true,"experience":false}"#.utf8)
         let quote = try JSONDecoder().decode(CashQuote.self, from: data)
-        XCTAssertEqual(quote.walletChannel, "demo_balance")
-        XCTAssertFalse(quote.allowsMock(for: "ai_report"))
-        XCTAssertTrue(quote.allowsMock(for: "shop_order"))
+        XCTAssertEqual(quote.channel, "mock")
+        let mixed = Data(#"{"amountCents":990,"stripeEnabled":true,"mockEnabled":true,"experience":false}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(CashQuote.self, from: mixed).channel)
     }
     func testTraceAndCancelContractsRemainAuthenticated() {
         XCTAssertEqual(Endpoint.aiTrace(12, 34).path, "ai/sessions/12/messages/34/trace")

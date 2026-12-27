@@ -9,10 +9,10 @@
 | [web-h5](apps/web-h5/README.md) | 信众与法师 H5 | `/c/*`、`/m/*`；独立仓库 `main` |
 | [web-platform-admin](apps/web-platform-admin/README.md) | 统一运营后台，含商城业务与权限控制 | 部署 `/admin/`，商城 `/admin/commerce/*` |
 | [web-temple-admin](apps/web-temple-admin/README.md) | 寺院机构后台 | 部署 `/temple/` |
-| [ios](apps/ios/README.md) | 问玄东方、问玄大师、问玄管理台、问玄寺院 | [AskXuan.xcodeproj](apps/ios/AskXuan.xcodeproj) |
+| [ios](apps/ios/README.md) | 问玄管理台和问玄寺院 iOS | [AskXuan.xcodeproj](apps/ios/AskXuan.xcodeproj) |
 | [macos-admin](apps/macos-admin/README.md) | 问玄管理台、问玄寺院 | [AskXuanAdmin.xcodeproj](apps/macos-admin/AskXuanAdmin.xcodeproj) |
-| [ios-customer](apps/ios-customer/README.md) | 保留的旧信众 SwiftUI 工程 | `DongFangApp.xcworkspace` |
-| [ios-master](apps/ios-master/README.md) | 保留的旧法师 SwiftUI 工程 | `MasterApp.xcworkspace` |
+| [ios-customer](apps/ios-customer/README.md) | 问玄东方 · 用户原生端 | `DongFangApp.xcworkspace` |
+| [ios-master](apps/ios-master/README.md) | 问玄大师 · 师傅原生端 | `MasterApp.xcworkspace` |
 
 产品能力与验收边界以[当前产品说明](../askXuan-docs/docs/product/产品现状与能力边界.md)和[四册手册](../askXuan-docs/docs/guides/手册目录.md)为准，目录存在不代表所有客户端功能完全一致或已上架。
 
@@ -52,13 +52,13 @@ npm run dev -- --host 127.0.0.1 --port 5186
 
 ## Apple 应用与构建缓存
 
-使用 Xcode 27，按[四款 iOS 应用](apps/ios/README.md)或[两款 Mac 应用](apps/macos-admin/README.md)选 Scheme。原生导航连接当前站点的业务页，菜单按岗位显示，运行时需要联网。独立应用首次使用需分别登录。构建源码无需复制网页资源或配置 CocoaPods。
+在 Xcode 27 中分别打开[用户端](apps/ios-customer/README.md)、[大师端](apps/ios-master/README.md)、[两款 iOS 管理应用](apps/ios/README.md)和[两款 Mac 应用](apps/macos-admin/README.md)。所有业务界面由 SwiftUI、UIKit、AppKit、Charts 和 SceneKit 绘制，通过接口与后端交互。网页更新后，原生功能需要同步开发、测试和发版。
 
-旧版应用仍可通过原有两个 `.xcworkspace` 维护。清理 `apps/ios-*/build` 只会失去编译产物，重新在 Xcode Build/Run 或使用对应 README 的 `xcodebuild` 命令即可恢复。`Pods` 和 `Podfile.lock` 应保留；依赖缺失时在对应 app 内运行 `pod install`。不要把清缓存变成重新生成工程或更改签名。
+用户端和大师端各自维护 `.xcworkspace`，OpenIM 使用 CocoaPods，WebRTC 通过 Swift Package Manager 解析。已安装依赖的工程直接构建即可。管理端工程使用系统框架。工程定义变更后，按各目录说明重新生成对应 Xcode 工程。
 
 Vite `.vite` 缓存在下次开发启动时重建；npm 下载缓存缺失时可能重新联网下载。`e2e`、`packages/mock-server` 也各自按需 `npm ci`。
 
-`make clients-ios-smoke` 沿用旧工程的验收脚本，会真实构建、运行模拟器并写入 `e2e/artifacts/ios/`，不是无副作用的状态检查。
+`make clients-ios-smoke` 运行用户和大师端的验收脚本，会真实构建、运行模拟器并写入 `e2e/artifacts/ios/`，不是无副作用的状态检查。
 
 ## 视觉与品牌权威源
 

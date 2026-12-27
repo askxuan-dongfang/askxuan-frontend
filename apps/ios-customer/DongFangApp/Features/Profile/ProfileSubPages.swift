@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import PhotosUI
 
 // MARK: - 1. 订单列表
 /// 订单列表：顶部状态筛选 Tab + 订单卡片列表。
@@ -354,6 +355,9 @@ private struct CustomerDiyOrderDetailView: View {
                         if let logistics=order.logistics {Text("\(logistics.expressCompany) · \(logistics.trackingNo)").textSelection(.enabled)}
                         Text(L10n.text("选材 → 审核 → 制作 → 开光（选购）→ 发货 → 收货")).font(AppTypography.caption).foregroundStyle(Color.accentDefault)
                         if let errorMessage {Text(L10n.lookup(errorMessage)).foregroundStyle(.red)}
+                        if order.status == "completed" {
+                            NavigationLink(L10n.text("评价本次体验")) { NativeOrderReview(kind: "diy_order", orderID: order.id) }
+                        }
                         if order.status=="shipped" {Button(L10n.text("确认收到作品")){confirmReceipt=true}.disabled(busy)}
                         if order.status=="pending_review" && order.paymentStatus != "success" {Button(L10n.text("继续支付")){Task{await act(false)}}.disabled(busy)}
                         Button(L10n.text("刷新制作进度")){Task{await load()}}.disabled(busy)
@@ -411,7 +415,11 @@ private struct CustomerDiyOrderDetailView: View {
 
     @MainActor private func act(_ confirm:Bool) async {
         guard !busy,let order else{return};busy=true;defer{busy=false}
-        do{if confirm{let _:DiyOrder=try await APIClient.shared.request(.diyOrderConfirm(orderId))}else{let p:PaymentCreateResult=try await APIClient.shared.request(.paymentCreate(PaymentCreateRequest(orderType:"diy_order",orderNo:order.orderNo,amount:order.totalFee,channel:"mock",userId:AuthStore.shared.userId)));let _:PaymentRecord=try await APIClient.shared.request(.paymentById(p.id))};await load()}catch{errorMessage=error.localizedDescription}
+        do {
+            if confirm { let _: DiyOrder = try await APIClient.shared.request(.diyOrderConfirm(orderId)) }
+            else { _ = try await CashCheckout.pay("diy_order", order.orderNo) }
+            await load()
+        } catch { errorMessage = error.localizedDescription }
     }
     private func detailRow(_ label: String, _ value: String) -> some View {
         HStack {
@@ -426,6 +434,7 @@ private struct BookingReviewSheet: View {
     let booking: Booking
     let onSubmitted: () -> Void
 
+    @State private var photos = [PhotosPickerItem]()
     @State private var rating = 5
     @State private var content = ""
     @State private var isSubmitting = false
@@ -460,6 +469,7 @@ private struct BookingReviewSheet: View {
                 Section(L10n.text("评价内容")) {
                     TextField(L10n.text("请写下真实的服务体验"), text: $content, axis: .vertical)
                         .lineLimit(4...8)
+                    ReviewPhotoPicker(selection: $photos).disabled(isSubmitting)
                 }
             }
             .workspaceTitle(L10n.text("服务评价"))
@@ -492,7 +502,8 @@ private struct BookingReviewSheet: View {
         isSubmitting = true
         defer { isSubmitting = false }
         do {
-            let request = BookingReviewCreateRequest(rating: rating, content: text, images: [])
+            let imageURLs = try await ReviewPhotoPicker.upload(photos)
+            let request = BookingReviewCreateRequest(rating: rating, content: text, images: imageURLs)
             let _: BookingReviewCreateResponse = try await APIClient.shared.request(
                 .bookingReviewCreate(id: booking.id, request))
             onSubmitted()
@@ -608,34 +619,32 @@ struct FavoritesView: View {
     private func load() async {
         if masters.isEmpty && temples.isEmpty && products.isEmpty { isLoading = true }
         errorMessage = nil
-        do {
-            // 三类收藏并行加载
-            async let m: FollowedMastersResponse? = try? APIClient.shared.request(.communityMyFollowing)
-            async let t: TempleFavoritesResponse? = try? APIClient.shared.request(.templeFavorites)
-            async let pr: ProductFavoritesResponse? = try? APIClient.shared.request(.productFavorites)
-            let (mResp, tResp, prResp) = await (m, t, pr)
+        // 三类收藏并行加载
+        async let m: FollowedMastersResponse? = try? APIClient.shared.request(.communityMyFollowing)
+        async let t: TempleFavoritesResponse? = try? APIClient.shared.request(.templeFavorites)
+        async let pr: ProductFavoritesResponse? = try? APIClient.shared.request(.productFavorites)
+        let (mResp, tResp, prResp) = await (m, t, pr)
 
-            if let ids = mResp?.list {
-                let details = await withTaskGroup(of: (String, Master?).self) { group -> [Master] in
-                    for id in ids {
-                        group.addTask {
-                            let master: Master? = try? await APIClient.shared.request(.masterById(id))
-                            return (id, master)
-                        }
+        if let ids = mResp?.list {
+            let details = await withTaskGroup(of: (String, Master?).self) { group -> [Master] in
+                for id in ids {
+                    group.addTask {
+                        let master: Master? = try? await APIClient.shared.request(.masterById(id))
+                        return (id, master)
                     }
-                    var byId: [String: Master] = [:]
-                    for await (id, master) in group {
-                        if let master { byId[id] = master }
-                    }
-                    return ids.compactMap { byId[$0] }
                 }
-                masters = details
+                var byId: [String: Master] = [:]
+                for await (id, master) in group {
+                    if let master { byId[id] = master }
+                }
+                return ids.compactMap { byId[$0] }
             }
-            temples = tResp?.list ?? []
-            products = prResp?.list ?? []
-        } catch {
-            if (error as? APIError)?.isCancellation == true || error is CancellationError { return }
-            errorMessage = error.localizedDescription
+            masters = details
+        }
+        if let tResp { temples = tResp.list }
+        if let prResp { products = prResp.list }
+        if !Task.isCancelled && (mResp == nil || tResp == nil || prResp == nil) {
+            errorMessage = L10n.text("部分收藏未能加载，请重试。")
         }
         isLoading = false
     }
@@ -962,6 +971,8 @@ private struct AddressEditorView: View {
 struct ReviewListView: View {
     @EnvironmentObject private var authStore: AuthStore
     @State private var reviews: [UserReview] = []
+    @State private var reviewPage = 1
+    @State private var totalReviews = 0
     @State private var isLoading = false
     @State private var errorMessage: String?
 
@@ -995,6 +1006,17 @@ struct ReviewListView: View {
                             .font(AppTypography.supporting)
                             .foregroundStyle(Color.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
+                        ReviewPhotos(urls: item.imageURLs)
+                        if let reply = item.masterReply, !reply.isEmpty {
+                            Text(L10n.text("服务方回复") + " · " + reply).font(.footnote)
+                        }
+                        if item.targetType == "booking" {
+                            NavigationLink(L10n.text("查看关联预约")) { CustomerBookingDetailView(bookingId: item.targetId) }
+                        } else if let id = Int64(item.targetId), item.targetType == "shop_order" {
+                            NavigationLink(L10n.text("查看商城订单")) { ShopOrderDetailView(orderId: id) }
+                        } else if let id = Int64(item.targetId), item.targetType == "diy_order" {
+                            NavigationLink(L10n.text("查看手串订单")) { CustomerDiyOrderDetailView(orderId: id) }
+                        }
                         Text(L10n.lookup(item.createTime))
                             .font(AppTypography.micro)
                             .foregroundStyle(Color.textTertiary)
@@ -1003,6 +1025,9 @@ struct ReviewListView: View {
                     .padding(AppSpacing.md)
                     .background(Color.bgSecondary)
                     .cornerRadius(AppRadius.lg)
+                }
+                if reviews.count < totalReviews {
+                    Button(L10n.text("加载更多")) { Task { await loadReviews(more: true) } }.disabled(isLoading)
                 }
                 Spacer(minLength: AppSpacing.xl)
             }
@@ -1029,21 +1054,25 @@ struct ReviewListView: View {
         switch review.targetType {
         case "master": type = "法师"
         case "temple": type = "寺院"
-        case "product": type = "商品"
+        case "product", "shop_order": type = "商城购物"
+        case "diy_order": type = "手串定制"
         default: type = "服务"
         }
         return "\(type) · \(review.targetId)"
     }
 
     @MainActor
-    private func loadReviews() async {
+    private func loadReviews(more: Bool = false) async {
+        guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         do {
             let response: PageResponse<UserReview> = try await APIClient.shared.request(
-                .reviews(userId: authStore.userId, page: 1, size: 50)
+                .reviews(userId: authStore.userId, page: more ? reviewPage + 1 : 1, size: 20)
             )
-            reviews = response.list
+            reviews = more ? reviews + response.list : response.list
+            reviewPage = response.page
+            totalReviews = response.total
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -1787,6 +1816,10 @@ struct NativeMessageCenterView: View {
     var body: some View {
         List {
             Section {
+                ChatNotificationPrompt()
+                NavigationLink(L10n.text("公告")) { NativeAnnouncementList(role: "customer") }
+            }
+            Section {
                 HStack {
                     Text(L10n.text("\(unread) 条未读")).foregroundStyle(Color.textSecondary)
                     Spacer()
@@ -1878,5 +1911,234 @@ struct NativeMessageCenterView: View {
         busy = true; defer { busy = false; deletion = nil }
         do { let _: EmptyResponse = try await APIClient.shared.request(.deleteMessage(String(message.id))); await refreshLoaded() }
         catch { self.error = error.localizedDescription }
+    }
+}
+
+
+struct NativeOrderReview: View {
+    let kind: String
+    let orderID: Int64
+    @ObservedObject private var auth = AuthStore.shared
+    @State private var rating = 0
+    @State private var text = ""
+    @State private var photos = [PhotosPickerItem]()
+    @State private var submitted: Review?
+    @State private var error: String?
+    @State private var busy = false
+    @State private var ready = false
+    private struct Page: Decodable { let list: [Review] }
+    private struct Review: Decodable {
+        let rating: Int
+        let content: String
+        let masterReply: String?
+        let images: NativeSearchValue?
+        var urls: [String] {
+            if case .string(let raw) = images { return (try? JSONDecoder().decode([String].self, from: Data(raw.utf8))) ?? [] }
+            return images?.strings ?? []
+        }
+    }
+
+    var body: some View {
+        Form {
+            if let submitted {
+                Section(L10n.text("已提交评价")) {
+                    Text(String(repeating: "★", count: min(5, max(0, submitted.rating)))).foregroundStyle(Color.stateWarning)
+                    Text(submitted.content).textSelection(.enabled)
+                    ReviewPhotos(urls: submitted.urls)
+                    if let reply = submitted.masterReply, !reply.isEmpty {
+                        LabeledContent(L10n.text("服务方回复"), value: reply)
+                    }
+                }
+                NavigationLink(L10n.text("我的评价")) { ReviewListView() }
+            } else if ready {
+                Section(L10n.text("评分")) {
+                    HStack(spacing: 6) {
+                        ForEach(1...5, id: \.self) { score in
+                            Button { rating = score } label: {
+                                Image(systemName: rating >= score ? "star.fill" : "star")
+                                    .font(.title2).foregroundStyle(Color.stateWarning).frame(width: 44, height: 44)
+                            }.accessibilityLabel(L10n.text("\(score)星")).buttonStyle(.plain)
+                        }
+                    }.sensoryFeedback(.selection, trigger: rating)
+                }
+                Section(L10n.text("体验说明")) {
+                    TextField(L10n.text("哪些地方满意，哪些地方可以改进？"), text: $text, axis: .vertical)
+                        .lineLimit(4...8)
+                    ReviewPhotoPicker(selection: $photos)
+                }
+                Button(L10n.text("提交评价")) { Task { await submit() } }
+                    .disabled(rating == 0 || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.count > 500)
+            }
+            if busy { ProgressView() }
+            if let error {
+                Text(error).foregroundStyle(Color.stateError)
+                Button(L10n.text("重新查询")) { Task { await load() } }
+            }
+        }
+        .disabled(busy)
+        .workspaceTitle(L10n.text("评价本次体验")).toolbar(.visible, for: .navigationBar)
+        .task(id: auth.sessionID) { await load() }
+    }
+
+    private func load() async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            guard let user = Int64(auth.userId) else { throw APIError.unauthorized }
+            let page: Page = try await CashAPI.request("reviews?userId=\(user)&targetType=\(kind)&targetId=\(orderID)")
+            submitted = page.list.first
+            ready = true
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func submit() async {
+        guard !busy else { return }
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            let owner = auth.sessionID
+            let urls = try await ReviewPhotoPicker.upload(photos)
+            guard auth.sessionID == owner else { throw CancellationError() }
+            let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let _: NativeSearchValue = try await CashAPI.request("reviews", body: [
+                "userId":auth.userId, "targetType":kind, "targetId":String(orderID), "rating":rating,
+                "content":body, "images":String(decoding: try JSONEncoder().encode(urls), as: UTF8.self)
+            ])
+            submitted = Review(rating: rating, content: body, masterReply: nil, images: .array(urls.map(NativeSearchValue.string)))
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct ReviewPhotoPicker: View {
+    @Binding var selection: [PhotosPickerItem]
+    var body: some View {
+        PhotosPicker(selection: $selection, maxSelectionCount: 6, matching: .images) {
+            Label(L10n.text("添加图片 · \(selection.count)/6"), systemImage: "photo.on.rectangle")
+        }
+        Text(L10n.text("评价会公开展示，请勿上传个人隐私或服务回执中的私密内容。"))
+            .font(.caption).foregroundStyle(.secondary)
+        if !selection.isEmpty {
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(selection, id: \.self) { item in
+                        PhotoThumb(item: item) { selection.removeAll { $0 == item } }
+                    }
+                }
+            }
+        }
+    }
+    struct PhotoThumb: View {
+        let item: PhotosPickerItem
+        let remove: () -> Void
+        @State private var image: UIImage?
+        var body: some View {
+            ZStack(alignment: .topTrailing) {
+                if let image { Image(uiImage: image).resizable().scaledToFill().frame(width:80,height:80).clipped() }
+                Button(action: remove) {
+                    Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
+                        .padding(6)
+                }.buttonStyle(.borderless).accessibilityLabel(L10n.text("移除图片"))
+            }
+            .frame(width:80,height:80)
+            .task { if let data = try? await item.loadTransferable(type: Data.self) { image = UIImage(data: data) } }
+        }
+    }
+
+    @MainActor
+    static func upload(_ items: [PhotosPickerItem]) async throws -> [String] {
+        var urls: [String] = []
+        for item in items {
+            guard let raw = try await item.loadTransferable(type: Data.self),
+                  let data = UIImage(data: raw)?.jpegData(compressionQuality: 0.84), data.count <= 5 * 1024 * 1024
+            else { throw APIError.serverError(400, "请选择 5 MB 以内的图片") }
+            let image = try await AiReportUpload.image(data)
+            urls.append(image.url)
+        }
+        return urls
+    }
+}
+
+private struct ReviewPhotos: View {
+    let urls: [String]
+    @State private var selected: String?
+    var body: some View {
+        if !urls.isEmpty {
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(Array(urls.enumerated()), id: \.offset) { _, url in
+                        Button { selected = url } label: {
+                            RemoteImage(urlString: url, placeholderIcon: "photo").frame(width: 90, height: 90).clipped()
+                        }.buttonStyle(.plain).accessibilityLabel(L10n.text("查看评价图片"))
+                    }
+                }
+            }
+            .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
+                NavigationStack {
+                    if let selected, let url = URL(string: selected, relativeTo: AppConfig.baseURL)?.absoluteURL {
+                        AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { ProgressView() }
+                            .toolbar { Button(L10n.text("完成")) { self.selected = nil } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct NativePublicReviews: View {
+    let master: Bool
+    let code: String
+    @State private var expanded = false
+    @State private var list = [UserReview]()
+    @State private var total = 0
+    @State private var page = 1
+    @State private var busy = false
+    @State private var issue: String?
+
+    var body: some View {
+        DisclosureGroup(L10n.text("服务评价"), isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 16) {
+                if list.isEmpty && !busy && issue == nil { Text(L10n.text("暂无评价")).foregroundStyle(.secondary) }
+                ForEach(list) { review in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(String(repeating: "★", count: min(5, max(0, review.rating)))).foregroundStyle(Color.stateWarning)
+                        Text(review.content)
+                        ReviewPhotos(urls: review.imageURLs)
+                        if let reply = review.masterReply, !reply.isEmpty {
+                            Text(L10n.text("服务方回复") + " · " + reply).foregroundStyle(Color.textSecondary)
+                        }
+                        Text(review.createTime).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Divider()
+                }
+                if let issue { Text(issue).foregroundStyle(Color.stateError) }
+                if busy { ProgressView() }
+                else if list.count < total || issue != nil {
+                    Button(L10n.lookup(issue == nil ? "加载更多" : "重试")) { Task { await load() } }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.top,12)
+        }
+        .padding(16).appCardSurface().padding(.horizontal,16).padding(.top,12)
+        .task(id: expanded) { if expanded && list.isEmpty { await load() } }
+    }
+
+    private func load() async {
+        guard !busy else { return }
+        busy = true
+        issue = nil
+        defer { busy = false }
+        do {
+            let url = APIClient.shared.baseURL.appending(path:"reviews").appending(queryItems: [
+                .init(name:master ? "masterCode" : "templeCode", value: code),
+                .init(name:"page", value:String(page)), .init(name:"size",value:"20")
+            ])
+            let (data, _) = try await URLSession.shared.data(from: url)
+            let envelope = try JSONDecoder().decode(APIResponse<PageResponse<UserReview>>.self, from: data)
+            guard envelope.isSuccess, let result = envelope.data else { throw APIError.serverError(envelope.code, envelope.message) }
+            list += result.list
+            total = result.total
+            page += 1
+        } catch { if !Task.isCancelled { issue = error.localizedDescription } }
     }
 }

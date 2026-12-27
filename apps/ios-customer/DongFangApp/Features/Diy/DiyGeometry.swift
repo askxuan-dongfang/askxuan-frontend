@@ -26,11 +26,12 @@ enum DiyGeometry {
         return try? JSONDecoder().decode(Catalog.self, from: data)
     }()
     static func kind(shape: String?, category: String?, materialId: Int64, name: String? = nil) -> String? {
-        guard let kind = ["three_way", "buddha_head", "pendant", "tassel"].first(where: { shape == $0 || category == $0 }) else { return nil }
+        let types: [String] = ["three_way", "buddha_head", "pendant", "tassel"]
+        guard let kind = types.first(where: { shape == $0 || category == $0 }) else { return nil }
         if kind == "pendant" || kind == "tassel" {
             let fallback = kind == "pendant" ? "pendant_generic" : "tassel"
             if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return catalog?.nameVariants.first(where: { variant in variant.matches.contains(where: { name.contains($0) }) })?.kind ?? fallback
+                return catalog?.nameVariants.first(where: { variant in variant.kind.hasPrefix(kind) && variant.matches.contains(where: { name.contains($0) }) })?.kind ?? fallback
             }
             return catalog?.byMaterialId[String(materialId)] ?? fallback
         }
@@ -46,7 +47,17 @@ enum DiyGeometry {
         return DiyGravity.isSuspended(dimensions(bead).kind)
     }
     static func profile(_ bead: DiyBeadSlot) -> Profile? {
-        guard let studio = studio(bead) else { return dimensions(bead).kind.flatMap(profile) }
+        guard let studio = studio(bead) else {
+            let size = dimensions(bead)
+            guard let kind = size.kind, let stock = profile(kind) else { return nil }
+            guard kind == "pendant_gourd" || kind == "pendant_peace" else { return stock }
+            let halfWidth = size.spacingMm / size.diameterMm / 2
+            let halfDepth = (kind == "pendant_gourd" ? 0.38 : 0.205) / 2
+            return Profile(pitchRatio: stock.pitchRatio, spacingRatio: halfWidth * 2, radialRatio: stock.radialRatio,
+                           minX: -halfWidth, maxX: halfWidth, minY: -halfDepth, maxY: halfDepth,
+                           minZ: -0.067, maxZ: size.maxZ / size.diameterMm, file: stock.file, thumbnail: stock.thumbnail,
+                           anchors: ["mount": [0,0,0]], connectorRatio: min(0.35, 3.4 / size.diameterMm))
+        }
         let diameter = studio.dimensionsMm.max() ?? 10
         let size = studio.dimensionsMm.map { $0 / diameter }
         return Profile(pitchRatio: studio.part == "hanging" ? 2 / diameter : size[0],
@@ -67,8 +78,17 @@ enum DiyGeometry {
         let diameter = bead.diameterMm.isFinite ? max(2, min(40, bead.diameterMm)) : 10
         let kind = kind(shape: bead.shape, category: bead.subtype, materialId: bead.materialId, name: bead.materialName)
         if let kind, let model = profile(kind) {
-            return .init(diameterMm: diameter, pitchMm: max(2, diameter * model.pitchRatio), spacingMm: diameter * model.spacingRatio,
-                         radialMm: diameter * model.radialRatio, centerHeightMm: 0, minZ: model.minZ * diameter, maxZ: model.maxZ * diameter, kind: kind)
+            let carving: (width: Double, height: Double)?
+            switch kind {
+            case "pendant_gourd": carving = (0.38, 0.87)
+            case "pendant_peace": carving = (0.89, 0.93)
+            default: carving = nil
+            }
+            return .init(diameterMm: diameter, pitchMm: max(2, diameter * model.pitchRatio),
+                         spacingMm: diameter * (carving?.width ?? model.spacingRatio),
+                         radialMm: diameter * model.radialRatio, centerHeightMm: 0,
+                         minZ: (carving == nil ? model.minZ : -0.067) * diameter,
+                         maxZ: (carving?.height ?? model.maxZ) * diameter, kind: kind)
         }
         var pitch = diameter * (bead.shape == "disc" ? 0.45 : bead.shape == "barrel" ? 1.15 : 1)
         if bead.shape == "barrel", let expression = try? NSRegularExpression(pattern: #"(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)"#, options: .caseInsensitive),
@@ -87,7 +107,7 @@ enum DiyGeometry {
         let physical = slots.map(dimensions)
         func attachment(_ index: Int, side: String) -> SIMD3<Double> {
             let size = physical[index], angle = angles[index]
-            let local = studio(slots[index]) == nil ? size.kind.flatMap(profile)?.anchors[side] : nil
+            let local = studio(slots[index]) == nil && !isSuspended(slots[index]) ? size.kind.flatMap(profile)?.anchors[side] : nil
             let anchor: SIMD3<Double>
             if let local, local.count == 3 { anchor = SIMD3(local[0], local[1], local[2]) * size.diameterMm }
             else { anchor = SIMD3(side == "left" ? -size.pitchMm / 2 : size.pitchMm / 2, 0, 0) }

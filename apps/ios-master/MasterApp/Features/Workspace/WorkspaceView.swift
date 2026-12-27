@@ -127,7 +127,7 @@ private enum WorkspaceAction: String, CaseIterable {
     case schedule = "设置日程"
     case leave = "休息请假"
     case profile = "个人主页"
-    case earnings = "收入提现"
+    case earnings = "收支记录"
     case studio = "内容与直播"
 }
 
@@ -334,7 +334,7 @@ struct WorkspaceView: View {
 
     private var statsRow: some View {
         let stats = [
-            WorkspaceStat(value: viewModel.earnings.map { String(format: "¥%.2f", $0.monthIncome) } ?? "—", label: L10n.text("本月收入")),
+            WorkspaceStat(value: viewModel.earnings.map { String(format: "¥%.2f", $0.monthIncome) } ?? "—", label: L10n.text("本月记录收益")),
             WorkspaceStat(value: viewModel.reviewsLoaded && viewModel.reviewTotal > 0 ? String(format: "%.1f%%", viewModel.positiveReviewRate) : "—", label: L10n.text("好评率"))
         ]
         return VStack(alignment: .leading, spacing: 12) {

@@ -259,8 +259,9 @@ struct BlessingTaskDetailView: View {
                 if status == .inProgress {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(L10n.text("开光凭证")).font(.cardTitle)
+                        let uploading = viewModel.isUploading
                         PhotosPicker(selection: $selectedPhotos, maxSelectionCount: max(1, 9 - viewModel.certificateURLs.count), matching: .images) {
-                            Label(L10n.lookup(viewModel.isUploading ? L10n.text("正在上传…") : L10n.text("从相册选择照片")), systemImage: "photo.on.rectangle")
+                            Label(L10n.lookup(uploading ? L10n.text("正在上传…") : L10n.text("从相册选择照片")), systemImage: "photo.on.rectangle")
                                 .frame(maxWidth: .infinity).padding()
                                 .background(Color.bgTertiary).clipShape(RoundedRectangle(cornerRadius: AppRadius.md))
                         }

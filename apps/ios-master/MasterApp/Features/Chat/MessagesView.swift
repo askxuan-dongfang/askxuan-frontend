@@ -21,6 +21,7 @@ final class MessagesViewModel: ObservableObject {
     @Published var chatLoading=false
     private var chatPage=1
     private var chatQuery=""
+    private var unreadOnly = false
     private var chatEpoch=0
     @Published var filter: Int = -1      // -1 全部 / 0 未读 / 1 已读
     @Published var isLoading: Bool = false
@@ -32,7 +33,7 @@ final class MessagesViewModel: ObservableObject {
     private let apiClient: APIClient
     private var page: Int = 1
     private let size: Int = 20
-    private var hasMore: Bool = true
+    @Published private(set) var hasMore: Bool = true
 
     init(apiClient: APIClient = .shared) {
         self.apiClient = apiClient
@@ -83,7 +84,7 @@ final class MessagesViewModel: ObservableObject {
         do {
             var list:[MasterBookingChatConversation]=[];var total:Int64=0
             for page in 1...chatPage {
-                let response:MasterBookingChatListResponse=try await ChatNativeAPI.conversations(page:page,query:chatQuery)
+                let response:MasterBookingChatListResponse=try await ChatNativeAPI.conversations(page:page,query:chatQuery, unreadOnly:unreadOnly)
                 list+=response.list;total=response.total;if list.count>=total{break}
             }
             guard epoch==chatEpoch else{return}
@@ -91,7 +92,7 @@ final class MessagesViewModel: ObservableObject {
         }catch{if epoch==chatEpoch{errorMessage=error.localizedDescription}}
         if epoch==chatEpoch{chatLoading=false}
     }
-    func searchChats(_ query:String) async {chatQuery=query;chatPage=1;chatEpoch+=1;await loadChats()}
+    func searchChats(_ query:String, unread:Bool) async {unreadOnly=unread;chatQuery=query;chatPage=1;chatEpoch+=1;await loadChats()}
     func moreChats() async {guard chatHasMore && !chatLoading else{return};chatPage+=1;await loadChats()}
 
     func loadMore() async {
@@ -124,6 +125,12 @@ final class MessagesViewModel: ObservableObject {
 
 struct MessagesView: View {
     @State private var chatSearch=""
+    @State private var unreadOnly = false
+    private let isPresentation: Bool
+    init(initialTab: Int? = nil) {
+        self.isPresentation = initialTab != nil
+        if let initialTab { _selectedTab = State(initialValue: initialTab) }
+    }
     @ObservedObject private var chatNotifications=NativeChatNotifications.shared
     @StateObject private var viewModel = MessagesViewModel()
     @State private var selectedTab: Int = {
@@ -147,7 +154,7 @@ struct MessagesView: View {
             }
         }
         .background(Color.bgPrimary)
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(isPresentation ? .visible : .hidden, for: .navigationBar)
         .task {
             await viewModel.load()
             await viewModel.loadChats()
@@ -207,6 +214,19 @@ struct MessagesView: View {
     private var noticeList: some View {
         ScrollView {
             VStack(spacing: 0) {
+                ChatNotificationPrompt()
+                HStack {
+                    NavigationLink { NativeAnnouncementList(role: "master") } label: {
+                        Label(L10n.text("系统公告"), systemImage: "megaphone")
+                    }
+                    Spacer()
+                    Picker(L10n.text("筛选通知"), selection: $viewModel.filter) {
+                        Text(L10n.text("全部")).tag(-1)
+                        Text(L10n.text("未读")).tag(0)
+                        Text(L10n.text("已读")).tag(1)
+                    }.pickerStyle(.menu)
+                }.padding(.horizontal, 20)
+                .onChange(of: viewModel.filter) { _,_ in Task { await viewModel.load() } }
                 if viewModel.messages.isEmpty && !viewModel.isLoading {
                     EmptyState(icon: "bell.slash",
                                title: L10n.text("暂无通知"),
@@ -214,9 +234,12 @@ struct MessagesView: View {
                         .padding(.top, 60)
                 } else {
                     ForEach(viewModel.messages) { message in
-                        noticeItem(message)
-                            .contentShape(Rectangle())
-                            .onTapGesture { Task { await viewModel.markRead(message) } }
+                        Button { Task { await viewModel.markRead(message) } } label: { noticeItem(message) }
+                            .buttonStyle(.plain)
+                    }
+                    if viewModel.hasMore && !viewModel.isLoading {
+                        Button(L10n.text("加载更多")) { Task { await viewModel.loadMore() } }
+                            .frame(minHeight: 44)
                     }
                 }
             }
@@ -255,7 +278,7 @@ struct MessagesView: View {
                 Text(m.content)
                     .font(AppTypography.caption)
                     .foregroundStyle(.textSecondary)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
             }
         }
@@ -279,6 +302,9 @@ struct MessagesView: View {
                 HStack {
                     Image(systemName: "magnifyingglass")
                     TextField(L10n.text("搜索姓名、服务或消息"), text: $chatSearch)
+                    Button(L10n.text("未读")) { unreadOnly.toggle() }
+                        .buttonStyle(.bordered).tint(unreadOnly ? Color.brandDefault : Color.textSecondary)
+                        .accessibilityAddTraits(unreadOnly ? .isSelected : [])
                 }
                 .font(AppTypography.body)
                 .padding(13)
@@ -307,7 +333,7 @@ struct MessagesView: View {
             if let error=viewModel.errorMessage {VStack{Text(L10n.lookup(error)).font(.caption);Button(L10n.text("重试")){Task{await viewModel.loadChats()}}}.padding()}
         }
         .softScrollEdge(.bottom)
-        .task(id:chatSearch){try? await Task.sleep(for:.milliseconds(300));guard !Task.isCancelled else{return};await viewModel.searchChats(chatSearch)}
+        .task(id:chatSearch + String(unreadOnly)){try? await Task.sleep(for:.milliseconds(300));guard !Task.isCancelled else{return};await viewModel.searchChats(chatSearch,unread:unreadOnly)}
     }
 
     private func chatItem(_ conversation: MasterBookingChatConversation) -> some View {

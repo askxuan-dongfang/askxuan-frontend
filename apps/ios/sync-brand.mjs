@@ -9,7 +9,7 @@ const catalog = (path, contents={}) => {
   writeFileSync(join(path,'Contents.json'),JSON.stringify({...contents,info:{author:'xcode',version:1}},null,2)+'\n')
 }
 const dark = {appearances:[{appearance:'luminosity',value:'dark'}]}
-for (const role of ['customer','master','platform','temple']) {
+for (const role of ['platform','temple']) {
   const root = join(resources,role+'.xcassets')
   catalog(root)
   for (const [folder,kind,extra] of [
@@ -21,6 +21,13 @@ for (const role of ['customer','master','platform','temple']) {
       idiom:'universal', ...extra, ...(theme==='dark'?dark:{}),
       filename:kind+'-'+role+'-'+theme+(kind==='icon'?'-1024':'')+'.png'
     }))
+    if (kind === 'logo') {
+      const name = role === 'platform' ? 'AskXuanAdmin' : 'AskXuanTemple'
+      const mac = join(resources,'../../macos-admin/AskXuanAdmin',name+'.xcassets')
+      catalog(mac)
+      catalog(join(mac,folder),{images:images.map(image=>({...image,scale:'2x'}))})
+      for (const {filename} of images) copyFileSync(join(brand,filename),join(mac,folder,filename))
+    }
     catalog(dest,{images})
     for (const {filename} of images) copyFileSync(join(brand,filename),join(dest,filename))
   }

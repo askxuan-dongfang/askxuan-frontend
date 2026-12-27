@@ -41,6 +41,7 @@ struct MasterProfileView: View {
                     infoSection
                     tabBar
                     tabContent
+                    NativePublicReviews(master: true, code: masterId)
                     Spacer(minLength: 100)
                 }
             }
@@ -320,7 +321,7 @@ struct MasterProfileView: View {
         }
     }
 
-    // MARK: - 直约支付确认（模拟支付）
+    // MARK: - 直约支付确认
     private var directPaySheet: some View {
         ScrollView {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
@@ -351,7 +352,7 @@ struct MasterProfileView: View {
             .background(Color.bgSecondary)
             .cornerRadius(AppRadius.lg)
 
-            Text(L10n.text("演示环境：点击确认后自动完成模拟支付，预约将进入待大师确认状态。"))
+            Text(L10n.text("订单提交后可确认实付金额与支付方式。完成支付后等待师傅确认。"))
                 .font(AppTypography.caption)
                 .foregroundStyle(Color.textTertiary)
 
@@ -637,7 +638,7 @@ struct MasterProfileView: View {
                     } label: {
                         HStack {
                             if isPurchasingConsultation { ProgressView().tint(.white) }
-                            Text(L10n.lookup(isPurchasingConsultation ? L10n.text("支付中...") : L10n.text("模拟支付并开始咨询")))
+                            Text(L10n.lookup(isPurchasingConsultation ? L10n.text("支付中...") : L10n.text("确认支付并开始咨询")))
                                 .font(AppTypography.body.weight(.semibold))
                         }
                         .foregroundStyle(.white)

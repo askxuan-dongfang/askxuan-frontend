@@ -1,0 +1,491 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ResourceDeck: View {
+    @ObservedObject var session: AdminSession
+    let path: String
+    @State private var active = 0
+
+    var body: some View {
+        let resources = OperationsCatalog.sections(path,templeID:session.templeID)
+        if resources.indices.contains(active) {
+            VStack(spacing:0) {
+                if resources.count > 1 {
+                    Picker(L10n.text("分类"),selection:$active) {
+                        ForEach(resources.indices,id:\.self) { index in
+                            Text(L10n.lookup(resources[index].title)).tag(index)
+                        }
+                    }
+                    .labelsHidden().pickerStyle(.segmented).padding(.horizontal,16).padding(.vertical,8)
+                }
+                DataPanel(session:session,resource:resources[active]).id(resources[active].id)
+            }
+        } else {
+            DirectRecord(session:session,path:path)
+        }
+    }
+}
+
+private struct DirectRecord: View {
+    @ObservedObject var session: AdminSession
+    let path: String
+    private var match: (Resource, String)? {
+        let mapping: [(String,String)] = [
+            ("/temple/detail","/temple/list"),("/master/detail","/master/list"),("/user/detail","/user/list"),
+            ("/commerce/products/edit","/commerce/products"),("/commerce/materials/edit","/commerce/materials"),
+            ("/commerce/services/edit","/commerce/services"),("/masters/edit","/masters"),("/services/edit","/services"),
+            ("/commerce/orders","/commerce/orders"),("/commerce/returns","/commerce/returns"),
+            ("/commerce/diy-orders","/commerce/diy-orders"),("/bookings","/bookings"),("/blessing-tasks","/blessing-tasks")]
+        for (prefix, source) in mapping where path == prefix || path.hasPrefix(prefix + "/") {
+            let sections = OperationsCatalog.sections(source, templeID:session.templeID)
+            if let resource = source == "/commerce/services" ? sections.last : sections.first {
+                return (resource,String(path.dropFirst(prefix.count+1)))
+            }
+        }
+        return nil
+    }
+    var body: some View {
+        if let (resource, id) = match {
+            if !id.isEmpty {
+                RecordDetail(session:session,resource:resource,original:["id":id])
+            } else if let action = OperationCatalog.create(resource,session:session) {
+                NewRecord(session:session,action:action)
+            } else {
+                DataPanel(session:session,resource:resource)
+            }
+        } else {
+            ContentUnavailableView(L10n.text("暂无可用内容"), systemImage:"tray")
+                #if DEBUG && NATIVE_ADMIN_CHECK
+                .onAppear { AdminProbe.missing.insert(path) }
+                #endif
+        }
+    }
+}
+
+struct NewMasterView: View {
+    @ObservedObject var session: AdminSession
+    var body: some View {
+        NewRecord(session:session,action:Operation("新增独立师傅","POST","/admin/platform/masters",OperationCatalog.masterFields))
+    }
+}
+
+struct NewRecord: View {
+    @ObservedObject var session: AdminSession
+    let action: Operation
+    @State private var presented = false
+    @State private var complete = false
+    var body: some View {
+        VStack(spacing:16) {
+            if complete { Label(L10n.text("已保存"),systemImage:"checkmark.circle") }
+            Button(action.title) { presented = true }.managementTab(selected:true)
+        }
+        .frame(maxWidth:.infinity,maxHeight:.infinity)
+        .onAppear { presented = true }
+        .sheet(isPresented:$presented) {
+            OperationsEditor(session:session,action:action) { _ in complete = true }
+        }
+    }
+}
+
+struct DataPanel: View {
+    @ObservedObject var session: AdminSession
+    let resource: Resource
+    @EnvironmentObject private var navigation: AdminNavigation
+    @State private var data: Any?
+    @State private var page = 1
+    @State private var term = ""
+    @State private var status = ""
+    @State private var busy = false
+    @State private var error = ""
+    @State private var editor: Operation?
+    @State private var exporting = false
+    @State private var report = AdminExport(data:Data())
+    @State private var start = Calendar.current.date(byAdding:.day,value:-29,to:Date()) ?? Date()
+    @State private var end = Date()
+    @State private var saved = false
+    @State private var revision = 0
+    private var rows: [AdminRecord] { resource.rows(data) }
+    private var overview: AdminRecord { data as? AdminRecord ?? [:] }
+    private var trigger: String {
+        [resource.id, String(page), status, resource.searchKey == nil ? "" : term, String(revision),
+         String(navigation.revision), String(start.timeIntervalSince1970), String(end.timeIntervalSince1970)].joined(separator:"|")
+    }
+
+    private var visibleRows: [AdminRecord] {
+        if term.isEmpty || resource.searchKey != nil { return rows }
+        return rows.filter { row in row.contains { key,value in
+            AdminDisplay.visible(key) && AdminDisplay.value(value,key).localizedCaseInsensitiveContains(term)
+        } }
+    }
+
+    private var hasNext: Bool {
+        if let more = overview["hasMore"] as? Bool { return more }
+        if let total = overview["total"] as? Int {
+            return page * ((overview["size"] ?? overview["pageSize"]) as? Int ?? 20) < total
+        }
+        return rows.count == 20
+    }
+
+    var body: some View {
+        VStack(spacing:0) {
+            controls
+            if let _ = resource.query["startTime"] {
+                HStack {
+                    DatePicker(L10n.text("起始日期"),selection:$start,in:...end,displayedComponents:.date).labelsHidden()
+                    Text("–")
+                    DatePicker(L10n.text("结束日期"),selection:$end,in:start...,displayedComponents:.date).labelsHidden()
+                }.padding(.bottom,10)
+            }
+            if data == nil && busy {
+                ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity)
+            } else if !error.isEmpty && data == nil {
+                ContentUnavailableView {
+                    Label(L10n.text("暂时无法加载"),systemImage:"exclamationmark.triangle")
+                } description: { Text(error) } actions: {
+                    Button(L10n.text("重新加载")) { revision += 1 }.managementTab(selected:true)
+                }
+            } else {
+                records.refreshable { await load() }
+            }
+            if resource.pages && (hasNext || page > 1) {
+                HStack(spacing:24) {
+                    Button(L10n.text("上一页")) { page -= 1 }.disabled(page <= 1 || busy)
+                    Text("\(page)").monospacedDigit()
+                    Button(L10n.text("下一页")) { page += 1 }.disabled(!hasNext || busy)
+                }.padding(12)
+            }
+        }
+        .frame(maxWidth:.infinity,maxHeight:.infinity)
+        .overlay(alignment:.top) { if busy && data != nil { ProgressView().controlSize(.small) } }
+        .task(id:trigger) {
+            if !term.isEmpty && resource.searchKey != nil {
+                try? await Task.sleep(for:.milliseconds(280))
+                if Task.isCancelled { return }
+            }
+            await load()
+        }
+        .sheet(item:$editor) { action in
+            OperationsEditor(session:session,action:action) { _ in saved = true; revision += 1 }
+        }
+        .fileExporter(isPresented:$exporting,document:report,contentType:.commaSeparatedText,
+                      defaultFilename:resource.title + "-\(page).csv") { result in
+            if case .failure(let e) = result { error = e.localizedDescription }
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing:12) {
+            if resource.pages || !rows.isEmpty {
+                HStack {
+                    Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
+                    TextField(resource.searchKey == nil ? L10n.text("筛选当前页") : L10n.text("搜索"),text:$term)
+                        .textFieldStyle(.plain).onChange(of:term) { _,_ in page = 1 }
+                    if !term.isEmpty {
+                        Button { term = "" } label: { Image(systemName:"xmark.circle.fill") }.buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal,10).frame(minHeight:40)
+                .background(Color("Jade").opacity(0.07),in:RoundedRectangle(cornerRadius:10))
+            } else { Spacer() }
+            if !resource.stateChoices.isEmpty {
+                Menu {
+                    Picker(L10n.text("状态"),selection:$status) {
+                        Text(L10n.text("全部")).tag("")
+                        ForEach(resource.stateChoices,id:\.self) { Text(AdminDisplay.value($0,"status")).tag($0) }
+                    }
+                } label: {
+                    Label(status.isEmpty ? L10n.text("状态") : AdminDisplay.value(status,"status"),systemImage:"line.3.horizontal.decrease")
+                }
+                .onChange(of:status) { _,_ in page = 1 }
+            }
+            if !visibleRows.isEmpty {
+                Button {
+                    report = AdminExport(rows:visibleRows)
+                    exporting = true
+                } label: { Label(L10n.text("导出当前页"),systemImage:"square.and.arrow.up") }.labelStyle(.iconOnly)
+            }
+            if let create = OperationCatalog.create(resource,session:session),resource.endpoint != "/admin/diy/review-policy" {
+                Button { editor = create } label: { Label(create.title,systemImage:"plus") }
+                    .labelStyle(.iconOnly).managementTab(selected:true).accessibilityIdentifier("create.record")
+            }
+        }
+        .controlSize(.large).padding(.horizontal,16).padding(.vertical,8)
+    }
+
+    private var records: some View {
+        let entries = visibleRows
+        let metadata = overview.filter { !["page","list","items","records","total","size","pageSize","hasMore",resource.collection ?? ""].contains($0.key) }
+        return List {
+            if !error.isEmpty {
+                Section {
+                    Text(error).foregroundStyle(.red)
+                    Button(L10n.text("重新加载")) { revision += 1 }
+                }
+            }
+            if saved { Label(L10n.text("已保存"),systemImage:"checkmark.circle").foregroundStyle(Color("Jade")) }
+            if resource.endpoint == "/admin/temples/info" {
+                Button { navigation.account = true } label: { Label(session.accountName,systemImage:"person.crop.circle") }
+            }
+            if !metadata.isEmpty {
+                if let overview = metadata["summary"] as? AdminRecord { Section { MetricsView(record:overview) } }
+                if metadata.contains(where: { $0.value is NSNumber }) && !resource.pages {
+                    Section { MetricsView(record:metadata).padding(.vertical,8) }
+                }
+                if let policy = OperationCatalog.create(resource,session:session), resource.endpoint == "/admin/diy/review-policy" {
+                    Button(policy.title) {
+                        var action = policy
+                        action.initial = metadata
+                        editor = action
+                    }
+                }
+                if !resource.pages || rows.isEmpty {
+                    Section {
+                        if !resource.pages, resource.rows(data).isEmpty {
+                            ForEach(OperationCatalog.actions(resource,row:overview,session:session)) { action in
+                                Button(action.title) { editor = action }
+                            }
+                        }
+                        let numeric = Set(metadata.keys.filter { metadata[$0] is NSNumber && !resource.pages })
+                        RecordFields(data:metadata,excluding:numeric.union(["summary","salesTrend","trend"]))
+                    }
+                }
+            }
+            if entries.isEmpty && (metadata.isEmpty || !term.isEmpty) && !busy {
+                ContentUnavailableView(L10n.text("暂无记录"),systemImage:"tray")
+            }
+            if !entries.isEmpty {
+                Section {
+                    ForEach(entries.indices,id:\.self) { index in
+                        let row = entries[index]
+                        NavigationLink {
+                            RecordDetail(session:session,resource:resource,original:row) { revision += 1 }
+                        } label: { EntryRow(record:row) }
+                    }
+                } header: {
+                    if let total = overview["total"] as? Int { Text(L10n.text("共 \(total) 条")) }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color("Paper"))
+    }
+
+    private func load() async {
+        busy = true
+        defer { if !Task.isCancelled { busy = false } }
+        error = ""
+        var source = resource
+        if resource.query["startTime"] != nil {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            source.query["startTime"] = formatter.string(from:start)
+            source.query["endTime"] = formatter.string(from:end)
+        }
+        do {
+            let value = try await source.fetch(session,page:page,term:term,status:status)
+            if !Task.isCancelled { data = value }
+        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+    }
+}
+
+struct RecordDetail: View {
+    @ObservedObject var session: AdminSession
+    let resource: Resource
+    let original: AdminRecord
+    var changed: () -> Void = {}
+    @Environment(\.dismiss) private var dismiss
+    @State private var full: AdminRecord?
+    @State private var related: AdminRecord = [:]
+    @State private var editor: Operation?
+    @State private var error = ""
+    @State private var loading = false
+    @State private var revision = 0
+    @State private var exporting = false
+    @State private var export = AdminExport(data:Data())
+    @State private var filename = ""
+    @State private var sending = false
+    @State private var importing = false
+    @State private var progressFiles = [String]()
+    @State private var note = ""
+    @State private var updateID = UUID().uuidString
+    @State private var confirmReceipt = false
+    private var row: AdminRecord { full ?? original }
+    private var key: String { original.identifier.addingPercentEncoding(withAllowedCharacters:.alphanumerics) ?? "" }
+    private var source: String { resource.endpoint }
+    private var booking: Bool { source == "/admin/bookings" || source == "/bookings/journeys" }
+
+    var body: some View {
+        List {
+            if loading { ProgressView() }
+            if !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            Section {
+                EntryRow(record:row)
+                if !loading && (!resource.detail || full != nil) {
+                    let actions = OperationCatalog.actions(resource,row:row,session:session)
+                    ForEach(actions) { action in
+                        Button(action.title,role:action.destructive ? .destructive : nil) { editor = action }
+                    }
+                }
+                if source == "/admin/platform/temples" && OperationCatalog.canEdit(resource,session) {
+                    CommerceEnglish(session:session,kind:"temple",id:original.identifier)
+                }
+                if source == "/admin/platform/masters" && OperationCatalog.canEdit(resource,session) {
+                    CommerceEnglish(session:session,kind:"master",id:original.identifier)
+                    NavigationLink(L10n.text("服务与定价")) { ProviderServices(session:session,id:key) }
+                }
+                if booking && row.firstText("masterId").isEmpty &&
+                    ["success","refunding","refunded"].contains(row.firstText("paymentStatus")) {
+                    NavigationLink(L10n.text("预约沟通")) { BookingConversation(session:session,booking:key) }
+                }
+                if source == "/admin/files/backups" {
+                    Button(L10n.text("下载备份")) { Task { await downloadBackup() } }
+                }
+                if source == "/ai/admin/knowledge-bases" {
+                    NavigationLink(L10n.text("知识库文档")) { KnowledgeDocuments(session:session,id:key) }
+                }
+            }
+            if booking && row.firstText("status") == "in_progress" {
+                Section(L10n.text("服务记录与回执")) {
+                    TextField(L10n.text("填写服务进度或回执说明"),text:$note,axis:.vertical).lineLimit(3...8)
+                    Button { importing = true } label: { Label(L10n.text("添加凭证"),systemImage:"paperclip") }
+                    if !progressFiles.isEmpty { Text(L10n.text("已上传 \(progressFiles.count) 个附件")) }
+                    Button(L10n.text("发布进度")) { Task { await publish(false) } }.disabled(note.isEmpty || sending)
+                    Button(L10n.text("提交服务回执")) { confirmReceipt = true }.disabled(note.isEmpty || sending)
+                }
+            }
+            if !related.isEmpty {
+                Section(L10n.text("关联记录")) { RecordFields(data:related) }
+            }
+            if !attachments.isEmpty {
+                Section(L10n.text("凭证与附件")) {
+                    ForEach(attachments.indices,id:\.self) { index in
+                        let item = attachments[index]
+                        Button { Task { await fetchFile(item) } } label: {
+                            Label(item.name,systemImage:"arrow.down.doc")
+                        }
+                    }
+                }
+            }
+            Section(L10n.text("详细信息")) { RecordFields(data:row) }
+        }
+        .scrollContentBackground(.hidden).background(Color("Paper"))
+        .navigationTitle(L10n.lookup(resource.title))
+        .task(id:revision) { await load() }
+        .refreshable { await load() }
+        .sheet(item:$editor) { action in
+            OperationsEditor(session:session,action:action) { reply in
+                if action.title == L10n.text("检索测试") { related = ["result":reply]; return }
+                changed()
+                if action.method == "DELETE" || !resource.detail { dismiss() }
+                else { revision += 1 }
+            }
+        }
+        .fileExporter(isPresented:$exporting,document:export,contentType:.data,defaultFilename:filename) { result in
+            if case .failure(let e) = result { error = e.localizedDescription }
+        }
+        .fileImporter(isPresented:$importing,allowedContentTypes:[.image,.movie,.pdf]) { selection in
+            Task {
+                sending = true
+                defer { sending = false }
+                do {
+                    let response = try await session.uploadFile(selection.get(), endpoint:"/bookings/\(key)/receipt-files")
+                    let id = response.firstText("id")
+                    guard !id.isEmpty else { throw AdminIssue("未能读取附件编号") }
+                    progressFiles.append(id)
+                } catch { self.error = error.localizedDescription }
+            }
+        }
+        .confirmationDialog(L10n.text("确认提交服务回执？"),isPresented:$confirmReceipt,titleVisibility:.visible) {
+            Button(L10n.text("提交")) { Task { await publish(true) } }
+        }
+    }
+
+    private func load() async {
+        loading = true
+        error = ""
+        defer { loading = false }
+        do {
+            if resource.detail && !key.isEmpty {
+                let detail = try await session.object("GET",source+"/"+key)
+                full = original.merging(detail) { _,latest in latest }
+            }
+            if booking || source == "/admin/platform/service-orders/bookings" {
+                let prefix = booking ? "/bookings/" : source+"/"
+                related = try await session.object("GET",prefix+key+"/fulfillment")
+            } else if source == "/ai/admin/agent/runs" {
+                related = try await session.object("GET",source+"/"+key+"/tools")
+            } else if source.hasSuffix("exceptions") {
+                related = try await session.object("GET",source+"/"+key)
+            } else if source == "/auth/onboarding/reviews" {
+                related = try await session.object("GET","/auth/onboarding/history",query:["id":original.identifier])
+            } else if source == "/admin/users" {
+                related = ["boards":try await session.request("GET","/admin/users/analytics/user/"+key)]
+            }
+        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+    }
+
+    private func publish(_ receipt:Bool) async {
+        sending = true
+        defer { sending = false }
+        var body: AdminRecord = ["fileIds":progressFiles]
+        if receipt { body["summary"] = note } else { body["content"] = note; body["id"] = updateID }
+        do {
+            _ = try await session.request("POST","/bookings/\(key)/"+(receipt ? "receipts" : "progress/update"),body:body)
+            note = ""
+            progressFiles = []
+            updateID = UUID().uuidString
+            changed()
+            revision += 1
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private struct Download {
+        let path: String
+        let name: String
+    }
+
+    private var attachments: [Download] {
+        var files = [Download]()
+        if source == "/auth/onboarding/reviews", let profile = row["profile"] as? AdminRecord {
+            for (i,id) in (profile["evidenceIds"] as? [String] ?? []).enumerated() {
+                if let escaped = id.addingPercentEncoding(withAllowedCharacters:.alphanumerics) {
+                    files.append(Download(path:"/auth/onboarding/evidence?id="+escaped,name:"证明材料-\(i+1)"))
+                }
+            }
+        }
+        for kind in ["receipts","records"] {
+            for item in related[kind] as? [AdminRecord] ?? [] {
+                for file in item["files"] as? [AdminRecord] ?? [] {
+                    if let escaped = file.identifier.addingPercentEncoding(withAllowedCharacters:.alphanumerics) {
+                        files.append(Download(path:"/bookings/\(key)/receipt-files/"+escaped,name:file.firstText("name","id")))
+                    }
+                }
+            }
+        }
+        return files
+    }
+
+    private func fetchFile(_ item:Download) async {
+        do {
+            let bytes = try await session.attachment(item.path)
+            export = AdminExport(data:bytes)
+            filename = (item.name as NSString).lastPathComponent
+            exporting = true
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func downloadBackup() async {
+        let file = row.firstText("filename")
+        guard !file.isEmpty, let escaped = file.addingPercentEncoding(withAllowedCharacters:.alphanumerics) else { return }
+        do {
+            let result = try await session.object("GET","/admin/files/backups/"+escaped+"/download")
+            guard let url = URL(string:result.firstText("url"),relativeTo:session.origin),
+                  url.scheme == "https", url.user == nil, url.password == nil else { throw AdminIssue("无效下载地址") }
+            let (data,response) = try await URLSession.shared.data(from:url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType != "application/json" else { throw AdminIssue("下载失败") }
+            export = AdminExport(data:data)
+            filename = (file as NSString).lastPathComponent
+            exporting = true
+        } catch { self.error = error.localizedDescription }
+    }
+}

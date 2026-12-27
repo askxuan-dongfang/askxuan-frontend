@@ -31,7 +31,7 @@ struct DFPrimaryButton: View {
                 .opacity(isLoading ? 0 : 1)
                 if isLoading {
                     HStack(spacing: 8) {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(Color.textOnBrand)
                         Text(L10n.text("处理中…"))
                     }
                     .transition(.opacity)
@@ -39,7 +39,7 @@ struct DFPrimaryButton: View {
             }
             .font(AppTypography.control)
             .animation(reduceMotion ? nil : AppMotion.selection, value: isLoading)
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.textOnBrand)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
             .frame(minHeight: 48)

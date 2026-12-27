@@ -9,9 +9,9 @@ case "$platform" in
     *) echo 'Use iphonesimulator or iphoneos' >&2; exit 2 ;;
 esac
 mkdir -p "$out"
-for target in AskXuanCustomer AskXuanMaster AskXuanAdmin AskXuanTemple; do
+for target in AskXuanAdmin AskXuanTemple; do
     echo "Building $target for $platform"
-    xcodebuild -quiet -project AskXuan.xcodeproj -scheme "$target" \
+    xcodebuild -quiet -jobs 2 -project AskXuan.xcodeproj -scheme "$target" \
         -configuration Release -sdk "$platform" -destination "$destination" \
-        -derivedDataPath "$out" CODE_SIGNING_ALLOWED=NO build
+        -derivedDataPath "$out" CODE_SIGNING_ALLOWED=NO 'OTHER_SWIFT_FLAGS=$(inherited) -j2' build
 done

@@ -48,15 +48,11 @@ struct SettingsView: View {
                             }
                             .buttonStyle(CardPressButtonStyle())
                             Divider().background(Color.borderDivider)
-                            settingRow(icon: "bell.badge", title: L10n.text("消息通知"), value: "已开启",
-                                       tint: .accentDefault, showArrow: true)
-                            Divider().background(Color.borderDivider)
-                            settingRow(icon: "wifi", title: L10n.text("网络环境"),
-                                       value: AppConfig.isDebug ? "Debug" : "Release",
-                                       tint: .stateSuccess, showArrow: true)
-                            Divider().background(Color.borderDivider)
-                            settingRow(icon: "lock.shield", title: L10n.text("本地网络"),
-                                       value: "已允许", tint: .stateSuccess, showArrow: true)
+                            ChatNotificationPrompt()
+                            NavigationLink { NativeAnnouncementList(role: "master") } label: {
+                                settingRow(icon: "megaphone", title: L10n.text("系统公告"), value: nil,
+                                           tint: .accentDefault, showArrow: true)
+                            }
                         }
                     }
                 }
@@ -71,12 +67,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
                             settingRow(icon: "info.circle", title: L10n.text("应用版本"),
                                        value: AppConfig.clientVersion, tint: .accentDefault)
-                            Divider().background(Color.borderDivider)
-                            settingRow(icon: "doc.text", title: L10n.text("服务协议"),
-                                       value: nil, tint: .textSecondary, showArrow: true)
-                            Divider().background(Color.borderDivider)
-                            settingRow(icon: "shield.lefthalf.filled", title: L10n.text("隐私政策"),
-                                       value: nil, tint: .textSecondary, showArrow: true)
+
                         }
                     }
                 }

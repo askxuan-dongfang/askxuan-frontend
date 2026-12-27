@@ -296,11 +296,7 @@ final class ShopCheckoutViewModel: ObservableObject {
             let order: ShopOrder = try await apiClient.request(.shopOrderById(createdOrderID!))
             guard authStore.userId == account else { return false }
             completedOrder=order
-            let paymentResult: PaymentCreateResult = try await apiClient.request(
-                .paymentCreate(PaymentCreateRequest(orderType: "shop_order", orderNo: order.orderNo,
-                                                     amount: order.payAmount, channel: "mock",
-                                                     userId: authStore.userId))
-            )
+            let paymentResult = try await CashCheckout.pay("shop_order", order.orderNo)
             let paymentRecord: PaymentRecord = try await apiClient.request(.paymentById(paymentResult.id))
             completedOrder = order
             payment = paymentRecord

@@ -26,6 +26,10 @@ struct AiClarification: Decodable, Identifiable {
 }
 struct AiAgentState: Decodable {
     let runtime: String; let modelCalls: Int; let toolCalls: Int
+    var charts: [AiReportBlock]?
+    var memoryCount: Int?
+    struct Citation: Decodable { let citation: Int; let title, text, locator: String }
+    var references: [Citation]?
     var clarification: AiClarification?
     var context: Context?
     struct Context: Decodable { let window: Int; let outputBudget: Int; let estimatedInputTokens: Int; let droppedMessages: Int; let summaryIncluded: Bool }

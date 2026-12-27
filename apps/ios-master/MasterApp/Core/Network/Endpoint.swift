@@ -40,6 +40,7 @@ enum Endpoint {
     case masterBookingDetail(id: String)
     /// PUT admin/masters/bookings/{id}/confirm
     case masterBookingConfirm(id: String, remark: String?)
+    case masterBookingCancel(id: String, remark: String)
     /// PUT admin/masters/bookings/{id}/start
     case masterBookingStart(id: String, remark: String?)
     /// PUT admin/masters/bookings/{id}/complete
@@ -141,6 +142,8 @@ enum Endpoint {
             return "admin/masters/bookings"
         case .masterBookingDetail(let id):
             return "admin/masters/bookings/\(id)"
+        case .masterBookingCancel(let id, _):
+            return "admin/masters/bookings/\(id)/cancel"
         case .masterBookingConfirm(let id, _):
             return "admin/masters/bookings/\(id)/confirm"
         case .masterBookingStart(let id, _):
@@ -221,8 +224,8 @@ enum Endpoint {
         case .liveRoomClose(let id):
             return "live/rooms/\(id)/close"
         // 提现
-        case .simulateWalletPayout: return "finance/wallet/master/simulate-payout"
-        case .providerWallet: return "finance/wallet/master"
+        case .simulateWalletPayout: return "finance/records/master/simulate-payout"
+        case .providerWallet: return "finance/records/master"
         case .withdrawalApply:
             return "admin/finance/withdrawals/apply"
         }
@@ -238,7 +241,7 @@ enum Endpoint {
              .liveRoomCreate, .liveRoomStart, .liveRoomClose:
             return .POST
         case .masterScheduleUpdate, .masterProfileUpdate,
-             .masterBookingConfirm, .masterBookingStart, .masterBookingComplete,
+             .masterBookingConfirm, .masterBookingStart, .masterBookingComplete, .masterBookingCancel,
              .blessingTaskAccept, .blessingTaskStart, .blessingTaskComplete, .blessingTaskReject,
              .masterMessageRead, .masterCommunityPostUpdate, .masterCommunityPostStatus,
              .liveRoomBindOpenIM:
@@ -331,6 +334,8 @@ enum Endpoint {
             return AnyEncodable(req)
         case .authRefresh(let refresh):
             return AnyEncodable(["refreshToken": refresh])
+        case .masterBookingCancel(_, let remark):
+            return AnyEncodable(RemarkBody(remark: remark))
         case .masterBookingConfirm(_, let remark), .masterBookingStart(_, let remark),
              .masterBookingComplete(_, let remark):
             return AnyEncodable(RemarkBody(remark: remark))
