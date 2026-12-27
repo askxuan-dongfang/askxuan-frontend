@@ -1,5 +1,6 @@
 #if DEBUG && NATIVE_ADMIN_CHECK
 import SwiftUI
+import Combine
 import Foundation
 
 // This URLProtocol has no upstream transport. It never contacts an account,
@@ -67,6 +68,7 @@ private final class FixtureTransport: URLProtocol {
 }
 
 @MainActor enum AdminProbe {
+    static let closeCreation = PassthroughSubject<Void, Never>()
     static var appeared = ""
     static var missing = Set<String>()
     static func makeSession(_ role:AdminRole) -> AdminSession {
@@ -111,7 +113,7 @@ private final class FixtureTransport: URLProtocol {
                 try? await Task.sleep(for:.milliseconds(75))
             }
             report.append((appeared == path ? "MOUNT " : "MISS ") + path)
-            if ["/dashboard","/commerce/orders","/schedules","/ai","/ai/debug","/ai/context","/temple/detail/1","/services","/services/edit/1","/bookings"].contains(path) {
+            if ["/dashboard","/commerce/orders","/schedules","/ai","/ai/debug","/ai/context","/master/detail/1","/temple/detail/1","/services","/services/edit/1","/bookings"].contains(path) {
                 // Give the crossfade and first response a chance to render before capturing.
                 try? await Task.sleep(for:.seconds(path == "/services/edit/1" ? 3 : 1.5))
                 let name = prefix + path.split(separator:"/").joined(separator:"-") + ".png"
@@ -132,8 +134,13 @@ private final class FixtureTransport: URLProtocol {
             }
             // The creation form presents a system sheet. Give its open and
             // close transitions time to finish before replacing the detail.
-            let presentsSheet = path == "/master/create" || path == "/master/detail/1"
-            try? await Task.sleep(for:.milliseconds(presentsSheet ? 1200 : 250))
+            if path == "/master/create" {
+                try? await Task.sleep(for:.milliseconds(1200))
+                closeCreation.send(())
+                try? await Task.sleep(for:.milliseconds(700))
+            } else {
+                try? await Task.sleep(for:.milliseconds(250))
+            }
         }
         for path in missing.sorted() { report.append("UNMAPPED " + path) }
         navigation.show(session.homePath)

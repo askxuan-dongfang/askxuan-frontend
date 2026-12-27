@@ -1,3 +1,4 @@
+import XCTest
 import Foundation
 import SceneKit
 import Testing
@@ -77,5 +78,111 @@ struct AppleParityTests {
             #expect(geometry.elements.count == 2)
             #expect(DiyMaterialAppearance.vertices(of: geometry).allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
         }
+    }
+}
+
+final class AiNativeInteractionTests: XCTestCase {
+    func testFivePlateSamplesAndVerifiedPlayback() throws {
+        let samples = AiChart.examples
+        XCTAssertEqual(Set(samples.keys), Set(["xiaoliuren", "daliuren", "tarot", "meihua", "liuyao"]))
+        for (name, blocks) in samples {
+            let primary = try XCTUnwrap(PlatePresentation.primary(blocks))
+            XCTAssertEqual(blocks[primary].source, name)
+        }
+        XCTAssertNil(PlatePresentation.primary([]))
+        let steps = PlatePresentation.walk(landings: ["速喜", "小吉", "空亡"], counts: [3, 15, 8])
+        XCTAssertEqual(steps.count, 26)
+        XCTAssertEqual(steps.last?.palace, "空亡")
+        let partial = PlatePresentation.walk(landings: ["速喜", "小吉", "空亡"], counts: [3, 1, 8])
+        XCTAssertEqual(partial.map(\.count), [0, 0, 0])
+        XCTAssertEqual(PlatePresentation.lines("上卦 兑 · 下卦 巽"), [false, true, true, true, true, false])
+        XCTAssertEqual(PlatePresentation.lines("尚未计算"), [])
+        XCTAssertEqual(PlatePresentation.movingLine("动爻：初六"), 1)
+    }
+
+    func testOnlyStructuredRecommendationsOpenAndStaleTimeDisappears() throws {
+        let day = AppDateFormatter.day.string(from: try XCTUnwrap(AppDateFormatter.upcomingDates(days: 7).last))
+        let json = """
+        {"runtime":"harness","modelCalls":1,"toolCalls":0,"recommendations":[
+        {"kind":"temple","title":"寺院","id":"a-1"},
+        {"kind":"master","title":"师傅","id":"m"},
+        {"kind":"product","title":"商品","id":"2"},
+        {"kind":"diy","title":"手串","id":"diy"},
+        {"kind":"diy_design","title":"款式","id":"3"},
+        {"kind":"diy_editor","title":"设计","id":"0123456789abcdef0123456789abcdef","diy":{"wristSizeMm":160,"cordId":2,"materialIds":[1,1,1],"estimateCents":100}},
+        {"kind":"topic","title":"专题","id":"bazi_dayun"},
+        {"kind":"temple_service","title":"预约","id":"4","templeId":"a-1","serviceCode":"wish","date":"\(day)","slotCode":"AM"},
+        {"kind":"temple_service","title":"预约","id":"4","templeId":"a-1","serviceCode":"wish","date":"2001-01-01","slotCode":"AM","detail":"过期"},
+        {"kind":"temple","title":"不能打开","id":"../x"}, {"kind":"product","id":"-1","title":"不能打开"},
+        {"kind":"topic","id":"bazi","title":" "}, {"kind":"link","id":"https://example.org","title":"无效"}, null
+        ]}
+        """
+        let agent = try JSONDecoder().decode(AiAgentState.self, from: Data(json.utf8))
+        let cards = try XCTUnwrap(agent.recommendations)
+        let routes = cards.compactMap(\.destination)
+        XCTAssertEqual(routes.count, 9)
+        guard case .service("a-1", "wish", day, "AM") = routes.dropLast().last,
+              case .service("a-1", "wish", nil, nil) = routes.last else {
+            return XCTFail("Expected a bookable slot and a fallback without a stale date")
+        }
+        XCTAssertEqual(cards[8].detail, "")
+    }
+
+    func testProposalRechecksPriceInventoryFitAndBudget() throws {
+        func bead(_ stock: Int, price: Double = 1) -> Material {
+            Material(id: 1, name: "主珠", spec: "8mm", unitPrice: price, unit: "颗",
+                     category: "main_bead", shape: "round", diameterMm: 8, image: "", stock: stock, status: "on_shelf")
+        }
+        let cord = Material(id: 2, name: "线", spec: "", unitPrice: 2.55, unit: "条",
+                            category: "cord", image: "", stock: 2, status: "on_shelf")
+        let plan = AiRecommendation.Plan(wristSizeMm: 160, budgetCents: 2700,
+                                        materialIds: Array(repeating: 1, count: 24), cordId: 2, estimateCents: 2400)
+        XCTAssertTrue(plan.valid)
+        let preview = try XCTUnwrap(plan.prepare([bead(24), cord]))
+        XCTAssertEqual(preview.cents, 2655)
+        XCTAssertEqual(preview.beads.count, 24)
+        XCTAssertNil(plan.prepare([bead(23), cord]))
+        XCTAssertNil(plan.prepare([bead(24, price: 2), cord]))
+        XCTAssertNil(plan.prepare([bead(24)]))
+        let short = AiRecommendation.Plan(wristSizeMm: 160, budgetCents: nil, materialIds: [1,1,1], cordId: 2, estimateCents: 555)
+        XCTAssertNil(short.prepare([bead(24), cord]))
+    }
+
+    func testFloorPlanRequiresScaleAndNonCrossingConfirmedRooms() throws {
+        typealias Point = AiFloorPlan.Point
+        let corners = [Point(x: 0, y: 0), Point(x: 100, y: 0), Point(x: 100, y: 200), Point(x: 0, y: 200)]
+        var plan = AiFloorPlan(rooms: [.init(name: "房间", points: corners)])
+        XCTAssertFalse(plan.valid)
+        plan.metersPerUnit = 0.01
+        XCTAssertFalse(plan.valid)
+        plan.confirmed = true
+        XCTAssertTrue(plan.valid)
+        let field = try JSONDecoder().decode(AiSkillField.self, from: Data(#"{"key":"plan","type":"floorplan","label":"户型","required":true}"#.utf8))
+        let raw = String(decoding: try JSONEncoder().encode(plan), as: UTF8.self)
+        XCTAssertEqual(AiFloorPlan.read(raw), plan)
+        XCTAssertTrue(field.valid(in: ["plan": raw]))
+        XCTAssertFalse(field.valid(in: ["plan": "{}"]))
+        XCTAssertNil(AiFloorPlan.read(String(repeating: " ", count: 20_000) + raw))
+        plan.rooms[0].points.swapAt(1, 2)
+        XCTAssertFalse(plan.valid)
+        plan.rooms[0].points = [corners[0], corners[1], corners[0]]
+        XCTAssertFalse(plan.valid)
+    }
+
+    func testUsageAndOptionalComparisonRequest() throws {
+        var usage = AiChatUsage(dailyRequests: 2, dailyLimit: 2)
+        XCTAssertTrue(usage.blocked)
+        usage.reportLimit = 2
+        usage.reportUsed = 1
+        XCTAssertFalse(usage.blocked)
+        usage.reportUsed = 2
+        usage.pointCredits = 1
+        XCTAssertFalse(usage.blocked)
+        var question = AiMessageSendRequest(sessionId: "1", userId: "test", content: "问题", inputs: [:], attachments: [])
+        let initial = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(question)) as? [String: Any])
+        XCTAssertNil(initial["compareReportId"])
+        question.compareReportId = 23
+        let next = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(question)) as? [String: Any])
+        XCTAssertEqual(next["compareReportId"] as? Int, 23)
     }
 }

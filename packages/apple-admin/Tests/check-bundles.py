@@ -39,7 +39,13 @@ def examine(app):
     assert 'arm64' in archs
     if platform == 'macOS':
         assert 'x86_64' in archs
-        subprocess.run(['codesign','--verify','--strict','--deep',str(app)],check=True)
+    else:
+        # Xcode simulates an independent application identifier in the Mach-O.
+        # A signature applied only after linking has no simulated Keychain scope.
+        image = executable.read_bytes()
+        prefix = rb'<key>application-identifier</key>\s*<string>[A-Za-z0-9]+\.'
+        assert b'__entitlements' in image and re.search(prefix + re.escape(identity.encode()) + rb'</string>',image), identity
+    subprocess.run(['codesign','--verify','--strict','--deep',str(app)],check=True)
     resources = base/'Resources' if platform == 'macOS' else base
     for name in ['zh-Hant.json', 'native/Native-zh-Hant.json']:
         assert (resources/Path(name).name).read_bytes() == (root/'packages/localization'/name).read_bytes(), (identity,name)

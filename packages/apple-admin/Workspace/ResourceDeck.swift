@@ -81,6 +81,9 @@ struct NewRecord: View {
         }
         .frame(maxWidth:.infinity,maxHeight:.infinity)
         .onAppear { presented = true }
+        #if DEBUG && NATIVE_ADMIN_CHECK
+        .onReceive(AdminProbe.closeCreation) { presented = false }
+        #endif
         .sheet(isPresented:$presented) {
             OperationsEditor(session:session,action:action) { _ in complete = true }
         }
@@ -314,8 +317,55 @@ struct RecordDetail: View {
     private var source: String { resource.endpoint }
     private var booking: Bool { source == "/admin/bookings" || source == "/bookings/journeys" }
 
+    #if os(macOS)
+    private struct FieldStyle: LabeledContentStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(alignment:.firstTextBaseline,spacing:18) {
+                configuration.label.foregroundStyle(.secondary)
+                Spacer(minLength:8)
+                configuration.content
+            }
+        }
+    }
+    #endif
+
+    @ViewBuilder private func details<Actions:View, Information:View>(
+        @ViewBuilder _ actions: () -> Actions, @ViewBuilder information: () -> Information
+    ) -> some View {
+        #if os(macOS)
+        // The controls and attachments change as details arrive. Keeping this
+        // document outside the table prevents re-entry into AppKit's row delegate.
+        let controls = actions()
+        let fields = information()
+        GeometryReader { proxy in
+            let wide = proxy.size.width > 740
+            let layout = wide ? AnyLayout(HStackLayout(alignment:.top,spacing:24)) : AnyLayout(VStackLayout(alignment:.leading,spacing:18))
+            ScrollView {
+                layout {
+                    VStack(alignment:.leading,spacing:14) { controls }
+                        .controlSize(.large)
+                        .frame(maxWidth:.infinity,alignment:.leading)
+                        .padding(20)
+                        .background(.background,in:RoundedRectangle(cornerRadius:18))
+                        .frame(width:wide ? 254 : nil)
+                    VStack(alignment:.leading,spacing:14) { fields }
+                        .labeledContentStyle(FieldStyle())
+                        .frame(maxWidth:.infinity,alignment:.leading)
+                        .padding(20)
+                        .background(.background,in:RoundedRectangle(cornerRadius:18))
+                }
+                .frame(maxWidth:1040)
+                .padding(24)
+                .frame(maxWidth:.infinity)
+            }
+        }
+        #else
+        List { actions(); information() }
+        #endif
+    }
+
     var body: some View {
-        List {
+        details {
             if loading { ProgressView() }
             if !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             Section {
@@ -349,6 +399,7 @@ struct RecordDetail: View {
                     NavigationLink(L10n.text("知识库文档")) { KnowledgeDocuments(session:session,id:key) }
                 }
             }
+        } information: {
             if booking && row.firstText("status") == "in_progress" {
                 Section(L10n.text("服务记录与回执")) {
                     TextField(L10n.text("填写服务进度或回执说明"),text:$note,axis:.vertical).lineLimit(3...8)

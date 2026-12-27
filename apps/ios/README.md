@@ -31,7 +31,7 @@ bash build.sh iphonesimulator "$out/simulator"
 bash build.sh iphoneos "$out/device"
 ```
 
-无签名构建用于检查。真机和分发需要对应的 Apple 描述文件、证书与设备，用户和大师端还需配置推送。默认 `ASKXUAN_API_ORIGIN` 指向家服的管理 API 源站。Debug 环境变量 `ASKXUAN_TEST_API` 只接受本机回环站点。切换部署时应先检查网关角色和返回字段。
+模拟器目标使用 Xcode 的本地临时签名，以便为不同标识生成独立的模拟器钥匙串权限。用户端和大师端打模拟器包时同样使用 `CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-`。真机 SDK 无签名构建用于编译检查。真机和分发需要对应的 Apple 描述文件、证书与设备，用户和大师端还需配置推送。默认 `ASKXUAN_API_ORIGIN` 指向家服的管理 API 源站。Debug 环境变量 `ASKXUAN_TEST_API` 只接受本机回环站点。切换部署时应先检查网关角色和返回字段。
 
 ## 日常核对
 
