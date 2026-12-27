@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00D2DBAD530BB8768DAA9D02 /* SimulatorProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AE5ABE81EA5887E27FD332 /* SimulatorProbe.swift */; };
 		01B71DBD5A755B561727BB7B /* ManagementContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B2F52BF5ACB2E4745B25F6C /* ManagementContainer.swift */; };
 		049987E03A8EF57097DD022F /* PortalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18A408D829A63D18EADAB31 /* PortalApp.swift */; };
 		0A1E223B7EDF53FADD2F13E8 /* platform.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FC3DCBADA7A1DC7B777692D9 /* platform.xcassets */; };
@@ -14,9 +15,11 @@
 		10E5FB50CDFCDA616F939BA7 /* temple.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 74077A20DF586BCF3F34A22D /* temple.xcassets */; };
 		164A5A76AF417B657C7F508D /* customer.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD105EE7E6C5CCC73119AED3 /* customer.xcassets */; };
 		1A1F21472D0D6D153F80C729 /* PortalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A973AC57A4B823B13BB331C8 /* PortalSession.swift */; };
+		1A4BB17CCC2992D8670F215A /* SimulatorProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AE5ABE81EA5887E27FD332 /* SimulatorProbe.swift */; };
 		35559B63BC03FF1FC2CAB279 /* PortalNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB489E27AAD6A1A786E9AD5C /* PortalNotifications.swift */; };
 		44124D09D0DF0B440B2A3874 /* ManagementContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B2F52BF5ACB2E4745B25F6C /* ManagementContainer.swift */; };
 		44EB4065584C592A90E657FB /* ManagementBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A95248FF3FADD01E8D413C29 /* ManagementBridge.swift */; };
+		481E68EB72715BAEAD91399D /* SimulatorProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AE5ABE81EA5887E27FD332 /* SimulatorProbe.swift */; };
 		49EDBEA27723CCEAD69E7E40 /* PortalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18A408D829A63D18EADAB31 /* PortalApp.swift */; };
 		4CA4237F68DC78D0A7BB0E16 /* PortalRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 076DB43EDFC3AAA0DE52C814 /* PortalRoute.swift */; };
 		519D6EFE5833BACAC0E2F3AD /* PersonalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E68CD5E0C2C501F0ADA19BA /* PersonalBridge.swift */; };
@@ -26,6 +29,7 @@
 		5BA74DBE0EBBE7603823685C /* PersonalNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850FB8AE3BA3E3AAE91C7703 /* PersonalNavigation.swift */; };
 		60519D7A9F74E80C0978B775 /* PersonalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E68CD5E0C2C501F0ADA19BA /* PersonalBridge.swift */; };
 		61ED9A65EC878160145C7C0D /* PersonalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E68CD5E0C2C501F0ADA19BA /* PersonalBridge.swift */; };
+		630E371AF008DA8371E5D3CE /* SimulatorProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AE5ABE81EA5887E27FD332 /* SimulatorProbe.swift */; };
 		655FA8C2B232B577DFC00A00 /* PersonalNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850FB8AE3BA3E3AAE91C7703 /* PersonalNavigation.swift */; };
 		6D4B32FD071312D5119C8EA1 /* PortalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21EACE597EC302957E04B78E /* PortalTests.swift */; };
 		806CF36E0FAD4E96F9A12CF4 /* PortalNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB489E27AAD6A1A786E9AD5C /* PortalNotifications.swift */; };
@@ -85,6 +89,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		00AE5ABE81EA5887E27FD332 /* SimulatorProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatorProbe.swift; sourceTree = "<group>"; };
 		076DB43EDFC3AAA0DE52C814 /* PortalRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalRoute.swift; sourceTree = "<group>"; };
 		0A35503E2236C7390C3F2BFF /* AskXuanTemple.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AskXuanTemple.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		158405CC5A97EF60EA0B0F57 /* AskXuanCustomerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AskXuanCustomerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -124,6 +129,7 @@
 				28A4341E0B44C53C5C246BC4 /* Core */,
 				F54C5B8C98058A45D768F9AA /* Management */,
 				7B90F528C1AD14299C25F2FD /* Personal */,
+				2D4079B124154C20A36D22B4 /* Tests */,
 			);
 			path = "apple-portal";
 			sourceTree = "<group>";
@@ -136,6 +142,14 @@
 				A973AC57A4B823B13BB331C8 /* PortalSession.swift */,
 			);
 			path = Core;
+			sourceTree = "<group>";
+		};
+		2D4079B124154C20A36D22B4 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				00AE5ABE81EA5887E27FD332 /* SimulatorProbe.swift */,
+			);
+			path = Tests;
 			sourceTree = "<group>";
 		};
 		2FF5C5156FCCE567088B7E60 = {
@@ -483,6 +497,7 @@
 				35559B63BC03FF1FC2CAB279 /* PortalNotifications.swift in Sources */,
 				4CA4237F68DC78D0A7BB0E16 /* PortalRoute.swift in Sources */,
 				9331041C83A8039FD4152AE9 /* PortalSession.swift in Sources */,
+				630E371AF008DA8371E5D3CE /* SimulatorProbe.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -506,6 +521,7 @@
 				806CF36E0FAD4E96F9A12CF4 /* PortalNotifications.swift in Sources */,
 				A1E446C763ECEAF2B8955A09 /* PortalRoute.swift in Sources */,
 				B6189C0376EDDF83E6B00764 /* PortalSession.swift in Sources */,
+				00D2DBAD530BB8768DAA9D02 /* SimulatorProbe.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -521,6 +537,7 @@
 				F38BC85728FDC48FE36B67E2 /* PortalNotifications.swift in Sources */,
 				FED5BDA4E0E4E171F15C17B0 /* PortalRoute.swift in Sources */,
 				1A1F21472D0D6D153F80C729 /* PortalSession.swift in Sources */,
+				481E68EB72715BAEAD91399D /* SimulatorProbe.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -544,6 +561,7 @@
 				56B7223C52D931B32096C64B /* PortalNotifications.swift in Sources */,
 				927ED1D6FAA8917FFDBD800C /* PortalRoute.swift in Sources */,
 				9BA1360A775439F63481C862 /* PortalSession.swift in Sources */,
+				1A4BB17CCC2992D8670F215A /* SimulatorProbe.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

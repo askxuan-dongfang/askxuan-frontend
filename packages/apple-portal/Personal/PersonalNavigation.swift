@@ -7,6 +7,7 @@ struct PersonalContainer<Content: View>: View {
     private let content: Content
     @ObservedObject private var navigation: PersonalNavigation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var keyboardVisible = false
 
     init(session: PortalSession, @ViewBuilder content: () -> Content) {
@@ -23,6 +24,14 @@ struct PersonalContainer<Content: View>: View {
                     .onGeometryChange(for: Int.self) { Int(ceil($0.size.height)) } action: { height in
                         guard height > 0 else { return }
                         session.run("window.askXuanPersonalTabs?.mounted(\(tabs.revision), \(height))")
+                    }
+                    .background {
+                        // Fade scrolling content at the edge without covering the glass itself.
+                        let paper = Color("Paper")
+                        LinearGradient(colors: [paper.opacity(0), paper.opacity(reduceTransparency ? 1 : 0.76), paper],
+                                       startPoint: .top, endPoint: .bottom)
+                            .padding(.top, -22)
+                            .allowsHitTesting(false)
                     }
                     .id(tabs.revision)
                     .transition(reduceMotion ? .identity : .opacity)

@@ -17,6 +17,9 @@ struct PortalApp: App {
                         notifications.attach(to: session)
                     }
                     session.start()
+                    #if PORTAL_CHECK && DEBUG && targetEnvironment(simulator)
+                    Task { await SimulatorProbe.run(session) }
+                    #endif
                 }
         }
         .commands {

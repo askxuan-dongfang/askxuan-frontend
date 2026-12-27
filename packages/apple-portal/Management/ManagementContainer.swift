@@ -19,6 +19,7 @@ struct ManagementContainer<Content: View>: View {
     var body: some View {
         NavigationStack {
             content
+                .background { Color("Paper").ignoresSafeArea() }
                 .toolbar(.hidden, for: .navigationBar)
                 .toolbar(navigation.menu == nil ? .hidden : .visible, for: .bottomBar)
                 .toolbar {

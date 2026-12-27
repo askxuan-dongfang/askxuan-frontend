@@ -30,6 +30,7 @@ targetTemplates:
       - path: ../../packages/apple-portal/Core
       - path: ../../packages/apple-portal/Personal
       - path: ../../packages/apple-portal/Management
+      - path: ../../packages/apple-portal/Tests/SimulatorProbe.swift
       - path: Resources/Common.xcassets
   InterfaceChecks:
     type: bundle.ui-testing

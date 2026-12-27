@@ -44,4 +44,5 @@ bash check-products.sh "$out/device" "$out/simulator"
 1. 在前端仓根目录，确保独立 H5 仓库位于 `apps/web-h5`。在 `apps/web-h5`、`apps/web-platform-admin`、`apps/web-temple-admin`、`apps/web-garden` 分别执行 `npm ci` 和 `npm run build`。
 2. 在仓根执行 `node packages/apple-portal/Tests/fixture-server.mjs`。另开终端执行 `bash packages/apple-portal/Tests/verify.sh "$(mktemp -d)"`。脚本读取实际路由定义，检查站点隔离、主导航、受限岗位、通知跳转及宽窄两种布局。测试使用 macOS 上的非持久 WebKit 会话和合成数据。
 3. 在仓根执行 `node packages/apple-portal/Tests/fixture-server.mjs --signed-in`。它仅在回环端口 18766 提供合成登录状态，另一个 18764 端口仍可运行访客测试。在 Xcode 选择 iPhone 模拟器，依次对四个 Scheme 运行 Test，检查实际系统控件。
-4. 登录、推送、传感器、拍摄、音视频、订单和支付按设备与部署环境另行验收。页面可加载和模拟器编译不证明上述实机流程已成功。
+4. 无头模拟器可在本目录运行 `bash simulator-check.sh <模拟器UUID> "$(mktemp -d)"`，仅用于已启动的专用测试模拟器，会替换其中相同标识的应用。保持第 3 步的服务运行。脚本单独编译带 `PORTAL_CHECK` 的 Debug 测试版本，直接检查挂载的标签栏及其委托、权限菜单数据、页面跳转、系统面板与缩放。结果和截图在指定目录。此方法不模拟手指点击，不计入 XCUITest 通过数。正常构建不含测试代码。
+5. 登录、推送、传感器、拍摄、音视频、订单和支付按设备与部署环境另行验收。页面可加载和模拟器编译不证明上述实机流程已成功。
