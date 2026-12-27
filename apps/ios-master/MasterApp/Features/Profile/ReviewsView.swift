@@ -10,67 +10,123 @@ import SwiftUI
 
 @MainActor
 final class ReviewsViewModel: ObservableObject {
-    @Published var reviews: [Review] = []
-    @Published var ratingFilter: Int = 0     // 0 全部 / 1-5 对应星级
-    @Published var isLoading: Bool = false
-    @Published var errorMessage: String? = nil
-    @Published var total: Int64 = 0
-
+    @Published private(set) var reviews: [Review] = []
+    @Published var ratingFilter = 0 {
+        didSet {
+            guard ratingFilter != oldValue else { return }
+            generation += 1
+            reviews = []
+            nextPage = nil
+            errorMessage = nil
+        }
+    }
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+    @Published private(set) var summary: MasterRatingSummary?
+    @Published private(set) var count: Int64?
+    @Published private(set) var nextPage: Int?
+    @Published private(set) var replying = false
+    private var generation = 0
     private let apiClient: APIClient
-    private var page: Int = 1
-    private let size: Int = 20
-    private var hasMore: Bool = true
 
     init(apiClient: APIClient = .shared) {
         self.apiClient = apiClient
     }
 
-    var averageRating: Double {
-        guard !reviews.isEmpty else { return 0 }
-        return Double(reviews.map { $0.rating }.reduce(0, +)) / Double(reviews.count)
+    func loadSummary() async {
+        do {
+            let profile: MasterProfile = try await apiClient.request(.masterProfile)
+            let ratings: [MasterRatingSummary] = try await apiClient.request(.reviewRatings)
+            summary = ratings.first { $0.kind == "master" && $0.code == profile.id }
+                ?? MasterRatingSummary(kind: "master", code: profile.id, average: 0, count: 0)
+        } catch {
+            if !Task.isCancelled { summary = nil }
+        }
     }
 
-    func load(reset: Bool = true) async {
-        if reset {
-            page = 1
-            hasMore = true
-        }
-        guard !isLoading else { return }
+    func load(page: Int = 1) async {
+        guard !Task.isCancelled, page == 1 || (!isLoading && nextPage == page) else { return }
+        generation += 1
+        let current = generation
         isLoading = true
         errorMessage = nil
+        if page == 1 { nextPage = nil }
+        defer { if current == generation { isLoading = false } }
         do {
-            let resp: ReviewListResponse = try await apiClient.request(
-                .masterReviews(rating: ratingFilter > 0 ? ratingFilter : nil, page: page, size: size)
+            let response: ReviewListResponse = try await apiClient.request(
+                .masterReviews(rating: ratingFilter > 0 ? ratingFilter : nil, page: page, size: 20)
             )
-            if reset {
-                reviews = resp.list
-            } else {
-                reviews.append(contentsOf: resp.list)
-            }
-            total = resp.total
-            hasMore = reviews.count < Int(total)
-        } catch let error as APIError {
-            errorMessage = error.errorDescription
+            guard current == generation, !Task.isCancelled else { return }
+            if ratingFilter == 0 { count = response.total }
+            var result = page == 1 ? [] : reviews
+            var ids = Set(result.map(\.id))
+            result.append(contentsOf: response.list.filter { ids.insert($0.id).inserted })
+            reviews = result
+            nextPage = !response.list.isEmpty && page * 20 < response.total ? page + 1 : nil
         } catch {
-            errorMessage = "加载失败：\(error.localizedDescription)"
+            if current == generation && !Task.isCancelled { errorMessage = error.localizedDescription }
         }
-        isLoading = false
     }
 
-    func loadMore() async {
-        guard hasMore, !isLoading else { return }
-        page += 1
-        await load(reset: false)
+    func reply(to review: Review, content: String) async throws {
+        let text = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !replying, (1...500).contains(text.count), review.targetType == "booking",
+              review.masterReply?.isEmpty != false else { throw APIError.serverError(400, "请检查回复内容") }
+        replying = true
+        defer { replying = false }
+        let result: MasterReviewConfirmation = try await apiClient.request(.masterReviewReply(id: review.id, content: text))
+        guard result.id == review.id else { throw APIError.serverError(400, "回复结果未确认，请刷新后重试") }
+        if let index = reviews.firstIndex(where: { $0.id == review.id }) {
+            reviews[index].masterReply = text
+        }
     }
+}
 
-    func switchRating(_ rating: Int) async {
-        ratingFilter = rating
-        await load(reset: true)
+struct MasterStatusPicker<Tag: Hashable>: View {
+    let options: [(Tag, String)]
+    @Binding var selection: Tag
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var underline
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: AppSpacing.sm) {
+                ForEach(options, id: \.1) { option in
+                    let active = selection == option.0
+                    Button {
+                        if !active { selection = option.0 }
+                    } label: {
+                        Text(L10n.lookup(option.1))
+                            .font(AppTypography.supporting.weight(active ? .semibold : .regular))
+                            .foregroundStyle(active ? Color.brandDefault : Color.textSecondary)
+                            .padding(.horizontal, 7)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                            .overlay(alignment: .bottom) {
+                                if active {
+                                    Capsule().fill(Color.brandDefault).frame(height: 2)
+                                        .matchedGeometryEffect(id: "active", in: underline)
+                                }
+                            }
+                    }
+                    .buttonStyle(CardPressButtonStyle())
+                    .accessibilityAddTraits(active ? .isSelected : [])
+                }
+            }
+            .animation(reduceMotion ? nil : AppMotion.selection, value: selection)
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+        .overlay(alignment: .bottom) { Divider() }
     }
 }
 
 struct ReviewsView: View {
     @StateObject private var viewModel = ReviewsViewModel()
+    @State private var selected: Review?
+    @State private var reply = ""
+    @State private var replyError = ""
+    @State private var draftID: Int64?
 
     private let filters: [(Int, String)] = [
         (0, "全部"), (5, "5星"), (4, "4星"), (3, "3星"), (2, "2星"), (1, "1星")
@@ -78,43 +134,30 @@ struct ReviewsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // 评分概览
             summaryHeader
-
-            // 筛选条
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: AppSpacing.sm) {
-                    ForEach(filters, id: \.0) { item in
-                        let isActive = viewModel.ratingFilter == item.0
-                        Text(L10n.lookup(item.1))
-                            .font(AppTypography.supporting.weight(isActive ? .semibold : .regular))
-                            .foregroundStyle(isActive ? .white : .textSecondary)
-                            .padding(.horizontal, AppSpacing.md)
-                            .padding(.vertical, 6)
-                            .background(isActive ? AnyShapeStyle(LinearGradient(colors: [.brandDefault, .brandLight], startPoint: .leading, endPoint: .trailing)) : AnyShapeStyle(Color.bgTertiary))
-                            .cornerRadius(AppRadius.md)
-                    }
-                }
-                .padding(.horizontal, AppSpacing.pageHorizontal)
-                .padding(.bottom, AppSpacing.md)
-            }
-            .background(Color.bgPrimary)
-
+            MasterStatusPicker(options: filters, selection: $viewModel.ratingFilter)
             reviewList
         }
         .background(Color.bgPrimary)
         .workspaceTitle(L10n.text("评价管理"))
         .navigationBarTitleDisplayMode(.large)
 
-        .task { await viewModel.load() }
-        .refreshable { await viewModel.load() }
+        .task(id: viewModel.ratingFilter) { await viewModel.load() }
+        .task { await viewModel.loadSummary() }
+        .refreshable { await viewModel.load(); await viewModel.loadSummary() }
+        .sheet(item: $selected) { review in replySheet(review) }
+    }
+
+    private var ratingText: String {
+        guard let summary = viewModel.summary else { return "—" }
+        return summary.count == 0 ? L10n.text("暂无评分") : String(format: "%.1f", summary.average)
     }
 
     private var summaryHeader: some View {
         HStack(spacing: AppSpacing.lg) {
             VStack(spacing: 2) {
-                Text(L10n.lookup(String(format: "%.1f", viewModel.averageRating)))
-                    .appNumericFont(32)
+                Text(ratingText)
+                    .appNumericFont(viewModel.summary?.count == 0 ? 18 : 32)
                     .foregroundStyle(.accentDefault)
                 Text(L10n.text("平均评分"))
                     .font(.micro)
@@ -123,12 +166,13 @@ struct ReviewsView: View {
             .frame(width: 100)
             Divider().background(Color.borderDivider).frame(height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.text("共 \(viewModel.total) 条评价"))
+                Text((viewModel.summary?.count ?? viewModel.count).map { L10n.text("共 \($0) 条评价") } ?? L10n.text("总评价"))
                     .font(.cardTitle)
                     .foregroundStyle(.textPrimary)
-                Text(L10n.text("星级筛选可查看具体评分"))
-                    .font(.micro)
-                    .foregroundStyle(.textTertiary)
+                if viewModel.summary == nil {
+                    Button(L10n.text("刷新评分")) { Task { await viewModel.loadSummary() } }
+                        .font(.callout)
+                }
             }
             Spacer()
         }
@@ -153,13 +197,15 @@ struct ReviewsView: View {
                     ForEach(viewModel.reviews) { review in
                         reviewCard(review)
                             .onAppear {
-                                if review.id == viewModel.reviews.last?.id {
-                                    Task { await viewModel.loadMore() }
-                                }
+                                if review.id == viewModel.reviews.last?.id, viewModel.errorMessage == nil,
+                                   let next = viewModel.nextPage { Task { await viewModel.load(page: next) } }
                             }
                     }
                     if viewModel.isLoading {
                         LoadingView(message: L10n.text("加载更多..."))
+                    } else if let error = viewModel.errorMessage {
+                        Text(error).font(.callout).foregroundStyle(Color.stateError)
+                        Button(L10n.text("重试")) { Task { await viewModel.load(page: viewModel.nextPage ?? 1) } }
                     }
                 }
                 .padding(.horizontal, AppSpacing.pageHorizontal)
@@ -191,19 +237,26 @@ struct ReviewsView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 if !review.imageUrls.isEmpty {
-                    HStack(spacing: AppSpacing.sm) {
-                        ForEach(Array(review.imageUrls.prefix(3).enumerated()), id: \.offset) { _, url in
-                            AsyncImage(url: URL(string: url)) { image in
-                                image.resizable().scaledToFill()
-                            } placeholder: {
-                                Color.bgTertiary
-                            }
-                            .frame(width: 56, height: 56)
-                            .cornerRadius(AppRadius.sm)
-                        }
-                    }
+                    MasterPhotoGrid(images: review.imageUrls)
                 }
 
+                if let reply = review.masterReply, !reply.isEmpty {
+                    Text(L10n.text("服务方回复：") + reply)
+                        .font(AppTypography.supporting)
+                        .foregroundStyle(Color.textSecondary)
+                        .padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                        .background(Color.bgTertiary,in: RoundedRectangle(cornerRadius:AppRadius.sm))
+                } else if review.targetType == "booking" {
+                    Button(L10n.text("回复评价"), systemImage: "arrowshape.turn.up.left") {
+                        if draftID != review.id { reply = "" }
+                        replyError = ""
+                        draftID = review.id
+                        selected = review
+                    }.frame(minHeight: 44).accessibilityIdentifier("master.reply.\(review.id)")
+                }
+                Text(L10n.text("单号 ") + (review.reviewNo.isEmpty ? String(review.id) : review.reviewNo))
+                    .font(AppTypography.caption).foregroundStyle(Color.textSecondary)
+                    .textSelection(.enabled)
                 HStack {
                     Text(L10n.text("信众：\(review.userId.isEmpty ? L10n.text("匿名") : review.userId)"))
                         .font(.micro)
@@ -215,6 +268,47 @@ struct ReviewsView: View {
                 }
             }
         }
+    }
+
+    private func replySheet(_ review: Review) -> some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(review.content.isEmpty ? review.ratingText : review.content)
+                }
+                Section(L10n.text("回复内容")) {
+                    TextEditor(text:$reply).frame(minHeight:105)
+                        .disabled(viewModel.replying)
+                        .onChange(of:reply) { _, value in
+                            if value.count > 500 { reply = String(value.prefix(500)) }
+                            replyError = ""
+                        }
+                    Text("\(reply.count) / 500").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    if !replyError.isEmpty { Text(replyError).foregroundStyle(Color.stateError) }
+                }
+            }
+            .workspaceTitle(L10n.text("回复评价"))
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) {
+                    Button(L10n.text("取消")) { selected = nil }.disabled(viewModel.replying)
+                }
+                ToolbarItem(placement:.confirmationAction) {
+                    Button(L10n.text("提交回复")) {
+                        Task {
+                            do {
+                                try await viewModel.reply(to: review, content: reply)
+                                selected = nil
+                                reply = ""
+                                draftID = nil
+                            } catch { replyError = error.localizedDescription }
+                        }
+                    }.disabled(viewModel.replying || reply.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .interactiveDismissDisabled(viewModel.replying)
+        }
+        .presentationDetents([.medium,.large])
+        .presentationDragIndicator(.visible)
     }
 }
 

@@ -12,6 +12,11 @@ struct BookingView: View {
     @StateObject private var viewModel: BookingViewModel
     @Environment(\.dismiss) private var dismiss
 
+    init(templeId: String, templeName: String, recommendedService: String, date: String?, slot: String?) {
+        _viewModel = StateObject(wrappedValue: BookingViewModel(master: nil, templeId: templeId,
+            templeName: templeName, recommended: (recommendedService, date, slot)))
+    }
+
     init(master: Master) {
         _viewModel = StateObject(wrappedValue: BookingViewModel(master: master, templeId: master.templeId, templeName: master.templeName))
     }
@@ -205,7 +210,7 @@ struct BookingView: View {
                 Spacer()
 
                 HStack(spacing: 0) {
-					Text("¥\(Int(service.price))")
+					Text(price(service.price))
                         .font(AppTypography.body.weight(.semibold))
                         .foregroundStyle(Color.brandDefault)
                     Text(L10n.text("/次"))
@@ -263,6 +268,10 @@ struct BookingView: View {
                 }
             }
 
+            if viewModel.needsFreshSelection {
+                Text(L10n.text("推荐时段已不可用，请重新选择日期或时段。"))
+                    .font(.footnote).foregroundStyle(Color.stateWarning)
+            }
             // 时段网格
 			LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: AppSpacing.sm)], spacing: AppSpacing.sm) {
 				ForEach(viewModel.availableSlots) { slot in
@@ -384,19 +393,23 @@ struct BookingView: View {
     }
 
     // MARK: - 价格汇总
+    private func price(_ value: Double) -> String {
+        value.formatted(.currency(code: "CNY").locale(Locale(identifier: "zh_CN")))
+    }
+
     private var priceSummary: some View {
-		let serviceFee = Int(viewModel.serviceFee)
+		let serviceFee = viewModel.serviceFee
         let merit = viewModel.finalMeritMoney
-        let total = Int(viewModel.displayTotal)
+        let total = viewModel.displayTotal
 
         return VStack(spacing: 0) {
             if let tag = viewModel.masterTagFee {
-                priceRow(label: L10n.text("大师执行费"), value: "¥\(Int(tag))", valueColor: Color.textPrimary)
-                priceRow(label: L10n.text("寺院服务费"), value: "¥\(serviceFee)", valueColor: Color.textPrimary)
-                priceRow(label: L10n.text("随喜功德"), value: "¥\(Int(merit))", valueColor: Color.accentDefault)
+                priceRow(label: L10n.text("大师执行费"), value: price(tag), valueColor: Color.textPrimary)
+                priceRow(label: L10n.text("寺院服务费"), value: price(serviceFee), valueColor: Color.textPrimary)
+                priceRow(label: L10n.text("随喜功德"), value: price(merit), valueColor: Color.accentDefault)
             } else {
-                priceRow(label: L10n.text("服务费用"), value: "¥\(serviceFee)", valueColor: Color.textPrimary)
-                priceRow(label: L10n.text("随喜功德"), value: "¥\(Int(merit))", valueColor: Color.accentDefault)
+                priceRow(label: L10n.text("服务费用"), value: price(serviceFee), valueColor: Color.textPrimary)
+                priceRow(label: L10n.text("随喜功德"), value: price(merit), valueColor: Color.accentDefault)
             }
 
             Rectangle()
@@ -409,7 +422,7 @@ struct BookingView: View {
                     .font(AppTypography.body.weight(.semibold))
                     .foregroundStyle(Color.textPrimary)
                 Spacer()
-                Text("¥\(total)")
+                Text(price(total))
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Color.brandDefault)
             }

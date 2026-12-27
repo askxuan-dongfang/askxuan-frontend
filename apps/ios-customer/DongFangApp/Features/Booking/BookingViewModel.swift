@@ -45,19 +45,29 @@ final class BookingViewModel: ObservableObject {
     private let apiClient: APIClient
     private let authStore: AuthStore
     private var availabilityGeneration = 0
+    private let recommended: (service: String, date: String?, slot: String?)?
+    var needsFreshSelection: Bool {
+        !isLoadingAvailability && recommended?.date == AppDateFormatter.day.string(from: selectedDate)
+            && selectedSlotCode.isEmpty && recommended?.slot != nil
+    }
 
     init(master: Master?,
          templeId: String,
          templeName: String,
          serviceType: ServiceType? = nil,
+         recommended: (service: String, date: String?, slot: String?)? = nil,
          apiClient: APIClient = .shared,
          authStore: AuthStore? = nil) {
         self.master = master
         self.templeId = templeId
         self.templeName = templeName
         self.serviceType = serviceType
+        self.recommended = recommended
         self.apiClient = apiClient
         self.authStore = authStore ?? .shared
+        if let date = recommended?.date, let index = upcomingDates.prefix(7).firstIndex(where: { AppDateFormatter.day.string(from: $0) == date }) {
+            selectedDateIndex = index
+        }
     }
 
     // MARK: - 计算属性
@@ -114,6 +124,9 @@ final class BookingViewModel: ObservableObject {
 			if let type = serviceType {
 				list = list.filter { ServiceType.from(serviceCode: $0.serviceCode) == type }
 			}
+            if let recommended {
+                list = list.filter { $0.serviceCode == recommended.service }
+            }
 			services = list
 			if !services.contains(where: { $0.serviceCode == selectedServiceId }) {
 				selectedServiceId = services.first?.serviceCode ?? ""
@@ -140,9 +153,13 @@ final class BookingViewModel: ObservableObject {
 			guard generation == availabilityGeneration, serviceID == selectedServiceId,
 			      date == AppDateFormatter.day.string(from: selectedDate) else { return }
 			availabilityServiceFee = response.serviceFee
-			availableSlots = response.slots
+            availableSlots = response.slots.filter { slot in
+                guard let start = AppDateFormatter.full.date(from: date + " " + slot.timeRange.prefix(5) + ":00") else { return true }
+                return start > Date()
+            }
 			if !availableSlots.contains(where: { $0.slotCode == selectedSlotCode && $0.available }) {
-				selectedSlotCode = availableSlots.first(where: { $0.available })?.slotCode ?? ""
+                let preferred = recommended?.date == date ? recommended?.slot : nil
+                selectedSlotCode = availableSlots.first(where: { $0.available && (preferred == nil || $0.slotCode == preferred) })?.slotCode ?? ""
 			}
 		} catch {
 			guard generation == availabilityGeneration else { return }

@@ -28,6 +28,7 @@
 		3E0642E354BADF56BD13A3A6 /* AvatarEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29C1075B79A459237A55A5C /* AvatarEditor.swift */; };
 		41E9E0A378F254129D8EF057 /* AccountSecurityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CBABF30445690FE54DD1CE /* AccountSecurityView.swift */; };
 		43050B753C728C12BC823809 /* Endpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0CC2D117C0F4925E9A00D3 /* Endpoint.swift */; };
+		4370A2E06B84439545133346 /* Native-zh-Hant.json in Resources */ = {isa = PBXBuildFile; fileRef = 86AB8AC4FA0F63C4AF1F6F09 /* Native-zh-Hant.json */; };
 		460AEFD086603A6A406D8F79 /* Configuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67CE46785FAD34C06035563D /* Configuration.swift */; };
 		4648DC1823386DCE7700C90D /* EarningsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F45D5DD053D3976CA498408 /* EarningsView.swift */; };
 		480E47768FDD6309ED5E8C36 /* BlessingTaskDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B35DE123DF85875EAF7D83E8 /* BlessingTaskDetailView.swift */; };
@@ -39,7 +40,6 @@
 		552B47566A5C4B4655B1668B /* NativeAnnouncementList.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC84FBDBCBEE4B3266DAD462 /* NativeAnnouncementList.swift */; };
 		5EDF82E8CD92D2B9D4BD015F /* JourneyHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC1668936DCEDDC1654BD6C6 /* JourneyHost.swift */; };
 		5FE4A3FB40B5AB20BC7436DF /* AuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3D076D59FF3810052A8C9E3 /* AuthStore.swift */; };
-		643623811FDFCC660F80328B /* Pods_MasterApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CCC2D848745A12C6710C6903 /* Pods_MasterApp.framework */; };
 		64FE17AAF21A9BD47DB3FCEB /* AccountFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 129274B99E9408AE32D8CC54 /* AccountFields.swift */; };
 		6E1FD61BB3D1FE987182289B /* MasterOnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D252E073923435424D957A1 /* MasterOnboardingView.swift */; };
 		6E9A87DA9178D4042FB018C4 /* APIResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9B17619C2DAD4EB81DC70B /* APIResponse.swift */; };
@@ -73,6 +73,7 @@
 		D0D565E17D40295FC3041F9F /* OpenIMManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF136A072F2CEB2A097FF4C /* OpenIMManager.swift */; };
 		D11E93879C84E88484F0F5C5 /* Booking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46CD85C8AE5D21F67C8E6BD0 /* Booking.swift */; };
 		D950C7387F9E0BBD8C246111 /* Tokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AA2672C09B8030E0DC0CDBC /* Tokens.swift */; };
+		DCEF3DA4AFFF68A5A3B6A09A /* Pods_MasterApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 55A3AEADE7B014D416D811DF /* Pods_MasterApp.framework */; };
 		DEB81846F4CF10F6C34B535F /* JSONHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97C5831F8CA301D517AC0775 /* JSONHelper.swift */; };
 		DF773D73106610D2BD33FDF8 /* MasterApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FA36D4309EA42963B9A5E9A /* MasterApp.swift */; };
 		E7357593924AEE4257E98039 /* ChatAttachmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69A17D9905B2C60B2EB061D4 /* ChatAttachmentView.swift */; };
@@ -122,10 +123,12 @@
 		4D252E073923435424D957A1 /* MasterOnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasterOnboardingView.swift; sourceTree = "<group>"; };
 		4F891FC0C6DBBF8634C714DD /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		500A14324BC8E8069B0FD4B9 /* ProfileSpecialtyPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSpecialtyPicker.swift; sourceTree = "<group>"; };
+		55A3AEADE7B014D416D811DF /* Pods_MasterApp.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_MasterApp.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		5636A8918EB1CFB94FC4F61C /* BlessingTasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlessingTasksView.swift; sourceTree = "<group>"; };
 		5A740C97146AAEACED8EAF31 /* OnboardingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingUITests.swift; sourceTree = "<group>"; };
 		5EB5A36CFF824BB1C39E4F07 /* Withdrawal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Withdrawal.swift; sourceTree = "<group>"; };
 		61D939D5A08FE9713EFD7905 /* zh-Hant.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "zh-Hant.json"; sourceTree = "<group>"; };
+		67738ED4793E8FEDFE6AD909 /* Pods-MasterApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MasterApp.release.xcconfig"; path = "Target Support Files/Pods-MasterApp/Pods-MasterApp.release.xcconfig"; sourceTree = "<group>"; };
 		67CE46785FAD34C06035563D /* Configuration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Configuration.swift; sourceTree = "<group>"; };
 		69A17D9905B2C60B2EB061D4 /* ChatAttachmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAttachmentView.swift; sourceTree = "<group>"; };
 		6A5247BAC17CC4686A4D4BFC /* MasterAppUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MasterAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -141,6 +144,7 @@
 		829AE82CD7FDAB4E3FD82B10 /* MasterApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MasterApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8415FFA8C586590B0D07AD38 /* GrowthSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthSync.swift; sourceTree = "<group>"; };
 		84B26EEB977A1D87D0F27C56 /* ProfileEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileEditView.swift; sourceTree = "<group>"; };
+		86AB8AC4FA0F63C4AF1F6F09 /* Native-zh-Hant.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Native-zh-Hant.json"; sourceTree = "<group>"; };
 		962C28CB4001BEF27D348848 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C5831F8CA301D517AC0775 /* JSONHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONHelper.swift; sourceTree = "<group>"; };
 		989CCF92D975A7BDE5A6B6FB /* PrimaryButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimaryButton.swift; sourceTree = "<group>"; };
@@ -155,14 +159,11 @@
 		B35DE123DF85875EAF7D83E8 /* BlessingTaskDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlessingTaskDetailView.swift; sourceTree = "<group>"; };
 		B76AC9AF5F7ADA5DF9CAEA60 /* MasterTopNavBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasterTopNavBar.swift; sourceTree = "<group>"; };
 		BDB3199F3735DB54C92147CD /* BookingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookingsView.swift; sourceTree = "<group>"; };
-		BEDB9CE8DBD12D23D964E876 /* Pods-MasterApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MasterApp.release.xcconfig"; path = "Target Support Files/Pods-MasterApp/Pods-MasterApp.release.xcconfig"; sourceTree = "<group>"; };
 		C115F3E16C5EC9B65FD1E451 /* ChatCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCall.swift; sourceTree = "<group>"; };
 		C1417D975AB3CE0E6A11B5FB /* ChatExperienceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatExperienceView.swift; sourceTree = "<group>"; };
 		C1FEEB343B7CA98641DC9FE0 /* AskXuanSerif-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AskXuanSerif-Medium.ttf"; sourceTree = "<group>"; };
 		C3D076D59FF3810052A8C9E3 /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthStore.swift; sourceTree = "<group>"; };
 		C449AECBF25CCA02B55B1B2E /* GrowthProviderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthProviderView.swift; sourceTree = "<group>"; };
-		C8B1A45C9651446114A32F38 /* Pods-MasterApp.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MasterApp.debug.xcconfig"; path = "Target Support Files/Pods-MasterApp/Pods-MasterApp.debug.xcconfig"; sourceTree = "<group>"; };
-		CCC2D848745A12C6710C6903 /* Pods_MasterApp.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_MasterApp.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE37F18E7F2177EAD5C86FF7 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		CECB7504D8D30BE0BD2E3F1B /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		DAE6CEDDBC24DE5E36E16856 /* MasterApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MasterApp.entitlements; sourceTree = "<group>"; };
@@ -178,6 +179,7 @@
 		EFBFFE694B85B18E8EE8A464 /* Review.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Review.swift; sourceTree = "<group>"; };
 		F627BA1FF4318D809D465D95 /* ChatNativeAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatNativeAPI.swift; sourceTree = "<group>"; };
 		F696D08B3813AB736743CEAB /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		F7CC797427AC6234A7929846 /* Pods-MasterApp.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MasterApp.debug.xcconfig"; path = "Target Support Files/Pods-MasterApp/Pods-MasterApp.debug.xcconfig"; sourceTree = "<group>"; };
 		FC84FBDBCBEE4B3266DAD462 /* NativeAnnouncementList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAnnouncementList.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -187,7 +189,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				05958CA11E4669D23E2BB14D /* WebRTC in Frameworks */,
-				643623811FDFCC660F80328B /* Pods_MasterApp.framework in Frameworks */,
+				DCEF3DA4AFFF68A5A3B6A09A /* Pods_MasterApp.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -253,14 +255,6 @@
 				0CF7347A424F372232E7A162 /* CalendarView.swift */,
 			);
 			path = Calendar;
-			sourceTree = "<group>";
-		};
-		1D397646678B7AF895416F19 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				CCC2D848745A12C6710C6903 /* Pods_MasterApp.framework */,
-			);
-			name = Frameworks;
 			sourceTree = "<group>";
 		};
 		1F6674BFBE64DFCE4A0D2B1C /* service-journey-native */ = {
@@ -340,16 +334,6 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		66EEAACB046262280DE895C0 /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				C8B1A45C9651446114A32F38 /* Pods-MasterApp.debug.xcconfig */,
-				BEDB9CE8DBD12D23D964E876 /* Pods-MasterApp.release.xcconfig */,
-			);
-			name = Pods;
-			path = Pods;
-			sourceTree = "<group>";
-		};
 		71F29B10947D1A77A26E18E1 /* chat-native */ = {
 			isa = PBXGroup;
 			children = (
@@ -420,6 +404,16 @@
 			path = Components;
 			sourceTree = "<group>";
 		};
+		98001B04491B5512430213D7 /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				F7CC797427AC6234A7929846 /* Pods-MasterApp.debug.xcconfig */,
+				67738ED4793E8FEDFE6AD909 /* Pods-MasterApp.release.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
+			sourceTree = "<group>";
+		};
 		AD26D77DE49658EE98A4E6E9 /* Earnings */ = {
 			isa = PBXGroup;
 			children = (
@@ -433,6 +427,7 @@
 			isa = PBXGroup;
 			children = (
 				F696D08B3813AB736743CEAB /* AppLanguage.swift */,
+				86AB8AC4FA0F63C4AF1F6F09 /* Native-zh-Hant.json */,
 			);
 			path = native;
 			sourceTree = "<group>";
@@ -444,8 +439,8 @@
 				2E2F261EBBC51D711208BF54 /* MasterApp */,
 				15544E1CFAF8E801F9B41502 /* MasterAppUITests */,
 				5D732DA65FE8D0F7FA25FB7A /* Products */,
-				66EEAACB046262280DE895C0 /* Pods */,
-				1D397646678B7AF895416F19 /* Frameworks */,
+				98001B04491B5512430213D7 /* Pods */,
+				FD05632B7A8CBFCD85038659 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -532,6 +527,14 @@
 			path = localization;
 			sourceTree = "<group>";
 		};
+		FD05632B7A8CBFCD85038659 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				55A3AEADE7B014D416D811DF /* Pods_MasterApp.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -539,11 +542,11 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 089EE079B027D359B9892005 /* Build configuration list for PBXNativeTarget "MasterApp" */;
 			buildPhases = (
-				BA1A2FA3CB55CA8AA6744BA3 /* [CP] Check Pods Manifest.lock */,
+				B804F3659BB84A94D9B95E78 /* [CP] Check Pods Manifest.lock */,
 				C75AFCBEFCB45EBB6C0F2D05 /* Sources */,
 				591B5DE4A8C6B07725F7AADF /* Resources */,
 				C5A0C64FBC5EDC3193034F29 /* Frameworks */,
-				D7590F595926C2C62E76D73F /* [CP] Embed Pods Frameworks */,
+				516096F36A327F4A4BC26604 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
@@ -622,6 +625,7 @@
 				F73C5CDDB820148F45AB93A4 /* AskXuanSerif-Medium.ttf in Resources */,
 				982C074744CA0CB2A060F965 /* AskXuanSerif-Semibold.ttf in Resources */,
 				39F86E6173BE596A51082751 /* Assets.xcassets in Resources */,
+				4370A2E06B84439545133346 /* Native-zh-Hant.json in Resources */,
 				8AAB4AC657AE342D79F4AA45 /* OFL.txt in Resources */,
 				32C48B16E87906361E8B2CBC /* README.md in Resources */,
 				7D33B646458B94C209FCACFC /* zh-Hant.json in Resources */,
@@ -631,7 +635,24 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		BA1A2FA3CB55CA8AA6744BA3 /* [CP] Check Pods Manifest.lock */ = {
+		516096F36A327F4A4BC26604 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-MasterApp/Pods-MasterApp-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-MasterApp/Pods-MasterApp-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-MasterApp/Pods-MasterApp-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		B804F3659BB84A94D9B95E78 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -651,23 +672,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
-		};
-		D7590F595926C2C62E76D73F /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-MasterApp/Pods-MasterApp-frameworks-${CONFIGURATION}-input-files.xcfilelist",
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-MasterApp/Pods-MasterApp-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-MasterApp/Pods-MasterApp-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
@@ -926,7 +930,7 @@
 		};
 		2D7B9044EF5B939C5FEAFECD /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = C8B1A45C9651446114A32F38 /* Pods-MasterApp.debug.xcconfig */;
+			baseConfigurationReference = F7CC797427AC6234A7929846 /* Pods-MasterApp.debug.xcconfig */;
 			buildSettings = {
 				APS_ENVIRONMENT = development;
 				ASKXUAN_API_BASE_URL = "https://master.eliaukcloud.cn:8443/api/v1";
@@ -950,7 +954,7 @@
 		};
 		37DC07D5C41A0FEC1123E7CB /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = BEDB9CE8DBD12D23D964E876 /* Pods-MasterApp.release.xcconfig */;
+			baseConfigurationReference = 67738ED4793E8FEDFE6AD909 /* Pods-MasterApp.release.xcconfig */;
 			buildSettings = {
 				APS_ENVIRONMENT = production;
 				ASKXUAN_API_BASE_URL = "https://master.eliaukcloud.cn:8443/api/v1";

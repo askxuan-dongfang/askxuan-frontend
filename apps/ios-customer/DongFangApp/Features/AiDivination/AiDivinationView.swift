@@ -40,6 +40,7 @@ struct AiSkillField: Decodable, Identifiable {
         guard visible(in: inputs) else { return true }
         let value = (inputs[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if value.isEmpty { return !needed(in: inputs) }
+        if type == "floorplan" { return AiFloorPlan.read(value)?.valid == true }
         if ["divination-numbers", "pair-numbers", "triple-numbers"].contains(validation ?? "") {
             guard value.range(of: #"^[0-9]{1,6}([ ,，、\t]+[0-9]{1,6}){1,2}$"#, options: .regularExpression) != nil else { return false }
             let count = value.split(whereSeparator: { " ,，、\t".contains($0) }).count
@@ -148,6 +149,9 @@ final class AiDivinationViewModel: ObservableObject {
     @Published var selectedSessionId: Int64?
     @Published var selectedSkillCode = "general"
     @Published var chartIDs: [Int64] = []
+    @Published var usage: AiChatUsage?
+    @Published var comparison: AiReport?
+    @Published var linkedReportID: Int64?
     @Published var webSearch = false
     @Published var webSearchAvailable = false
     @Published var structuredInputs: [String: String] = [:]
@@ -223,7 +227,27 @@ final class AiDivinationViewModel: ObservableObject {
         }
     }
 
-    func selectSession(_ id: Int64) async {
+    var pendingAnswer: Bool { messages.contains { $0.status == "pending" } }
+    var readyForQuestion: Bool { !isSending && !pendingAnswer && usage?.blocked != true }
+    var clarificationReady: Bool {
+        readyForQuestion && (supportsImageQuestions || !messages.contains { !($0.attachments ?? []).isEmpty })
+    }
+
+    func refreshUsage() async {
+        let epoch = selectionEpoch
+        let owner = authStore.userId
+        let session = selectedSessionId
+        guard authStore.isLoggedIn else { usage = nil; return }
+        let query = "ai/usage?userId=" + owner + (session.map { "&sessionId=\($0)" } ?? "")
+        let latest: AiChatUsage? = try? await CashAPI.request(query)
+        guard !Task.isCancelled, epoch == selectionEpoch, owner == authStore.userId, selectedSessionId == session else { return }
+        usage = latest
+    }
+
+    func selectSession(_ id: Int64, reportID: Int64? = nil) async {
+        usage = nil
+        comparison = nil
+        linkedReportID = reportID
         selectionEpoch += 1; isSending = false; messages = []; input = ""
         selectedSessionId = id
         chartIDs = []
@@ -234,6 +258,9 @@ final class AiDivinationViewModel: ObservableObject {
     }
 
     func newConversation() {
+        usage = nil
+        comparison = nil
+        linkedReportID = nil
         selectionEpoch += 1; isSending = false; isLoading = false; selectedImages = []
         selectedSessionId = nil
         chartIDs = []
@@ -257,17 +284,23 @@ final class AiDivinationViewModel: ObservableObject {
         } catch { deletionError = error.localizedDescription; return false }
     }
 
-    func send(confirmedInputs: [String: String] = [:]) async {
+    func send(confirmedInputs: [String: String] = [:], clarificationID: Int64? = nil, onAccepted: () -> Void = {}) async {
         let epoch = selectionEpoch
-        let content = input.trimmingCharacters(in: .whitespacesAndNewlines)
-		guard (!content.isEmpty || !selectedImages.isEmpty), !isSending, attachmentsReady else { return }
-        input = ""
+        let continuation = clarificationID != nil
+        if let clarificationID {
+            guard clarificationReady, messages.last?.id == clarificationID, messages.last?.agent?.clarification != nil else { return }
+        } else {
+            guard readyForQuestion, attachmentsReady else { return }
+        }
+        let content = continuation ? "我已确认补充资料，请继续刚才的问题。" : input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !content.isEmpty || !selectedImages.isEmpty else { return }
+        if !continuation { input = "" }
         isSending = true
         errorMessage = nil
         defer { if epoch == selectionEpoch { isSending = false } }
 
         do {
-			let attachments = try await uploadSelectedImages()
+			let attachments = continuation ? [] : try await uploadSelectedImages()
             guard epoch == selectionEpoch else { return }
 			let question = content.isEmpty ? "请分析我上传的图片" : content
             let sessionId: Int64
@@ -281,15 +314,17 @@ final class AiDivinationViewModel: ObservableObject {
 						content: question,
 						inputs: confirmedInputs,
 						attachments: attachments,
-                        chartIds: chartIDs, webSearch: webSearchAvailable && webSearch
+                        chartIds: chartIDs, webSearch: webSearchAvailable && webSearch,
+                        compareReportId: continuation ? nil : comparison?.id
                     ))
                 )
+                if !continuation && epoch == selectionEpoch { comparison = nil }
                 pendingMessageId = result.messageId
             } else {
                 let result: AiSessionCreateResult = try await apiClient.request(
                     .aiSessionCreate(AiSessionCreateRequest(
                         userId: authStore.userId,
-                        skillCode: "general",
+                        skillCode: chartIDs.isEmpty ? selectedSkillCode : "general",
 						question: question,
 						inputs: confirmedInputs,
 						attachments: attachments,
@@ -302,6 +337,7 @@ final class AiDivinationViewModel: ObservableObject {
                 selectedSessionId = result.id
             }
             guard epoch == selectionEpoch else { return }
+            onAccepted()
             await loadMessages()
             guard epoch == selectionEpoch else { return }
             if let pendingMessageId, pendingMessageId > 0 {
@@ -310,16 +346,16 @@ final class AiDivinationViewModel: ObservableObject {
                 await pollUntilSettled(sessionId: sessionId)
             }
             await loadSessions()
-            if epoch == selectionEpoch { selectedImages = [] }
+            if !continuation && epoch == selectionEpoch { selectedImages = [] }
         } catch {
             guard epoch == selectionEpoch else { return }
-            input = content
+            if !continuation && input.isEmpty { input = content }
             errorMessage = error.localizedDescription
         }
     }
 
     func retry(_ message: AiChatMessage) async {
-        guard message.retryable, !isSending else { return }
+        guard message.retryable, readyForQuestion else { return }
         let epoch = selectionEpoch
         isSending = true
         errorMessage = nil
@@ -457,9 +493,9 @@ struct AiDivinationView: View {
         _pendingQuestion = State(initialValue: initialQuestion)
         _section = State(initialValue: initialSection)
     }
-    @State private var linkedReportID: Int64?
+    @State private var memoryOpen = false
     @State private var clarification: AiClarification?
-    @State private var clarificationSession: Int64?
+    @State private var clarificationID: Int64?
     @State private var isDrawerOpen = false
     @State private var pickingCharts = false
     @State private var deletionTarget: AiConversation?
@@ -490,7 +526,13 @@ struct AiDivinationView: View {
                     AiReportLibrary(showsDismissButton: false)
                 } else {
                     navigationBar
-                    if let linkedReportID { NavigationLink("返回这份专题报告", value: AiNativeRoute.report(linkedReportID)).font(.subheadline).padding(10) }
+                    if let linkedReportID = viewModel.linkedReportID {
+                        HStack {
+                            NavigationLink(L10n.text("返回这份专题报告"), value: AiNativeRoute.report(linkedReportID))
+                            Spacer()
+                            ReportComparisonButton(model: viewModel, primary: linkedReportID)
+                        }.font(.footnote).padding(.horizontal, 16).padding(.bottom, 8)
+                    }
                     Divider().overlay(Color.borderDivider)
                     conversation
                     composer
@@ -522,14 +564,17 @@ struct AiDivinationView: View {
         }
         .boardVisit(.ai)
         .sheet(item: $clarification) { value in
-            AiClarificationView(clarification: value) { inputs in
-                guard let clarificationSession, viewModel.selectedSessionId == clarificationSession else { return }
-                viewModel.input = "已确认补充资料，请继续分析。"
-                await viewModel.send(confirmedInputs: inputs)
+            if let clarificationID {
+                AiClarificationView(clarification: value, messageID: clarificationID, model: viewModel)
             }
         }
+        .sheet(isPresented: $memoryOpen) { AiMemoryList() }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AskXuanReportConversation"))) { event in
-            if let id = event.object as? Int64 { linkedReportID = event.userInfo?["reportId"] as? Int64; section = "问 AI"; Task { await viewModel.loadSessions(); await viewModel.selectSession(id) } }
+            if let id = event.object as? Int64 {
+                let report = event.userInfo?["reportId"] as? Int64
+                section = "问 AI"
+                Task { await viewModel.selectSession(id, reportID: report); await viewModel.loadSessions() }
+            }
         }
 		.onChange(of: selectedPhotoItems) {
 			Task {
@@ -555,9 +600,12 @@ struct AiDivinationView: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
 
+            iconButton("book.closed", label: L10n.text("我的记忆")) {
+                focusedInput = nil
+                memoryOpen = true
+            }
             iconButton("square.and.pencil", label: L10n.text("新建问事")) {
                 focusedInput = nil
-                linkedReportID = nil
                 viewModel.newConversation()
             }
         }
@@ -652,8 +700,9 @@ struct AiDivinationView: View {
                     else { AiMarkdownText(text: message.content) }
                 }
                 if message.role == "assistant" {
-                    if message.status == "awaiting_input", let value = message.agent?.clarification {
-                        Button(L10n.text("补充资料并继续")) { clarificationSession = message.sessionId; clarification = value }.buttonStyle(SecondaryActionButtonStyle()).disabled(viewModel.isSending)
+                    if message.id == viewModel.messages.last?.id, let value = message.agent?.clarification {
+                        Button(L10n.text("补充资料并继续")) { clarificationID = message.id; clarification = value }
+                            .buttonStyle(SecondaryActionButtonStyle()).disabled(!viewModel.clarificationReady)
                     }
                     if message.status == "pending" { Button(L10n.text("停止生成")) { Task { await viewModel.stop(message) } }.font(.caption) }
                     if let charts = message.agent?.charts, !charts.isEmpty {
@@ -671,6 +720,13 @@ struct AiDivinationView: View {
                                 Text(citation.locator).font(.caption).foregroundStyle(.secondary)
                             }
                         }
+                    }
+                    if message.status == "completed", message.agent?.clarification == nil {
+                        let recommendations = message.agent?.recommendations ?? []
+                        ForEach(recommendations.indices, id: \.self) { index in
+                            AiRecommendationCard(card: recommendations[index])
+                        }
+                        AiAnswerFeedback(message: message)
                     }
                     if message.agent != nil { AiTraceView(message: message) }
                 }
@@ -692,6 +748,7 @@ struct AiDivinationView: View {
 
     private var composer: some View {
         VStack(spacing: 8) {
+            AiQuestionAllowance(model: viewModel)
             HStack {
                 Button { pickingCharts = true } label: {
                     Label(viewModel.chartIDs.isEmpty ? L10n.text("选择命盘") : L10n.text("已选命盘 · \(viewModel.chartIDs.count)"), systemImage: "circle.hexagongrid")
@@ -817,7 +874,6 @@ struct AiDivinationView: View {
             .frame(height: 54)
 
             Button {
-                linkedReportID = nil
                 viewModel.newConversation()
                 closeDrawer()
             } label: {
@@ -885,7 +941,7 @@ struct AiDivinationView: View {
     }
 
     private var canSend: Bool {
-        (!viewModel.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !viewModel.selectedImages.isEmpty) && !viewModel.isSending && viewModel.attachmentsReady
+        (!viewModel.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !viewModel.selectedImages.isEmpty) && viewModel.readyForQuestion && viewModel.attachmentsReady
     }
 
     private func skillName(_ code: String) -> String {
@@ -897,7 +953,7 @@ struct AiDivinationView: View {
             Image(systemName: systemName)
                 .font(AppTypography.reading.weight(.medium))
                 .foregroundStyle(Color.textPrimary)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.lookup(label))

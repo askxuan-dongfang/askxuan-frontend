@@ -50,7 +50,15 @@ struct DongFangApp: App {
                             if let map = ShifangMaps.data?.tours.first, let archive = ShifangArchive.bundled {
                                 ShifangTour(map: map, places: archive.directory.places.filter { $0.site == map.site }, room: ShifangRoom()) { _ in }
                             }
-                        case "liuyao": AiChartStudio(code: "liuyao", title: "六爻", skill: nil) { _ in }
+                        #if DEBUG
+                        case "collection": ShifangCollection(region: "")
+                        case "wardrobe":
+                            if let map = ShifangMaps.data?.tours.first {
+                                ShifangWardrobe(map: map, room: ShifangRoom())
+                            }
+                        case let code where AiChart.studios.contains(where: { $0.0 == code }):
+                            AiChartStudio(code: code, title: AiChart.studios.first(where: { $0.0 == code })?.1 ?? code, skill: nil) { _ in }
+                        #endif
                         case "chat": ChatExperienceView(conversationID: "LOCAL-CHAT", role: "customer", accountID: authStore.userId)
                         case "announcements": NativeAnnouncementList(role: "customer")
                         default: MainTabView()

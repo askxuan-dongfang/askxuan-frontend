@@ -78,6 +78,9 @@ targets:
       base:
         CODE_SIGN_ENTITLEMENTS: DongFangApp/Resources/DongFangApp.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) ASKXUAN_CUSTOMER"
+        # Both values must match the public iOS OAuth registration to enable Google.
+        ASKXUAN_GOOGLE_IOS_CLIENT_ID: ""
+        ASKXUAN_GOOGLE_CALLBACK_SCHEME: "com.dongfang.customer.oauth"
         ASKXUAN_API_BASE_URL: "https://wenxuan.eliaukcloud.cn:8443/api/v1"
         OPENIM_API_URL: "https://wenxuan.eliaukcloud.cn:8443/openim-api"
         OPENIM_WS_URL: "wss://wenxuan.eliaukcloud.cn:8443/openim-ws"
@@ -99,9 +102,10 @@ targets:
       path: DongFangApp/Resources/Info.plist
       properties:
         ASKXUAN_API_BASE_URL: $(ASKXUAN_API_BASE_URL)
+        GIDClientID: $(ASKXUAN_GOOGLE_IOS_CLIENT_ID)
         OPENIM_API_URL: $(OPENIM_API_URL)
         OPENIM_WS_URL: $(OPENIM_WS_URL)
-        NSMicrophoneUsageDescription: 用于录制咨询语音和语音通话
+        NSMicrophoneUsageDescription: 用于发送咨询语音、语音通话，以及在十方中录制心愿并发送给问玄进行语音识别。
         NSCameraUsageDescription: 用于视频咨询通话
         UIAppFonts: ["AskXuanSerif-Medium.ttf", "AskXuanSerif-Semibold.ttf"]
         CFBundleLocalizations: ["zh-Hans", "zh-Hant", "en"]
@@ -111,6 +115,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: "$(PRODUCT_BUNDLE_IDENTIFIER)"
             CFBundleURLSchemes: ["askxuan-customer"]
+          - CFBundleURLName: "$(PRODUCT_BUNDLE_IDENTIFIER).oauth"
+            CFBundleURLSchemes: ["$(ASKXUAN_GOOGLE_CALLBACK_SCHEME)"]
         UILaunchScreen:
           UIColorName: "LaunchBackground"
           UIImageName: "launch-brand"

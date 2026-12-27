@@ -55,7 +55,7 @@ struct ShifangScene: View {
                 Button { reset += 1 } label: {
                     Label(L10n.text("还原视角"), systemImage: "arrow.counterclockwise")
                         .labelStyle(.iconOnly).frame(width: 44, height: 44)
-                        .background(.thinMaterial, in: Circle())
+                        .shifangGlass(in:Circle())
                 }.padding(12)
             } else if unavailable {
                 Button(L10n.text("重新载入造像")) { reload += 1 }
@@ -79,8 +79,9 @@ struct ShifangScene: View {
     }
 }
 
-private struct ShifangDisplay: UIViewRepresentable {
+struct ShifangDisplay: UIViewRepresentable {
     let geometry: SCNGeometry
+    var back = false
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView()
         view.scene = SCNScene()
@@ -109,7 +110,8 @@ private struct ShifangDisplay: UIViewRepresentable {
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = 39
         camera.camera?.zNear = 0.03
-        camera.position = SCNVector3(0, 0, 1.72)
+        camera.position = SCNVector3(0, 0, back ? -1.72 : 1.72)
+        camera.look(at: SCNVector3Zero)
         root.addChildNode(camera)
         view.pointOfView = camera
         view.defaultCameraController.target = SCNVector3Zero

@@ -38,10 +38,8 @@ final class BlessingTaskDetailViewModel: ObservableObject {
         do {
             let task: BlessingTask = try await apiClient.request(.blessingTaskDetail(id: taskId))
             self.task = task
-            // 预填已有证书 URL
-            if !task.certificateUrls.isEmpty {
-                certificateURLs = task.certificateUrls
-            }
+            var seen = Set<String>()
+            certificateURLs = task.certificateUrls.filter { !$0.isEmpty && seen.insert($0).inserted }
         } catch let error as APIError {
             errorMessage = error.errorDescription
         } catch {
@@ -83,7 +81,7 @@ final class BlessingTaskDetailViewModel: ObservableObject {
                 let asset: MediaAsset = try await apiClient.request(.mediaComplete(id: credential.mediaId, coverMediaId: nil))
                 let url = asset.playbackUrl.isEmpty ? asset.coverUrl : asset.playbackUrl
                 guard !url.isEmpty else { throw APIError.serverError(400, "无法读取凭证图片") }
-                certificateURLs.append(url)
+                if !certificateURLs.contains(url) { certificateURLs.append(url) }
             }
         } catch { errorMessage = "凭证上传失败：\(error.localizedDescription)" }
     }
@@ -118,6 +116,14 @@ struct BlessingTaskDetailView: View {
     let taskId: Int64
     @StateObject private var viewModel: BlessingTaskDetailViewModel
     @State private var selectedPhotos: [PhotosPickerItem] = []
+    @State private var pending: Action?
+
+    private enum Action: String {
+        case accept = "接单"
+        case reject = "拒绝"
+        case start = "开始开光"
+        case complete = "完成开光"
+    }
 
     init(taskId: Int64) {
         self.taskId = taskId
@@ -141,22 +147,9 @@ struct BlessingTaskDetailView: View {
                         infoRow("创建时间", DFDateFormatter.friendly(task.createTime))
                     }
 
-                    if !task.certificateUrls.isEmpty {
+                    if task.statusEnum != .inProgress && !task.certificateUrls.isEmpty {
                         infoCard(title: L10n.text("开光证书"), icon: "doc.richtext") {
-                            VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                                ForEach(Array(task.certificateUrls.enumerated()), id: \.offset) { _, url in
-                                    Link(destination: URL(string: url) ?? URL(string: "about:blank")!) {
-                                        HStack {
-                                            Image(systemName: "link.circle")
-                                                .foregroundStyle(.accentDefault)
-                                            Text(L10n.text("查看开光凭证"))
-                                                .font(AppTypography.caption)
-                                                .foregroundStyle(.accentDefault)
-                                                .lineLimit(1)
-                                        }
-                                    }
-                                }
-                            }
+                            MasterPhotoGrid(images: task.certificateUrls)
                         }
                     }
 
@@ -176,7 +169,35 @@ struct BlessingTaskDetailView: View {
         .workspaceTitle(L10n.text("任务详情"))
         .navigationBarTitleDisplayMode(.inline)
 
-        .task { await viewModel.load() }
+        .task { if viewModel.task == nil { await viewModel.load() } }
+        .confirmationDialog(
+            L10n.text("请确认"), isPresented: Binding(
+                get: { pending != nil }, set: { if !$0 { pending = nil } }
+            ), titleVisibility: .visible, presenting: pending
+        ) { action in
+            Button(L10n.lookup(action.rawValue), role: action == .reject ? .destructive : nil) {
+                Task {
+                    switch action {
+                    case .accept: await viewModel.accept()
+                    case .start: await viewModel.start()
+                    case .reject: await viewModel.reject()
+                    case .complete: await viewModel.complete()
+                    }
+                }
+            }
+            Button(L10n.text("取消"), role: .cancel) {}
+        } message: { action in
+            switch action {
+            case .accept: Text(L10n.text("确认接单该开光任务？"))
+            case .start: Text(L10n.text("确认开始开光？"))
+            case .reject:
+                Text(viewModel.task?.templeCode.isEmpty == false
+                    ? L10n.text("确认拒绝该开光任务？将交回寺院重新安排。")
+                    : L10n.text("确认拒绝该开光任务？拒绝后需由平台处理后续安排。"))
+            case .complete: Text(L10n.text("确认完成开光并提交 \(viewModel.certificateURLs.count) 份凭证？"))
+            }
+        }
+        .sensoryFeedback(.success, trigger: viewModel.successMessage) { _, new in new != nil }
         .onChange(of: selectedPhotos) { _, items in
             guard !items.isEmpty else { return }
             Task { await viewModel.upload(items); selectedPhotos = [] }
@@ -266,42 +287,37 @@ struct BlessingTaskDetailView: View {
                                 .background(Color.bgTertiary).clipShape(RoundedRectangle(cornerRadius: AppRadius.md))
                         }
                         .disabled(viewModel.isUploading || viewModel.isActionLoading || viewModel.certificateURLs.count >= 9)
-                        ForEach(Array(viewModel.certificateURLs.enumerated()), id: \.offset) { index, raw in
-                            HStack {
-                                AsyncImage(url: URL(string: raw)) { image in image.resizable().scaledToFill() } placeholder: { Image(systemName: "photo") }
-                                    .frame(width: 96, height: 72).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
-                                Text(L10n.text("凭证 \(index + 1)"))
-                                Spacer()
-                                Button(L10n.text("移除")) { viewModel.certificateURLs.remove(at: index) }
-                                    .disabled(viewModel.isUploading || viewModel.isActionLoading)
-                            }
+                        MasterPhotoGrid(images: viewModel.certificateURLs) { index in
+                            viewModel.certificateURLs.remove(at: index)
                         }
+                        .disabled(viewModel.isUploading || viewModel.isActionLoading)
                     }
                 }
 
                 if status.canAccept {
                     PrimaryButton(title: L10n.text("接单"), icon: "hand.thumbsup.fill",
                                   isLoading: viewModel.isActionLoading) {
-                        Task { await viewModel.accept() }
+                        pending = .accept
                     }
                     SecondaryButton(title: L10n.text("拒绝"), icon: "xmark.circle") {
-                        Task { await viewModel.reject() }
+                        pending = .reject
                     }
                 }
                 if status.canStart {
                     PrimaryButton(title: L10n.text("开始开光"), icon: "play.circle.fill",
                                   isLoading: viewModel.isActionLoading) {
-                        Task { await viewModel.start() }
+                        pending = .start
                     }
                 }
                 if status.canComplete {
                     PrimaryButton(title: L10n.text("完成开光"), icon: "checkmark.seal.fill",
                                   isEnabled: !viewModel.certificateURLs.isEmpty && !viewModel.isUploading,
                                   isLoading: viewModel.isActionLoading) {
-                        Task { await viewModel.complete() }
+                        pending = .complete
                     }
                 }
             }
+            .disabled(viewModel.isActionLoading)
         }
     }
 }
@@ -311,4 +327,117 @@ struct BlessingTaskDetailView: View {
         BlessingTaskDetailView(taskId: 1001)
     }
     .preferredColorScheme(.dark)
+}
+
+
+/// 评价与开光凭证共用的原生图片网格。
+struct MasterPhotoGrid: View {
+    let images: [String]
+    var remove: ((Int) -> Void)?
+    @State private var selected: Selection?
+
+    private struct Selection: Identifiable {
+        let id: Int
+        let url: URL
+    }
+
+    private func photoURL(_ raw: String) -> URL? {
+        guard raw.hasPrefix("/") && !raw.hasPrefix("//") || raw.lowercased().hasPrefix("https://")
+              || raw.lowercased().hasPrefix("http://"),
+              let url = URL(string: raw, relativeTo: AppConfig.baseURL)?.absoluteURL,
+              url.host != nil, url.user == nil, url.password == nil else { return nil }
+        return url
+    }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 10)], spacing: 10) {
+            ForEach(Array(images.enumerated()), id: \.offset) { index, raw in
+                let url = photoURL(raw)
+                VStack(spacing: 0) {
+                    Button {
+                        if let url { selected = Selection(id: index, url: url) }
+                    } label: {
+                        Color.bgTertiary
+                            .aspectRatio(1, contentMode: .fit)
+                            .overlay {
+                                AsyncImage(url: url) { phase in
+                                    if let image = phase.image { image.resizable().scaledToFill() }
+                                    else { Image(systemName: "photo") }
+                                }
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: AppRadius.md))
+                    }
+                    .buttonStyle(CardPressButtonStyle())
+                    .disabled(url == nil)
+                    .accessibilityLabel(L10n.text("查看图片 \(index + 1)"))
+                    if let remove {
+                        Button(L10n.text("移除"), role: .destructive) { remove(index) }
+                            .frame(minHeight: 44)
+                    }
+                }
+            }
+        }
+        .fullScreenCover(item: $selected) { photo in
+            MasterPhotoPreview(url: photo.url)
+        }
+    }
+}
+
+private struct MasterPhotoPreview: View {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var zoom = 1.0
+    @State private var offset = CGSize.zero
+    @GestureState private var pinch = 1.0
+    @GestureState private var translation = CGSize.zero
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { frame in
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        let factor = min(max(zoom * pinch, 1), 5)
+                        image.resizable().scaledToFit()
+                            .scaleEffect(factor)
+                            .offset(clamped(translation, size: frame.size, zoom: factor))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .gesture(MagnifyGesture()
+                                .updating($pinch) { value, state, _ in state = value.magnification }
+                                .onEnded { value in
+                                    zoom = min(max(zoom * value.magnification, 1), 5)
+                                    offset = clamped(.zero, size: frame.size, zoom: zoom)
+                                })
+                            .simultaneousGesture(DragGesture()
+                                .updating($translation) { value, state, _ in state = value.translation }
+                                .onEnded { value in offset = clamped(value.translation, size: frame.size, zoom: zoom) })
+                            .onTapGesture(count: 2) {
+                                withAnimation(reduceMotion ? nil : AppMotion.selection) {
+                                    zoom = zoom > 1 ? 1 : 2.5
+                                    offset = .zero
+                                }
+                            }
+                    } else if phase.error != nil {
+                        ContentUnavailableView(L10n.text("图片加载失败"), systemImage: "photo")
+                    } else { ProgressView() }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.text("关闭"), systemImage: "xmark") { dismiss() }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func clamped(_ delta: CGSize, size: CGSize, zoom: CGFloat) -> CGSize {
+        let x = size.width * (zoom - 1) / 2
+        let y = size.height * (zoom - 1) / 2
+        return CGSize(width: min(x, max(-x, offset.width + delta.width)),
+                      height: min(y, max(-y, offset.height + delta.height)))
+    }
 }

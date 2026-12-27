@@ -10,59 +10,47 @@ import SwiftUI
 
 @MainActor
 final class BlessingTasksViewModel: ObservableObject {
-    @Published var tasks: [BlessingTask] = []
-    @Published var selectedStatus: BlessingTaskStatus? = nil
-    @Published var isLoading: Bool = false
-    @Published var errorMessage: String? = nil
-    @Published var total: Int64 = 0
-
+    @Published private(set) var tasks: [BlessingTask] = []
+    @Published var selectedStatus: BlessingTaskStatus? {
+        didSet {
+            guard selectedStatus != oldValue else { return }
+            generation += 1
+            tasks = []
+            nextPage = nil
+            errorMessage = nil
+        }
+    }
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+    @Published private(set) var nextPage: Int?
+    private var generation = 0
     private let apiClient: APIClient
-    private var page: Int = 1
-    private let size: Int = 20
-    private var hasMore: Bool = true
 
     init(apiClient: APIClient = .shared) {
         self.apiClient = apiClient
     }
 
-    var statusFilter: String? { selectedStatus?.rawValue }
-
-    func load(reset: Bool = true) async {
-        if reset {
-            page = 1
-            hasMore = true
-        }
-        guard !isLoading else { return }
+    func load(page: Int = 1) async {
+        guard !Task.isCancelled, page == 1 || (!isLoading && nextPage == page) else { return }
+        generation += 1
+        let current = generation
         isLoading = true
         errorMessage = nil
+        if page == 1 { nextPage = nil }
+        defer { if current == generation { isLoading = false } }
         do {
-            let resp: BlessingTaskListResponse = try await apiClient.request(
-                .blessingTasks(status: statusFilter, page: page, size: size)
+            let response: BlessingTaskListResponse = try await apiClient.request(
+                .blessingTasks(status: selectedStatus?.rawValue, page: page, size: 20)
             )
-            if reset {
-                tasks = resp.list
-            } else {
-                tasks.append(contentsOf: resp.list)
-            }
-            total = resp.total
-            hasMore = tasks.count < Int(total)
-        } catch let error as APIError {
-            errorMessage = error.errorDescription
+            guard current == generation, !Task.isCancelled else { return }
+            var result = page == 1 ? [] : tasks
+            var ids = Set(result.map(\.id))
+            result.append(contentsOf: response.list.filter { ids.insert($0.id).inserted })
+            tasks = result
+            nextPage = !response.list.isEmpty && page * 20 < response.total ? page + 1 : nil
         } catch {
-            errorMessage = "加载失败：\(error.localizedDescription)"
+            if current == generation && !Task.isCancelled { errorMessage = error.localizedDescription }
         }
-        isLoading = false
-    }
-
-    func loadMore() async {
-        guard hasMore, !isLoading else { return }
-        page += 1
-        await load(reset: false)
-    }
-
-    func switchStatus(_ status: BlessingTaskStatus?) async {
-        selectedStatus = status
-        await load(reset: true)
     }
 }
 
@@ -80,31 +68,14 @@ struct BlessingTasksView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: AppSpacing.sm) {
-                    ForEach(tabs, id: \.1) { tab in
-                        let isActive = viewModel.selectedStatus == tab.0
-                        Text(L10n.lookup(tab.1))
-                            .font(AppTypography.supporting.weight(isActive ? .semibold : .regular))
-                            .foregroundStyle(isActive ? .white : .textSecondary)
-                            .padding(.horizontal, AppSpacing.md)
-                            .padding(.vertical, 7)
-                            .background(isActive ? AnyShapeStyle(LinearGradient(colors: [.brandDefault, .brandLight], startPoint: .leading, endPoint: .trailing)) : AnyShapeStyle(Color.bgTertiary))
-                            .cornerRadius(AppRadius.md)
-                    }
-                }
-                .padding(.horizontal, AppSpacing.pageHorizontal)
-                .padding(.vertical, AppSpacing.md)
-            }
-            .background(Color.bgPrimary)
-
+            MasterStatusPicker(options: tabs, selection: $viewModel.selectedStatus)
             taskList
         }
         .background(Color.bgPrimary)
         .workspaceTitle(L10n.text("加持任务"))
         .navigationBarTitleDisplayMode(.large)
 
-        .task { await viewModel.load() }
+        .task(id: viewModel.selectedStatus) { await viewModel.load() }
         .refreshable { await viewModel.load() }
     }
 
@@ -129,13 +100,17 @@ struct BlessingTasksView: View {
                         }
                         .buttonStyle(CardPressButtonStyle())
                         .onAppear {
-                            if task.id == viewModel.tasks.last?.id {
-                                Task { await viewModel.loadMore() }
+                            if task.id == viewModel.tasks.last?.id, viewModel.errorMessage == nil,
+                               let next = viewModel.nextPage {
+                                Task { await viewModel.load(page: next) }
                             }
                         }
                     }
                     if viewModel.isLoading {
                         LoadingView(message: L10n.text("加载更多..."))
+                    } else if let error = viewModel.errorMessage {
+                        Text(error).font(.callout).foregroundStyle(Color.stateError)
+                        Button(L10n.text("重试")) { Task { await viewModel.load(page: viewModel.nextPage ?? 1) } }
                     }
                 }
                 .padding(.horizontal, AppSpacing.pageHorizontal)
@@ -149,30 +124,20 @@ struct BlessingTasksView: View {
         MasterCard(padding: AppSpacing.md) {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 HStack {
-                    Text(L10n.text("加持任务"))
-                        .font(.cardTitle)
-                        .foregroundStyle(.textPrimary)
+                    Text(task.taskNo)
+                        .font(.cardTitle).foregroundStyle(.textPrimary)
                     Spacer()
                     StatusBadge(status: task.status, kind: .blessing)
                 }
-                HStack(spacing: AppSpacing.lg) {
-                    Label(L10n.lookup(task.taskNo), systemImage: "number")
-                    Label(L10n.lookup(DFDateFormatter.dayOnly(task.assignTime)), systemImage: "calendar")
-                }
-                .font(AppTypography.caption)
-                .foregroundStyle(.textSecondary)
-
+                Label(L10n.text("DIY 订单：\(task.diyOrderNo)"), systemImage: "bag")
+                    .font(AppTypography.supporting)
+                    .foregroundStyle(.textSecondary)
                 HStack {
-                    Text(L10n.text("DIY 订单：\(task.diyOrderNo)"))
-                        .font(AppTypography.caption)
-                        .foregroundStyle(.textTertiary)
+                    Label(DFDateFormatter.friendly(task.assignTime), systemImage: "calendar")
                     Spacer()
-                    if task.canAccept {
-                        Text(L10n.text("待接单"))
-                            .font(.micro)
-                            .foregroundStyle(.stateWarning)
-                    }
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
                 }
+                .font(AppTypography.caption).foregroundStyle(.textTertiary)
             }
         }
     }

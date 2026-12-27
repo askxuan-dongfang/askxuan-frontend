@@ -99,6 +99,8 @@ enum Endpoint {
     // MARK: - 评价
     /// GET admin/masters/reviews
     case masterReviews(rating: Int?, page: Int, size: Int)
+    case reviewRatings
+    case masterReviewReply(id: Int64, content: String)
 
     // MARK: - 社区内容 / 大师广场
     /// GET admin/masters/community/posts
@@ -198,6 +200,10 @@ enum Endpoint {
         // 评价
         case .masterReviews:
             return "admin/masters/reviews"
+        case .reviewRatings:
+            return "reviews/ratings"
+        case .masterReviewReply(let id, _):
+            return "admin/reviews/\(id)/reply"
         // 社区内容
         case .masterCommunityPosts:
             return "admin/masters/community/posts"
@@ -236,11 +242,11 @@ enum Endpoint {
         switch self {
  case .accountAuth(_,let body): return body == nil ? .GET:.POST
         case .simulateWalletPayout, .adminLogin, .authRefresh, .authIMToken, .withdrawalApply, .registerDeviceToken, .bookingChatSend, .chatSend,
-             .masterServiceTagsUpdate,
+             .masterReviewReply,
              .masterCommunityPostCreate, .mediaUploadCredential, .mediaComplete,
              .liveRoomCreate, .liveRoomStart, .liveRoomClose:
             return .POST
-        case .masterScheduleUpdate, .masterProfileUpdate,
+        case .masterScheduleUpdate, .masterProfileUpdate, .masterServiceTagsUpdate,
              .masterBookingConfirm, .masterBookingStart, .masterBookingComplete, .masterBookingCancel,
              .blessingTaskAccept, .blessingTaskStart, .blessingTaskComplete, .blessingTaskReject,
              .masterMessageRead, .masterCommunityPostUpdate, .masterCommunityPostStatus,
@@ -345,6 +351,8 @@ enum Endpoint {
             return AnyEncodable(CertificateBody(certificateUrls: urls))
         case .masterScheduleUpdate(let date, let timeSlots, let status, let revision):
             return AnyEncodable(ScheduleUpdateBody(revision: revision, date: date, timeSlots: timeSlots, status: status))
+        case .masterReviewReply(_, let content):
+            return AnyEncodable(["replierType": "master", "replierId": "", "content": content])
         case .masterServiceTagsUpdate(let req):
             return AnyEncodable(req)
         case .masterProfileUpdate(let req):

@@ -7,7 +7,7 @@ struct ShifangView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var room = ShifangRoom()
     @State private var directory = ShifangArchive.bundled?.directory
-    @State private var selected = ""
+    @AppStorage("shifang.lastPlace") private var selected = ""
     @State private var revision = 0
     @State private var bundledOnly = false
     @State private var largeView = false
@@ -43,7 +43,7 @@ struct ShifangView: View {
                                 ForEach(Array(Set(places.map(\.site))).sorted(), id: \.self) { site in
                                     let locations = places.filter { $0.site == site }
                                     if let first = locations.first {
-                                        Menu(first.region + " · " + first.room) {
+                                        Menu(first.region + " · " + first.room + (room.occupancy[String(site)].map { " · \($0)" } ?? "")) {
                                             ForEach(locations) { item in
                                                 Button(item.title + " · " + item.name) { selected = item.id }
                                             }
@@ -97,7 +97,14 @@ struct ShifangView: View {
                                         Text(visitor.alias)
                                         Spacer()
                                         if auth.isLoggedIn {
-                                            Button(L10n.text("去茶亭")) { touring = true }
+                                            Button(L10n.text("合掌问候")) {
+                                                room.face(visitor)
+                                                room.send("greet")
+                                                Task {
+                                                    try? await Task.sleep(for:.milliseconds(1750))
+                                                    if room.pose == "greet" { room.send("idle") }
+                                                }
+                                            }
                                         }
                                     }.frame(minHeight: 44)
                                 }
@@ -129,6 +136,13 @@ struct ShifangView: View {
             guard !reading, site > 0, phase == .active else { room.close(); return }
             await room.enter(site: site, guest: !auth.isLoggedIn)
         }
+        .task(id: "\(connectionID)-\(room.displayRevision)") {
+            guard !reading, auth.isLoggedIn, site > 0, phase == .active else { return }
+            while !Task.isCancelled {
+                await room.loadExhibits(site:site)
+                do { try await Task.sleep(for:.seconds(60)) } catch { return }
+            }
+        }
         .onDisappear { if !touring && !largeView { room.close() } }
         .confirmationDialog(room.teaFrom.map { $0 + " 请你喝茶" } ?? "", isPresented: Binding(
             get: { room.teaFrom != nil }, set: { if !$0 { room.teaFrom = nil } }
@@ -157,7 +171,7 @@ struct ShifangView: View {
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
                 } label: {
-                    Label(L10n.lookup(map.site == 22 ? "平安祈愿文" : "心经节选"), systemImage: "book")
+                    Label((map.site == 22 ? L10n.text("平安祈愿文") : L10n.text("心经节选")), systemImage: "book")
                         .frame(minHeight: 44)
                 }
             }
@@ -200,7 +214,7 @@ struct ShifangView: View {
             .allowsHitTesting(false)
             Button { largeView = true } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 44, height: 44)
-                    .background(.thinMaterial, in: Circle())
+                    .shifangGlass(in:Circle())
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(12)
             .accessibilityLabel(L10n.text("全屏观像"))
@@ -213,13 +227,15 @@ struct ShifangView: View {
     private func actions(_ place: ShifangPlace) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 12)], spacing: 12) {
             link("静修", "circle.hexagongrid", member: false) { ShifangPractice(place: place, room: room) }
+            link("造像史册", "books.vertical", member: false) { ShifangCollection(region: place.region) }
             link("抽签与掷筊", "sparkles", member: false) { ShifangOracle(place: place) }
             link("许愿与还愿", "flame") { ShifangWishes(place: place, room: room) }
             link("祈愿回应", "waveform") { ShifangPrayer(place: place) }
             link("随喜供养", "gift") {
-                ShifangOrders(site: place.site, hall: place.hall, venue: place.venue, directoryVersion: directory?.version ?? 0)
+                ShifangOrders(site: place.site, hall: place.hall, venue: place.venue, directoryVersion: directory?.version ?? 0, room: room)
             }
-            link("供奉记录", "list.bullet.rectangle") { ShifangOrders() }
+            link("供奉陈列", "lamp.table") { ShifangWall(place: place,room: room) }
+            link("供奉记录", "list.bullet.rectangle") { ShifangOrders(room: room) }
             link("活动与共修", "person.2") { ShifangCommunity(place: place) }
             link("家人与反馈", "person.crop.rectangle.stack") { ShifangFamily(place: place) }
         }
@@ -375,6 +391,7 @@ private struct ShifangPractice: View {
                 catch { self.error = error.localizedDescription }
             }
         }
+        .onDisappear { room.send("idle") }
         .task(id: auto) {
             while auto && !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
@@ -384,6 +401,8 @@ private struct ShifangPractice: View {
         }
         .task(id: deadline) {
             guard let deadline else { return }
+            if auth.isLoggedIn { room.send("sit") }
+            defer { if auth.isLoggedIn { room.send("idle") } }
             do { try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow))) } catch { return }
             tap("sit")
             self.deadline = nil
@@ -395,7 +414,7 @@ private struct ShifangPractice: View {
         guard !busy, counts[kind, default: 0] < 120 else { return }
         counts[kind, default: 0] += 1
         requestID = UUID()
-        if auth.isLoggedIn || ["greet","bow"].contains(kind) { room.send(kind) }
+        if auth.isLoggedIn || ["greet","bow"].contains(kind) { room.send(kind, hall:kind == "lamp" ? place.hall : nil) }
     }
     private func save() async {
         guard !busy, !counts.isEmpty else { return }
@@ -412,7 +431,7 @@ private struct ShifangPractice: View {
     private func equip(_ days: Int) async {
         busy = true
         defer { busy = false }
-        do { record = try await ShifangAPI.request("wearReward", site: place.site, ["days": days]); error = nil }
+        do { record = try await ShifangAPI.request("wearReward", site: place.site, ["days": days, "seat":room.seatKey ?? ""]); error = nil }
         catch { self.error = error.localizedDescription }
     }
 }
@@ -665,123 +684,5 @@ private struct ShifangFamily: View {
             }
             family = try await ShifangAPI.request("family", site: place.site)
         } catch { info = error.localizedDescription }
-    }
-}
-
-private struct ShifangPrayer: View {
-    struct Answer: Decodable { let text: String; let heard, audio: String? }
-    let place: ShifangPlace
-    @State private var text = ""
-    @State private var history: [[String: String]] = []
-    @State private var busy = false
-    @State private var error: String?
-    @State private var recording: AVAudioRecorder?
-    @State private var player: AVAudioPlayer?
-    @Environment(\.scenePhase) private var phase
-
-    var body: some View {
-        List {
-            Section {
-                ForEach(Array(history.enumerated()), id: \.offset) { _, turn in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(turn["role"] == "user" ? L10n.text("我") : place.name).font(.caption).foregroundStyle(.secondary)
-                        Text(turn["content"] ?? "").textSelection(.enabled)
-                    }
-                }
-                if let error { Text(error).foregroundStyle(Color.stateError) }
-                if busy { ProgressView(L10n.text("正在回应")) }
-            }
-            Section {
-                TextField(L10n.text("说说你的心愿"), text: $text, axis: .vertical).lineLimit(2...8)
-                Button(L10n.text("发送")) { Task { await submit() } }
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || recording != nil)
-                if recording != nil {
-                    Button(L10n.text("说完了，发送语音")) { Task { await submit() } }
-                    Button(L10n.text("取消录音"), role: .cancel) { stop() }
-                } else {
-                    Button(L10n.text("录制语音（最多 45 秒）"), systemImage: "mic") { Task { await startRecording() } }
-                    if let player { Button(L10n.text("重听")) { player.currentTime = 0; player.play() } }
-                }
-            } footer: { Text(L10n.text("录音会发到问玄服务进行听写和回复，对话只在本次页面保留。")) }
-        }
-        .disabled(busy)
-        .workspaceTitle(place.name)
-        .onChange(of: phase) { _, value in if value == .background { stop() } }
-        .onDisappear(perform: stop)
-    }
-
-    @MainActor private func startRecording() async {
-        guard await AVAudioApplication.requestRecordPermission() else { error = "请在系统设置中允许使用麦克风。"; return }
-        do {
-            player?.stop()
-            let audio = AVAudioSession.sharedInstance()
-            try audio.setCategory(.playAndRecord, options: [.defaultToSpeaker])
-            try audio.setActive(true)
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
-            let mic = try AVAudioRecorder(url: url, settings: [
-                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000.0, AVNumberOfChannelsKey: 1,
-                AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false
-            ])
-            guard mic.record(forDuration: 45) else { throw URLError(.cannotCreateFile) }
-            recording = mic
-            error = nil
-        } catch { self.error = error.localizedDescription }
-    }
-
-    private func stop() {
-        recording?.stop()
-        recording?.deleteRecording()
-        recording = nil
-        player?.stop()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    @MainActor private func submit() async {
-        guard !busy else { return }
-        busy = true
-        error = nil
-        defer { busy = false }
-        do {
-            let spoken = recording != nil
-            var body: [String:Any] = ["hall": place.hall, "turns": Array(history.suffix(6))]
-            if let mic = recording {
-                mic.stop()
-                defer { stop() }
-                body["audio"] = try Self.wave(mic.url).base64EncodedString()
-            } else { body["text"] = text }
-            let reply: Answer = try await ShifangAPI.request(spoken ? "talk" : "ask", site: place.site, body)
-            history.append(["role":"user","content":reply.heard ?? text])
-            history.append(["role":"assistant","content":reply.text])
-            if !spoken { text = "" }
-            if phase == .active, let base64 = reply.audio, let data = Data(base64Encoded: base64) {
-                let audio = try AVAudioPlayer(data: data)
-                player = audio
-                audio.play()
-            }
-        } catch { self.error = error.localizedDescription }
-    }
-
-    // AVAudioRecorder can add metadata chunks. The speech service accepts a 44-byte PCM header.
-    static func wave(_ url: URL) throws -> Data {
-        let input = try AVAudioFile(forReading: url, commonFormat: .pcmFormatInt16, interleaved: false)
-        guard input.length >= 4000, input.length <= 720000, input.processingFormat.channelCount == 1,
-              input.processingFormat.sampleRate == 16000,
-              let buffer = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: AVAudioFrameCount(input.length))
-        else { throw APIError.serverError(400, "请录制 45 秒以内清晰的语音。") }
-        try input.read(into: buffer)
-        guard let samples = buffer.int16ChannelData?[0] else { throw APIError.invalidURL }
-        let length = Int(buffer.frameLength) * 2
-        var result = Data()
-        func field(_ value: Int, _ count: Int = 4) {
-            for i in 0..<count { result.append(UInt8(truncatingIfNeeded: value >> (8*i))) }
-        }
-        result.append(contentsOf: "RIFF".utf8)
-        field(36 + length)
-        result.append(contentsOf: "WAVEfmt ".utf8)
-        field(16); field(1,2); field(1,2); field(16000); field(32000); field(2,2); field(16,2)
-        result.append(contentsOf: "data".utf8)
-        field(length)
-        result.append(Data(bytes: samples, count: length))
-        return result
     }
 }

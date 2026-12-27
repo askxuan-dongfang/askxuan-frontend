@@ -81,6 +81,9 @@ struct ServiceTagsView: View {
         }
         .alert(L10n.text("服务与价格已保存"), isPresented: $saved) { Button(L10n.text("完成")) {} }
         .task { if original == nil { await load() } }
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(MasterDraftGuard(changed: changed, saving: saving))
+        .sensoryFeedback(.success, trigger: saved) { _, value in value }
     }
 
     private var saveButton: some View {

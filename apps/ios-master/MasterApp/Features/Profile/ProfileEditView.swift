@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import Combine
 
 @MainActor
 final class ProfileEditViewModel: ObservableObject {
@@ -18,10 +19,8 @@ final class ProfileEditViewModel: ObservableObject {
     @Published var message: String? = nil
 
     private let apiClient: APIClient
-    private let original: MasterProfile?
 
     init(profile: MasterProfile?, apiClient: APIClient = .shared) {
-        self.original = profile
         self.apiClient = apiClient
         self.bio = profile?.bio ?? ""
         self.specialties = profile?.specialties ?? []
@@ -29,8 +28,9 @@ final class ProfileEditViewModel: ObservableObject {
         self.pricing = profile?.pricing ?? ""
     }
 
-    func save(skillsOnly: Bool) async {
-        guard !isSaving else { return }
+    func save(skillsOnly: Bool) async -> Bool {
+        guard !isSaving else { return false }
+        defer { isSaving = false }
         isSaving = true
         message = nil
         do {
@@ -41,13 +41,13 @@ final class ProfileEditViewModel: ObservableObject {
                 req.pricing = pricing
             }
             let _: MasterProfile = try await apiClient.request(.masterProfileUpdate(req))
-            message = "资料已保存"
+            return true
         } catch let error as APIError {
             message = error.errorDescription
         } catch {
             message = "保存失败：\(error.localizedDescription)"
         }
-        isSaving = false
+        return false
     }
 }
 
@@ -58,6 +58,7 @@ struct ProfileEditView: View {
     @StateObject private var viewModel: ProfileEditViewModel
     @Environment(\.dismiss) private var dismiss
     // 特性 3：iOS 26+ 富文本编辑 —— AttributedString 支持加粗/斜体/下划线
+    @State private var avatarChanged = false
     @State private var initialized = false
     @State private var bioAttributed: AttributedString = AttributedString()
 
@@ -66,6 +67,15 @@ struct ProfileEditView: View {
         self.editAvatar = editAvatar
         self.skillsOnly = skillsOnly
         _viewModel = StateObject(wrappedValue: ProfileEditViewModel(profile: profile))
+    }
+
+    private var changed: Bool {
+        if viewModel.specialties != (profile?.specialties ?? []) { return true }
+        guard initialized, !skillsOnly else { return false }
+        let bio: String
+        if #available(iOS 26.0, *) { bio = String(bioAttributed.characters) }
+        else { bio = viewModel.bio }
+        return avatarChanged || bio != (profile?.bio ?? "") || viewModel.pricing != (profile?.pricing ?? "")
     }
 
     var body: some View {
@@ -80,7 +90,10 @@ struct ProfileEditView: View {
                             VStack(spacing: 12) {
                                 LabeledContent(L10n.text("用户名")) { ProfileUsername() }
                                 LabeledContent(L10n.text("法号"), value: profile.dharmaName)
-                                LabeledContent(L10n.text("职位"), value: profile.position)
+                                LabeledContent(L10n.text("俗名"), value: profile.layName.isEmpty ? L10n.text("未填写") : profile.layName)
+                                LabeledContent(L10n.text("职位"), value: profile.position.isEmpty ? L10n.text("未填写") : profile.position)
+                                LabeledContent(L10n.text("宗派"), value: profile.sect.isEmpty ? L10n.text("未填写") : profile.sect)
+                                LabeledContent(L10n.text("认证状态"), value: L10n.lookup(profile.authStatusText))
                                 Text(L10n.text("身份资料由认证记录维护")).font(.caption).foregroundStyle(Color.textSecondary)
                             }.foregroundStyle(Color.textPrimary)
                         }
@@ -167,7 +180,7 @@ struct ProfileEditView: View {
                 if let msg = viewModel.message {
                     Text(L10n.lookup(msg))
                         .font(AppTypography.caption)
-                        .foregroundStyle(msg.contains("已保存") ? .stateSuccess : .stateError)
+                        .foregroundStyle(Color.stateError)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
@@ -176,7 +189,9 @@ struct ProfileEditView: View {
                     if #available(iOS 26.0, *) {
                         viewModel.bio = String(bioAttributed.characters)
                     }
-                    Task { await viewModel.save(skillsOnly: skillsOnly) }
+                    Task {
+                        if await viewModel.save(skillsOnly: skillsOnly) { dismiss() }
+                    }
                 }
             }
             .disabled(viewModel.isSaving)
@@ -189,8 +204,10 @@ struct ProfileEditView: View {
         .workspaceTitle(L10n.text(skillsOnly ? "专长管理" : "编辑资料"))
         .navigationBarTitleDisplayMode(.inline)
 
-        .interactiveDismissDisabled(viewModel.isSaving)
-        .navigationBarBackButtonHidden(viewModel.isSaving)
+        .modifier(MasterDraftGuard(changed: changed, saving: viewModel.isSaving))
+        .onReceive(viewModel.avatarDraft.$image.combineLatest(viewModel.avatarDraft.$url)) { image, url in
+            avatarChanged = image != nil || url != (profile?.avatar ?? "")
+        }
         .onAppear {
             guard !initialized else { return }
             initialized = true
@@ -258,4 +275,31 @@ struct RichTextToolbar: View {
         ProfileEditView(profile: nil)
     }
     .preferredColorScheme(.dark)
+}
+
+
+/// Only intercept Back when the editor contains a draft. Otherwise keep the system swipe gesture.
+struct MasterDraftGuard: ViewModifier {
+    let changed: Bool
+    let saving: Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirm = false
+
+    func body(content: Content) -> some View {
+        content
+            .interactiveDismissDisabled(changed || saving)
+            .navigationBarBackButtonHidden(changed || saving)
+            .toolbar {
+                if changed || saving {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(L10n.text("返回"), systemImage: "chevron.backward") { confirm = true }
+                            .disabled(saving)
+                    }
+                }
+            }
+            .confirmationDialog(L10n.text("放弃尚未保存的修改？"), isPresented: $confirm, titleVisibility: .visible) {
+                Button(L10n.text("放弃修改"), role: .destructive) { dismiss() }
+                Button(L10n.text("继续编辑"), role: .cancel) {}
+            }
+    }
 }

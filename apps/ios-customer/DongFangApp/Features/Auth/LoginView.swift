@@ -7,6 +7,8 @@ private struct IdentityCaptcha: Decodable {
 private struct IdentityOptions: Decodable {
   let emailEnabled: Bool
   let emailLogin: Bool?
+  let googleEnabled: Bool?
+  let googleIOSClientId: String?
   let smsEnabled: Bool
   let agreementVersion: String
 }
@@ -53,7 +55,41 @@ struct LoginView: View {
   init(register: Bool = false) {
     _mode = State(initialValue: register ? "register" : "login")
   }
-  private let master = false
+  @State private var authorization: GoogleAuthorization?
+  @State private var unlinkConfirmation = false
+  private var googleClient: GoogleAccountClient? {
+    GoogleAccountClient(enabled: options?.googleEnabled == true, serverID: options?.googleIOSClientId)
+  }
+  private var needsMail: Bool { mode != "login" && mode != "google" }
+  private var pageTitle: String {
+    switch mode {
+    case "emailCode": L10n.text("邮箱验证码登录")
+    case "google": L10n.text("Google 登录")
+    case "linkGoogle": L10n.text("关联 Google 账号")
+    case "unlinkGoogle": L10n.text("解除 Google 关联")
+    case "reset": L10n.text("找回密码")
+    default: L10n.text("问玄东方")
+    }
+  }
+  private var submitTitle: String {
+    if busy && !sendingCode { return L10n.text("正在处理…") }
+    switch mode {
+    case "google", "linkGoogle": return L10n.text("使用 Google 继续")
+    case "unlinkGoogle": return L10n.text("解除 Google 关联")
+    case "register": return L10n.text("注册")
+    case "reset": return L10n.text("重置密码")
+    default: return L10n.text("登录")
+    }
+  }
+  private var emailPurpose: String {
+    switch mode {
+    case "emailCode": "login"
+    case "linkGoogle": "google_link"
+    case "unlinkGoogle": "google_unlink"
+    case "register": "register"
+    default: "reset"
+    }
+  }
   private var proof: [String: String] { ["captchaId": captcha?.id ?? "", "captchaCode": human] }
   var body: some View {
     GeometryReader { geometry in
@@ -62,61 +98,92 @@ struct LoginView: View {
         HStack(spacing: 12) {
           Image("brand-logo").resizable().scaledToFit().frame(width: 44, height: 44)
             .accessibilityHidden(true)
-          Text(mode == "emailCode" ? L10n.text("邮箱验证码登录") : mode == "reset" ? L10n.text("找回密码") : L10n.text("问玄东方"))
+          Text(pageTitle)
             .font(AppTypography.title(24)).foregroundStyle(Color.textPrimary)
             .accessibilityAddTraits(.isHeader)
         }
-        if !master && (mode == "login" || mode == "register") {
+        if mode == "login" || mode == "register" {
           Picker(L10n.text("认证方式"), selection: $mode) {
             Text(L10n.text("账号登录")).tag("login")
             Text(L10n.text("邮箱注册")).tag("register")
           }.pickerStyle(.segmented).disabled(busy)
         }
-        AccountEntryFields(mode: mode, account: $account, email: $email, username: $username,
-                           password: $password, human: $human, code: $code,
-                           captcha: captcha?.image, retryAt: retryAt, emailEnabled: options?.emailEnabled == true,
-                           reload: { Task { await reloadCaptcha() } }, send: { Task { await sendCode() } })
-          .disabled(busy)
-        if mode == "register" {
-          Toggle(L10n.text("我已阅读并同意"), isOn: $agreed).disabled(busy)
-          HStack {
-            Button(L10n.text("用户协议")) { legal = "用户协议" }
-            Button(L10n.text("隐私政策")) { legal = "隐私政策" }
-          }.frame(minHeight: 44).disabled(busy)
-        }
-        if !failure.isEmpty {
-          Label(L10n.lookup(failure), systemImage: "exclamationmark.circle").font(.callout).foregroundStyle(Color.stateError).accessibilityLabel(L10n.lookup(L10n.text("错误：") + failure))
-        }
-        if !message.isEmpty {
-          Label(L10n.lookup(message), systemImage: "checkmark.circle").font(.callout).foregroundStyle(Color.brandDefault)
-        }
-        if options == nil && !failure.isEmpty {
-          Button(L10n.text("重试")) { Task { await loadOptions(); await reloadCaptcha() } }.frame(minHeight: 48)
-        }
-        if mode != "login" && options?.emailEnabled == false {
-          Text(L10n.text("邮箱验证暂未开放，请稍后重试。工作账户可联系管理员。")).font(.callout)
-        }
-        Button {
-          Task { await submit() }
-        } label: {
-          HStack {
-            Spacer()
-            if busy && !sendingCode { ProgressView() }
-            Text(L10n.lookup(busy && !sendingCode ? L10n.text("正在处理…") : (mode == "login" || mode == "emailCode") ? L10n.text("登录") : mode == "register" ? L10n.text("注册") : L10n.text("重置密码")))
-            Spacer()
-          }.frame(minHeight: 36)
-        }.buttonStyle(.borderedProminent).tint(Color.brandDefault).disabled(
-          busy || captcha == nil || (mode != "login" && options?.emailEnabled != true))
-          .accessibilityIdentifier("login-submit")
-        if mode == "login" && options?.emailLogin == true {
-          Button(L10n.text("邮箱验证码登录")) { mode = "emailCode" }
+        if let authorization {
+          VStack(alignment: .leading, spacing: 14) {
+            Label(L10n.text("请在系统浏览器完成 Google 授权"), systemImage: "arrow.up.forward.app")
+            Button(L10n.text("取消授权")) { cancelGoogle() }
+              .frame(minHeight: 44)
+          }
+          .task(id: authorization.state) {
+            let remaining = authorization.expires.timeIntervalSinceNow
+            if remaining > 0 {
+              do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+            }
+            if self.authorization?.state == authorization.state {
+              cancelGoogle(GoogleAccountError.expired.localizedDescription)
+            }
+          }
+        } else {
+          if mode == "linkGoogle" {
+            Text(L10n.text("请验证问玄注册邮箱，再选择相同邮箱的 Google 账号。")).font(.callout)
+          } else if mode == "unlinkGoogle" {
+            Text(L10n.text("验证问玄邮箱后，Google 将不能再用于此账号登录。")).font(.callout)
+          }
+          AccountEntryFields(mode: mode, account: $account, email: $email, username: $username,
+                             password: $password, human: $human, code: $code,
+                             captcha: captcha?.image, retryAt: retryAt, emailEnabled: options?.emailEnabled == true,
+                             reload: { Task { await reloadCaptcha() } }, send: { Task { await sendCode() } })
+            .disabled(busy)
+          if mode == "register" {
+            Toggle(L10n.text("我已阅读并同意"), isOn: $agreed).disabled(busy)
+            HStack {
+              Button(L10n.text("用户协议")) { legal = "用户协议" }
+              Button(L10n.text("隐私政策")) { legal = "隐私政策" }
+            }.frame(minHeight: 44).disabled(busy)
+          }
+          if !failure.isEmpty {
+            Label(L10n.lookup(failure), systemImage: "exclamationmark.circle").font(.callout).foregroundStyle(Color.stateError).accessibilityLabel(L10n.lookup(L10n.text("错误：") + failure))
+          }
+          if !message.isEmpty {
+            Label(L10n.lookup(message), systemImage: "checkmark.circle").font(.callout).foregroundStyle(Color.brandDefault)
+          }
+          if options == nil && !failure.isEmpty {
+            Button(L10n.text("重试")) { Task { await loadOptions(); await reloadCaptcha() } }.frame(minHeight: 48)
+          }
+          if needsMail && options?.emailEnabled == false {
+            Text(L10n.text("邮箱验证暂未开放，请稍后重试。工作账户可联系管理员。")).font(.callout)
+          }
+          Button {
+            if mode == "unlinkGoogle" { unlinkConfirmation = true }
+            else { Task { await submit() } }
+          } label: {
+            HStack {
+              Spacer()
+              if busy && !sendingCode { ProgressView() }
+              Text(submitTitle).fontWeight(.semibold).foregroundStyle(Color.textOnBrand)
+              Spacer()
+            }.frame(minHeight: 36)
+          }.accountSubmitStyle().disabled(
+            busy || captcha == nil || (needsMail && options?.emailEnabled != true))
+            .accessibilityIdentifier("login-submit")
+          if mode == "login" && options?.emailLogin == true {
+            Button(L10n.text("邮箱验证码登录")) { mode = "emailCode" }
+              .frame(minHeight: 44).disabled(busy)
+              .accessibilityIdentifier("login-email-code")
+          }
+          if mode == "login" && googleClient != nil {
+            Button(L10n.text("Google 登录")) { mode = "google" }
+              .frame(minHeight: 44).disabled(busy).accessibilityIdentifier("login-google")
+          } else if mode == "google" && options?.emailEnabled == true {
+            Button(L10n.text("首次关联 Google 账号")) { mode = "linkGoogle" }
+              .frame(minHeight: 44).disabled(busy).accessibilityIdentifier("login-google-link")
+            Button(L10n.text("解除 Google 关联")) { mode = "unlinkGoogle" }
+              .frame(minHeight: 44).disabled(busy).accessibilityIdentifier("login-google-unlink")
+          }
+          Button(L10n.lookup(mode == "login" ? L10n.text("忘记密码") : L10n.text("返回登录"))) { mode = mode == "login" ? "reset" : "login" }
             .frame(minHeight: 44).disabled(busy)
-            .accessibilityIdentifier("login-email-code")
+            .accessibilityIdentifier("login-recovery")
         }
-        Button(L10n.lookup(mode == "login" ? L10n.text("忘记密码") : L10n.text("返回登录"))) { mode = mode == "login" ? "reset" : "login" }
-          .frame(minHeight: 44).disabled(busy)
-          .accessibilityIdentifier("login-recovery")
-        if master { Text(L10n.text("工作账户由管理员开通；未绑定验证邮箱请联系管理员。")).font(.caption).foregroundStyle(.secondary) }
         Spacer(minLength: 12)
         loginPreferences
       }.padding(24).frame(maxWidth: 480)
@@ -130,8 +197,14 @@ struct LoginView: View {
       if options == nil { await loadOptions() }
       if captcha == nil { await reloadCaptcha() }
     }
+    .onOpenURL { url in Task { await finishGoogle(url) } }
+    .confirmationDialog(L10n.text("解除 Google 关联"), isPresented: $unlinkConfirmation, titleVisibility: .visible) {
+      Button(L10n.text("解除 Google 关联"), role: .destructive) { Task { await submit() } }
+      Button(L10n.text("取消"), role: .cancel) {}
+    } message: { Text(L10n.text("验证问玄邮箱后，Google 将不能再用于此账号登录。")) }
     .onChange(of: mode) { previous, _ in
       if previous == "login" && account.contains("@") { email = account }
+      authorization = nil
       agreed = false
       password = ""
       code = ""
@@ -205,8 +278,8 @@ struct LoginView: View {
     do {
       var body = proof
       body.merge([
-        "email": email, "purpose": mode == "emailCode" ? "login" : mode == "register" ? "register" : "reset",
-        "domain": master ? "admin" : "user",
+        "email": email, "purpose": emailPurpose,
+        "domain": "user",
       ]) { _, new in new }
       let result: IdentityNotice = try await APIClient.shared.request(
         .accountAuth(path: "email/code", body: body))
@@ -231,17 +304,32 @@ struct LoginView: View {
       failure = "用户名需为 4–32 位英文字母或数字，以字母开头"
       return
     }
-    if mode != "login" && mode != "emailCode" && !(12...128).contains(password.count) {
+    if needsMail && code.count != 6 { failure = "请输入六位邮箱验证码"; return }
+    if (mode == "register" || mode == "reset") && !(12...128).contains(password.count) {
       failure = "密码需为 12–128 个字符"
       return
     }
     busy = true
     defer { busy = false }
     do {
+      if mode == "google" || mode == "linkGoogle" {
+        try await beginGoogle()
+        return
+      }
+      if mode == "unlinkGoogle" {
+        var request = proof
+        request["email"] = email
+        request["code"] = code
+        let _: IdentityNotice = try await APIClient.shared.request(.accountAuth(path: "google/unlink", body: request))
+        account = email
+        mode = "login"
+        message = "已解除 Google 关联"
+        return
+      }
       var body = proof
       body.merge([
         "account": account, "password": password, "email": email, "username": username.lowercased(),
-        "code": code, "domain": master ? "admin" : "user",
+        "code": code, "domain": "user",
         "agreementVersion": options?.agreementVersion ?? "",
       ]) { _, new in new }
       if mode == "emailCode" {
@@ -275,6 +363,47 @@ struct LoginView: View {
       }
     } catch { failure = error.localizedDescription; await reloadCaptcha() }
   }
+  private func beginGoogle() async throws {
+    guard let client = googleClient else { throw GoogleAccountError.unavailable }
+    let link = mode == "linkGoogle"
+    var request = proof
+    request["channel"] = "ios"
+    request["action"] = link ? "link" : "login"
+    let attempt: GoogleAttempt = try await APIClient.shared.request(.accountAuth(path: "google/start", body: request))
+    let pending = try GoogleAuthorization(client: client, attempt: attempt, link: link)
+    authorization = pending
+    if !(await UIApplication.shared.open(pending.url)) {
+      authorization = nil
+      throw GoogleAccountError.unavailable
+    }
+  }
+
+  private func cancelGoogle(_ reason: String = "") {
+    authorization = nil
+    failure = reason
+    Task { await reloadCaptcha() }
+  }
+
+  private func finishGoogle(_ url: URL) async {
+    guard let pending = authorization else { return }
+    do {
+      guard let request = try pending.tokenRequest(for: url) else { return }
+      authorization = nil
+      busy = true
+      defer { busy = false }
+      var payload = ["channel": "ios", "action": pending.action, "credential": try await pending.credential(request)]
+      if pending.action == "link" {
+        payload["email"] = email
+        payload["code"] = code
+      }
+      let login: IdentityLogin = try await APIClient.shared.request(.accountAuth(path: "google/finish", body: payload))
+      try await accept(login)
+      dismiss()
+    } catch {
+      cancelGoogle(error.localizedDescription)
+    }
+  }
+
   private func accept(_ result: IdentityLogin) async throws {
     guard let id = result.userInfo?.userId else {
       throw NSError(

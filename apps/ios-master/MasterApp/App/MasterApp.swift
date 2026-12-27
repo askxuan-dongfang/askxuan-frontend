@@ -77,6 +77,11 @@ struct MasterApp: App {
                 case "announcements": NativeAnnouncementList(role: "master")
                 case "earnings": EarningsView()
                 case "pricing": PricingView()
+                case "calendar": CalendarView()
+                case "bookings": BookingsView()
+                case "reviews": ReviewsView()
+                case "blessings": BlessingTasksView()
+                case "blessing": BlessingTaskDetailView(taskId: 1)
                 case "services": ServiceTagsView()
                 default: MainTabView()
                 }

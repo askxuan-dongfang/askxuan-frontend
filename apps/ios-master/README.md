@@ -8,9 +8,9 @@
 
 ```sh
 xcodebuild -workspace MasterApp.xcworkspace -scheme MasterApp \
-  -configuration Release -sdk iphonesimulator \
+  -configuration Release -sdk iphonesimulator -jobs 2 \
   -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath /private/tmp/askxuan-master CODE_SIGNING_ALLOWED=NO build
+  -derivedDataPath /private/tmp/askxuan-master CODE_SIGNING_ALLOWED=NO 'OTHER_SWIFT_FLAGS=$(inherited) -j2' build
 ```
 
 真机需要签名、配置 Apple 推送和对应的设备权限。调试包使用 sandbox，发布包使用 production。推送可从通知页和设置中开关。聊天、来电由预约服务处理，站内消息和定向公告由消息服务处理。
@@ -21,18 +21,23 @@ xcodebuild -workspace MasterApp.xcworkspace -scheme MasterApp \
 - 预约支持状态、日期、排班、接单执行和服务回执。消息区支持会话搜索、未读筛选、站内通知和公告。
 - 咨询直接读取业务消息记录。文字、照片、语音、视频和文件使用同一账号的授权接口。附件上限为 20 MB。失败重试复用原消息编号。原生音视频入口依据服务端返回的通话能力显示，需启用 TURN 和麦克风、摄像头权限。
 - 我的包含头像、资料、专长、账号与安全、外观和语言。参考档位与服务定价分开维护，模拟提现只对服务端允许的已支付模拟结算显示。
+- 日程按周一排在首列，可跨月、回到今天和撤销修改。切换日期、刷新或返回时会提示处理未保存的时段。取消所有勾选后，需另行确认设置休息日。已有预约仍需履约。
+- 加持任务支持状态筛选，接单、拒绝、开始、完成均需确认。最多上传 9 份图片凭证。开光凭证与评价图片可在应用内查看、双击和双指缩放。
+- 评价管理显示服务端按大师汇总的平均分和总数，支持星级筛选。未回复的预约评价可回复一次，最多 500 字。资料、专长、参考档位及服务价格在退出编辑时提示尚未保存的修改。
+- 登录、入驻、激活与重置密码使用问玄工作账号。Google 关联属于信众账号，不能作为大师凭据使用。
 
 ## 本地验收
 
-在前端仓根执行以下命令。前三组只使用合成数据，最后一项在本机 18417 端口提供内存中的演示数据，不向外转发。
+在前端仓根执行以下命令。前四组只使用合成数据，最后一项在本机 18417 端口提供内存中的演示数据，不向外转发。
 
 ```sh
 bash apps/ios-customer/scripts/test-auth-expiry.sh
 bash apps/ios-master/Tests/run-onboarding-regression.sh
+bash apps/ios-master/Tests/run-master-workflows.sh
 xcrun swiftc -swift-version 5 packages/chat-native/ChatNativeAPI.swift packages/chat-native/ChatThread.swift \
   apps/ios-master/Tests/NativeChatRegression.swift -o /private/tmp/askxuan-chat-regression
 /private/tmp/askxuan-chat-regression
 python3 apps/ios-master/Tests/native-chat-fixture.py
 ```
 
-Debug 构建可通过 `ASKXUAN_JOURNEY_API_URL=http://127.0.0.1:18417/api/v1` 指定本机服务。仅在此时支持 `ASKXUAN_NATIVE_SCREEN` 直达 `chat`、`announcements`、`earnings`、`pricing`、`services`。合成账号需配合工程已有的调试启动参数，勿使用真实凭据。模拟器构建或演示不代表系统推送、通话质量和真实业务已完成验收。
+Debug 构建可通过 `ASKXUAN_JOURNEY_API_URL=http://127.0.0.1:18417/api/v1` 指定本机服务。仅在此时支持 `ASKXUAN_NATIVE_SCREEN` 直达 `chat`、`announcements`、`earnings`、`pricing`、`services`、`bookings`、`calendar`、`reviews`、`blessings` 和 `blessing`。本机联调令牌使用单独的钥匙串服务。合成账号需配合工程已有的调试启动参数，勿使用真实凭据。模拟器构建或演示不代表系统推送、通话质量和真实业务已完成验收。

@@ -122,6 +122,7 @@ struct AiReportWorkspace: View {
     @State private var photoData: Data?
     @State private var photoLoading = false
     @State private var pdfURL: URL?
+    @State private var reflection: AiMemoryEntry?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var accent: Color { .accentDefault }
     private var fieldsReady: Bool { (skill?.inputSchema.fields ?? []).allSatisfy { $0.valid(in: inputs) } }
@@ -145,6 +146,7 @@ struct AiReportWorkspace: View {
         .boardVisit(.ai)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .sheet(item:$reflection) { entry in AiMemoryEditor(entry:entry) }
         .task(id: selectedPhoto) {
             guard let selectedPhoto else { return }
             photoLoading = true; defer { photoLoading = false }
@@ -237,7 +239,8 @@ struct AiReportWorkspace: View {
                     }
                     AiMarkdownText(text: r.content, large: largeType).foregroundStyle(Color.textPrimary)
                     Text(L10n.text("✦ 让解读回到生活，让行动带来答案。")).font(AppTypography.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 20);
- Button(L10n.text("生成 PDF（含图表）")) { do { pdfURL = try AiReportPDF.export(r) } catch { self.error = error.localizedDescription } }
+                    Button(L10n.text("记录后续"), systemImage:"square.and.pencil") { reflection = .reflection(r) }
+                    Button(L10n.text("生成 PDF（含图表）")) { do { pdfURL = try AiReportPDF.export(r) } catch { self.error = error.localizedDescription } }
                     if let pdfURL { ShareLink(item: pdfURL) { Label(L10n.text("保存或分享 PDF"), systemImage: "square.and.arrow.up") } }
  ShareLink(item: r.title + "\n\n" + r.content) { Label(L10n.text("保存或分享报告"), systemImage: "square.and.arrow.up") }; primary("围绕这份报告继续问事 →") { Task { await followup(r) } }; Text(L10n.text("自动带入报告内容，聊天按账户正常额度使用。")).font(.footnote).foregroundStyle(.secondary) }
             } else {

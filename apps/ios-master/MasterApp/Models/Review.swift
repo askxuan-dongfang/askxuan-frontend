@@ -19,6 +19,7 @@ struct Review: Identifiable, Decodable {
     let images: String       // JSON 数组字符串
     let status: String
     let createTime: String
+    var masterReply: String?
 }
 
 /// 评价列表响应
@@ -54,4 +55,16 @@ extension Review {
         default:           return targetType
         }
     }
+}
+
+
+struct MasterRatingSummary: Decodable {
+    let kind: String
+    let code: String
+    let average: Double
+    let count: Int64
+}
+
+struct MasterReviewConfirmation: Decodable {
+    let id: Int64
 }

@@ -205,9 +205,20 @@ final class DiyViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         do {
-            let response: PageResponse<Material> = try await apiClient.request(
-                .diyMaterials(category: nil, page: 1, size: 100))
-            materials = response.list
+            var catalog = [Material]()
+            var ids = Set<Int64>()
+            var page = 1
+            while true {
+                let response: PageResponse<Material> = try await apiClient.request(
+                    .diyMaterials(category: nil, page: page, size: 100))
+                try Task.checkCancellation()
+                let batch = response.list.filter { ids.insert($0.id).inserted }
+                guard !batch.isEmpty else { break }
+                catalog += batch
+                if catalog.count >= response.total { break }
+                page += 1
+            }
+            materials = catalog
             syncCartItems()
         } catch {
             materials = []
@@ -487,6 +498,17 @@ final class DiyViewModel: ObservableObject {
     }
 
     // MARK: - Design document
+    // The proposal has already been checked against the live catalog. Only
+    // apply it after the user explicitly accepts replacing any existing draft.
+    func applyProposal(beads: [DiyBeadSlot], cord: Material, wrist: Int, name: String) {
+        recordMutation()
+        currentDesign = nil
+        designName = String(name.prefix(40))
+        designDescription = ""
+        apply(DiyEditorSnapshot(beads: beads, cord: cord, wristSizeMm: wrist, fitAllowanceMm: 8))
+        finishMutation()
+    }
+
     func designDocument() -> DiyDesignDocument {
         let orderedBeads = beadSlots.enumerated().map { index, bead -> DiyBeadSlot in
             var value = bead

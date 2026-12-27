@@ -24,5 +24,6 @@ strings.update({
     '更换图片验证码':'New verification image', '发送后图片会更新，提交前请输入新图片验证码。':
         'The image will change. Enter the new verification code before submitting.'
 })
+strings.update(json.loads((app / 'scripts/native-en.json').read_text()))
 (app / 'DongFangApp/Resources/en.json').write_text(json.dumps(strings,ensure_ascii=False,sort_keys=True,indent=2)+'\n')
 print(f'{len(strings)} customer English messages')

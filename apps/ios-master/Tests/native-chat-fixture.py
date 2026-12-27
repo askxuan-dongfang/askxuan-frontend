@@ -23,12 +23,24 @@ messages=[message(1,"customer","您好，请问预约后在哪里查看服务进
 booking=dict(id="1",userId="1",templeId="local",templeName="云山寺",masterId="1",masterName="",
              serviceId="S001",serviceName="祈福",bookingDate=today,timeSlot="09:00–12:00",serviceFee=200,
              meritMoney=0,totalFee=200,paymentStatus="success",meritMoneyTier="",status="pending",note="",createdAt=today)
+reviews = [dict(id=i, reviewNo=f"R-2026-{i:03d}", userId="", targetType="booking", targetId=str(i),
+                rating=stars, content=text, images="[]", status="normal", createTime=today+" 12:58:00", masterReply=reply)
+           for i, (stars, text, reply) in enumerate([
+               (5, "预约很顺利，感谢师傅耐心讲解。", ""),
+               (4, "准时收到消息，服务安排很清楚。", "感谢您的反馈。"),
+               (5, "谢谢师傅。", "")], 1)]
+blessings = [dict(id=i, taskNo=f"KG-2026-{i:03d}", diyOrderNo=f"DIY-{i:03d}", templeCode="LOCAL", masterCode="1",
+                  status=status, certificateUrls=[], assignTime=today+" 08:30:00", completeTime="", createTime=today)
+             for i, status in enumerate(["assigned", "accepted", "in_progress"], 1)]
 data.update({
     "chats":page([peer]),"chats/LOCAL-CHAT":peer,
     "chats/LOCAL-CHAT/call-capabilities":{"enabled":False,"iceServers":[]},
     "chats/incoming-call":{"call":None},"chats/unread":{"count":0},
+    "admin/masters/schedules":page([dict(id=1,revision=3,masterCode="1",date=today,timeSlots=["09:00-12:00"],status="available",createTime=today)]),
     "admin/masters/bookings":page([booking]),"admin/masters/bookings/1":booking,
-    "admin/masters/blessing-tasks":page([]),"admin/masters/reviews":page([]),
+    "admin/masters/blessing-tasks": page(blessings), "admin/masters/reviews": page(reviews),
+    **{f"admin/masters/blessing-tasks/{row['id']}": row for row in blessings},
+    "reviews/ratings": [{"code": "1", "kind": "master", "average": 4.67, "count": 3}],
     "admin/masters/earnings/summary":{"monthIncome":0,"totalIncome":0,"withdrawable":0,"trend":[]},
     "admin/masters/service-tags":{"list":[{"serviceCode":"S001","price":88.50,"status":"enabled"}]},
     "finance/records/master":{"summary":{"pendingCents":0,"confirmedCents":0,"recordedPaidCents":0},
@@ -41,12 +53,22 @@ data["admin/masters/profile"]["pricing"]="功德金档位：¥99 / ¥1999\n说�
 class ChatFixture(base["Handler"]):
     def do_GET(self):
         url=urlparse(self.path)
+        params = parse_qs(url.query)
+        if url.path == "/api/v1/admin/masters/reviews":
+            return self.respond(page([r for r in reviews if 'rating' not in params or str(r["rating"]) == params["rating"][0]]))
+        if url.path == "/api/v1/admin/masters/blessing-tasks":
+            return self.respond(page([b for b in blessings if 'status' not in params or b['status'] == params['status'][0]]))
         if url.path=="/api/v1/chats/LOCAL-CHAT/messages":
             after=int(parse_qs(url.query).get("afterId",[0])[0])
             return self.respond(dict(list=[m for m in messages if m["id"]>after],hasMore=False,readThrough=len(messages),peerReadThrough=2))
         return super().do_GET()
     def do_POST(self):
         path=urlparse(self.path).path
+        if path == "/api/v1/admin/reviews/1/reply":
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            if body.get("replierType") == "master" and body.get("replierId") == "" and 0 < len(body.get("content", "")) <= 500:
+                return self.respond({"id": 1})
+            return self.respond({}, 400)
         if path.startswith("/api/v1/chats/LOCAL-CHAT/"):
             body=self.rfile.read(int(self.headers.get("Content-Length","0")))
             if path.endswith("/read"):

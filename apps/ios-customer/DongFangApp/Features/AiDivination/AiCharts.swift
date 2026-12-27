@@ -69,7 +69,7 @@ struct SaveAiChart: View {
                 } catch { self.error = error.localizedDescription }
             }
         } label: {
-            Label(L10n.lookup(saved ? "已保存到命盘" : "保存命盘"), systemImage: saved ? "checkmark" : "square.and.arrow.down")
+            Label((saved ? L10n.text("已保存到命盘") : L10n.text("保存命盘")), systemImage: saved ? "checkmark" : "square.and.arrow.down")
         }
         .disabled(busy || saved)
         .font(.subheadline)
@@ -91,6 +91,8 @@ struct AiChartLibrary: View {
     @State private var open: AiChart?
     @State private var deletion: AiChart?
     @State private var studio: Method?
+    @State private var pendingOpen: AiChart?
+    @State private var newlyDrawn: Int64?
     private struct Method: Identifiable {
         let id: String
         let title: String
@@ -150,7 +152,7 @@ struct AiChartLibrary: View {
                         Text(error).foregroundStyle(Color.stateError)
                         Button(L10n.text("重试")) { Task { await load() } }
                     } else if matches.isEmpty && !busy {
-                        Text(L10n.lookup(rows.isEmpty ? "还没有保存的命盘" : "没有匹配的命盘")).foregroundStyle(.secondary)
+                        Text((rows.isEmpty ? L10n.text("还没有保存的命盘") : L10n.text("没有匹配的命盘"))).foregroundStyle(.secondary)
                     }
                     ForEach(matches) { row in
                         Button { choose(row) } label: {
@@ -180,19 +182,25 @@ struct AiChartLibrary: View {
         .scrollContentBackground(.hidden).background(Color.bgPrimary)
         .task(id: auth.sessionID) { rows = []; await load() }
         .refreshable { await load() }
-        .sheet(item: $studio) { entry in
+        .sheet(item: $studio, onDismiss: {
+            if let pendingOpen {
+                open = pendingOpen
+                self.pendingOpen = nil
+            }
+        }) { entry in
             NavigationStack {
                 AiChartStudio(code: entry.id, title: entry.title, skill: model.skills.first { $0.code == entry.id }) { result in
                     rows.removeAll { $0.id == result.id }
                     rows.insert(result, at: 0)
+                    pendingOpen = result
+                    newlyDrawn = result.id
                     studio = nil
-                    open = result
                 }
             }
         }
-        .sheet(item: $open) { item in
+        .sheet(item: $open, onDismiss: { newlyDrawn = nil }) { item in
             NavigationStack {
-                AiChartComparison(item: item, choices: rows) { ids, question in
+                AiChartComparison(item: item, choices: rows, newlyDrawn: newlyDrawn) { ids, question in
                     open = nil
                     ask?(ids, question)
                 }
@@ -235,6 +243,7 @@ struct AiChartLibrary: View {
 private struct AiChartComparison: View {
     let item: AiChart
     let choices: [AiChart]
+    let newlyDrawn: Int64?
     let ask: ([Int64], String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var compared: Int64 = 0
@@ -262,9 +271,9 @@ private struct AiChartComparison: View {
                     Button(L10n.text("重试")) { revision += 1 }
                 } else if charts.isEmpty { ProgressView() }
                 else {
-                    TextField(L10n.lookup(compared == 0 ? "围绕这张原盘提问" : "问两张盘有哪些异同"), text: $question, axis: .vertical)
+                    TextField((compared == 0 ? L10n.text("围绕这张原盘提问") : L10n.text("问两张盘有哪些异同")), text: $question, axis: .vertical)
                         .textFieldStyle(.roundedBorder)
-                    Button(L10n.lookup(compared == 0 ? "带盘提问" : "对比提问")) {
+                    Button((compared == 0 ? L10n.text("带盘提问") : L10n.text("对比提问"))) {
                         ask(displayed.map(\.id), question)
                     }.buttonStyle(.borderedProminent)
                         .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || question.count > 1500)
@@ -273,7 +282,7 @@ private struct AiChartComparison: View {
                         if chart.origin == "report", let id = chart.sourceId {
                             NavigationLink(L10n.text("读报告")) { AiReportWorkspace(reportID: id) }
                         }
-                        ChartBlocks(blocks: chart.blocks ?? [])
+                        ChartBlocks(blocks: chart.blocks ?? [], covered: chart.skill == "tarot" && chart.id == newlyDrawn)
                         Divider()
                     }
                 }
@@ -297,42 +306,6 @@ private struct AiChartComparison: View {
     private var displayed: [AiChart] { orderReversed ? Array(charts.reversed()) : charts }
 }
 
-struct ChartBlocks: View {
-    let blocks: [AiReportBlock]
-    @State private var revealed = Set<Int>()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let ordered = blocks.filter { $0.title != "排盘时间核对" } + blocks.filter { $0.title == "排盘时间核对" }
-        ForEach(Array(ordered.enumerated()), id: \.offset) { _, block in
-            if block.kind == "cards", let cards = block.items {
-                Text(block.title).font(AppTypography.section)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104))]) {
-                    ForEach(Array(cards.enumerated()), id: \.offset) { i, item in
-                        Button {
-                            withAnimation(reduceMotion ? nil : AppMotion.reveal) { _ = revealed.insert(i) }
-                        } label: {
-                            VStack(spacing: 8) {
-                                Text(item.label).font(.caption)
-                                if revealed.contains(i) {
-                                    Text(item.value).font(.headline)
-                                    if let detail = item.detail { Text(detail).font(.caption) }
-                                } else {
-                                    Image(systemName: "sparkles").font(.title)
-                                    Text(L10n.text("翻开")).font(.caption)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 154)
-                            .background(Color.bgSecondary, in: .rect(cornerRadius: 14))
-                            .rotation3DEffect(.degrees(reduceMotion || revealed.contains(i) ? 0 : 360), axis: (0,1,0))
-                        }
-                    }
-                }
-            } else { AiReportBlockView(block: block).frame(maxWidth: .infinity, alignment: .leading) }
-        }
-    }
-}
-
 struct AiChartStudio: View {
     let code: String
     let title: String
@@ -349,6 +322,8 @@ struct AiChartStudio: View {
     @State private var busy = false
     @State private var error: String?
     @State private var shake = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var lastToss = Date.distantPast
     private var automatic: Bool { code == "xiaoliuren" && !manual }
     private var coin: Bool { code == "liuyao" && !manual }
     private var fields: [AiSkillField] {
@@ -386,6 +361,8 @@ struct AiChartStudio: View {
                                     .font(.title).frame(width: 62, height: 62)
                                     .background(.yellow.gradient, in: Circle())
                                     .foregroundStyle(Color.brown)
+                                    .rotation3DEffect(.degrees(reduced ? 0 : Double(tosses.count * 360)), axis: (1, 0.2, 0))
+                                    .animation(reduced ? nil : AppMotion.reveal, value: tosses.count)
                                     .accessibilityLabel(L10n.text("铜钱 \(i + 1)"))
                             }
                         }.frame(maxWidth: .infinity).sensoryFeedback(.impact, trigger: tosses.count)
@@ -398,15 +375,24 @@ struct AiChartStudio: View {
                             Button(L10n.text("投币 · \(tosses.count) / 6")) { toss(count: 1) }
                             Button(L10n.text("一次投完剩余爻")) { toss(count: 6 - tosses.count) }
                         }
-                        if !tosses.isEmpty { Button(L10n.text("重新投币")) { tosses.removeAll() } }
+                        if !tosses.isEmpty { Button(L10n.text("重新投币")) { tosses.removeAll(); lastToss = .distantPast; shake = false } }
                     }
                 }
                 Section {
+                    if code == "tarot" { AiShuffleDeck(shuffling: busy) }
                     if coin || code == "tarot" {
-                        Toggle(L10n.text("摇一摇"), isOn: $shake)
-                            .background {
-                                if shake { ShakeReceiver { if coin { toss(count: 1) } else { Task { await submit() } } } }
-                            }
+                        HStack {
+                            Toggle(L10n.text("摇一摇"), isOn: $shake)
+                                .background {
+                                    if shake {
+                                        ShakeReceiver {
+                                            if coin { toss(count: 1) }
+                                            else { shake = false; Task { await submit() } }
+                                        }
+                                    }
+                                }
+                            AiCastSoundButton()
+                        }
                     }
                     if let error { Text(error).foregroundStyle(Color.stateError) }
                     if busy { ProgressView() }
@@ -439,7 +425,7 @@ struct AiChartStudio: View {
                 }
             }
             if let example = AiChart.examples[code] {
-                Section(L10n.text("示例盘面 · 合成资料")) { ChartBlocks(blocks: example) }
+                Section(L10n.text("示例盘面 · 合成资料")) { ChartBlocks(blocks: example, covered: true) }
             }
         }
         .disabled(busy)
@@ -456,8 +442,11 @@ struct AiChartStudio: View {
         .interactiveDismissDisabled(busy)
     }
 
-    private func toss(count: Int) {
-        guard !busy, tosses.count + count <= 6 else { return }
+    @MainActor private func toss(count: Int) {
+        guard !busy, tosses.count + count <= 6, Date().timeIntervalSince(lastToss) > 0.3 else { return }
+        lastToss = Date()
+        AiCastSound.shared.play(.coins)
+        if tosses.count + count == 6 { shake = false }
         tosses.append(contentsOf: (0..<count).map { _ in Int.random(in: 0...7) })
     }
 
@@ -473,6 +462,7 @@ struct AiChartStudio: View {
             if !value.isEmpty { inputs[field.key] = value }
         }
         busy = true
+        if code == "tarot" { AiCastSound.shared.play(.shuffle) }
         error = nil
         defer { busy = false }
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)

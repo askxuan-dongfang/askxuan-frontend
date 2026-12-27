@@ -30,6 +30,8 @@ enum BlessingTaskStatus: String, Decodable {
     case completed    = "completed"     // 已完成
     case rejected     = "rejected"      // 已拒绝
 
+    case unknown
+
     /// 是否终态
     var isTerminal: Bool { self == .completed || self == .rejected }
 
@@ -49,6 +51,7 @@ enum BlessingTaskStatus: String, Decodable {
         case .accepted:    return ("已接单", .accentDefault)
         case .inProgress:  return ("进行中", .brandLight)
         case .completed:   return ("已完成", .stateSuccess)
+        case .unknown:     return ("未知状态", .textTertiary)
         case .rejected:    return ("已拒绝", .textTertiary)
         }
     }
@@ -66,7 +69,7 @@ struct BlessingTaskListResponse: Decodable {
 
 extension BlessingTask {
     var statusEnum: BlessingTaskStatus {
-        BlessingTaskStatus(rawValue: status) ?? .assigned
+        BlessingTaskStatus(rawValue: status) ?? .unknown
     }
 
     /// 是否可接单

@@ -11,7 +11,7 @@ import SwiftUI
 
 @MainActor
 final class PricingViewModel: ObservableObject {
-    @Published var pricingText: String = ""
+    @Published var pricingText: String = "" { didSet { message = nil } }
     @Published var selectedTiers: [String] = []
     @Published private(set) var loaded = false
     @Published var isLoading: Bool = false
@@ -100,7 +100,11 @@ struct PricingView: View {
                     else { Button(L10n.text("重试")) { Task { await viewModel.load() } } }
                 }
 
-                // 保存按钮
+                if !viewModel.selectedTiers.isEmpty {
+                    Text(viewModel.selectedTiers.joined(separator: " / "))
+                        .font(.callout.monospacedDigit()).foregroundStyle(Color.brandDefault)
+                }
+
                 PrimaryButton(title: L10n.text("保存说明"), icon: "checkmark.circle.fill",
                               isEnabled: viewModel.canSave,
                               isLoading: viewModel.isSaving) {
@@ -124,7 +128,10 @@ struct PricingView: View {
         .workspaceTitle(L10n.text("参考档位与说明"))
         .navigationBarTitleDisplayMode(.large)
 
-        .task { await viewModel.load() }
+        .task { if !viewModel.loaded { await viewModel.load() } }
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(MasterDraftGuard(changed: viewModel.canSave, saving: viewModel.isSaving))
+        .sensoryFeedback(.selection, trigger: viewModel.selectedTiers)
     }
 
     private var pricingEditor: some View {
@@ -167,7 +174,7 @@ struct PricingView: View {
                     } label: {
                         Text(L10n.lookup(tier))
                             .font(AppTypography.body.weight(selected ? .bold : .regular))
-                            .foregroundStyle(selected ? .white : .textPrimary)
+                            .foregroundStyle(selected ? Color.textOnBrand : Color.textPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
                             .background(
@@ -179,6 +186,7 @@ struct PricingView: View {
                             .cornerRadius(AppRadius.md)
                     }
                     .buttonStyle(CardPressButtonStyle())
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
         }

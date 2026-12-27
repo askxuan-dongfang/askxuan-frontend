@@ -47,7 +47,7 @@ final class AppLanguageStore {
 
 enum L10n {
     static let store = AppLanguageStore.shared
-    private static let traditional = catalog("zh-Hant")
+    private static let traditional = catalog("zh-Hant").merging(catalog("Native-zh-Hant")) { shared, _ in shared }
     #if ASKXUAN_CUSTOMER
     private static let english = catalog("en")
     #endif

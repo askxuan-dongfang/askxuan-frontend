@@ -794,6 +794,7 @@ struct AiMessageSendRequest: Encodable {
 	let attachments: [AiImageAttachment]
     var chartIds: [Int64]? = nil
     var webSearch: Bool? = nil
+    var compareReportId: Int64? = nil
 }
 
 struct AiImageAttachment: Codable, Identifiable {
