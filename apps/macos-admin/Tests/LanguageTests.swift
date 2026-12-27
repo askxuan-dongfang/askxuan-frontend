@@ -1,6 +1,10 @@
 import Testing
 import Foundation
+#if TEMPLE_ADMIN
+@testable import AskXuanTemple
+#else
 @testable import AskXuanAdmin
+#endif
 
 struct LanguageTests {
     @Test(arguments: [(["zh-CN"], "zh-Hans"), (["zh-TW"], "zh-Hant"), (["zh-HK"], "zh-Hant"), (["zh-MO"], "zh-Hant"), (["zh-Hans-TW"], "zh-Hans"), (["zh_Hant_CN"], "zh-Hant"), (["en", "zh-TW"], "zh-Hant"), (["en"], "zh-Hans")])

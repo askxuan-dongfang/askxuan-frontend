@@ -1,5 +1,7 @@
 # 问玄东方 · 信众 iOS
 
+> 本目录保留旧版 SwiftUI 实现。与最新网页同步的应用使用[四角色 iOS 工程](../ios/README.md)。新旧版本沿用相同的应用标识，在同一设备上安装会替换另一版本。
+
 当前产品版本：`0.0.1`。
 
 当前信众原生 App，使用 Swift、SwiftUI、MVVM 与 CocoaPods。入口为 `DongFangApp.xcworkspace`。

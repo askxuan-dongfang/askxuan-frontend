@@ -1,123 +1,238 @@
 import AppKit
+import SwiftUI
 import WebKit
-import Combine
 
 @MainActor
 final class AdminSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
-    let portal: AdminPortal
+    let route: PortalRoute
     let webView: WKWebView
     @Published private(set) var loading = false
     @Published private(set) var progress = 0.0
-    @Published private(set) var canGoBack = false
-    @Published private(set) var canGoForward = false
+    @Published private var webHistory = (back: false, forward: false)
+    @Published private var pageHistory = (back: false, forward: false)
+    var canGoBack: Bool { webHistory.back || pageHistory.back }
+    var canGoForward: Bool { webHistory.forward || pageHistory.forward }
+    let navigation = ManagementNavigation()
+    @Published private(set) var appearance: ColorScheme?
     @Published private(set) var failure: String?
     @Published var downloadMessage: String?
-    var switchPortal: ((AdminPortal, URL) -> Void)?
-    var languageChanged: (() -> Void)?
+    @Published var preview: WKWebView?
+    private var retryURL: URL?
     private var observations: [NSKeyValueObservation] = []
-    private var started = false
     private var activeDownloads: [ObjectIdentifier: WKDownload] = [:]
     private var destinations: [ObjectIdentifier: URL] = [:]
 
-    init(portal: AdminPortal) {
-        self.portal = portal
+    init(route: PortalRoute = .configured, store: WKWebsiteDataStore? = nil) {
+        self.route = route
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: portal.storeID)
-        configuration.applicationNameForUserAgent = "AskXuanAdmin/0.0.1"
+        configuration.websiteDataStore = store ?? WKWebsiteDataStore(forIdentifier: route.storeID)
+        configuration.applicationNameForUserAgent = "AskXuanMac/0.0.1"
+        // Backups use a signed window.open after the request finishes. Check every popup below.
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
-        configuration.userContentController.add(WeakLanguageHandler(self), name: "askxuanLanguage")
-        configureLanguageScript()
+        let bridge = webView.configuration.userContentController
+        bridge.add(WeakMessageHandler(self), name: "portal")
+        bridge.addUserScript(WKUserScript(source: ManagementBridge.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        bridge.addUserScript(WKUserScript(source: Self.bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
+        webView.allowsMagnification = true
         observations = [
             webView.observe(\.isLoading, options: [.new]) { [weak self] view, _ in Task { @MainActor in self?.loading = view.isLoading } },
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] view, _ in Task { @MainActor in self?.progress = view.estimatedProgress } },
-            webView.observe(\.canGoBack, options: [.new]) { [weak self] view, _ in Task { @MainActor in self?.canGoBack = view.canGoBack } },
-            webView.observe(\.canGoForward, options: [.new]) { [weak self] view, _ in Task { @MainActor in self?.canGoForward = view.canGoForward } }
+            webView.observe(\.canGoBack, options: [.new]) { [weak self] view, _ in Task { @MainActor in self?.webHistory.back = view.canGoBack } },
+            webView.observe(\.canGoForward, options: [.new]) { [weak self] view, _ in Task { @MainActor in self?.webHistory.forward = view.canGoForward } },
+            webView.observe(\.url, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.updatePageHistory() } }
         ]
     }
-    private func configureLanguageScript() {
-        let preference = L10n.store.preference.rawValue
-        let source = """
-        if (location.origin === \(String(data: try! JSONEncoder().encode(AdminEnvironment.origin.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))), encoding: .utf8)!)) {
-          try { localStorage.setItem('askxuan-language', '\(preference)'); } catch (_) {}
-          window.addEventListener('askxuan:language-change', event => {
-            window.webkit.messageHandlers.askxuanLanguage.postMessage(event.detail.preference);
-          });
-        }
+
+    // Let the web app decide which menus exist for this account. No login data crosses the bridge.
+    private static let bridgeScript = """
+        (() => {
+          const send = message => window.webkit.messageHandlers.portal.postMessage(message);
+          window.addEventListener('askxuan:language-change', e => send({ language: e.detail.preference }));
+          window.addEventListener('askxuan:admin-theme-change', e => send({ theme: e.detail.preference }));
+          window.print = () => send({ print: true });
+        })();
         """
-        webView.configuration.userContentController.removeAllUserScripts()
-        webView.configuration.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+
+    func updateLanguage(_ preference: LanguagePreference) {
+        L10n.store.preference = preference
+        guard let url = webView.url, route.owns(url) else { return }
+        webView.callAsyncJavaScript("""
+            localStorage.setItem('askxuan-language', value);
+            window.dispatchEvent(new StorageEvent('storage', { key: 'askxuan-language' }));
+            """, arguments: ["value": preference.rawValue], in: nil, in: .page)
     }
-    func updateLanguage() {
-        configureLanguageScript()
-        guard let url = webView.url, AdminPortal.sameOrigin(url, AdminEnvironment.origin) else { return }
-        let preference = L10n.store.preference.rawValue
-        webView.evaluateJavaScript("if (localStorage.getItem('askxuan-language') !== '\(preference)') { localStorage.setItem('askxuan-language', '\(preference)'); window.dispatchEvent(new StorageEvent('storage', { key: 'askxuan-language' })); }")
-    }
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
-              AdminPortal.sameOrigin(url, AdminEnvironment.origin),
-              let raw = message.body as? String, let preference = LanguagePreference(rawValue: raw),
-              preference != L10n.store.preference else { return }
-        L10n.store.preference = preference
-        languageChanged?()
+              route.owns(url), let item = message.body as? [String: Any] else { return }
+        if let raw = item["language"] as? String, let preference = LanguagePreference(rawValue: raw) {
+            L10n.store.preference = preference
+        } else if let theme = item["theme"] as? String {
+            appearance = theme == "dark" ? .dark : theme == "light" ? .light : nil
+        } else if item["type"] as? String == "management" {
+            navigation.receive(item)
+        } else if item["print"] as? Bool == true {
+            printPage()
+        }
     }
-    func startIfNeeded() { if !started { started = true; home() } }
+
+    func choose(_ id: Int) {
+        webView.evaluateJavaScript(ManagementBridge.choose(id))
+    }
+
+    func searchMenu() {
+        webView.window?.makeFirstResponder(webView)
+        webView.evaluateJavaScript("""
+            (() => {
+              document.querySelector('.ax-admin-nav-toggle[aria-expanded="false"]')?.click();
+              queueMicrotask(() => {
+                const field = document.querySelector('#admin-navigation .menu-search input');
+                field?.focus();
+                field?.select();
+              });
+            })()
+            """)
+    }
+
     func load(_ url: URL) {
-        guard portal.owns(url, origin: AdminEnvironment.origin) else { return }
+        guard route.owns(url) else { return }
         failure = nil
+        retryURL = url
         webView.load(URLRequest(url: url))
     }
-    func home() { load(AdminEnvironment.origin.appendingPathComponent(portal.path)) }
-    func reload() { failure = nil; if webView.url == nil { home() } else { webView.reload() } }
+
+    func home() { load(route.home) }
+
+    func reload() {
+        if failure != nil, let retryURL { load(retryURL) }
+        else if webView.url == nil { home() }
+        else { failure = nil; webView.reload() }
+    }
+
+    // WebKit can skip script-created history entries after multiple rapid Vue transitions.
+    private func updatePageHistory() {
+        guard let url = webView.url, route.owns(url) else { return }
+        webView.evaluateJavaScript("[!!history.state?.back, !!history.state?.forward]") { [weak self] value, _ in
+            guard let self, self.webView.url == url, let flags = value as? [Bool], flags.count == 2 else { return }
+            self.pageHistory = (flags[0], flags[1])
+        }
+    }
+
+    func back() {
+        webView.evaluateJavaScript("history.back()")
+    }
+
+    func forward() {
+        webView.evaluateJavaScript("history.forward()")
+    }
+
     func zoom(by delta: Double) { webView.pageZoom = min(2, max(0.5, webView.pageZoom + delta)) }
-    func openInBrowser() { if let url = webView.url, portal.owns(url, origin: AdminEnvironment.origin) { NSWorkspace.shared.open(url) } }
+
+    func openInBrowser() {
+        if let url = webView.url, let safe = route.browserURL(url) {
+            NSWorkspace.shared.open(safe)
+        }
+    }
+
     func printPage() {
         guard let window = webView.window else { return }
         let operation = webView.printOperation(with: NSPrintInfo.shared)
         operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
     }
+
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { failure = nil }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        self.navigation.reset()
+        pageHistory = (false, false)
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        retryURL = nil
+        updatePageHistory()
+    }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { show(error) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { show(error) }
     private func show(_ error: Error) {
-        guard (error as NSError).code != NSURLErrorCancelled else { return }
+        let detail = error as NSError
+        guard detail.code != NSURLErrorCancelled,
+              !(detail.domain == "WebKitErrorDomain" && detail.code == 102) else { return }
+        if let url = detail.userInfo[NSURLErrorFailingURLErrorKey] as? URL, route.owns(url) {
+            retryURL = url
+        }
         failure = error.localizedDescription
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { failure = "页面进程已暂停，请重新载入。" }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
-        // Exports produced by the current first-party page may be blob URLs.
-        let firstParty = AdminPortal.sameOrigin(url, AdminEnvironment.origin)
-        let firstPartyBlob = url.scheme == "blob" && url.absoluteString.hasPrefix("blob:" + AdminEnvironment.origin.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/")
-        if action.shouldPerformDownload && (firstParty || firstPartyBlob) { decisionHandler(.download); return }
+        let firstParty = route.sameOrigin(url)
+        let blob = url.scheme == "blob" && URL(string: String(url.absoluteString.dropFirst(5))).map { route.sameOrigin($0) } == true
+        if action.shouldPerformDownload && (firstParty || blob) { decisionHandler(.download); return }
         if action.targetFrame?.isMainFrame == false { decisionHandler(.allow); return }
-        if portal.owns(url, origin: AdminEnvironment.origin) { decisionHandler(.allow); return }
-        if let other = AdminPortal.matching(url, origin: AdminEnvironment.origin) {
-            switchPortal?(other, url); decisionHandler(.cancel); return
+        if action.targetFrame == nil {
+            openPopup(url, from: action.sourceFrame)
+            decisionHandler(.cancel)
+            return
         }
-        if firstParty || firstPartyBlob { decisionHandler(.allow); return } // same-origin exports/PDFs
-        if action.navigationType == .linkActivated && ["https", "mailto", "tel"].contains(url.scheme ?? "") { NSWorkspace.shared.open(url) }
+        if route.owns(url) { decisionHandler(.allow); return }
+        if action.navigationType == .linkActivated {
+            if let preview = route.customerPreview(url) {
+                NSWorkspace.shared.open(preview)
+            } else if ["mailto", "tel"].contains(url.scheme ?? "") {
+                NSWorkspace.shared.open(url)
+            } else if !firstParty, url.scheme == "https", url.query == nil, url.user == nil, url.password == nil {
+                NSWorkspace.shared.open(url)
+            }
+        }
         decisionHandler(.cancel)
     }
+
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame, let url = response.response.url, !route.owns(url) {
+            decisionHandler(.cancel)
+            return
+        }
         if response.isForMainFrame, let http = response.response as? HTTPURLResponse, http.statusCode >= 400 {
-            failure = "服务器返回 \(http.statusCode)，请稍后重试。"; decisionHandler(.cancel); return
+            if let url = http.url, route.owns(url) { retryURL = url }
+            failure = L10n.text("服务器返回 \(http.statusCode)，请稍后重试。")
+            decisionHandler(.cancel)
+            return
         }
         let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         decisionHandler(!response.canShowMIMEType || disposition.lowercased().contains("attachment") ? .download : .allow)
     }
+
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        guard let url = action.request.url else { return nil }
-        if portal.owns(url, origin: AdminEnvironment.origin) { load(url) }
-        else if let other = AdminPortal.matching(url, origin: AdminEnvironment.origin) { switchPortal?(other, url) }
-        else if AdminPortal.sameOrigin(url, AdminEnvironment.origin) || url.scheme == "blob" { webView.load(action.request) }
-        else if action.navigationType == .linkActivated && url.scheme == "https" { NSWorkspace.shared.open(url) }
+        if let url = action.request.url { openPopup(url, from: action.sourceFrame) }
         return nil
+    }
+
+    private func openPopup(_ url: URL, from frame: WKFrameInfo) {
+        guard frame.isMainFrame, let source = frame.request.url, route.owns(source),
+              url.user == nil, url.password == nil else { return }
+        let sameSite = route.sameOrigin(url)
+        guard sameSite || url.scheme == "https" else { return }
+        if let publicURL = route.customerPreview(url) {
+            NSWorkspace.shared.open(publicURL)
+        } else if route.role == .platform && url.lastPathComponent.hasSuffix(".sql.gz") {
+            // Presigned backups stay in WebKit, never in browser history or SwiftUI view state.
+            webView.startDownload(using: URLRequest(url: url)) { [weak self] in self?.track($0) }
+        } else if route.owns(url) {
+            load(url)
+        } else if !sameSite || !PortalRole.allCases.contains(where: { $0.contains(url.path) }) {
+            // A preview must not navigate away from a half-edited form or read admin storage.
+            let config = WKWebViewConfiguration()
+            config.websiteDataStore = .nonPersistent()
+            config.defaultWebpagePreferences.allowsContentJavaScript = false
+            let imageView = WKWebView(frame: .zero, configuration: config)
+            imageView.allowsMagnification = true
+            imageView.load(URLRequest(url: url))
+            preview = imageView
+        }
     }
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         let panel = NSOpenPanel()
@@ -142,7 +257,7 @@ final class AdminSession: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         alert(L10n.lookup(prompt), buttons: ["确定", "取消"], accessory: field) { completionHandler($0 == .alertFirstButtonReturn ? field.stringValue : nil) }
     }
     private func alert(_ message: String, buttons: [String], accessory: NSView? = nil, completion: @escaping (NSApplication.ModalResponse) -> Void) {
-        let alert = NSAlert(); alert.messageText = L10n.lookup(portal.title); alert.informativeText = L10n.lookup(message)
+        let alert = NSAlert(); alert.messageText = L10n.lookup(route.adminTitle); alert.informativeText = L10n.lookup(message)
         buttons.forEach { alert.addButton(withTitle: L10n.lookup($0)) }; alert.accessoryView = accessory
         if let window = webView.window { alert.beginSheetModal(for: window, completionHandler: completion) }
         else { completion(.alertSecondButtonReturn) }
@@ -170,7 +285,7 @@ final class AdminSession: NSObject, ObservableObject, WKNavigationDelegate, WKUI
 }
 
 @MainActor
-private final class WeakLanguageHandler: NSObject, WKScriptMessageHandler {
+private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
     weak var session: AdminSession?
     init(_ session: AdminSession) { self.session = session }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {

@@ -1,37 +1,36 @@
 import Foundation
 
-enum AdminPortal: String, CaseIterable, Identifiable {
-    case platform, temple
-    var id: String { rawValue }
-    var title: String { L10n.lookup(self == .platform ? "运营后台" : "寺院后台") }
-    var icon: String { self == .platform ? "square.grid.2x2" : "building.columns" }
-    var path: String { self == .platform ? "/admin/" : "/temple/" }
-    // Separate persistent stores prevent same-origin localStorage/cookie collisions.
-    var storeID: UUID {
-        UUID(uuidString: self == .platform ? "54A8361B-1547-43DA-A3AD-73D4117FDC21" : "8CC7387F-0D4C-48AA-9652-FCC9581A91CD")!
-    }
-    func owns(_ url: URL, origin: URL) -> Bool {
-        guard Self.sameOrigin(url, origin) else { return false }
-        let value = url.path.removingPercentEncoding ?? url.path
-        return value == String(path.dropLast()) || value.hasPrefix(path) ||
-            (self == .platform && (value == "/shop" || value.hasPrefix("/shop/")))
-    }
-    static func sameOrigin(_ a: URL, _ b: URL) -> Bool {
-        a.scheme == b.scheme && a.host == b.host && (a.port ?? 443) == (b.port ?? 443) && a.user == nil && a.password == nil
-    }
-    static func matching(_ url: URL, origin: URL) -> Self? { allCases.first { $0.owns(url, origin: origin) } }
-}
+extension PortalRoute {
+    var adminTitle: String { L10n.lookup(role == .platform ? "平台管理台" : "寺院管理台") }
 
-enum AdminEnvironment {
-    static let origin: URL = {
+    var storeID: UUID {
+        // Preserve the existing platform data store when upgrading the former combined Mac app.
+        switch role {
+        case .platform: UUID(uuidString: "54A8361B-1547-43DA-A3AD-73D4117FDC21")!
+        case .temple: UUID(uuidString: "8CC7387F-0D4C-48AA-9652-FCC9581A91CD")!
+        default: preconditionFailure("The Mac workspace requires a management role")
+        }
+    }
+
+    // Only the public catalog and DIY links opened by the current commerce workspace.
+    func customerPreview(_ url: URL) -> URL? {
+        guard role == .platform, sameOrigin(url) else { return nil }
+        let parts = url.path.split(separator: "/")
+        guard parts.count == 3, parts[0] == "c", parts[1] == "shop" || parts[1] == "diy",
+              parts[2].allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        let page = origin.appending(path: "c/\(parts[1])/\(parts[2])")
         #if DEBUG
-        if let raw = ProcessInfo.processInfo.environment["ASKXUAN_MAC_TEST_ORIGIN"],
-           let url = URL(string: raw), ["127.0.0.1", "localhost"].contains(url.host ?? ""),
-           ["http", "https"].contains(url.scheme ?? "") { return url }
+        if ["localhost", "127.0.0.1"].contains(origin.host) { return page }
         #endif
-        let raw = Bundle.main.object(forInfoDictionaryKey: "ASKXUAN_WEB_BASE_URL") as? String ?? "https://101.96.228.71"
-        guard let url = URL(string: raw), url.scheme == "https", url.host != nil,
-              url.user == nil, url.password == nil else { preconditionFailure("A valid HTTPS administration origin is required") }
-        return url
-    }()
+        return publicPreview(page)
+    }
+
+    // Never hand reset codes, filters or signed query parameters to a separate browser.
+    func browserURL(_ url: URL) -> URL? {
+        guard owns(url), var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return nil }
+        components.query = nil
+        components.fragment = nil
+        return components.url
+    }
 }

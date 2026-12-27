@@ -8,13 +8,27 @@
 
 /* Begin PBXBuildFile section */
 		0B8A144E34F2EBEC73F1BF4D /* AdminPortalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A2A2BF4A41540BC180FBEB5 /* AdminPortalTests.swift */; };
+		10256C3B3792316B9C348134 /* AdminPortal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6803E67471D3BC33289567CC /* AdminPortal.swift */; };
+		1380F116D706D71195149EAA /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CF4F48F0AC5E9094C2678AB /* AppLanguage.swift */; };
+		18AC901F311F4B7D601B3DF8 /* ManagementBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FB0D070AD4CD1478ADFD4A5 /* ManagementBridge.swift */; };
 		1CF92F051F49651FECB032C3 /* AdminPortal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6803E67471D3BC33289567CC /* AdminPortal.swift */; };
+		25D01D97FAEA67512E59F5F8 /* PortalRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5323370A1D93A9F562DFE29 /* PortalRoute.swift */; };
+		3680E75DC315F1C0CECF67FD /* AdminSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C93A92A643C5319C76156E5 /* AdminSession.swift */; };
+		3AD59BDB8169F639D008934C /* zh-Hant.json in Resources */ = {isa = PBXBuildFile; fileRef = BCF07030B330A96350B239CD /* zh-Hant.json */; };
 		3EB1CF45087977CF08323B1E /* AskXuanAdminApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A00890F0E8A245C5B2BA679 /* AskXuanAdminApp.swift */; };
 		4D5A28D44E42A8AD03F8DDC9 /* zh-Hant.json in Resources */ = {isa = PBXBuildFile; fileRef = BCF07030B330A96350B239CD /* zh-Hant.json */; };
+		5463EB4F7A80A9BF1430965A /* LanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 698616910C578F4B4CD3A396 /* LanguageTests.swift */; };
+		69922F5907B10248F0A4982C /* AdminPortalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A2A2BF4A41540BC180FBEB5 /* AdminPortalTests.swift */; };
 		723A875D1305C42EA5C16E97 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CF4F48F0AC5E9094C2678AB /* AppLanguage.swift */; };
+		802D6E53E5621F474391A36B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 095CFD1FB6C3A36356FD1F74 /* Assets.xcassets */; };
+		A034046D55C050606078B0FF /* PortalRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5323370A1D93A9F562DFE29 /* PortalRoute.swift */; };
 		A4292057939A61E722D99F5A /* AdminSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C93A92A643C5319C76156E5 /* AdminSession.swift */; };
+		A777D14559BDADECE37CB263 /* AdminWebTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587530BE0CBB14AA4F715153 /* AdminWebTests.swift */; };
 		B9158698BFD9160CF739E5FB /* LanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 698616910C578F4B4CD3A396 /* LanguageTests.swift */; };
+		C3CE97A9A516A78D0C9B0A3C /* ManagementBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FB0D070AD4CD1478ADFD4A5 /* ManagementBridge.swift */; };
 		CE6E653BCB842F0315FF22A6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 095CFD1FB6C3A36356FD1F74 /* Assets.xcassets */; };
+		E803AC77439928FAE20550A9 /* AdminWebTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587530BE0CBB14AA4F715153 /* AdminWebTests.swift */; };
+		F858C7CBE4F95BBAF4664F39 /* AskXuanAdminApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A00890F0E8A245C5B2BA679 /* AskXuanAdminApp.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,12 +39,22 @@
 			remoteGlobalIDString = AE4227B677E20B12EAEC7C83;
 			remoteInfo = AskXuanAdmin;
 		};
+		EF5F5EDA568014D2C7971B05 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 74B784B0B0021F2988CA51C3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BC056C375202ED8F62053848;
+			remoteInfo = AskXuanTemple;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		07251EE95B4ECE7D923562AC /* AskXuanAdmin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AskXuanAdmin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		095CFD1FB6C3A36356FD1F74 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0D8B3DC58BA54EA134B99163 /* AskXuanAdmin.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AskXuanAdmin.entitlements; sourceTree = "<group>"; };
+		14CE34D66BD8B12F7A68D7E7 /* 问玄寺院.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "问玄寺院.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		1BFECF731227DBD2A37F948B /* 问玄管理台.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "问玄管理台.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		3FB0D070AD4CD1478ADFD4A5 /* ManagementBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagementBridge.swift; sourceTree = "<group>"; };
+		587530BE0CBB14AA4F715153 /* AdminWebTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminWebTests.swift; sourceTree = "<group>"; };
 		5A2A2BF4A41540BC180FBEB5 /* AdminPortalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminPortalTests.swift; sourceTree = "<group>"; };
 		6803E67471D3BC33289567CC /* AdminPortal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminPortal.swift; sourceTree = "<group>"; };
 		698616910C578F4B4CD3A396 /* LanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageTests.swift; sourceTree = "<group>"; };
@@ -38,6 +62,8 @@
 		6C93A92A643C5319C76156E5 /* AdminSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminSession.swift; sourceTree = "<group>"; };
 		71EBF06BD2AC4429B70B72AA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		8CF4F48F0AC5E9094C2678AB /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		905BFEF079B2545CD403AF93 /* AskXuanTempleTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AskXuanTempleTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B5323370A1D93A9F562DFE29 /* PortalRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalRoute.swift; sourceTree = "<group>"; };
 		BCF07030B330A96350B239CD /* zh-Hant.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "zh-Hant.json"; sourceTree = "<group>"; };
 		FB99F265BD3D74FF047D5ACB /* AskXuanAdminTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AskXuanAdminTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -47,6 +73,7 @@
 			isa = PBXGroup;
 			children = (
 				5A2A2BF4A41540BC180FBEB5 /* AdminPortalTests.swift */,
+				587530BE0CBB14AA4F715153 /* AdminWebTests.swift */,
 				698616910C578F4B4CD3A396 /* LanguageTests.swift */,
 			);
 			path = Tests;
@@ -70,11 +97,31 @@
 			path = ../../packages/localization;
 			sourceTree = "<group>";
 		};
+		BEDF5EA23AC3FF87A8F4EDDB /* Management */ = {
+			isa = PBXGroup;
+			children = (
+				3FB0D070AD4CD1478ADFD4A5 /* ManagementBridge.swift */,
+			);
+			name = Management;
+			path = "../../packages/apple-portal/Management";
+			sourceTree = "<group>";
+		};
+		D44954A66BA8B254AC43F5C3 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				B5323370A1D93A9F562DFE29 /* PortalRoute.swift */,
+			);
+			name = Core;
+			path = "../../packages/apple-portal/Core";
+			sourceTree = "<group>";
+		};
 		E8434990F872D2EF449F5FB8 = {
 			isa = PBXGroup;
 			children = (
 				F3537D59E10DA2C31C442EA6 /* AskXuanAdmin */,
+				D44954A66BA8B254AC43F5C3 /* Core */,
 				7A92FCEECDC44D501F0B5E8D /* localization */,
+				BEDF5EA23AC3FF87A8F4EDDB /* Management */,
 				0801210F740CE841A3097809 /* native */,
 				013AEBAAD5423B091919DBBA /* Tests */,
 				F87EE39A940D35DA3C9269F2 /* Products */,
@@ -97,8 +144,10 @@
 		F87EE39A940D35DA3C9269F2 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				07251EE95B4ECE7D923562AC /* AskXuanAdmin.app */,
+				1BFECF731227DBD2A37F948B /* 问玄管理台.app */,
+				14CE34D66BD8B12F7A68D7E7 /* 问玄寺院.app */,
 				FB99F265BD3D74FF047D5ACB /* AskXuanAdminTests.xctest */,
+				905BFEF079B2545CD403AF93 /* AskXuanTempleTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -106,6 +155,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		34F6D0C3E35F96B00459CAF9 /* AskXuanTempleTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3C9613181084A32155881217 /* Build configuration list for PBXNativeTarget "AskXuanTempleTests" */;
+			buildPhases = (
+				B0180EBC7178321A8C73D387 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				285F95351048A3C56D243595 /* PBXTargetDependency */,
+			);
+			name = AskXuanTempleTests;
+			packageProductDependencies = (
+			);
+			productName = AskXuanTempleTests;
+			productReference = 905BFEF079B2545CD403AF93 /* AskXuanTempleTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		AE4227B677E20B12EAEC7C83 /* AskXuanAdmin */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C520B2606D4594E6DCA18786 /* Build configuration list for PBXNativeTarget "AskXuanAdmin" */;
@@ -121,7 +188,25 @@
 			packageProductDependencies = (
 			);
 			productName = AskXuanAdmin;
-			productReference = 07251EE95B4ECE7D923562AC /* AskXuanAdmin.app */;
+			productReference = 1BFECF731227DBD2A37F948B /* 问玄管理台.app */;
+			productType = "com.apple.product-type.application";
+		};
+		BC056C375202ED8F62053848 /* AskXuanTemple */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A95C2C7C5D8EBEE0BAF0FE0 /* Build configuration list for PBXNativeTarget "AskXuanTemple" */;
+			buildPhases = (
+				2DD3234ACAC7190E8DE175B2 /* Sources */,
+				D838C9A8BBB741FE595998F7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AskXuanTemple;
+			packageProductDependencies = (
+			);
+			productName = AskXuanTemple;
+			productReference = 14CE34D66BD8B12F7A68D7E7 /* 问玄寺院.app */;
 			productType = "com.apple.product-type.application";
 		};
 		D17995FF66042A7138BE567B /* AskXuanAdminTests */ = {
@@ -151,7 +236,15 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					34F6D0C3E35F96B00459CAF9 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+						ProvisioningStyle = Automatic;
+					};
 					AE4227B677E20B12EAEC7C83 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+						ProvisioningStyle = Automatic;
+					};
+					BC056C375202ED8F62053848 = {
 						DevelopmentTeam = DQ3YY8MTFW;
 						ProvisioningStyle = Automatic;
 					};
@@ -176,7 +269,9 @@
 			projectRoot = "";
 			targets = (
 				AE4227B677E20B12EAEC7C83 /* AskXuanAdmin */,
+				BC056C375202ED8F62053848 /* AskXuanTemple */,
 				D17995FF66042A7138BE567B /* AskXuanAdminTests */,
+				34F6D0C3E35F96B00459CAF9 /* AskXuanTempleTests */,
 			);
 		};
 /* End PBXProject section */
@@ -191,9 +286,31 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D838C9A8BBB741FE595998F7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				802D6E53E5621F474391A36B /* Assets.xcassets in Resources */,
+				3AD59BDB8169F639D008934C /* zh-Hant.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		2DD3234ACAC7190E8DE175B2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				10256C3B3792316B9C348134 /* AdminPortal.swift in Sources */,
+				3680E75DC315F1C0CECF67FD /* AdminSession.swift in Sources */,
+				1380F116D706D71195149EAA /* AppLanguage.swift in Sources */,
+				F858C7CBE4F95BBAF4664F39 /* AskXuanAdminApp.swift in Sources */,
+				18AC901F311F4B7D601B3DF8 /* ManagementBridge.swift in Sources */,
+				25D01D97FAEA67512E59F5F8 /* PortalRoute.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A6AD04D52E120B8F7BB56300 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -202,6 +319,18 @@
 				A4292057939A61E722D99F5A /* AdminSession.swift in Sources */,
 				723A875D1305C42EA5C16E97 /* AppLanguage.swift in Sources */,
 				3EB1CF45087977CF08323B1E /* AskXuanAdminApp.swift in Sources */,
+				C3CE97A9A516A78D0C9B0A3C /* ManagementBridge.swift in Sources */,
+				A034046D55C050606078B0FF /* PortalRoute.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0180EBC7178321A8C73D387 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				69922F5907B10248F0A4982C /* AdminPortalTests.swift in Sources */,
+				E803AC77439928FAE20550A9 /* AdminWebTests.swift in Sources */,
+				5463EB4F7A80A9BF1430965A /* LanguageTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -210,6 +339,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0B8A144E34F2EBEC73F1BF4D /* AdminPortalTests.swift in Sources */,
+				A777D14559BDADECE37CB263 /* AdminWebTests.swift in Sources */,
 				B9158698BFD9160CF739E5FB /* LanguageTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -217,6 +347,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		285F95351048A3C56D243595 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BC056C375202ED8F62053848 /* AskXuanTemple */;
+			targetProxy = EF5F5EDA568014D2C7971B05 /* PBXContainerItemProxy */;
+		};
 		CDF05AFAE7E4989FD9BF0801 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = AE4227B677E20B12EAEC7C83 /* AskXuanAdmin */;
@@ -225,6 +360,45 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		09A6C830203AE6848DDBC23D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASKXUAN_ROLE = temple;
+				ASKXUAN_SCHEME = "askxuan-temple";
+				ASSETCATALOG_COMPILER_APPICON_NAME = TempleIcon;
+				CODE_SIGN_ENTITLEMENTS = AskXuanAdmin/AskXuanAdmin.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = AskXuanAdmin/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "问玄东方";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.temple.mac;
+				PRODUCT_MODULE_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = "问玄寺院";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		300AF198BEF2AC24FE24558A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.temple.mac.tests;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TEMPLE_ADMIN";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/问玄寺院.app/Contents/MacOS/问玄寺院";
+			};
+			name = Release;
+		};
 		3FA10ADAFDE58DD59E0E2357 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -237,22 +411,28 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.admin.mac.tests;
 				SDKROOT = macosx;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AskXuanAdmin.app/Contents/MacOS/AskXuanAdmin";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/问玄管理台.app/Contents/MacOS/问玄管理台";
 			};
 			name = Release;
 		};
 		41D2E9D4DE89DFC4FD134BBF /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASKXUAN_ROLE = platform;
+				ASKXUAN_SCHEME = "askxuan-admin";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = AskXuanAdmin/AskXuanAdmin.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = AskXuanAdmin/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "问玄东方";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.admin.mac;
+				PRODUCT_MODULE_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = "问玄管理台";
 				SDKROOT = macosx;
 			};
 			name = Debug;
@@ -261,7 +441,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASKXUAN_WEB_BASE_URL = "https://101.96.228.71";
+				ASKXUAN_CUSTOMER_BASE_URL = "https://wenxuan.eliaukcloud.cn:8443";
+				ASKXUAN_WEB_BASE_URL = "https://admin.eliaukcloud.cn:8443";
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -293,7 +474,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 20261015;
+				CURRENT_PROJECT_VERSION = 20261227;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = DQ3YY8MTFW;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -314,9 +495,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "问玄管理台";
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "问玄东方";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.0.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -334,7 +512,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASKXUAN_WEB_BASE_URL = "https://101.96.228.71";
+				ASKXUAN_CUSTOMER_BASE_URL = "https://wenxuan.eliaukcloud.cn:8443";
+				ASKXUAN_WEB_BASE_URL = "https://admin.eliaukcloud.cn:8443";
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -366,7 +545,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 20261015;
+				CURRENT_PROJECT_VERSION = 20261227;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = DQ3YY8MTFW;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -381,9 +560,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "问玄管理台";
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "问玄东方";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.0.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
@@ -399,15 +575,21 @@
 		705BF4594F673BA6E2439698 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASKXUAN_ROLE = platform;
+				ASKXUAN_SCHEME = "askxuan-admin";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = AskXuanAdmin/AskXuanAdmin.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = AskXuanAdmin/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "问玄东方";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.admin.mac;
+				PRODUCT_MODULE_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = "问玄管理台";
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -424,13 +606,70 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.admin.mac.tests;
 				SDKROOT = macosx;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AskXuanAdmin.app/Contents/MacOS/AskXuanAdmin";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/问玄管理台.app/Contents/MacOS/问玄管理台";
 			};
 			name = Debug;
+		};
+		B557FBE240F8CA675FBEC2CC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.temple.mac.tests;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TEMPLE_ADMIN";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/问玄寺院.app/Contents/MacOS/问玄寺院";
+			};
+			name = Debug;
+		};
+		F103A117F30A98FF7EBE8E53 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASKXUAN_ROLE = temple;
+				ASKXUAN_SCHEME = "askxuan-temple";
+				ASSETCATALOG_COMPILER_APPICON_NAME = TempleIcon;
+				CODE_SIGN_ENTITLEMENTS = AskXuanAdmin/AskXuanAdmin.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = AskXuanAdmin/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "问玄东方";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.temple.mac;
+				PRODUCT_MODULE_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = "问玄寺院";
+				SDKROOT = macosx;
+			};
+			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		3C9613181084A32155881217 /* Build configuration list for PBXNativeTarget "AskXuanTempleTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B557FBE240F8CA675FBEC2CC /* Debug */,
+				300AF198BEF2AC24FE24558A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5A95C2C7C5D8EBEE0BAF0FE0 /* Build configuration list for PBXNativeTarget "AskXuanTemple" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				09A6C830203AE6848DDBC23D /* Debug */,
+				F103A117F30A98FF7EBE8E53 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		AA0FDADDE2ED48D078035D72 /* Build configuration list for PBXProject "AskXuanAdmin" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

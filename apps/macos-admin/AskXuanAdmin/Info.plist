@@ -2,7 +2,26 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>ASKXUAN_ROLE</key>
+    <string>$(ASKXUAN_ROLE)</string>
+    <key>ASKXUAN_CUSTOMER_BASE_URL</key>
+    <string>$(ASKXUAN_CUSTOMER_BASE_URL)</string>
     <key>ASKXUAN_WEB_BASE_URL</key>
     <string>$(ASKXUAN_WEB_BASE_URL)</string>
+    <key>CFBundleDisplayName</key>
+    <string>$(PRODUCT_NAME)</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>$(ASKXUAN_SCHEME)</string>
+            </array>
+        </dict>
+    </array>
 </dict>
 </plist>

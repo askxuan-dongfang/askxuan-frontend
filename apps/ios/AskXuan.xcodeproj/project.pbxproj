@@ -1,0 +1,1138 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		01B71DBD5A755B561727BB7B /* ManagementContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B2F52BF5ACB2E4745B25F6C /* ManagementContainer.swift */; };
+		049987E03A8EF57097DD022F /* PortalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18A408D829A63D18EADAB31 /* PortalApp.swift */; };
+		0A1E223B7EDF53FADD2F13E8 /* platform.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FC3DCBADA7A1DC7B777692D9 /* platform.xcassets */; };
+		0DE08A5ABD384D2950E7FEE3 /* PortalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21EACE597EC302957E04B78E /* PortalTests.swift */; };
+		10E5FB50CDFCDA616F939BA7 /* temple.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 74077A20DF586BCF3F34A22D /* temple.xcassets */; };
+		164A5A76AF417B657C7F508D /* customer.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD105EE7E6C5CCC73119AED3 /* customer.xcassets */; };
+		1A1F21472D0D6D153F80C729 /* PortalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A973AC57A4B823B13BB331C8 /* PortalSession.swift */; };
+		35559B63BC03FF1FC2CAB279 /* PortalNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB489E27AAD6A1A786E9AD5C /* PortalNotifications.swift */; };
+		44124D09D0DF0B440B2A3874 /* ManagementContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B2F52BF5ACB2E4745B25F6C /* ManagementContainer.swift */; };
+		44EB4065584C592A90E657FB /* ManagementBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A95248FF3FADD01E8D413C29 /* ManagementBridge.swift */; };
+		49EDBEA27723CCEAD69E7E40 /* PortalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18A408D829A63D18EADAB31 /* PortalApp.swift */; };
+		4CA4237F68DC78D0A7BB0E16 /* PortalRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 076DB43EDFC3AAA0DE52C814 /* PortalRoute.swift */; };
+		519D6EFE5833BACAC0E2F3AD /* PersonalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E68CD5E0C2C501F0ADA19BA /* PersonalBridge.swift */; };
+		56B7223C52D931B32096C64B /* PortalNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB489E27AAD6A1A786E9AD5C /* PortalNotifications.swift */; };
+		570FDF3062B15328F9122C87 /* PortalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21EACE597EC302957E04B78E /* PortalTests.swift */; };
+		58D27787C7EC7AFE50798EDA /* ManagementBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A95248FF3FADD01E8D413C29 /* ManagementBridge.swift */; };
+		5BA74DBE0EBBE7603823685C /* PersonalNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850FB8AE3BA3E3AAE91C7703 /* PersonalNavigation.swift */; };
+		60519D7A9F74E80C0978B775 /* PersonalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E68CD5E0C2C501F0ADA19BA /* PersonalBridge.swift */; };
+		61ED9A65EC878160145C7C0D /* PersonalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E68CD5E0C2C501F0ADA19BA /* PersonalBridge.swift */; };
+		655FA8C2B232B577DFC00A00 /* PersonalNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850FB8AE3BA3E3AAE91C7703 /* PersonalNavigation.swift */; };
+		6D4B32FD071312D5119C8EA1 /* PortalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21EACE597EC302957E04B78E /* PortalTests.swift */; };
+		806CF36E0FAD4E96F9A12CF4 /* PortalNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB489E27AAD6A1A786E9AD5C /* PortalNotifications.swift */; };
+		81DE9D41511AD060F23C0680 /* Common.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D83147D1D02E08616E1F601C /* Common.xcassets */; };
+		927ED1D6FAA8917FFDBD800C /* PortalRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 076DB43EDFC3AAA0DE52C814 /* PortalRoute.swift */; };
+		9331041C83A8039FD4152AE9 /* PortalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A973AC57A4B823B13BB331C8 /* PortalSession.swift */; };
+		9384AA02A6FD9355B53FF76C /* ManagementContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B2F52BF5ACB2E4745B25F6C /* ManagementContainer.swift */; };
+		964BEC69B253ED8D0ECC3F22 /* PersonalNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850FB8AE3BA3E3AAE91C7703 /* PersonalNavigation.swift */; };
+		9BA1360A775439F63481C862 /* PortalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A973AC57A4B823B13BB331C8 /* PortalSession.swift */; };
+		A1E446C763ECEAF2B8955A09 /* PortalRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 076DB43EDFC3AAA0DE52C814 /* PortalRoute.swift */; };
+		A4D67C15E892F7552039E001 /* PortalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21EACE597EC302957E04B78E /* PortalTests.swift */; };
+		A4DB7A1F8E6D8751DEF6E8E4 /* Common.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D83147D1D02E08616E1F601C /* Common.xcassets */; };
+		AA8F6B2246C6EE36FBC55695 /* master.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8F345F85BC4C2AB00B0B8303 /* master.xcassets */; };
+		B36A7E61EED6FB2843F20140 /* PersonalNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850FB8AE3BA3E3AAE91C7703 /* PersonalNavigation.swift */; };
+		B6189C0376EDDF83E6B00764 /* PortalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A973AC57A4B823B13BB331C8 /* PortalSession.swift */; };
+		B8FA95A2FCBDD937EDFB375D /* ManagementContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B2F52BF5ACB2E4745B25F6C /* ManagementContainer.swift */; };
+		C21FD91CDF10142D15887AE2 /* ManagementBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A95248FF3FADD01E8D413C29 /* ManagementBridge.swift */; };
+		C37F0D45A17871D75CAB8F08 /* Common.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D83147D1D02E08616E1F601C /* Common.xcassets */; };
+		D7795F3EF330D343B09F3FF8 /* PersonalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E68CD5E0C2C501F0ADA19BA /* PersonalBridge.swift */; };
+		DDFFF9510D0DEF741880C7BC /* ManagementBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A95248FF3FADD01E8D413C29 /* ManagementBridge.swift */; };
+		E05FF043FB6D546A2F421621 /* PortalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18A408D829A63D18EADAB31 /* PortalApp.swift */; };
+		F38BC85728FDC48FE36B67E2 /* PortalNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB489E27AAD6A1A786E9AD5C /* PortalNotifications.swift */; };
+		F700DD6395E90C0C4BAA8552 /* PortalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18A408D829A63D18EADAB31 /* PortalApp.swift */; };
+		F7751192B844344172800F19 /* Common.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D83147D1D02E08616E1F601C /* Common.xcassets */; };
+		FED5BDA4E0E4E171F15C17B0 /* PortalRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 076DB43EDFC3AAA0DE52C814 /* PortalRoute.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		688F2F6016621C7F54D8069D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D7EE106891E3C24B128D71FB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E70293E76DA83153654D3D57;
+			remoteInfo = AskXuanMaster;
+		};
+		7FFFE6475F298078BD24CA85 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D7EE106891E3C24B128D71FB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C75F35F4FB5AB0402F897AA8;
+			remoteInfo = AskXuanAdmin;
+		};
+		D6151205A8F85B38465B853C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D7EE106891E3C24B128D71FB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2621AB033250BCBDECF0AEE1;
+			remoteInfo = AskXuanCustomer;
+		};
+		D8A4E7B2DA7C274E85380A68 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D7EE106891E3C24B128D71FB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9456F270069A3F421D7F7C10;
+			remoteInfo = AskXuanTemple;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		076DB43EDFC3AAA0DE52C814 /* PortalRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalRoute.swift; sourceTree = "<group>"; };
+		0A35503E2236C7390C3F2BFF /* AskXuanTemple.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AskXuanTemple.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		158405CC5A97EF60EA0B0F57 /* AskXuanCustomerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AskXuanCustomerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1BE553C7E93A686397C41B2F /* AskXuanMaster.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AskXuanMaster.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		21EACE597EC302957E04B78E /* PortalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalTests.swift; sourceTree = "<group>"; };
+		5E68CD5E0C2C501F0ADA19BA /* PersonalBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalBridge.swift; sourceTree = "<group>"; };
+		66C56B5C27E1621833FEC7A9 /* AskXuanAdminUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AskXuanAdminUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6F85C1D62C5EF72D9CED0C66 /* AskXuanTempleUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AskXuanTempleUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		74077A20DF586BCF3F34A22D /* temple.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = temple.xcassets; sourceTree = "<group>"; };
+		7993453E337DED805CE5F387 /* AskXuanAdmin.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AskXuanAdmin.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B2F52BF5ACB2E4745B25F6C /* ManagementContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagementContainer.swift; sourceTree = "<group>"; };
+		850FB8AE3BA3E3AAE91C7703 /* PersonalNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalNavigation.swift; sourceTree = "<group>"; };
+		8F345F85BC4C2AB00B0B8303 /* master.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = master.xcassets; sourceTree = "<group>"; };
+		96B2FE027368E7433A49AF8A /* AskXuanCustomer.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AskXuanCustomer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A95248FF3FADD01E8D413C29 /* ManagementBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagementBridge.swift; sourceTree = "<group>"; };
+		A973AC57A4B823B13BB331C8 /* PortalSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalSession.swift; sourceTree = "<group>"; };
+		B0A07E3291A407F2A27ED215 /* AskXuanMasterUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AskXuanMasterUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B18A408D829A63D18EADAB31 /* PortalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalApp.swift; sourceTree = "<group>"; };
+		D83147D1D02E08616E1F601C /* Common.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Common.xcassets; sourceTree = "<group>"; };
+		EB489E27AAD6A1A786E9AD5C /* PortalNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortalNotifications.swift; sourceTree = "<group>"; };
+		FC3DCBADA7A1DC7B777692D9 /* platform.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = platform.xcassets; sourceTree = "<group>"; };
+		FD105EE7E6C5CCC73119AED3 /* customer.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = customer.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1DA01DA21EA8D3F98259C682 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				21EACE597EC302957E04B78E /* PortalTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		22A833BFA867075F57B61BB3 /* apple-portal */ = {
+			isa = PBXGroup;
+			children = (
+				28A4341E0B44C53C5C246BC4 /* Core */,
+				F54C5B8C98058A45D768F9AA /* Management */,
+				7B90F528C1AD14299C25F2FD /* Personal */,
+			);
+			path = "apple-portal";
+			sourceTree = "<group>";
+		};
+		28A4341E0B44C53C5C246BC4 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				B18A408D829A63D18EADAB31 /* PortalApp.swift */,
+				076DB43EDFC3AAA0DE52C814 /* PortalRoute.swift */,
+				A973AC57A4B823B13BB331C8 /* PortalSession.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		2FF5C5156FCCE567088B7E60 = {
+			isa = PBXGroup;
+			children = (
+				A41F2FAC09CDEC2DCCB71F97 /* askXuan-frontend */,
+				B9CCCB4BA5F77A9BFE32EFD2 /* Resources */,
+				1DA01DA21EA8D3F98259C682 /* UITests */,
+				AC20F25C8D664EB52822E6F7 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7B90F528C1AD14299C25F2FD /* Personal */ = {
+			isa = PBXGroup;
+			children = (
+				5E68CD5E0C2C501F0ADA19BA /* PersonalBridge.swift */,
+				850FB8AE3BA3E3AAE91C7703 /* PersonalNavigation.swift */,
+				EB489E27AAD6A1A786E9AD5C /* PortalNotifications.swift */,
+			);
+			path = Personal;
+			sourceTree = "<group>";
+		};
+		A41F2FAC09CDEC2DCCB71F97 /* askXuan-frontend */ = {
+			isa = PBXGroup;
+			children = (
+				E732FF6F19840EAFD28155D6 /* packages */,
+			);
+			name = "askXuan-frontend";
+			path = ../..;
+			sourceTree = "<group>";
+		};
+		AC20F25C8D664EB52822E6F7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7993453E337DED805CE5F387 /* AskXuanAdmin.app */,
+				66C56B5C27E1621833FEC7A9 /* AskXuanAdminUITests.xctest */,
+				96B2FE027368E7433A49AF8A /* AskXuanCustomer.app */,
+				158405CC5A97EF60EA0B0F57 /* AskXuanCustomerUITests.xctest */,
+				1BE553C7E93A686397C41B2F /* AskXuanMaster.app */,
+				B0A07E3291A407F2A27ED215 /* AskXuanMasterUITests.xctest */,
+				0A35503E2236C7390C3F2BFF /* AskXuanTemple.app */,
+				6F85C1D62C5EF72D9CED0C66 /* AskXuanTempleUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B9CCCB4BA5F77A9BFE32EFD2 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				D83147D1D02E08616E1F601C /* Common.xcassets */,
+				FD105EE7E6C5CCC73119AED3 /* customer.xcassets */,
+				8F345F85BC4C2AB00B0B8303 /* master.xcassets */,
+				FC3DCBADA7A1DC7B777692D9 /* platform.xcassets */,
+				74077A20DF586BCF3F34A22D /* temple.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		E732FF6F19840EAFD28155D6 /* packages */ = {
+			isa = PBXGroup;
+			children = (
+				22A833BFA867075F57B61BB3 /* apple-portal */,
+			);
+			path = packages;
+			sourceTree = "<group>";
+		};
+		F54C5B8C98058A45D768F9AA /* Management */ = {
+			isa = PBXGroup;
+			children = (
+				A95248FF3FADD01E8D413C29 /* ManagementBridge.swift */,
+				7B2F52BF5ACB2E4745B25F6C /* ManagementContainer.swift */,
+			);
+			path = Management;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2621AB033250BCBDECF0AEE1 /* AskXuanCustomer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FD00C79ED678341A292B7015 /* Build configuration list for PBXNativeTarget "AskXuanCustomer" */;
+			buildPhases = (
+				C433985AF5D07763E4203659 /* Sources */,
+				5C073F05EF22958F74356196 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AskXuanCustomer;
+			packageProductDependencies = (
+			);
+			productName = AskXuanCustomer;
+			productReference = 96B2FE027368E7433A49AF8A /* AskXuanCustomer.app */;
+			productType = "com.apple.product-type.application";
+		};
+		78617538C66419DD306B9150 /* AskXuanTempleUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 335F7F93CB2AF685B07A0869 /* Build configuration list for PBXNativeTarget "AskXuanTempleUITests" */;
+			buildPhases = (
+				C758A48DC91979C6FC0A3D9D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				789AF63E5F1F737CCB222C38 /* PBXTargetDependency */,
+			);
+			name = AskXuanTempleUITests;
+			packageProductDependencies = (
+			);
+			productName = AskXuanTempleUITests;
+			productReference = 6F85C1D62C5EF72D9CED0C66 /* AskXuanTempleUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		8B0A77461A4D82BB98A67873 /* AskXuanCustomerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F25D1496142B9B62C4BC6BC5 /* Build configuration list for PBXNativeTarget "AskXuanCustomerUITests" */;
+			buildPhases = (
+				265DE59D200015F94C72AD44 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				650A5CCA9A827B5666205FAB /* PBXTargetDependency */,
+			);
+			name = AskXuanCustomerUITests;
+			packageProductDependencies = (
+			);
+			productName = AskXuanCustomerUITests;
+			productReference = 158405CC5A97EF60EA0B0F57 /* AskXuanCustomerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		9456F270069A3F421D7F7C10 /* AskXuanTemple */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A9A49AA987508E3BC65A93F7 /* Build configuration list for PBXNativeTarget "AskXuanTemple" */;
+			buildPhases = (
+				A5F52994CDAE153824B11672 /* Sources */,
+				0FD4B5B0B208476528D44E5A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AskXuanTemple;
+			packageProductDependencies = (
+			);
+			productName = AskXuanTemple;
+			productReference = 0A35503E2236C7390C3F2BFF /* AskXuanTemple.app */;
+			productType = "com.apple.product-type.application";
+		};
+		9E319E92C3CE5567BA47F294 /* AskXuanMasterUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E332934B336E953F66A62409 /* Build configuration list for PBXNativeTarget "AskXuanMasterUITests" */;
+			buildPhases = (
+				59628BF342E462FF0E45FD12 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E89B9DFF5B3DB4FBBBE8A51C /* PBXTargetDependency */,
+			);
+			name = AskXuanMasterUITests;
+			packageProductDependencies = (
+			);
+			productName = AskXuanMasterUITests;
+			productReference = B0A07E3291A407F2A27ED215 /* AskXuanMasterUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		C75F35F4FB5AB0402F897AA8 /* AskXuanAdmin */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FE61492EECF17767FAECCAA2 /* Build configuration list for PBXNativeTarget "AskXuanAdmin" */;
+			buildPhases = (
+				3FA29949CA0CFF8BE40CA764 /* Sources */,
+				8BFBBCCD7398E4F418434D78 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AskXuanAdmin;
+			packageProductDependencies = (
+			);
+			productName = AskXuanAdmin;
+			productReference = 7993453E337DED805CE5F387 /* AskXuanAdmin.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DAAB56B7AF64061BC1EAA980 /* AskXuanAdminUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 42127AC6CDFEE6234502537C /* Build configuration list for PBXNativeTarget "AskXuanAdminUITests" */;
+			buildPhases = (
+				B3EBD1C83EFBB513A46B69D9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1B5C938496434A7526D746A9 /* PBXTargetDependency */,
+			);
+			name = AskXuanAdminUITests;
+			packageProductDependencies = (
+			);
+			productName = AskXuanAdminUITests;
+			productReference = 66C56B5C27E1621833FEC7A9 /* AskXuanAdminUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		E70293E76DA83153654D3D57 /* AskXuanMaster */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 70C407BFA9E485F91D0B11F3 /* Build configuration list for PBXNativeTarget "AskXuanMaster" */;
+			buildPhases = (
+				A40A116770FA2DD280DA4592 /* Sources */,
+				CC9BB3F93E3B3C2174694FA6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AskXuanMaster;
+			packageProductDependencies = (
+			);
+			productName = AskXuanMaster;
+			productReference = 1BE553C7E93A686397C41B2F /* AskXuanMaster.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D7EE106891E3C24B128D71FB /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					2621AB033250BCBDECF0AEE1 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+					};
+					78617538C66419DD306B9150 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+						TestTargetID = 9456F270069A3F421D7F7C10;
+					};
+					8B0A77461A4D82BB98A67873 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+						TestTargetID = 2621AB033250BCBDECF0AEE1;
+					};
+					9456F270069A3F421D7F7C10 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+					};
+					9E319E92C3CE5567BA47F294 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+						TestTargetID = E70293E76DA83153654D3D57;
+					};
+					C75F35F4FB5AB0402F897AA8 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+					};
+					DAAB56B7AF64061BC1EAA980 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+						TestTargetID = C75F35F4FB5AB0402F897AA8;
+					};
+					E70293E76DA83153654D3D57 = {
+						DevelopmentTeam = DQ3YY8MTFW;
+					};
+				};
+			};
+			buildConfigurationList = 7BACCE1F8C7D51AE391903D5 /* Build configuration list for PBXProject "AskXuan" */;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = 2FF5C5156FCCE567088B7E60;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AC20F25C8D664EB52822E6F7 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2621AB033250BCBDECF0AEE1 /* AskXuanCustomer */,
+				E70293E76DA83153654D3D57 /* AskXuanMaster */,
+				C75F35F4FB5AB0402F897AA8 /* AskXuanAdmin */,
+				9456F270069A3F421D7F7C10 /* AskXuanTemple */,
+				8B0A77461A4D82BB98A67873 /* AskXuanCustomerUITests */,
+				9E319E92C3CE5567BA47F294 /* AskXuanMasterUITests */,
+				DAAB56B7AF64061BC1EAA980 /* AskXuanAdminUITests */,
+				78617538C66419DD306B9150 /* AskXuanTempleUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0FD4B5B0B208476528D44E5A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F7751192B844344172800F19 /* Common.xcassets in Resources */,
+				10E5FB50CDFCDA616F939BA7 /* temple.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C073F05EF22958F74356196 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				81DE9D41511AD060F23C0680 /* Common.xcassets in Resources */,
+				164A5A76AF417B657C7F508D /* customer.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8BFBBCCD7398E4F418434D78 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C37F0D45A17871D75CAB8F08 /* Common.xcassets in Resources */,
+				0A1E223B7EDF53FADD2F13E8 /* platform.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC9BB3F93E3B3C2174694FA6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A4DB7A1F8E6D8751DEF6E8E4 /* Common.xcassets in Resources */,
+				AA8F6B2246C6EE36FBC55695 /* master.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		265DE59D200015F94C72AD44 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A4D67C15E892F7552039E001 /* PortalTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3FA29949CA0CFF8BE40CA764 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C21FD91CDF10142D15887AE2 /* ManagementBridge.swift in Sources */,
+				9384AA02A6FD9355B53FF76C /* ManagementContainer.swift in Sources */,
+				519D6EFE5833BACAC0E2F3AD /* PersonalBridge.swift in Sources */,
+				5BA74DBE0EBBE7603823685C /* PersonalNavigation.swift in Sources */,
+				049987E03A8EF57097DD022F /* PortalApp.swift in Sources */,
+				35559B63BC03FF1FC2CAB279 /* PortalNotifications.swift in Sources */,
+				4CA4237F68DC78D0A7BB0E16 /* PortalRoute.swift in Sources */,
+				9331041C83A8039FD4152AE9 /* PortalSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59628BF342E462FF0E45FD12 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6D4B32FD071312D5119C8EA1 /* PortalTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A40A116770FA2DD280DA4592 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DDFFF9510D0DEF741880C7BC /* ManagementBridge.swift in Sources */,
+				01B71DBD5A755B561727BB7B /* ManagementContainer.swift in Sources */,
+				61ED9A65EC878160145C7C0D /* PersonalBridge.swift in Sources */,
+				964BEC69B253ED8D0ECC3F22 /* PersonalNavigation.swift in Sources */,
+				49EDBEA27723CCEAD69E7E40 /* PortalApp.swift in Sources */,
+				806CF36E0FAD4E96F9A12CF4 /* PortalNotifications.swift in Sources */,
+				A1E446C763ECEAF2B8955A09 /* PortalRoute.swift in Sources */,
+				B6189C0376EDDF83E6B00764 /* PortalSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5F52994CDAE153824B11672 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				44EB4065584C592A90E657FB /* ManagementBridge.swift in Sources */,
+				B8FA95A2FCBDD937EDFB375D /* ManagementContainer.swift in Sources */,
+				60519D7A9F74E80C0978B775 /* PersonalBridge.swift in Sources */,
+				B36A7E61EED6FB2843F20140 /* PersonalNavigation.swift in Sources */,
+				E05FF043FB6D546A2F421621 /* PortalApp.swift in Sources */,
+				F38BC85728FDC48FE36B67E2 /* PortalNotifications.swift in Sources */,
+				FED5BDA4E0E4E171F15C17B0 /* PortalRoute.swift in Sources */,
+				1A1F21472D0D6D153F80C729 /* PortalSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B3EBD1C83EFBB513A46B69D9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0DE08A5ABD384D2950E7FEE3 /* PortalTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C433985AF5D07763E4203659 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				58D27787C7EC7AFE50798EDA /* ManagementBridge.swift in Sources */,
+				44124D09D0DF0B440B2A3874 /* ManagementContainer.swift in Sources */,
+				D7795F3EF330D343B09F3FF8 /* PersonalBridge.swift in Sources */,
+				655FA8C2B232B577DFC00A00 /* PersonalNavigation.swift in Sources */,
+				F700DD6395E90C0C4BAA8552 /* PortalApp.swift in Sources */,
+				56B7223C52D931B32096C64B /* PortalNotifications.swift in Sources */,
+				927ED1D6FAA8917FFDBD800C /* PortalRoute.swift in Sources */,
+				9BA1360A775439F63481C862 /* PortalSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C758A48DC91979C6FC0A3D9D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				570FDF3062B15328F9122C87 /* PortalTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1B5C938496434A7526D746A9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C75F35F4FB5AB0402F897AA8 /* AskXuanAdmin */;
+			targetProxy = 7FFFE6475F298078BD24CA85 /* PBXContainerItemProxy */;
+		};
+		650A5CCA9A827B5666205FAB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2621AB033250BCBDECF0AEE1 /* AskXuanCustomer */;
+			targetProxy = D6151205A8F85B38465B853C /* PBXContainerItemProxy */;
+		};
+		789AF63E5F1F737CCB222C38 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9456F270069A3F421D7F7C10 /* AskXuanTemple */;
+			targetProxy = D8A4E7B2DA7C274E85380A68 /* PBXContainerItemProxy */;
+		};
+		E89B9DFF5B3DB4FBBBE8A51C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E70293E76DA83153654D3D57 /* AskXuanMaster */;
+			targetProxy = 688F2F6016621C7F54D8069D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		085F5004FC1E430C5DFD966D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.askxuan.tests.$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CUSTOMER";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AskXuanCustomer;
+			};
+			name = Release;
+		};
+		1394B4C3C57EBD98EC919AF2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.askxuan.tests.$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) MASTER";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AskXuanMaster;
+			};
+			name = Debug;
+		};
+		1ECC5E62E4F8F6E986E0D508 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.askxuan.tests.$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) MASTER";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AskXuanMaster;
+			};
+			name = Release;
+		};
+		2DFBDA404C0B1314B9066AA5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASKXUAN_ROLE = platform;
+				ASKXUAN_SCHEME = "askxuan-admin";
+				ASKXUAN_WEB_BASE_URL = "$(ASKXUAN_ADMIN_BASE_URL)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DISPLAY_NAME = "问玄管理台";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.admin;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		3C5ECE11AF07F0A3684D7442 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APS_ENVIRONMENT = production;
+				ASKXUAN_ROLE = customer;
+				ASKXUAN_SCHEME = "askxuan-customer";
+				ASKXUAN_WEB_BASE_URL = "$(ASKXUAN_CUSTOMER_BASE_URL)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/Messages.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DISPLAY_NAME = "问玄东方";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.dongfang.customer;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		448D690C5D62345B969FF0B3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASKXUAN_ROLE = temple;
+				ASKXUAN_SCHEME = "askxuan-temple";
+				ASKXUAN_WEB_BASE_URL = "$(ASKXUAN_ADMIN_BASE_URL)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DISPLAY_NAME = "问玄寺院";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.temple;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4E690A1534A840C128F6F44A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASKXUAN_ROLE = temple;
+				ASKXUAN_SCHEME = "askxuan-temple";
+				ASKXUAN_WEB_BASE_URL = "$(ASKXUAN_ADMIN_BASE_URL)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DISPLAY_NAME = "问玄寺院";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.temple;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		77F9A0E7EA08D5214A13EA3A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.askxuan.tests.$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TEMPLE";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AskXuanTemple;
+			};
+			name = Debug;
+		};
+		79D91E6489F178E7DD55FA9D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASKXUAN_ADMIN_BASE_URL = "https://admin.eliaukcloud.cn:8443";
+				ASKXUAN_CUSTOMER_BASE_URL = "https://wenxuan.eliaukcloud.cn:8443";
+				ASKXUAN_MASTER_BASE_URL = "https://master.eliaukcloud.cn:8443";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Jade;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 20261227;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = DQ3YY8MTFW;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		7C87886CB2DED8B79B890334 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.askxuan.tests.$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TEMPLE";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AskXuanTemple;
+			};
+			name = Release;
+		};
+		9436B5F0115689324588805E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASKXUAN_ROLE = platform;
+				ASKXUAN_SCHEME = "askxuan-admin";
+				ASKXUAN_WEB_BASE_URL = "$(ASKXUAN_ADMIN_BASE_URL)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DISPLAY_NAME = "问玄管理台";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.admin;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		96240E5FE062D4543E5ADE3D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APS_ENVIRONMENT = production;
+				ASKXUAN_ROLE = master;
+				ASKXUAN_SCHEME = "askxuan-master";
+				ASKXUAN_WEB_BASE_URL = "$(ASKXUAN_MASTER_BASE_URL)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/Messages.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DISPLAY_NAME = "问玄大师";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.master;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A41CA024A04D7ED2701679D3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASKXUAN_ADMIN_BASE_URL = "https://admin.eliaukcloud.cn:8443";
+				ASKXUAN_CUSTOMER_BASE_URL = "https://wenxuan.eliaukcloud.cn:8443";
+				ASKXUAN_MASTER_BASE_URL = "https://master.eliaukcloud.cn:8443";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Jade;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 20261227;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = DQ3YY8MTFW;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A8FF2F21CD83AAE3CC1E529F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.askxuan.tests.$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PLATFORM";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AskXuanAdmin;
+			};
+			name = Release;
+		};
+		BE49C2E045FEEA32A3E83EC1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APS_ENVIRONMENT = development;
+				ASKXUAN_ROLE = customer;
+				ASKXUAN_SCHEME = "askxuan-customer";
+				ASKXUAN_WEB_BASE_URL = "$(ASKXUAN_CUSTOMER_BASE_URL)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/Messages.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DISPLAY_NAME = "问玄东方";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.dongfang.customer;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CF831AE781D6345979D130F9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.askxuan.tests.$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CUSTOMER";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AskXuanCustomer;
+			};
+			name = Debug;
+		};
+		E295BFA5A9512FBCADB09B90 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.askxuan.tests.$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PLATFORM";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AskXuanAdmin;
+			};
+			name = Debug;
+		};
+		E50A6A3C0EDC05F354FC01BC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APS_ENVIRONMENT = development;
+				ASKXUAN_ROLE = master;
+				ASKXUAN_SCHEME = "askxuan-master";
+				ASKXUAN_WEB_BASE_URL = "$(ASKXUAN_MASTER_BASE_URL)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/Messages.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DISPLAY_NAME = "问玄大师";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.askxuan.master;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		335F7F93CB2AF685B07A0869 /* Build configuration list for PBXNativeTarget "AskXuanTempleUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				77F9A0E7EA08D5214A13EA3A /* Debug */,
+				7C87886CB2DED8B79B890334 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		42127AC6CDFEE6234502537C /* Build configuration list for PBXNativeTarget "AskXuanAdminUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E295BFA5A9512FBCADB09B90 /* Debug */,
+				A8FF2F21CD83AAE3CC1E529F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		70C407BFA9E485F91D0B11F3 /* Build configuration list for PBXNativeTarget "AskXuanMaster" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E50A6A3C0EDC05F354FC01BC /* Debug */,
+				96240E5FE062D4543E5ADE3D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7BACCE1F8C7D51AE391903D5 /* Build configuration list for PBXProject "AskXuan" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A41CA024A04D7ED2701679D3 /* Debug */,
+				79D91E6489F178E7DD55FA9D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A9A49AA987508E3BC65A93F7 /* Build configuration list for PBXNativeTarget "AskXuanTemple" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E690A1534A840C128F6F44A /* Debug */,
+				448D690C5D62345B969FF0B3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E332934B336E953F66A62409 /* Build configuration list for PBXNativeTarget "AskXuanMasterUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1394B4C3C57EBD98EC919AF2 /* Debug */,
+				1ECC5E62E4F8F6E986E0D508 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F25D1496142B9B62C4BC6BC5 /* Build configuration list for PBXNativeTarget "AskXuanCustomerUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CF831AE781D6345979D130F9 /* Debug */,
+				085F5004FC1E430C5DFD966D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FD00C79ED678341A292B7015 /* Build configuration list for PBXNativeTarget "AskXuanCustomer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BE49C2E045FEEA32A3E83EC1 /* Debug */,
+				3C5ECE11AF07F0A3684D7442 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FE61492EECF17767FAECCAA2 /* Build configuration list for PBXNativeTarget "AskXuanAdmin" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2DFBDA404C0B1314B9066AA5 /* Debug */,
+				9436B5F0115689324588805E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D7EE106891E3C24B128D71FB /* Project object */;
+}
