@@ -17,7 +17,6 @@ final class PortalSession: NSObject, ObservableObject {
     @Published private var pageHistory = (back: false, forward: false)
     var canGoBack: Bool { webHistory.back || pageHistory.back }
     var canGoForward: Bool { webHistory.forward || pageHistory.forward }
-    @Published private(set) var title = ""
     @Published private(set) var loading = false
     @Published private(set) var progress: Double = 0
     @Published private(set) var language = "zh-Hans"
@@ -78,9 +77,6 @@ final class PortalSession: NSObject, ObservableObject {
             },
             webView.observe(\.url, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor in self?.updateHistory() }
-            },
-            webView.observe(\.title, options: [.new]) { [weak self] view, _ in
-                Task { @MainActor in self?.title = view.title ?? "" }
             }
         ]
     }
@@ -144,6 +140,7 @@ final class PortalSession: NSObject, ObservableObject {
     }
 
     func presentTools() {
+        guard popup == nil else { return }
         webView.endEditing(true)
         showingTools = true
     }
@@ -328,7 +325,8 @@ extension PortalSession: WKNavigationDelegate {
     private func failed(_ view: WKWebView, _ error: Error) {
         let problem = error as NSError
         if problem.domain == NSURLErrorDomain && problem.code == NSURLErrorCancelled { return }
-        if problem.domain == WKError.errorDomain && problem.code == 102 { return }
+        // A deliberate change from navigation to a file download is not a page failure.
+        if problem.domain == "WebKitErrorDomain" && problem.code == 102 { return }
         if view !== webView { popup = nil; return }
         let url = problem.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? view.url
         failedURL = url.flatMap { route.owns($0) ? $0 : nil } ?? route.home

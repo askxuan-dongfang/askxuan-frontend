@@ -44,6 +44,7 @@ private struct PortalRoot: View {
     let notifications: PortalNotifications
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pending: ToolsAction?
+    @State private var windowHost = ""
     private var text: (String, String, String) -> String { session.text }
 
     var body: some View {
@@ -76,10 +77,14 @@ private struct PortalRoot: View {
         .sheet(isPresented: $session.showingTools, onDismiss: performPendingAction) {
             PageTools(session: session, notifications: notifications, pending: $pending)
         }
-        .sheet(item: $session.popup) { window in
+        .sheet(item: $session.popup, onDismiss: { windowHost = "" }) { window in
             NavigationStack {
                 WebContent(view: window.view)
                     .background(Color("Paper"))
+                    .onReceive(window.view.publisher(for: \.url)) { url in
+                        windowHost = window.kind == .checkout ? (url?.host ?? "") : ""
+                    }
+                    .navigationTitle(windowHost)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         if #available(iOS 27.0, *) {
@@ -91,6 +96,7 @@ private struct PortalRoot: View {
                     }
             }
             .presentationDetents([.large])
+            .interactiveDismissDisabled(window.kind == .checkout)
         }
         .alert(text("文件下载失败", "檔案下載失敗", "Download failed"), isPresented: $session.downloadError) {
             Button(text("好","好","OK"), role: .cancel) {}
@@ -99,6 +105,7 @@ private struct PortalRoot: View {
 
     private var closeWindow: some View {
         Button(text("关闭","關閉","Close"), systemImage: "xmark") { session.popup = nil }
+            .accessibilityIdentifier("portal.closeWindow")
     }
 
     private var failure: some View {
