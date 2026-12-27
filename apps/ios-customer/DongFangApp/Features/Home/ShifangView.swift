@@ -13,17 +13,31 @@ struct ShifangView: View {
     @State private var largeView = false
     @State private var panel: String?
     @State private var touring = false
+    @State private var reading: Bool
+
+    init(reading: Bool? = nil) {
+        _reading = State(initialValue: reading ?? UserDefaults.standard.bool(forKey: "shifang.reading"))
+    }
 
     private var places: [ShifangPlace] { directory?.places ?? [] }
     private var place: ShifangPlace? { places.first { $0.id == selected } ?? places.first }
     private var site: Int { place?.site ?? 0 }
-    private var connectionID: String { "\(site)-\(revision)-\(auth.sessionID)-\(phase)" }
+    private var connectionID: String { "\(site)-\(revision)-\(auth.sessionID)-\(phase)-\(reading)" }
 
     var body: some View {
         Group {
             if let place {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
+                        Picker(L10n.text("浏览方式"), selection: $reading) {
+                            Text(L10n.text("3D 观像")).tag(false)
+                            Text(L10n.text("轻量阅读")).tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("shifang.mode")
+                        .onChange(of: reading) { _, value in
+                            UserDefaults.standard.set(value, forKey: "shifang.reading")
+                        }
                         HStack {
                             Menu {
                                 ForEach(Array(Set(places.map(\.site))).sorted(), id: \.self) { site in
@@ -41,51 +55,16 @@ struct ShifangView: View {
                                     .font(AppTypography.body).frame(minHeight: 44)
                             }
                             Spacer()
-                            if let branch = room.branch {
+                            if !reading, let branch = room.branch {
                                 Text(L10n.text("\(branch) 房 · \(room.peers.count + 1) 人同游"))
                                     .font(AppTypography.caption).foregroundStyle(Color.textSecondary)
                             }
                         }
-                        if let map = ShifangMaps.data?.tours.first(where: { $0.site == place.site }) {
-                            Button { touring = true } label: {
-                                HStack {
-                                    Label(L10n.text("游览庭院"), systemImage: "figure.walk")
-                                    Spacer()
-                                    Text(L10n.text("同游与装束")).font(.caption)
-                                    Image(systemName: "chevron.right")
-                                }.padding(.horizontal, 16).frame(minHeight: 48).appCardSurface()
-                            }
-                            .buttonStyle(CardPressButtonStyle())
-                            .sheet(isPresented: $touring) {
-                                NavigationStack {
-                                    ShifangTour(map: map, places: places.filter { $0.site == place.site }, room: room) {
-                                        selected = $0.id
-                                        touring = false
-                                    }
-                                }
-                            }
+                        if reading {
+                            readingPage(place)
+                        } else {
+                            gallery(place)
                         }
-                        ZStack(alignment: .bottomLeading) {
-                            ShifangScene(place: place).id(place.id)
-                            LinearGradient(colors: [.clear, .black.opacity(0.70)], startPoint: .top, endPoint: .bottom)
-                                .frame(height: 115).allowsHitTesting(false)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(place.name).font(AppTypography.title(22))
-                                Text(place.city + " · " + place.reference + " · " + place.title)
-                                    .font(AppTypography.caption)
-                            }
-                            .foregroundStyle(.white).shadow(radius: 3).padding(16).padding(.trailing, 54)
-                            .allowsHitTesting(false)
-                            Button { largeView = true } label: {
-                                Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 44, height: 44)
-                                    .background(.thinMaterial, in: Circle())
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(12)
-                            .accessibilityLabel(L10n.text("全屏观像"))
-                        }
-                        .frame(height: 330)
-                        .clipShape(.rect(cornerRadius: 22))
-                        .animation(reduceMotion ? nil : AppMotion.reveal, value: place.id)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack {
                                 ForEach(places.filter { $0.site == place.site }) { item in
@@ -96,10 +75,10 @@ struct ShifangView: View {
                                 }
                             }
                         }
-                        if !place.note.isEmpty {
+                        if !reading && !place.note.isEmpty {
                             Text(place.note).font(AppTypography.caption).foregroundStyle(Color.textSecondary)
                         }
-                        if let notice = room.notice {
+                        if !reading, let notice = room.notice {
                             HStack {
                                 Text(notice).font(.footnote)
                                 Spacer()
@@ -111,7 +90,7 @@ struct ShifangView: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         actions(place)
-                        if !room.peers.isEmpty {
+                        if !reading && !room.peers.isEmpty {
                             DisclosureGroup(L10n.text("同游香客")) {
                                 ForEach(room.peers) { visitor in
                                     HStack {
@@ -147,7 +126,7 @@ struct ShifangView: View {
         .toolbar(.visible, for: .navigationBar)
         .task { await load() }
         .task(id: connectionID) {
-            guard site > 0, phase == .active else { room.close(); return }
+            guard !reading, site > 0, phase == .active else { room.close(); return }
             await room.enter(site: site, guest: !auth.isLoggedIn)
         }
         .onDisappear { if !touring && !largeView { room.close() } }
@@ -157,6 +136,78 @@ struct ShifangView: View {
             Button(L10n.text("收下")) { room.send("acceptTea") }
             Button(L10n.text("留给下一位")) { room.send("returnTea") }
         }
+    }
+
+    private func readingPage(_ place: ShifangPlace) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(place.city + " · " + place.reference + " · " + place.title)
+                .font(AppTypography.caption).foregroundStyle(Color.accentDefault)
+            Text(place.name)
+                .font(AppTypography.title(25)).accessibilityAddTraits(.isHeader)
+            if !place.note.isEmpty {
+                Text(place.note).font(AppTypography.reading).lineSpacing(6)
+                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
+            if let map = ShifangMaps.data?.tours.first(where: { $0.site == place.site }), !map.reading.isEmpty {
+                Divider()
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(map.reading.enumerated()), id: \.offset) { _, line in
+                            Text(verbatim: line).font(AppTypography.reading).textSelection(.enabled)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+                } label: {
+                    Label(L10n.lookup(map.site == 22 ? "平安祈愿文" : "心经节选"), systemImage: "book")
+                        .frame(minHeight: 44)
+                }
+            }
+        }
+        .foregroundStyle(Color.textPrimary).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18).appCardSurface().id(place.id)
+        .accessibilityIdentifier("shifang.reading")
+    }
+
+    @ViewBuilder private func gallery(_ place: ShifangPlace) -> some View {
+        if let map = ShifangMaps.data?.tours.first(where: { $0.site == place.site }) {
+            Button { touring = true } label: {
+                HStack {
+                    Label(L10n.text("游览庭院"), systemImage: "figure.walk")
+                    Spacer()
+                    Text(L10n.text("同游与装束")).font(.caption)
+                    Image(systemName: "chevron.right")
+                }.padding(.horizontal, 16).frame(minHeight: 48).appCardSurface()
+            }
+            .buttonStyle(CardPressButtonStyle())
+            .sheet(isPresented: $touring) {
+                NavigationStack {
+                    ShifangTour(map: map, places: places.filter { $0.site == place.site }, room: room) {
+                        selected = $0.id
+                        touring = false
+                    }
+                }
+            }
+        }
+        ZStack(alignment: .bottomLeading) {
+            ShifangScene(place: place).id(place.id)
+            LinearGradient(colors: [.clear, .black.opacity(0.70)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 115).allowsHitTesting(false)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(place.name).font(AppTypography.title(22))
+                Text(place.city + " · " + place.reference + " · " + place.title)
+                    .font(AppTypography.caption)
+            }
+            .foregroundStyle(.white).shadow(radius: 3).padding(16).padding(.trailing, 54)
+            .allowsHitTesting(false)
+            Button { largeView = true } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 44, height: 44)
+                    .background(.thinMaterial, in: Circle())
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(12)
+            .accessibilityLabel(L10n.text("全屏观像"))
+        }
+        .frame(height: 330)
+        .clipShape(.rect(cornerRadius: 22))
+        .animation(reduceMotion ? nil : AppMotion.reveal, value: place.id)
     }
 
     private func actions(_ place: ShifangPlace) -> some View {

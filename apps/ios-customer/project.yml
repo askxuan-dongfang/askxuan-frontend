@@ -48,9 +48,6 @@ targets:
         buildPhase: resources
       - path: ../../packages/growth-native
       - path: ../../packages/service-journey-native
-      - path: ../../packages/diy-materials/DiyMaterials
-        type: folder
-        buildPhase: resources
       - path: ../../packages/profile-native
       - path: ../../packages/chat-native
       - path: ../../packages/design-tokens/fonts
@@ -64,6 +61,19 @@ targets:
         buildPhase: resources
       - path: ../../packages/shifang-native/Shifang.json
         buildPhase: resources
+    postBuildScripts:
+      - name: Copy native DIY assets
+        inputFiles:
+          - $(SRCROOT)/../../packages/diy-materials/DiyMaterials
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/DiyMaterials
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          source_dir="$SCRIPT_INPUT_FILE_0"
+          target_dir="$SCRIPT_OUTPUT_FILE_0"
+          mkdir -p "$target_dir"
+          cp "$source_dir"/*.json "$source_dir"/*.png "$source_dir"/*.jpg "$source_dir"/*.hdr "$target_dir/"
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: DongFangApp/Resources/DongFangApp.entitlements

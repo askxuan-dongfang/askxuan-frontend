@@ -10,6 +10,8 @@ folders = [app / 'DongFangApp', *(root / 'packages' / name for name in
 text = '\n'.join(file.read_text() for folder in folders for file in folder.rglob('*.swift'))
 strings = {key: value for key, value in catalogue.items() if key and key in text}
 strings.update({
+    '轻量阅读':'Reading mode', '3D 观像':'3D view', '浏览方式':'Display mode', '心经节选':'Heart Sutra excerpt',
+    '平安祈愿文':'Prayer for peace',
     '邮箱验证码登录':'Sign in with an email code', '开启新消息提醒':'Enable message alerts',
     '关闭消息提醒':'Disable message alerts', '打开对话':'Open conversation',
     '问玄':'Ask Xuan', '商城':'Shop', '对话':'Chats', '首页':'Home', '我的':'Account',

@@ -43,14 +43,9 @@ def examine(app):
     site = data.get('ASKXUAN_API_BASE_URL') or data.get('ASKXUAN_API_ORIGIN')
     assert site and site.startswith('https://'), identity
     assets = [p for p in base.rglob('*') if p.suffix.lower() in {'.html','.htm','.mjs','.js','.wasm'}]
-    # The shared material directory contains a vendor attribution notice. It
-    # is never rendered in-app. Verify its bytes against the original license.
-    notice = base/'DiyMaterials/credits.html'
-    notices = []
-    if identity=='com.dongfang.customer' and notice in assets:
-        assert notice.read_bytes() == (root/'packages/diy-materials/DiyMaterials/credits.html').read_bytes()
-        notices.append('DiyMaterials/credits.html')
-        assets.remove(notice)
+    if identity=='com.dongfang.customer':
+        # Keep the vendor metadata used by the native attribution view.
+        assert (base/'DiyMaterials/sources.json').read_bytes() == (root/'packages/diy-materials/DiyMaterials/sources.json').read_bytes()
     if assets:
         raise RuntimeError(f'{identity} unexpected page assets: {[p.name for p in assets]}')
     binaries = [executable]
@@ -64,7 +59,7 @@ def examine(app):
     if 'admin' in identity or 'temple' in identity:
         assert b'fixture.invalid' not in executable.read_bytes()
     return dict(bundleID=identity,role=role,platform=platform,version=data['CFBundleShortVersionString'],
-                architecture=archs,sdk=data['DTSDKName'],binariesChecked=len(binaries),webContainers=0,webUIResources=0,attributionNotices=notices)
+                architecture=archs,sdk=data['DTSDKName'],binariesChecked=len(binaries),webContainers=0,webUIResources=0)
 
 results = []
 for path in map(Path,sys.argv[1:]):

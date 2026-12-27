@@ -1111,6 +1111,7 @@ private struct NativeGlobalSearchDestination: View {
             } else {
                 switch path {
                 case "/yunxiu", "/c/quiet": ShifangView()
+                case "/yunxiu/reading": ShifangView(reading: true)
                 case "/c/points": PointsView()
                 case "/c/growth":
                     if tab == "rules" { GrowthView(initialTab: "rules", publicRead: true) }
@@ -1159,7 +1160,8 @@ private struct NativeHomeCourtyard: View {
             Section(L10n.text("寺院服务")) {
                 NavigationLink(L10n.text("到寺预约")) { TempleListView() }
                 NavigationLink(L10n.text("委托代办")) { ServicesView().toolbar(.visible, for: .navigationBar) }
-                NavigationLink(L10n.text("殿堂导览")) { ShifangView() }
+                NavigationLink(L10n.text("殿堂导览")) { ShifangView(reading: false) }
+                NavigationLink(L10n.text("轻量阅读")) { ShifangView(reading: true) }
             }
             Section(L10n.text("法物流通处")) {
                 NavigationLink(L10n.text("商城")) { VStack(spacing: 0) { DFTopNavBar("商城"); ShopView() } }

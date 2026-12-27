@@ -36,6 +36,7 @@ struct DongFangApp: App {
 
     private struct PaymentReturn: Identifiable { let id: String }
     @State private var payment: PaymentReturn?
+    @State private var reading = false
 
     var body: some Scene {
         WindowGroup {
@@ -44,6 +45,7 @@ struct DongFangApp: App {
                     NavigationStack {
                         switch screen {
                         case "shifang": ShifangView()
+                        case "reading": ShifangView(reading: true)
                         case "tour":
                             if let map = ShifangMaps.data?.tours.first, let archive = ShifangArchive.bundled {
                                 ShifangTour(map: map, places: archive.directory.places.filter { $0.site == map.site }, room: ShifangRoom()) { _ in }
@@ -77,13 +79,23 @@ struct DongFangApp: App {
                 .task { await chatNotifications.refresh(); await chatNotifications.monitor() }
                 .onChange(of: authStore.isLoggedIn) { _,_ in Task { await chatNotifications.refresh() } }
                 .onOpenURL { url in
-                    guard url.scheme == "askxuan-customer", url.host == "open",
-                          ["/c/payments/return", "/c/payment-return"].contains(url.path),
+                    guard url.scheme == "askxuan-customer", url.host == "open" else { return }
+                    if url.path == "/yunxiu/reading" { reading = true; return }
+                    guard ["/c/payments/return", "/c/payment-return"].contains(url.path),
                           let number = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "payment" })?.value,
                           !number.isEmpty, number.count <= 100,
                           number.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return }
                     NotificationCenter.default.post(name: Notification.Name("AskXuanPaymentReturn"), object: url)
                     payment = PaymentReturn(id: number)
+                }
+                .sheet(isPresented: $reading) {
+                    NavigationStack {
+                        ShifangView(reading: true).toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(L10n.text("完成")) { reading = false }
+                            }
+                        }
+                    }
                 }
                 .sheet(item: $payment) { info in
                     NavigationStack {
