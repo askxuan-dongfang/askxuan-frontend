@@ -1154,3 +1154,24 @@ final class DiyStudioUITests: XCTestCase {
         XCTAssertEqual(state["charges"] as? Int, 1)
     }
 }
+
+/// Run after start-interactive.py has installed a customer session on the disposable simulator.
+/// Exercise the application URL handler, including the sheet and its inherited authentication.
+@MainActor final class CustomerReceiptLinkTests: XCTestCase {
+    func testSignedInCustomerCanOpenReceiptFromOutsideTheTabStack() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let number = environment["ASKXUAN_LOCAL_BOOKING"], !number.isEmpty else {
+            throw XCTSkip("Requires a local customer session and an assigned test booking")
+        }
+        XCTAssertTrue(number.allSatisfy { $0.isLetter || $0.isNumber })
+        let app = XCUIApplication()
+        app.launchEnvironment["ASKXUAN_JOURNEY_API_URL"] = "http://127.0.0.1:28080/api/v1"
+        app.launchArguments = ["-askxuan.language", "zh-Hans"]
+        let link = try XCTUnwrap(URL(string: "askxuan-customer://open/c/service-progress/\(number)#receipts"))
+        app.open(link)
+        XCTAssertTrue(app.navigationBars["我的服务记录"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["journey.status"].waitForExistence(timeout: 15))
+        app.buttons["完成"].firstMatch.tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+    }
+}

@@ -194,9 +194,17 @@ struct UserCoupon: Codable, Identifiable {
     let minAmount: Double
     let endTime: String
 
-    var valueText: String {
-        type == "discount" ? "\(Int(value * 10))折" : String(format: "¥%.0f", value)
+    private func amount(_ number: Double) -> String {
+        number.formatted(.number.locale(Locale(identifier: "zh_CN")).grouping(.never).precision(.fractionLength(0...2)))
     }
+
+    var valueText: String {
+        // Legacy coupons use a ratio (0.80), while the current platform accepts a discount in tenths (8.5).
+        if type == "discount" { return amount(value < 1 ? value * 10 : value) + "折" }
+        return "¥" + amount(value)
+    }
+
+    var minimumText: String { amount(minAmount) }
 
     var statusText: String {
         switch status {

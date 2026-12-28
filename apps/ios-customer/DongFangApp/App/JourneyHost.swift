@@ -9,7 +9,7 @@ enum JourneyHost {
         #endif
     }
     static let provider = false
-    static func orderDetail(_ id: String) -> some View {
-        CustomerBookingDetailView(bookingId: id)
+    static func orderDetail(_ id: String, requestReview: Bool = false) -> some View {
+        CustomerBookingDetailView(bookingId: id, requestReview: requestReview)
     }
 }

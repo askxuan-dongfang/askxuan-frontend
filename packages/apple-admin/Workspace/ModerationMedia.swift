@@ -18,7 +18,7 @@ struct ModerationMedia:View {
     }
 
     var body:some View {
-        let pictures = ["evidenceUrls","images","proofImages","credentialUrls","certUrls"].flatMap { TempleContract.pictures(record[$0]) }
+        let pictures = ["evidenceUrls","images","proofImages","credentialUrls","certUrls","certificateUrls"].flatMap { TempleContract.pictures(record[$0]) }
         let items=((record["assets"] as? [AdminRecord]) ?? []) + pictures.map { ["assetType":"image","url":$0] as AdminRecord }
         if !items.isEmpty {
             Section(L10n.text("内容预览")) {

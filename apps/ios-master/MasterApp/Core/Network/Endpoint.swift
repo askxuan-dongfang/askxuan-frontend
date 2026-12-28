@@ -99,6 +99,7 @@ enum Endpoint {
     // MARK: - 评价
     /// GET admin/masters/reviews
     case masterReviews(rating: Int?, page: Int, size: Int)
+    case masterBookingReview(String)
     case reviewRatings
     case masterReviewReply(id: Int64, content: String)
 
@@ -200,6 +201,8 @@ enum Endpoint {
         // 评价
         case .masterReviews:
             return "admin/masters/reviews"
+        case .masterBookingReview:
+            return "admin/reviews"
         case .reviewRatings:
             return "reviews/ratings"
         case .masterReviewReply(let id, _):
@@ -308,6 +311,11 @@ enum Endpoint {
                 URLQueryItem(name: "page", value: String(page)),
                 URLQueryItem(name: "size", value: String(size))
             ]
+        case .masterBookingReview(let bookingId):
+            return [URLQueryItem(name: "targetType", value: "booking"),
+                    URLQueryItem(name: "targetId", value: bookingId),
+                    URLQueryItem(name: "status", value: "normal"),
+                    URLQueryItem(name: "page", value: "1"), URLQueryItem(name: "size", value: "1")]
         case .masterReviews(let rating, let page, let size):
             var items = [
                 URLQueryItem(name: "page", value: String(page)),

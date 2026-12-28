@@ -22,8 +22,8 @@ struct TempleDesk: View {
             case "/masters/accounts": TempleAccounts(session: session)
             case "/temple-info": TempleProfile(session: session)
             case "/temple-gallery": TempleGallery(session: session)
-            case "/wallet": TempleWallet(session: session)
-            case "/report": TempleReports(session: session)
+            case "/wallet": TempleWallet(session: session, initial:navigation.parameters(for:path))
+            case "/report": TempleReports(session: session, initial:navigation.parameters(for:path))
             default:
                 if path.hasPrefix("/masters/edit") {
                     TempleMasterEditor(session: session, id: String(path.dropFirst("/masters/edit/".count))) {
@@ -275,7 +275,16 @@ private struct TempleQueue: View {
         _filter=State(initialValue:kind.filters.contains(value) ? value:"")
         _page=State(initialValue:Int(initial["page"] ?? "") ?? 1)
         if !kind.fixedSize { _size=State(initialValue:Int(initial["size"] ?? "") ?? 20) }
-        if kind == .journeys,let q=initial["q"] { _term=State(initialValue:q);_search=State(initialValue:q) }
+        if kind == .journeys, let q=initial["q"], q.unicodeScalars.count <= 60 {
+            _term=State(initialValue:q)
+            _search=State(initialValue:q)
+        }
+        if kind == .reviews { _rating = State(initialValue:Int(initial["rating"] ?? "") ?? 0) }
+        if kind == .exceptions, let source=initial["sourceId"],
+           let type=initial["sourceKind"], TempleContract.exceptionKey(type, source) != nil {
+            _sourceKind = State(initialValue:type)
+            _source = State(initialValue:source)
+        }
     }
 
     private var query: [String:String] {
@@ -309,7 +318,9 @@ private struct TempleQueue: View {
                         NavigationLink(value: root + row.identifier) { TempleOrderRow(row: row) }
                     }
                 }
-            }.scrollContentBackground(.hidden).refreshable { await load() }
+            }.scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable { await load() }
             TemplePager(page: $page, total: total, size: size).padding(.horizontal, 16).disabled(busy)
         }
         .animation(reduced ? nil : .easeOut(duration: 0.18), value: filter)
@@ -340,6 +351,7 @@ private struct TempleQueue: View {
         if kind == .journeys {
             HStack {
                 TextField(L10n.text("搜索服务或大师"), text: $search).textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("temple.journeys.search")
                     .onSubmit { applySearch() }
                 Button(L10n.text("搜索")) { applySearch() }.managementTab(selected: true)
                     .disabled(search.unicodeScalars.count > 60)
@@ -444,9 +456,15 @@ private struct TempleQueue: View {
     }
 
     private func applySearch() {
-        guard search.unicodeScalars.count <= 60 else { return }
+        let input = search.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard input.unicodeScalars.count <= 60 else {
+            error = L10n.text("搜索条件最多 60 字")
+            return
+        }
+        error = ""
+        if page == 1 && term == input { refresh += 1 }
         page = 1
-        term = search
+        term = input
     }
 
     private func load(silent: Bool = false) async {

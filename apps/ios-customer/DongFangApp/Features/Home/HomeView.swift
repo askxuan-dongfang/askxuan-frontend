@@ -1021,6 +1021,12 @@ struct NativeDiscoveryDestination: View {
         case "temples", "masters", "services", "intentions": serviceLink
         case "shop", "diy", "rewards", "points", "activities": commerceLink
         case "ai": aiLink
+        case "login":
+            if AuthStore.shared.isLoggedIn { ProfileView() } else { LoginView() }
+        case "live":
+            if let id = identifier.flatMap(Int64.init), id > 0 {
+                LiveViewerView(roomID: id).requireAuth(title: L10n.text("请先登录"))
+            } else { ChatView(initialTab: 2) }
         case "courtyard": NativeHomeCourtyard(anchor: URLComponents(string: route)?.fragment)
         case "quiet": ShifangView()
         case "search": NativeGlobalSearchView()
@@ -1050,10 +1056,15 @@ struct NativeDiscoveryDestination: View {
         case "records", "wallet":
             if query("panel") == "creator" { CreatorWalletView() } else { WalletView() }
         case "bookings":
-            if let identifier { CustomerBookingDetailView(bookingId: identifier) }
+            if let identifier {
+                CustomerBookingDetailView(bookingId: identifier, requestReview: URLComponents(string: route)?.fragment == "review")
+                    .requireAuth(title: L10n.text("登录后查看预约"))
+            }
             else { OrderListView(initialStatus: "booking") }
         case "service-progress":
-            if let identifier { JourneyDetailView(bookingId: identifier) } else { JourneyCenterView() }
+            if let identifier {
+                JourneyDetailView(bookingId: identifier, focusReceipts: URLComponents(string: route)?.fragment == "receipts")
+            } else { JourneyCenterView(route: route) }
         case "chats":
             if let identifier { ChatExperienceView(conversationID: identifier, role: "customer", accountID: AuthStore.shared.userId) }
             else { ChatView(initialTab: routeTab == "plaza" ? 2 : 1) }
@@ -1149,7 +1160,12 @@ struct NativeDiscoveryDestination: View {
             Group {
                 if let id = child.flatMap(Int64.init) { AiSavedNoteView(id: id) } else { AiNotebookView() }
             }.requireAuth(title: L10n.text("请先登录"))
-        case "charts": NativeQuestionPortal(section: "命盘")
+        case "charts":
+            if let child, AiChart.studios.contains(where: { $0.0 == child }) { LinkedChart(code: child) }
+            else { NativeQuestionPortal(section: "命盘") }
+        case "experiences":
+            if let child, ["naming", "decision"].contains(child) { LinkedExperience(skill: child) }
+            else { NativeQuestionPortal(section: "探索") }
         default:
             let session = query("session").flatMap(Int64.init)
             NativeQuestionPortal(section: session != nil || query("view") == "chat" ? "问 AI" : "探索", sessionID: session)
@@ -1160,6 +1176,40 @@ struct NativeDiscoveryDestination: View {
         loading = true; defer { loading = false }
         do { product = try await APIClient.shared.request(.productById(id)); error = nil }
         catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct LinkedExperience: View {
+    let skill: String
+    @State private var naming = AiNamingInput()
+    @State private var decision = AiDecisionInput()
+
+    var body: some View {
+        AiExperienceView(skill: skill, naming: $naming, decision: $decision)
+    }
+}
+
+private struct LinkedChart: View {
+    let code: String
+    @State private var catalog: AiSkillListResponse?
+    @State private var loaded = false
+    @State private var saved = false
+
+    var body: some View {
+        Group {
+            if loaded {
+                let skill = catalog?.list.first { $0.code == code }
+                AiChartStudio(code: code, title: skill?.name ?? AiChart.studios.first { $0.0 == code }?.1 ?? code,
+                              skill: skill) { _ in saved = true }
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: code) {
+            catalog = try? await APIClient.shared.request(.aiSkills)
+            if !Task.isCancelled { loaded = true }
+        }
+        .navigationDestination(isPresented: $saved) { NativeQuestionPortal(section: "命盘") }
     }
 }
 

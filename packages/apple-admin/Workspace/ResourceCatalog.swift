@@ -97,9 +97,9 @@ enum OperationsCatalog {
         case "/settings": return [Resource("基本信息","/admin/temples/info",pages:false),Resource("大师账号","/auth/onboarding/managed")]
         case "/dashboard/boards": return [Resource("板块分析","/admin/users/analytics/boards",["days":"30"],list:"boards",pages:false)]
         case "/temple/list": return [Resource("寺院","/admin/platform/temples",detail:true,scope:"temples")]
-        case "/temple/review": return [Resource("寺院审核","/admin/platform/temples/audits",states:["pending","first_pass","approved","rejected"],scope:"temples")]
+        case "/temple/review": return [Resource("寺院审核","/admin/platform/temples/audits",states:["pending","first_pass","final_pass","rejected"],scope:"temples")]
         case "/master/list": return [Resource("师傅","/admin/platform/masters",detail:true,scope:"masters")]
-        case "/master/review": return [Resource("师傅资质","/admin/platform/masters/audits",states:review,scope:"masters")]
+        case "/master/review": return [Resource("师傅资质","/admin/platform/masters/audits",states:["pending","pass","rejected"],scope:"masters")]
         case "/user/list": return [Resource("用户","/admin/users",detail:true,states:["normal","banned"],search:"keyword",scope:"users")]
         case "/onboarding/review": return [Resource("入驻申请","/auth/onboarding/reviews",["status":"submitted"],states:["submitted","approved","rejected","draft"])]
         case "/services/overview":
@@ -117,9 +117,9 @@ enum OperationsCatalog {
         case "/commerce/products": return [Resource("商品管理","/admin/products",detail:true,states:published,search:"keyword",scope:"products")]
         case "/commerce/categories": return [Resource("商品分类","/admin/products/categories",scope:"products")]
         case "/commerce/orders": return [Resource("商城订单","/admin/orders",detail:true,states:orders,scope:"orders")]
-        case "/commerce/diy-orders": return [Resource("手串订单","/admin/diy/orders",detail:true,states:["pending_payment","pending_review","approved","in_making","in_ritual","in_return","awaiting_shipment","shipped","completed","rejected","cancelled","refunded"],scope:"diy"),
+        case "/commerce/diy-orders": return [Resource("手串订单","/admin/diy/orders",detail:true,states:["pending_payment","pending_review","in_making","awaiting_blessing","blessing_in_progress","blessing_completed","in_return","awaiting_shipment","shipped","completed","rejected","cancelled","refunded"],scope:"diy"),
                                              Resource("审核策略","/admin/diy/review-policy",pages:false,scope:"diy")]
-        case "/commerce/returns": return [Resource("退货售后","/admin/orders/returns",detail:true,states:["pending_review","approved","rejected","return_shipping","return_received","refunded"],scope:"orders")]
+        case "/commerce/returns": return [Resource("退货售后","/admin/orders/returns",detail:true,states:["pending_review","approved","rejected","return_shipping","return_received","refunding","completed","refunded"],scope:"orders")]
         case "/commerce/materials": return [Resource("手串材料","/admin/diy/materials",detail:true,search:"keyword",scope:"diy"), Resource("建模设置","/admin/diy/modeling/config",pages:false,scope:"diy")]
         case "/commerce/services": return [Resource("现行服务","/diy/blessing-services"),Resource("历史服务","/admin/diy/blessing-services",detail:true,scope:"diy")]
         case "/commerce/logistics": return [Resource("快递公司","/admin/logistics/express",states:enabled,search:"name",scope:"logistics"),
@@ -132,8 +132,8 @@ enum OperationsCatalog {
             let kind = path.hasSuffix("master") ? "master" : "temple"
             return [Resource("结算单","/admin/finance/settlements",["settleType":kind],detail:true,states:["pending","confirmed","paid"],scope:"finance"),
                     Resource("提现记录","/admin/finance/withdrawals",["applicantType":kind],states:["pending","approved","rejected","processing","success","failed"],scope:"finance")]
-        case "/finance/summary": return [Resource("收支汇总","/admin/finance/reports",interval,scope:"finance")]
-        case "/finance/reconcile": return [Resource("提现审核","/admin/finance/withdrawals",states:["pending","approved","rejected","processing","success","failed"],scope:"finance"),Resource("收支汇总","/admin/finance/reports",interval,scope:"finance")]
+        case "/finance/summary": return [Resource("收支汇总","/admin/finance/reports",interval,pages:false,scope:"finance")]
+        case "/finance/reconcile": return [Resource("提现审核","/admin/finance/withdrawals",states:["pending","approved","rejected","processing","success","failed"],scope:"finance"),Resource("收支汇总","/admin/finance/reports",interval,pages:false,scope:"finance")]
         case "/finance/payments": return [Resource("支付对账与退款","/payments/reconciliation",list:"items",search:"no")]
         case "/finance/payout-sandbox": return [Resource("模拟打款测试","/admin/finance/payout-sandbox",detail:true,states:["pending_review","approved","rejected","success","failed","unknown"])]
         case "/marketing/activity": return [Resource("营销活动","/admin/marketing/activities",states:enabled,scope:"marketing")]

@@ -381,10 +381,7 @@ struct DiyOrderView: View {
 
     private var checkoutSlots: [DiyBeadSlot] {
         if !viewModel.beadSlots.isEmpty { return viewModel.beadSlots }
-        guard let raw = viewModel.currentDesign?.designData,
-              let data = raw.data(using: .utf8),
-              let document = try? JSONDecoder().decode(DiyDesignDocument.self, from: data) else { return [] }
-        return document.beads.sorted { $0.position < $1.position }
+        return DiyDesignPreview.slots(from: viewModel.currentDesign?.designData)
     }
 
     private var materialLines: [DiyCheckoutMaterialLine] {

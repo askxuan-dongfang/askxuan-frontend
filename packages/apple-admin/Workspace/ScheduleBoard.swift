@@ -23,9 +23,16 @@ struct ScheduleBoard: View {
     private let endpoint = "/admin/temples/schedules"
     private static let clock = (0..<48).map { String(format: "%02d:%02d",$0 / 2,($0 % 2) * 30) }
 
+    init(session: AdminSession, initial: [String:String] = [:]) {
+        self.session = session
+        _master = State(initialValue: initial["masterCode"] ?? initial["masterId"] ?? "")
+        if let value=initial["date"], let when=PromotionChoice.time(value) { _day = State(initialValue:when) }
+    }
+
     private var date: String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "Asia/Shanghai")
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: day)
     }
@@ -47,6 +54,7 @@ struct ScheduleBoard: View {
                 }
                 DatePicker(L10n.text("排班日期"), selection: $day, displayedComponents: .date)
                     .datePickerStyle(.graphical)
+                    .environment(\.timeZone,TimeZone(identifier:"Asia/Shanghai")!)
             } footer: {
                 Text(L10n.text("排班只影响新预约。已有订单仍需履约，如有冲突请到异常跟进处理。"))
             }.disabled(saving || rosterLoading)
@@ -57,6 +65,8 @@ struct ScheduleBoard: View {
                     Text(L10n.lookup(revision == 0 ? "尚未设置日期排班，当前沿用服务时段" : "已与法师端同步"))
                         .font(.callout).foregroundStyle(.secondary)
                     Toggle(L10n.text("全天休息"), isOn: $off)
+                        .accessibilityIdentifier("temple.schedule.off")
+                        .onChange(of:off) { _,_ in notice = "" }
                     if !off {
                         ForEach(periods, id: \.self) { period in
                             HStack {

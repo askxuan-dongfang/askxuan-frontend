@@ -20,6 +20,8 @@ struct Review: Identifiable, Decodable {
     let status: String
     let createTime: String
     var masterReply: String?
+    var serviceName: String?
+    var templeName: String?
 }
 
 /// 评价列表响应
@@ -33,8 +35,8 @@ struct ReviewListResponse: Decodable {
 extension Review {
     /// 星级文案
     var ratingText: String {
-        String(repeating: "★", count: max(0, min(5, rating)))
-        + String(repeating: "☆", count: max(0, 5 - rating))
+        let value = max(0, min(5, rating))
+        return String(repeating: "★", count: value) + String(repeating: "☆", count: 5 - value)
     }
 
     /// 解析 images JSON 字符串为 URL 数组

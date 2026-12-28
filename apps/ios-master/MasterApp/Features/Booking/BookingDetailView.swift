@@ -78,11 +78,26 @@ struct BookingDetailView: View {
                     // 状态头
                     statusHeader(booking)
 
+                    if booking.status == "reviewed" {
+                        NavigationLink {
+                            ReviewsView(bookingID: booking.id)
+                        } label: {
+                            Label(L10n.text("查看与回复评价"), systemImage: "star.bubble")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }.buttonStyle(.borderedProminent).accessibilityIdentifier("master.booking.review")
+                    }
+
                     // 服务信息
                     infoCard(title: L10n.text("服务信息"), icon: "sparkles") {
                         infoRow("服务", booking.serviceName)
                         infoRow("寺院", booking.templeName)
                         infoRow("时段", "\(booking.bookingDate)  \(booking.timeSlot)")
+                        if let mode = booking.participationMode, ["onsite", "proxy"].contains(mode) {
+                            infoRow("办理方式", mode == "onsite" ? "到场" : "代办")
+                        }
+                        if let channel = booking.paymentChannel, ["mock", "demo_balance"].contains(channel) {
+                            infoRow("支付渠道", "演示支付")
+                        }
                         infoRow("法师执行费", String(format: "¥%.2f", booking.serviceFee ?? 0))
                         infoRow("寺院服务费与随喜", String(format: "¥%.2f", booking.meritMoney))
                         infoRow("预约合同总额", booking.orderAmountText)
@@ -102,7 +117,7 @@ struct BookingDetailView: View {
                     if booking.status == "pending_payment" {
                         Text(L10n.text("信众尚未支付，暂不可操作")).foregroundStyle(Color.textSecondary)
                     } else {
-                        JourneyRecordPanel(bookingId: bookingId) { _ in Task { await viewModel.load(showLoading: false) } }
+                        JourneyRecordPanel(bookingId: bookingId, bookingStatus: booking.status, onStatusChange: { _ in Task { await viewModel.load(showLoading: false) } })
                     }
                     if ["pending","confirmed","in_progress","pending_receipt","completed"].contains(booking.status),
                        let master = auth.masterId {
@@ -111,7 +126,7 @@ struct BookingDetailView: View {
                         } label: {
                             Label(L10n.text("联系用户"), systemImage: "bubble.left.and.bubble.right")
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                        }.buttonStyle(.bordered)
+                        }.buttonStyle(.bordered).accessibilityIdentifier("master.booking.chat")
                     }
                     if ["pending","confirmed","in_progress"].contains(booking.status) {
                         cancellation(pending: booking.status == "pending")
@@ -130,6 +145,8 @@ struct BookingDetailView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await viewModel.load(showLoading: false) }
         .background(Color.bgPrimary)
         .workspaceTitle(L10n.text("预约详情"))
         .navigationBarTitleDisplayMode(.inline)
@@ -207,16 +224,21 @@ struct BookingDetailView: View {
     }
 
     private func infoRow(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .top) {
-            Text(L10n.lookup(label))
-                .font(AppTypography.caption)
-                .foregroundStyle(.textTertiary)
-                .frame(width: 64, alignment: .leading)
-            Text(L10n.lookup(value))
-                .font(AppTypography.body)
-                .foregroundStyle(.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        let title = Text(L10n.lookup(label)).font(AppTypography.caption).foregroundStyle(.textSecondary)
+        let detail = Text(L10n.lookup(value)).font(AppTypography.body).foregroundStyle(.textPrimary)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                title.fixedSize()
+                Spacer(minLength: 0)
+                detail.fixedSize().monospacedDigit()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                title
+                detail.fixedSize(horizontal: false, vertical: true)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
 

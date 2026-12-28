@@ -85,7 +85,7 @@ struct AskXuanOperations: App {
                 #if NATIVE_ADMIN_CHECK && DEBUG
                 await AdminProbe.signIn(session)
                 restored = true
-                await AdminProbe.walk(session, navigation)
+                if !AdminProbe.interactive { await AdminProbe.walk(session, navigation) }
                 #else
                 await session.restore()
                 restored = true
@@ -191,6 +191,16 @@ private struct AdminWorkspace: View {
     @State private var confirmLogout = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var sidebarIdentity: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(brandTitle)
+                .font(.custom("AskXuanSerif-Semibold", size: 18, relativeTo: .headline))
+                .minimumScaleFactor(0.82).lineLimit(1)
+            Text(session.organization.isEmpty ? session.name : session.organization)
+                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        }
+    }
+
     private func matches(_ item: AdminMenuItem) -> Bool {
         let query = navigation.search.trimmingCharacters(in: .whitespaces)
         return query.isEmpty || ([item.title] + item.aliases).contains { $0.localizedCaseInsensitiveContains(query) }
@@ -214,13 +224,12 @@ private struct AdminWorkspace: View {
         NavigationSplitView(columnVisibility: $navigation.columns, preferredCompactColumn: $navigation.compact) {
             List(selection: selection) {
                 if navigation.search.isEmpty {
-                    HStack(spacing: 12) {
-                        Image("Brand").resizable().scaledToFit().frame(width: 36, height: 36)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(brandTitle).font(.custom("AskXuanSerif-Semibold",size:18,relativeTo:.headline))
-                            Text(session.organization.isEmpty ? session.name : session.organization)
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) {
+                            Image("Brand").resizable().scaledToFit().frame(width: 34, height: 34)
+                            sidebarIdentity.fixedSize(horizontal: true, vertical: false)
                         }
+                        sidebarIdentity
                     }
                     .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
@@ -240,6 +249,9 @@ private struct AdminWorkspace: View {
                 }
             }
             .listStyle(.sidebar)
+            #if os(macOS)
+            .frame(minWidth: 215, idealWidth: 247)
+            #endif
             .navigationSplitViewColumnWidth(min: 225, ideal: 260, max: 330)
             .overlay {
                 if !navigation.search.isEmpty && session.groups.allSatisfy({ results($0).isEmpty }) {
@@ -259,7 +271,9 @@ private struct AdminWorkspace: View {
                                     .accessibilityIdentifier("menu.search")
                                 Button { navigation.revision += 1 } label: {
                                     Label(L10n.text("刷新"), systemImage: "arrow.clockwise")
+                                        .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? 0 : navigation.revision)
                                 }
+                                .accessibilityIdentifier("menu.refresh")
                             }
                             #if os(iOS)
                             if #available(iOS 27.0, *) {
@@ -276,6 +290,7 @@ private struct AdminWorkspace: View {
             .background { Color("Paper").ignoresSafeArea() }
         }
         .environmentObject(draft)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2, extraBounce: 0), value: navigation.searching)
         .onDisappear { draft.stopMonitoring() }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
@@ -358,7 +373,7 @@ private struct AdminWorkspace: View {
                     } else if CommerceRouting.matches(path) {
                         CommerceDesk(session:session,path:path)
                     } else if session.role == .temple && path == "/services" {
-                        TempleServices(session:session)
+                        TempleServices(session:session, initial:navigation.parameters(for:path))
                     } else if session.role == .temple && (path == "/services/edit" || path.hasPrefix("/services/edit/")) {
                         let id = path == "/services/edit" ? "" : String(path.dropFirst("/services/edit/".count))
                         TempleServiceEditor(session:session,id:id) { _ in navigation.show("/services") }
@@ -366,17 +381,17 @@ private struct AdminWorkspace: View {
                             .navigationBarBackButtonHidden()
                             #endif
                     } else if path == "/schedules" {
-                        ScheduleBoard(session: session)
+                        ScheduleBoard(session: session, initial:navigation.parameters(for:path))
                     } else if path == "/settings/service-intentions" {
                         ServiceIntentions(session:session)
                     } else if path == "/commerce/logistics" {
-                        LogisticsDesk(session:session)
+                        LogisticsDesk(session:session, initial:navigation.parameters(for:path))
                     } else if ["/commerce/dashboard","/commerce/reports","/commerce"].contains(path) {
                         StoreReport(session:session, path:path)
                     } else if path == "/master/create" {
                         NewMasterView(session: session)
                     } else if path == "/ai" || path.hasPrefix("/ai/") {
-                        AIWorkspace(session: session, path: path)
+                        AIWorkspace(session: session, path: path, initial:navigation.parameters(for:path))
                     } else if path == "/marketing/garden" {
                         GardenDesk(session: session)
                     } else {
@@ -384,7 +399,7 @@ private struct AdminWorkspace: View {
                     }
                 }
                 #if NATIVE_ADMIN_CHECK && DEBUG
-                .onAppear { AdminProbe.appeared = path }
+                .onAppear { AdminProbe.appeared = path; AdminProbe.destination = path }
                 #endif
                 .id(path)
                 .id(navigation.parameters(for:path))
@@ -435,9 +450,19 @@ enum AdminRoutes {
             switch item.name {
             case "page": if let n=Int(raw),(1...100000).contains(n) { values[item.name]=String(n) }
             case "size": if ["10","20","50","100"].contains(raw) { values[item.name]=raw }
-            case "status","filter","kind","order","templeId","masterId","templeCode":
+            case "rating": if ["1","2","3","4","5"].contains(raw) { values[item.name]=raw }
+            case "site","userId","roleId","categoryId":
+                if let n = Int(raw), n > 0 { values[item.name] = String(n) }
+            case "date","from","to","startTime","endTime":
+                if raw.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#,options:.regularExpression) != nil,
+                   PromotionChoice.time(raw) != nil { values[item.name]=raw }
+            case "work": values[item.name] = raw
+            case "status","filter","kind","order","templeId","masterId","templeCode","no","tab","mode",
+                 "sourceKind","sourceId","masterCode","applicantType","tool","type","code","trackingNo",
+                 "paymentStatus","method","result","targetType","actorId","platformStatus","shelfStatus",
+                 "traditionCode","regionCode","beliefCode","bizType","targetAudience","category":
                 if raw.range(of:#"^[A-Za-z0-9_-]{1,64}$"#,options:.regularExpression) != nil { values[item.name]=raw }
-            case "q","keyword": values[item.name]=raw
+            case "q","keyword","action","name","sect","region": values[item.name]=raw
             default: continue
             }
         }

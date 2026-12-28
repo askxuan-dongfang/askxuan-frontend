@@ -244,7 +244,7 @@ struct ShifangTour: View {
     }
 }
 
-private struct ShifangReading: View {
+struct ShifangReading: View {
     let map: ShifangMaps.Tour
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?

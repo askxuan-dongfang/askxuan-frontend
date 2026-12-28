@@ -80,7 +80,7 @@ struct BookingsView: View {
 
     private let tabs: [(BookingStatus?, String)] = [
         (nil, "全部"), (.pending, "待处理"), (.confirmed, "已确认"), (.inProgress, "进行中"),
-        (.pendingReceipt, "待确认回执"), (.completed, "已完成"), (.cancelled, "已取消")
+        (.pendingReceipt, "待确认回执"), (.completed, "已完成"), (.reviewed, "已评价"), (.cancelled, "已取消")
     ]
 
     init(date: String? = nil, status: BookingStatus? = nil) {
@@ -142,6 +142,7 @@ struct BookingsView: View {
                             bookingRow(booking)
                         }
                         .buttonStyle(CardPressButtonStyle())
+                        .accessibilityIdentifier("master.booking.\(booking.id)")
                         .onAppear {
                             guard booking.id == viewModel.bookings.last?.id, viewModel.failure == nil,
                                   let page = viewModel.nextPage else { return }

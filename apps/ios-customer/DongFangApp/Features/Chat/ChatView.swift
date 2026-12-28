@@ -734,7 +734,18 @@ struct LiveViewerView: View {
     @State private var current: LiveRoom?
     @State private var issue: String?
     @State private var sending = false
-    let room: LiveRoom
+    private let roomID: Int64
+    private let initialTitle: String
+
+    init(room: LiveRoom) {
+        roomID = room.id
+        initialTitle = room.title
+    }
+
+    init(roomID: Int64) {
+        self.roomID = roomID
+        initialTitle = L10n.text("直播")
+    }
     @State private var chatText = ""
     @State private var sendState = ""
 
@@ -772,19 +783,23 @@ struct LiveViewerView: View {
             if !sendState.isEmpty { Text(L10n.lookup(sendState)).font(AppTypography.caption).foregroundStyle(.secondary) }
         }
         .padding()
-        .workspaceTitle(L10n.lookup(current?.title ?? room.title))
+        .workspaceTitle(L10n.lookup(current?.title ?? initialTitle))
         .toolbar { ToolbarItem(placement: .topBarTrailing) {
             Text(L10n.lookup(im.connectionState == .connected ? "已连接" : im.connectionState == .connecting ? "连接中" : "未连接")).font(.caption)
         }}
-        .task(id: room.id) { await load() }
+        .task(id: roomID) { await load() }
         .onDisappear { player?.pause() }
         .onChange(of: phase) { _, value in if value != .active { player?.pause() } }
     }
     private func load() async {
+        player?.pause()
+        player = nil
+        current = nil
         issue = nil
         do {
-            let detail: LiveRoom = try await APIClient.shared.request(.liveRoomById(room.id))
+            let detail: LiveRoom = try await APIClient.shared.request(.liveRoomById(roomID))
             guard !Task.isCancelled else { return }
+            guard detail.status == "live" else { issue = L10n.text("直播不存在或已结束"); return }
             current = detail
             if let url = resolvedMediaURL(detail.watchUrl) { player = AVPlayer(url: url) }
         } catch { if !Task.isCancelled { issue = error.localizedDescription } }

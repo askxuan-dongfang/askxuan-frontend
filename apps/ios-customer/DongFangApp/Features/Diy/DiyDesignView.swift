@@ -570,6 +570,8 @@ struct DiyMaterialBead: View {
                     if let image = phase.image { image.resizable().scaledToFit() }
                     else { Image(systemName: "cube.transparent").font(.system(size: size * 0.65)).foregroundStyle(Color.textTertiary) }
                 }
+            } else if studio?.isValid != true, let accessory, ["pendant_gourd", "pendant_peace"].contains(accessory) {
+                DiyCarvedSymbol(gourd: accessory == "pendant_gourd")
             } else if let accessory, let mask = DiyMaterialAppearance.accessoryThumbnail(accessory) {
                 ZStack {
                     palette.base
@@ -666,6 +668,46 @@ struct DiyMaterialBead: View {
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
+    }
+}
+
+private struct DiyCarvedSymbol: View {
+    let gourd: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            context.translateBy(x: size.width / 2, y: size.height / 2)
+            let scale = min(size.width, size.height) / 48
+            context.scaleBy(x: scale, y: scale)
+            let metal = GraphicsContext.Shading.color(Color(hex: "B58233"))
+            let tones = gourd ? ["ED7A63", "BA342D", "801318", "70101A"] : ["F4F7E9", "D4E0CF", "B1C5AE", "849E88"]
+            let stone = GraphicsContext.Shading.radialGradient(Gradient(colors: tones.map { Color(hex: $0) }),
+                                                              center: CGPoint(x: -5, y: -8), startRadius: 0, endRadius: 30)
+            context.stroke(Path(ellipseIn: CGRect(x: -1.2, y: -22.75, width: 2.4, height: 4.5)), with: metal, lineWidth: 1.2)
+            if gourd {
+                var body = Path()
+                body.move(to: CGPoint(x: 0, y: -17))
+                body.addCurve(to: CGPoint(x: -4, y: -5), control1: CGPoint(x: -4, y: -17), control2: CGPoint(x: -8, y: -11))
+                body.addQuadCurve(to: CGPoint(x: -4, y: 1), control: CGPoint(x: -1, y: -2))
+                body.addCurve(to: CGPoint(x: 0, y: 21), control1: CGPoint(x: -12, y: 10), control2: CGPoint(x: -9, y: 21))
+                body.addCurve(to: CGPoint(x: 4, y: 1), control1: CGPoint(x: 9, y: 21), control2: CGPoint(x: 12, y: 10))
+                body.addQuadCurve(to: CGPoint(x: 4, y: -5), control: CGPoint(x: 1, y: -2))
+                body.addCurve(to: CGPoint(x: 0, y: -17), control1: CGPoint(x: 8, y: -11), control2: CGPoint(x: 4, y: -17))
+                context.fill(body, with: stone)
+                context.fill(Path(roundedRect: CGRect(x: -2.7, y: -19, width: 5.4, height: 3.4), cornerRadius: 1.5), with: metal)
+                var trim = Path()
+                trim.move(to: CGPoint(x: -3.5, y: -3))
+                trim.addQuadCurve(to: CGPoint(x: 3.5, y: -3), control: CGPoint(x: 0, y: -1.5))
+                context.stroke(trim, with: metal, lineWidth: 1.25)
+            } else {
+                context.stroke(Path(ellipseIn: CGRect(x: -13.6, y: -11, width: 27.2, height: 27.2)), with: stone, lineWidth: 15.2)
+                var strap = Path()
+                strap.move(to: CGPoint(x: -2, y: -3.2))
+                strap.addQuadCurve(to: CGPoint(x: 0, y: -20), control: CGPoint(x: -2, y: -16))
+                strap.addQuadCurve(to: CGPoint(x: 2, y: -3.2), control: CGPoint(x: 2, y: -16))
+                context.stroke(strap, with: metal, lineWidth: 1.2)
+            }
+        }
     }
 }
 
@@ -1045,7 +1087,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 if signatures[bead.id] != geometrySignature {
                     signatures[bead.id] = geometrySignature
                     let carving = studio == nil ? physical.kind.flatMap(DiyMaterialAppearance.carvedCharm) : nil
-                    let accessory = carving ?? (studio == nil ? physical.kind.flatMap { DiyMaterialAppearance.accessoryGeometry($0) } : nil)
+                    let accessory = carving ?? (studio == nil ? physical.kind.flatMap { DiyMaterialAppearance.accessoryGeometry($0, mounted: suspended) } : nil)
                     let geometry: SCNGeometry
                     if let studio { geometry = studioGeometry(studio) ?? SCNGeometry() }
                     else { geometry = accessory ?? DiyMaterialAppearance.geometry(radius: CGFloat(physical.diameterMm * scale / 2), shape: bead.shape ?? "round", axialLength: CGFloat(physical.pitchMm * scale)) }
@@ -1054,6 +1096,8 @@ struct DiyNativeStage3D: UIViewRepresentable {
                     if carving != nil {
                         material.isDoubleSided = true
                         material.roughness.contents = physical.kind == "pendant_gourd" ? 0.4 : 0.29
+                        geometry.materials = [material, DiyMaterialAppearance.metalLink()]
+                    } else if studio == nil && suspended && geometry.elements.count == 2 {
                         geometry.materials = [material, DiyMaterialAppearance.metalLink()]
                     } else if studio?.source != "generated" { geometry.materials = [material] }
                     node.geometry = nil; node.childNodes.forEach { $0.removeFromParentNode() }
@@ -1075,16 +1119,19 @@ struct DiyNativeStage3D: UIViewRepresentable {
                         let connector = SCNNode()
                         connector.name = "connector"
                         node.addChildNode(connector)
-                        if carving != nil {
-                            let ring = SCNTorus(ringRadius: CGFloat(0.72 * scale), pipeRadius: CGFloat(0.245 * scale))
-                            ring.materials = [DiyMaterialAppearance.metalLink()]
-                            let eye = SCNNode(geometry: ring)
-                            eye.name = "eye"
-                            node.addChildNode(eye)
-                            let link = SCNTorus(ringRadius: CGFloat(0.9 * scale), pipeRadius: CGFloat(0.20 * scale))
-                            link.materials = [DiyMaterialAppearance.metalLink()]
-                            connector.geometry = link
+                        let eye = SCNNode()
+                        eye.name = "eye"
+                        node.addChildNode(eye)
+                        let ring = SCNTorus(ringRadius: CGFloat(0.72 * scale), pipeRadius: CGFloat(0.245 * scale))
+                        ring.materials = [DiyMaterialAppearance.metalLink()]
+                        for side: Float in [-1, 1] {
+                            let loop = SCNNode(geometry: ring)
+                            loop.position.y = side * Float(0.32 * scale)
+                            eye.addChildNode(loop)
                         }
+                        let link = SCNTorus(ringRadius: CGFloat(scale), pipeRadius: CGFloat(0.2 * scale))
+                        link.materials = [DiyMaterialAppearance.metalLink()]
+                        connector.geometry = link
                     }
                     node.addChildNode(body); bodyVertices[bead.id] = vertices
                     let assets = DiyRenderAssets.parse(bead.renderAssets)
@@ -1177,17 +1224,18 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 if let outline = body.childNode(withName: "selection", recursively: false), !outline.isHidden, let material = outline.geometry?.firstMaterial {
                     let highlighted = SCNGeometry(sources: sources, elements: template.elements); highlighted.materials = [material]; outline.geometry = highlighted
                 }
-                if let connector = node.childNode(withName: "connector", recursively: false) {
-                    if let ring = connector.geometry as? SCNTorus {
-                        let delta = SIMD3<Float>(chain.points[1] - anchor)
-                        connector.simdPosition = delta * 0.5
-                        let direction = simd_normalize(delta)
-                        connector.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 0, 1), to: direction)
-                        connector.scale.z = simd_length(delta) / Float(2 * ring.ringRadius)
-                    } else {
-                        connector.geometry = DiyMaterialAppearance.cordGeometry(points: [SIMD3<Double>.zero, (chain.points[1] - anchor) / mesh.scale], scale: mesh.scale)
-                        connector.geometry?.materials = cord.geometry?.materials ?? []
-                    }
+                if let connector = node.childNode(withName: "connector", recursively: false),
+                   let eye = node.childNode(withName: "eye", recursively: false) {
+                    let delta = SIMD3<Float>(chain.points[1] - anchor)
+                    let length = simd_length(delta)
+                    let inset = min(Float(0.68 * mesh.scale), length * 0.35)
+                    let axis = simd_normalize(delta)
+                    let tangent = eye.simdOrientation.act(SIMD3<Float>(0, 1, 0))
+                    let normal = DiyGravity.transportedFacing(simd_cross(axis, tangent), direction: axis)
+                    let right = simd_normalize(simd_cross(normal, axis))
+                    connector.simdPosition = axis * ((length + inset) / 2)
+                    connector.simdOrientation = simd_quatf(simd_float3x3(columns: (right, normal, axis)))
+                    connector.simdScale = SIMD3<Float>(0.83, 1, (length - inset) / Float(2 * mesh.scale))
                 }
             }
         }

@@ -13,6 +13,14 @@ struct TempleServices:View {
     @State private var filter = ""
     private struct Target:Identifiable { let id:String }
 
+    init(session: AdminSession, initial:[String:String] = [:]) {
+        self.session = session
+        _query = State(initialValue: initial["q"] ?? initial["keyword"] ?? "")
+        if let status = initial["status"], OperationsCatalog.published.contains(status) {
+            _filter = State(initialValue: status)
+        }
+    }
+
     private var matches:[AdminRecord] {
         services.filter { row in
             let active = filter.isEmpty || filter == row.firstText("status")
@@ -24,6 +32,11 @@ struct TempleServices:View {
         VStack(spacing:0) {
             HStack {
                 TextField(L10n.text("服务名称或编码"),text:$query).textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("temple.services.query")
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName:"xmark.circle.fill") }
+                        .buttonStyle(.borderless).accessibilityLabel(L10n.text("清空搜索"))
+                }
                 Picker(L10n.text("状态"),selection:$filter) {
                     Text(L10n.text("全部")).tag("")
                     Text(L10n.text("已上架")).tag("on_shelf")

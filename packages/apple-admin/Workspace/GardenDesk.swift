@@ -161,6 +161,11 @@ struct GardenDesk: View {
             let allowed = GardenDirectory.allowed(next.firstText("job"))
             guard !allowed.isEmpty else { throw AdminIssue("未获十方运营授权") }
             let rooms = next.gardenRows("rooms")
+            if home.isEmpty {
+                let initial = navigation.parameters(for:"/marketing/garden")
+                if let location = Int(initial["site"] ?? "") { site = location }
+                if let target = initial["work"] { active = target }
+            }
             if !rooms.contains(where: { $0.number("site") == site }) { site = rooms.first?.number("site") ?? 0 }
             if !allowed.contains(where: { $0.dropFirst().contains(active) }) { active = "运营概览" }
             home = next

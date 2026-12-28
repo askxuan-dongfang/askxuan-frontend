@@ -17,6 +17,18 @@ struct AIWorkspace: View {
     @State private var loading = false
     @State private var error = ""
 
+    @State private var searchTools = false
+    init(session:AdminSession, path:String, initial:[String:String] = [:]) {
+        self.session=session
+        self.path=path
+        _showDebugRuns = State(initialValue: initial["kind"] == "debug")
+        _searchTools = State(initialValue: initial["tool"] == "search")
+        if let user=initial["userId"] {
+            _userFilter = State(initialValue:user)
+            _activeUser = State(initialValue:user)
+        }
+    }
+
     private var section: String { path.split(separator:"/").last.map(String.init) ?? "agent" }
     private var resource: Resource? {
         switch section {
@@ -50,7 +62,7 @@ struct AIWorkspace: View {
                         Text(L10n.text("试答记录")).tag(true)
                     }.labelsHidden().pickerStyle(.segmented).padding(.horizontal,16)
                 }
-                DataPanel(session:session,resource:resource).id(resource.id)
+                DataPanel(session:session,resource:resource,initial:navigation.parameters(for:path)).id(resource.id)
             } else {
                 Form {
                     if !error.isEmpty || !draft.error.isEmpty {
@@ -72,7 +84,18 @@ struct AIWorkspace: View {
                         case "context": AgentContext()
                         case "dialogue":
                             dialogue
-                        case "tools": AgentSkills()
+                        case "tools":
+                            Picker(L10n.text("工具配置"),selection:$searchTools) {
+                                Text(L10n.text("技能与工具")).tag(false)
+                                Text(L10n.text("联网搜索")).tag(true)
+                            }.pickerStyle(.segmented).labelsHidden()
+                            if searchTools {
+                                Section {
+                                    flag("webSearchEnabled","允许用户在提问时开启联网")
+                                    Button(L10n.text("配置搜索服务")) { navigation.show("/ai/connections/search") }
+                                        .disabled(!session.canOpen("/ai/connections/search"))
+                                }
+                            } else { AgentSkills() }
                         case "topics": AgentTopics(session:session)
                         default: settings
                         }
@@ -157,6 +180,9 @@ struct AIWorkspace: View {
                 LabeledContent(L10n.text("当前版本"),value:draft.workspace.firstText("activeVersion"))
                 LabeledContent(L10n.text("修订号"),value:String(draft.revision))
                 Button(L10n.text("试答")) { navigation.show("/ai/debug") }
+                if session.canOpen("/ai/connections/models") {
+                    Button(L10n.text("配置模型库")) { navigation.show("/ai/connections/models") }
+                }
             }
         }
     }
@@ -171,7 +197,7 @@ struct AIWorkspace: View {
                 Button(L10n.text("恢复原配置"),role:.destructive) {
                     editor=Operation("恢复原配置","POST",draft.root+"/rollback",[.init("note",.memo,"回滚原因")],
                                      fixed:["revision":draft.revision,"version":0],destructive:true)
-                }.disabled(draft.dirty || draft.locked)
+                }.disabled(draft.dirty || draft.locked || draft.evaluating)
             }
         }
         Section(L10n.text("配置历史")) {
@@ -186,7 +212,7 @@ struct AIWorkspace: View {
                         Button(L10n.text("回滚到本版本"),role:.destructive) {
                             editor = Operation("回滚配置","POST",draft.root+"/rollback",[.init("note",.memo,"回滚原因")],
                                                fixed:["revision":draft.revision,"version":version],destructive:true)
-                        }.disabled(draft.dirty)
+                        }.disabled(draft.dirty || draft.locked || draft.evaluating || version == draft.workspace["activeVersion"] as? Int)
                     }
                 }
             }

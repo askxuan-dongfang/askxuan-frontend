@@ -67,9 +67,12 @@ def examine(app):
     for binary in binaries:
         dependencies = read(['otool','-L',str(binary)])
         assert 'WebKit.framework' not in dependencies and 'SafariServices.framework' not in dependencies, binary
+    app_binary = executable.read_bytes()
+    assert not any(s in app_binary for s in (b"ASKXUAN_LOCAL_INTERACTIVE", b"ASKXUAN_INTEGRATION_LOGIN",
+                                               b"flow-login.json")), f"{identity} includes test launch support"
     if 'admin' in identity or 'temple' in identity:
-        assert b'fixture.invalid' not in executable.read_bytes()
-    return dict(bundleID=identity,role=role,platform=platform,version=data['CFBundleShortVersionString'],
+        assert b'fixture.invalid' not in app_binary
+    return dict(bundleID=identity,role=role,platform=platform,version=data['CFBundleShortVersionString'], build=data['CFBundleVersion'],
                 architecture=archs,sdk=data['DTSDKName'],binariesChecked=len(binaries),webContainers=0,webUIResources=0)
 
 results = []
@@ -82,5 +85,6 @@ for path in map(Path,sys.argv[1:]):
             app=path
         results.append(examine(app))
 assert len({r['bundleID'] for r in results})==len(results)
+assert len({r['build'] for r in results})==1, 'Application build numbers differ'
 assert {r['bundleID'] for r in results} == set(targets), 'Expected six independent Apple products'
 print(json.dumps(dict(checkedNativeSources=len(sources),products=results),ensure_ascii=False,indent=2))

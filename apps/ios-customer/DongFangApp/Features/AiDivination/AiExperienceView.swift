@@ -14,6 +14,7 @@ struct AiExperienceView: View {
     @State private var savedRequest: AiNoteSaveRequest?
     @State private var saveIdentity = AiNoteSaveIdentity()
     @FocusState private var editing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var input: AiExperienceInput {
         AiExperienceInput(skill: skill, naming: skill == "naming" ? naming : nil, decision: skill == "decision" ? decision : nil)
     }
@@ -30,28 +31,40 @@ struct AiExperienceView: View {
                 Text(L10n.lookup(skill == "naming" ? L10n.text("从字义和审美出发，寻找姓名或笔名的灵感。") : L10n.text("填写两个方案，给在意的因素设置重要性，查看各项得分与取舍。分数来自你的评价，不是成功概率。")))
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
                 Group { if skill == "naming" { namingForm } else { decisionForm } }.disabled(busy)
-                if !error.isEmpty { Text(L10n.lookup(error)).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("ai-experience-error") }
+                if let issue = input.validationIssue {
+                    Label(L10n.lookup(issue), systemImage: "info.circle").font(.footnote).foregroundStyle(Color.textSecondary)
+                } else if !error.isEmpty { Text(L10n.lookup(error)).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("ai-experience-error") }
                 Button { editing = false; Task { await run() } } label: {
                     HStack { if busy { ProgressView() }; Text(L10n.lookup(busy ? L10n.text("正在处理…") : result == nil ? L10n.text("开始整理") : L10n.text("更新结果"))) }.frame(maxWidth: .infinity).padding(14)
-                }.buttonStyle(.borderedProminent).tint(.brandDefault).disabled(busy).accessibilityIdentifier("ai-experience-run")
+                }.buttonStyle(.borderedProminent).tint(.brandDefault).disabled(busy || input.validationIssue != nil).accessibilityIdentifier("ai-experience-run")
                 if let result, let executedInput {
                     if stale { Label(L10n.text("资料已修改，请更新结果后再保存。"), systemImage: "arrow.clockwise").font(.footnote).foregroundStyle(Color.accentDefault) }
                     AiExperienceResultView(input: executedInput, result: result, favorites: $favorites, editable: !busy && !stale)
                     VStack(alignment: .leading, spacing: 10) {
                         Text(L10n.text("留一句给自己的话")).font(.headline)
                         TextField(L10n.text("记下此刻的想法（选填）"), text: $note, axis: .vertical).lineLimit(3...6).textFieldStyle(.roundedBorder).focused($editing).disabled(busy)
-                        Text("\(note.count) / 1000").font(.caption).foregroundStyle(note.count > 1000 ? .red : .secondary)
+                        Text("\(note.unicodeScalars.count) / 1000").font(.caption).foregroundStyle(note.unicodeScalars.count > 1000 ? .red : .secondary)
                         Button { Task { await save() } } label: {
                             Label(L10n.lookup(savedUnchanged ? L10n.text("已保存到手记") : L10n.text("保存到我的手记")), systemImage: savedUnchanged ? "checkmark.circle" : "bookmark")
                                 .frame(maxWidth: .infinity).padding(10)
-                        }.buttonStyle(SecondaryActionButtonStyle()).disabled(busy || stale || note.count > 1000 || savedUnchanged).accessibilityIdentifier("ai-experience-save")
-                        if let saved { NavigationLink("查看已保存手记") { AiSavedNoteView(id: saved.id) } }
+                        }.buttonStyle(SecondaryActionButtonStyle()).disabled(busy || stale || note.unicodeScalars.count > 1000 || savedUnchanged).accessibilityIdentifier("ai-experience-save")
+                        if let saved {
+                            NavigationLink(L10n.text("查看已保存手记")) {
+                                AiSavedNoteView(id: saved.id) {
+                                    self.saved = nil
+                                    savedRequest = nil
+                                    saveIdentity = AiNoteSaveIdentity()
+                                }
+                            }
+                        }
                     }
                 }
             }.padding(18).frame(maxWidth: 760).frame(maxWidth: .infinity)
         }.background(Color.bgPrimary).workspaceTitle(L10n.lookup(skill == "naming" ? L10n.text("姓名灵感") : L10n.text("比较两个选择")))
             .navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .scrollDismissesKeyboard(.interactively)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: result?.summary)
+            .sensoryFeedback(.success, trigger: saved?.id) { _, next in next != nil }
     }
     private var namingForm: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -97,17 +110,23 @@ struct AiExperienceView: View {
         }.font(.subheadline).padding(16).appCardSurface()
     }
     private func run() async {
-        guard !busy else { return }; busy = true; error = ""
+        guard !busy, input.validationIssue == nil else { return }
+        busy = true
+        error = ""
         defer { busy = false }
         let request = input
         do {
             let next: AiExperienceResult = try await APIClient.shared.request(.aiExperienceRun(request))
             try Task.checkCancellation()
-            result = next; executedInput = request; favorites = []; saved = nil; savedRequest = nil
+            result = next
+            executedInput = request
+            favorites.formIntersection((next.candidates ?? []).map(\.id))
+            saved = nil
+            savedRequest = nil
         } catch is CancellationError {} catch { self.error = error.localizedDescription + "。资料已保留，可以重试。" }
     }
     private func save() async {
-        guard !busy, !stale, result != nil, note.count <= 1000 else { return }
+        guard !busy, !stale, result != nil, note.unicodeScalars.count <= 1000 else { return }
         busy = true; error = ""; defer { busy = false }
         let request = saveIdentity.request(input: input, favorites: Array(favorites), note: note)
         do {
@@ -187,7 +206,8 @@ struct AiExperienceResultView: View {
             Text(L10n.lookup(result.basis)).font(.footnote).foregroundStyle(.secondary)
             ForEach(result.nextSteps, id: \.self) { Text(L10n.lookup("· " + $0)).font(.subheadline) }
             Text(L10n.lookup(L10n.text("规则版本 ") + result.version)).font(.caption2).foregroundStyle(.secondary)
-        }.onChange(of: result.version + result.summary + (result.candidates ?? []).map(\.name).joined()) { compare = [] }
+        }.sensoryFeedback(.selection, trigger: favorites)
+            .onChange(of: result.version + result.summary + (result.candidates ?? []).map(\.name).joined()) { compare = [] }
     }
     private func score(_ label: String, _ value: Double, _ eligible: Bool) -> some View {
         VStack(alignment: .leading, spacing: 5) {

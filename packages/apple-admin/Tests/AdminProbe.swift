@@ -75,10 +75,17 @@ private final class FixtureTransport: URLProtocol {
     static var destination = ""
     static var live:Bool { ProcessInfo.processInfo.environment["ASKXUAN_LOCAL_ACCEPTANCE"]=="1" }
 
+    static var interactive: Bool {
+        live && ProcessInfo.processInfo.environment["ASKXUAN_LOCAL_INTERACTIVE"] == "1"
+    }
+
     static func record(_ method:String, _ url:URL?, _ status:Int, _ code:Int) {
         guard live else {return}
         let path = url?.path ?? ""
         events.append([destination,method,path,String(status),String(code)].joined(separator:"\t"))
+        if interactive, let file = ProcessInfo.processInfo.environment["ASKXUAN_FLOW_LOG"] {
+            try? events.joined(separator:"\n").write(toFile:file,atomically:true,encoding:.utf8)
+        }
     }
     static func report(_ session:AdminSession,_ suffix:String,_ text:String) {
         let name="native-"+session.role.rawValue+"-"+suffix+".txt"
@@ -100,6 +107,12 @@ private final class FixtureTransport: URLProtocol {
             if live {
                 guard let file=ProcessInfo.processInfo.environment["ASKXUAN_INTEGRATION_LOGIN"] else { throw AdminIssue("缺少本地配置") }
                 let input=try JSONDecoder().decode([String:String].self,from:Data(contentsOf:URL(fileURLWithPath:file)))
+                if interactive && URL(fileURLWithPath: file).lastPathComponent == "flow.input" {
+                    let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("flow.input")
+                    if URL(fileURLWithPath: file).resolvingSymlinksInPath() == temporary.resolvingSymlinksInPath() {
+                        try FileManager.default.removeItem(at: temporary)
+                    }
+                }
                 guard let name=input["account"],let password=input["password"],name.hasPrefix("apple") else { throw AdminIssue("非本机专用账号") }
                 destination="login"
                 try await session.login(account:name,password:password,proof:input)

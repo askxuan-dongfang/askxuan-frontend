@@ -32,6 +32,12 @@ struct TempleWallet: View {
     private var rows: [AdminRecord] { data[withdrawals ? "withdrawals" : "settlements"] as? [AdminRecord] ?? [] }
     private var total: Int { data[withdrawals ? "withdrawalTotal" : "total"] as? Int ?? 0 }
     private var query: [String:String] { ["page":String(page),"mode":mode] }
+    init(session:AdminSession, initial:[String:String] = [:]) {
+        self.session = session
+        _mode = State(initialValue: initial["mode"] == "demo" ? "demo":"accounting_only")
+        _withdrawals = State(initialValue: initial["tab"] == "withdrawals")
+        _page = State(initialValue: Int(initial["page"] ?? "") ?? 1)
+    }
     private let withdrawalStatus = ["pending":"待审核","approved":"审核通过","processing":"模拟处理中",
                                     "success":"模拟完成","failed":"模拟失败","rejected":"审核拒绝"]
 
@@ -171,12 +177,24 @@ struct TempleReports: View {
     @State private var export = AdminExport(data: Data())
     @State private var amountTrend = false
     @State private var selectedDate: String?
+    init(session:AdminSession, initial:[String:String] = [:]) {
+        self.session = session
+        _settlements = State(initialValue: initial["tab"] == "settlements" && session.roles.contains("temple_admin"))
+        _mode = State(initialValue: initial["mode"] == "demo" ? "demo":"accounting_only")
+        if let from=initial["startTime"], let to=initial["endTime"], from<=to,
+           let first=PromotionChoice.time(from),let last=PromotionChoice.time(to,end:true) {
+            _customDates = State(initialValue:true)
+            _start = State(initialValue:first)
+            _end = State(initialValue:last)
+        }
+    }
     private var query: [String:String] {
         var result = settlements ? ["mode":mode] : ["templeId":session.templeID]
         if customDates {
             let f = DateFormatter()
             f.locale = Locale(identifier: "en_US_POSIX")
             f.dateFormat = "yyyy-MM-dd"
+            f.timeZone = TimeZone(identifier:"Asia/Shanghai")
             result["startTime"] = f.string(from: start)
             result["endTime"] = f.string(from: end)
         }
@@ -214,6 +232,7 @@ struct TempleReports: View {
                 else { bookingReport(data) }
             }
         }
+        .environment(\.timeZone,TimeZone(identifier:"Asia/Shanghai")!)
         .formStyle(.grouped).scrollContentBackground(.hidden)
         .animation(reduced ? nil : .easeOut(duration: 0.18), value: customDates)
         .animation(reduced ? nil : .easeOut(duration: 0.18), value: amountTrend)

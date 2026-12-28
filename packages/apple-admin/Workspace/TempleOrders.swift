@@ -1,6 +1,10 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import AVKit
+#if os(iOS)
+import PhotosUI
+import ImageIO
+#endif
 
 struct TempleExceptionRow: View {
     @ObservedObject var session: AdminSession
@@ -362,7 +366,7 @@ struct TempleBooking: View {
                 if !logs.isEmpty { timeline }
                 Section(L10n.text("订单详情")) {
                     RecordFields(data: booking, excluding: ["priceSnapshot","requestId","status","id","serviceName",
-                                                            "bookingDate","timeSlot","totalFee","meritMoney","serviceFee","paymentStatus","masterName"])
+                                                            "bookingDate","timeSlot","totalFee","meritMoney","serviceFee","paymentStatus","paymentChannel","masterName","meritMoneyTier","slotCode"])
                 }
             }
         }
@@ -386,6 +390,9 @@ struct TempleBooking: View {
             LabeledContent(L10n.text("寺院服务费与随喜"), value: AdminDisplay.value(booking["meritMoney"], "amount"))
             LabeledContent(L10n.text("法师执行费"), value: AdminDisplay.value(booking["serviceFee"], "serviceFee"))
             LabeledContent(L10n.text("预约合同总额"), value: AdminDisplay.value(booking["totalFee"], "totalFee"))
+            if !booking.firstText("meritMoneyTier").isEmpty {
+                LabeledContent(L10n.text("随喜档位"),value:booking.firstText("meritMoneyTier"))
+            }
             LabeledContent(L10n.text("支付状态"), value: AdminDisplay.value(booking["paymentStatus"], "paymentStatus"))
             if booking.firstText("masterId").isEmpty {
                 LabeledContent(L10n.text("执行法师"), value: L10n.text("全院执行"))
@@ -414,7 +421,7 @@ struct TempleBooking: View {
                     Button(L10n.text("取消预约"), role: .destructive) {
                         action = Operation("取消预约", "PUT", endpoint + "/cancel", [.init("remark", .memo, "取消原因")],
                                            initial: booking, destructive: true, message: "将停止履约，信众可见取消原因。")
-                    }.buttonStyle(.bordered)
+                    }.buttonStyle(.bordered).tint(.red)
                 }
             }
         }
@@ -521,6 +528,10 @@ private struct TempleComposer: View {
     @Binding var draft: TempleProgressDraft
     let submitted: (Bool) -> Void
     @State private var importing = false
+    #if os(iOS)
+    @State private var photoItems: [PhotosPickerItem] = []
+    @FocusState private var editing: Bool
+    #endif
     @State private var busy = false
     @State private var error = ""
     @State private var confirm = false
@@ -533,6 +544,16 @@ private struct TempleComposer: View {
         VStack(alignment: .leading, spacing: 12) {
             TextField(L10n.lookup(receipt ? "执行说明（5–2000 字）" : "本阶段的执行情况（2–2000 字）"),
                       text: $draft.text, axis: .vertical).lineLimit(3...7)
+                .accessibilityIdentifier(receipt ? "temple.receipt.text" : "temple.progress.text")
+                #if os(iOS)
+                .focused($editing)
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(L10n.text("完成")) { editing = false }
+                    }
+                }
+                #endif
             Text(L10n.lookup(receipt ? "至少 1 个凭证，最多 8 个。每个图片或视频限 20 MB。" : "可选图片或视频，最多 8 个，每个限 20 MB。"))
                 .font(.callout).foregroundStyle(.secondary)
             ForEach(draft.files) { file in
@@ -543,12 +564,28 @@ private struct TempleComposer: View {
                         .buttonStyle(.borderless)
                 }
             }
-            Button { importing = true } label: { Label(L10n.text("添加图片或视频"), systemImage: "paperclip") }
-                .buttonStyle(.bordered).disabled(draft.files.count >= 8)
+            HStack {
+                #if os(iOS)
+                PhotosPicker(selection: $photoItems, maxSelectionCount: max(1, 8 - draft.files.count),
+                             selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .compatible) {
+                    Label(L10n.text("选择照片"), systemImage: "photo")
+                }
+                .accessibilityIdentifier("temple.media.photos")
+                .onChange(of: photoItems) { _, items in
+                    guard !items.isEmpty else { return }
+                    Task { await uploadPhotos(items) }
+                }
+                #endif
+                Button { importing = true } label: {
+                    Label(L10n.text("添加图片或视频"), systemImage: "paperclip")
+                }.accessibilityIdentifier("temple.media.files")
+            }
+            .buttonStyle(.bordered).disabled(draft.files.count >= 8)
             TempleFeedback(loading: busy, error: error)
             Button(L10n.lookup(receipt ? "提交回执，等待信众确认" : "发布进展")) {
                 if receipt { confirm = true } else { Task { await publish() } }
             }.managementTab(selected: true).disabled((try? draft.payload(receipt: receipt)) == nil)
+                .accessibilityIdentifier(receipt ? "temple.receipt.submit" : "temple.progress.submit")
         }.disabled(busy).padding(.vertical, 8)
         .fileImporter(isPresented: $importing, allowedContentTypes: types, allowsMultipleSelection: true) { result in
             if case .success(let files) = result { Task { await upload(files) } }
@@ -556,6 +593,53 @@ private struct TempleComposer: View {
         .confirmationDialog(L10n.text("确认提交服务回执？"), isPresented: $confirm, titleVisibility: .visible) {
             Button(L10n.text("提交")) { Task { await publish() } }
         }
+    }
+
+    #if os(iOS)
+    private func uploadPhotos(_ items: [PhotosPickerItem]) async {
+        guard !busy else { return }
+        busy = true
+        editing = false
+        error = ""
+        defer {
+            photoItems = []
+            busy = false
+        }
+        do {
+            for item in items {
+                guard draft.files.count < 8 else { throw AdminIssue("最多上传 8 个文件") }
+                guard let bytes = try await item.loadTransferable(type: Data.self),
+                      !bytes.isEmpty, bytes.count <= 20 << 20,
+                      let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+                      let raw = CGImageSourceGetType(source), let type = UTType(raw as String) else {
+                    throw AdminIssue("照片无法读取或超过 20 MB")
+                }
+                let content: Data
+                let ext: String
+                if [.png, .jpeg, .webP].contains(type), let suffix = type.preferredFilenameExtension {
+                    content = bytes
+                    ext = suffix
+                } else if let image = UIImage(data: bytes), let jpeg = image.jpegData(compressionQuality: 0.9) {
+                    content = jpeg
+                    ext = "jpg"
+                } else {
+                    throw AdminIssue("不支持的图片格式")
+                }
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
+                defer { try? FileManager.default.removeItem(at: url) }
+                try content.write(to: url, options: .atomic)
+                try await addMedia(url, name: L10n.text("服务照片") + " \(draft.files.count + 1)." + ext)
+            }
+        } catch { self.error = error.localizedDescription }
+    }
+    #endif
+
+    private func addMedia(_ url: URL, name: String) async throws {
+        let info = try url.resourceValues(forKeys: [.fileSizeKey])
+        guard let size = info.fileSize, (1...(20 << 20)).contains(size) else { throw AdminIssue("文件为空或超过 20 MB") }
+        let result = try await session.uploadFile(url, endpoint: root + "/receipt-files")
+        guard !result.identifier.isEmpty else { throw AdminIssue("未收到附件编号") }
+        draft.files.append(.init(id: result.identifier, name: name))
     }
 
     private func upload(_ urls: [URL]) async {
@@ -568,11 +652,7 @@ private struct TempleComposer: View {
             for url in urls {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                let info = try url.resourceValues(forKeys: [.fileSizeKey])
-                guard let size = info.fileSize, (1...(20 << 20)).contains(size) else { throw AdminIssue("文件为空或超过 20 MB") }
-                let result = try await session.uploadFile(url, endpoint: root + "/receipt-files")
-                guard !result.identifier.isEmpty else { throw AdminIssue("未收到附件编号") }
-                draft.files.append(.init(id: result.identifier, name: url.lastPathComponent))
+                try await addMedia(url, name: url.lastPathComponent)
             }
         } catch { self.error = error.localizedDescription }
     }
@@ -583,6 +663,9 @@ private struct TempleComposer: View {
         defer { busy = false }
         do {
             let payload = try draft.payload(receipt: receipt)
+            #if os(iOS)
+            editing = false
+            #endif
             _ = try await session.request("POST", root + (receipt ? "/receipts" : "/progress/update"), body: payload)
             draft = TempleProgressDraft()
             error = ""

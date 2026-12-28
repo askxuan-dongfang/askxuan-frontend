@@ -115,3 +115,40 @@ enum AppConfig {
     static let clientType = "master"
     static let clientVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.1"
 }
+
+/// A link chooses the screen only. Identity, permissions and record visibility
+/// always come from the current session and its API responses.
+struct MasterLink: Identifiable {
+    let id = UUID()
+    let page: String
+    let record: String?
+    let query: [URLQueryItem]
+    let route: String
+    let focusReceipts: Bool
+
+    init?(_ url: URL) {
+        guard url.scheme == "askxuan-master", url.host == "open", url.user == nil, url.password == nil,
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let components = parts.path.split(separator: "/").map(String.init)
+        guard (1...3).contains(components.count), components.first == "m" else { return nil }
+        let page = components.count == 1 ? "" : components[1]
+        let record = components.count == 3 ? components[2] : nil
+        if let record {
+            guard record.count <= 128, record.allSatisfy({ $0.isLetter || $0.isNumber || "-_".contains($0) }) else { return nil }
+            switch page {
+            case "earnings": guard record == "history" else { return nil }
+            case "blessings": guard let number = Int64(record), number > 0 else { return nil }
+            case "bookings", "chats", "fulfillment": break
+            default: return nil
+            }
+        } else {
+            guard ["", "announcements", "blessings", "bookings", "calendar", "chats", "content", "earnings",
+                   "fulfillment", "growth", "pricing", "profile", "reviews", "service-tags", "settings"].contains(page) else { return nil }
+        }
+        self.page = page
+        self.record = record
+        self.query = parts.queryItems ?? []
+        self.route = parts.path + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
+        self.focusReceipts = parts.fragment == "receipts"
+    }
+}

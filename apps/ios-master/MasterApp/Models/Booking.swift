@@ -27,7 +27,9 @@ struct Booking: Identifiable, Decodable {
     let meritMoney: Double
 	let totalFee: Double?
 	let paymentStatus: String?
-	let paymentNo: String?
+    let paymentNo: String?
+    var participationMode: String? = nil
+    var paymentChannel: String? = nil
     let meritMoneyTier: String
     let status: String
     let note: String

@@ -80,7 +80,6 @@ struct DongFangApp: App {
                 }
             }
             .id(authStore.navigationID)
-            .environmentObject(authStore)
             .appLanguage()
                 .preferredColorScheme(AppTheme(rawValue: themeValue)?.colorScheme)
                 .appVisualDefaults()
@@ -103,6 +102,16 @@ struct DongFangApp: App {
                         NativeDiscoveryDestination(route: link.route)
                             .id(link.id)
                             .navigationDestination(for: AuthRoute.self) { _ in LoginView() }
+                            .navigationDestination(for: AiNativeRoute.self) { page in
+                                switch page {
+                                case .topic(let code): AiReportTopicEntry(code: code)
+                                case .example(let code):
+                                    if let example = AiReportCatalog.examples.first(where: { $0.code == code }) {
+                                        AiReportExampleView(example: example)
+                                    }
+                                case .report(let id): AiReportWorkspace(reportID: id).requireAuth(title: L10n.text("登录后查看报告"))
+                                }
+                            }
                             .toolbar {
                                 ToolbarItem(placement: .confirmationAction) {
                                     Button(L10n.text("完成")) { linkedPage = nil }
@@ -147,6 +156,8 @@ struct DongFangApp: App {
                         .appVisualDefaults()
                     }
                 }
+                // Presentations created above share the same signed-in account as the tab hierarchy.
+                .environmentObject(authStore)
         }
     }
 
@@ -168,6 +179,19 @@ struct DongFangApp: App {
 
     private func configureSmokeCredentials() {
         #if DEBUG
+        #if targetEnvironment(simulator)
+        if AppConfig.baseURL.absoluteString == "http://127.0.0.1:28080/api/v1",
+           ProcessInfo.processInfo.environment["ASKXUAN_LOCAL_INTERACTIVE"] == "1" {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("flow-login.json")
+            guard let data = try? Data(contentsOf: file) else { return }
+            defer { try? FileManager.default.removeItem(at: file) }
+            guard let login = try? JSONDecoder().decode(LoginResponse.self, from: data),
+                  !login.accessToken.isEmpty, let id = login.userInfo?.userId, id > 0 else { return }
+            AuthStore.shared.didLogin(accessToken: login.accessToken, refreshToken: login.refreshToken,
+                                      userId: String(id), nickname: login.userInfo?.nickname, avatar: nil, mobile: nil)
+            return
+        }
+        #endif
         let args = ProcessInfo.processInfo.arguments
         guard let accessToken = value(after: "--smoke-token", in: args), !accessToken.isEmpty else {
             return

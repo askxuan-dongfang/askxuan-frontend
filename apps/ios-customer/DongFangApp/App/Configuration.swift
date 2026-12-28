@@ -108,7 +108,7 @@ enum AppConfig {
     }()
 
     /// Keychain 中存储 JWT Token 的 Service 名
-    static let keychainService = "com.dongfang.customer"
+    static let keychainService = usingLocalFixture ? "com.dongfang.customer.fixture" : "com.dongfang.customer"
 
     /// Keychain 中存储 JWT Token 的 Key
     static let tokenKey = "df_jwt_token"
@@ -132,14 +132,39 @@ struct ShifangLink: Identifiable {
     let reading: Bool
     let site: Int?
     let hall: Int?
+    let panel: String?
+    let slip: Int?
+    let order: String?
+    let tablet: String?
+    let shared: String?
 
     init?(_ url: URL) {
-        guard url.scheme == "askxuan-customer", url.host == "open",
+        guard url.scheme == "askxuan-customer", url.host == "open", url.user == nil, url.password == nil,
               ["/yunxiu", "/yunxiu/reading", "/c/quiet"].contains(url.path) else { return nil }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         reading = url.path == "/yunxiu/reading" || items.contains { $0.name == "light" }
         site = items.first { $0.name == "site" }?.value.flatMap(Int.init)
         hall = items.first { $0.name == "hall" }?.value.flatMap(Int.init)
+        func parameter(_ key: String) -> String? {
+            guard let value = items.first(where: { $0.name == key })?.value, !value.isEmpty, value.count <= 128 else { return nil }
+            return value
+        }
+        let view = parameter("view")
+        slip = parameter("slip").flatMap(Int.init)
+        order = view == "receipts" ? parameter("order") : nil
+        tablet = parameter("tablet").flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
+        shared = parameter("shared")
+        if view == "wish" { panel = "许愿与还愿" }
+        else if slip != nil || view == "oracle" { panel = "抽签与掷筊" }
+        else if view == "listen" { panel = "诵读" }
+        else if view == "self" { panel = "许愿与还愿" }
+        else if view == "voices" { panel = "祈愿回应" }
+        else if view == "history" || view == "bronzes" { panel = "造像史册" }
+        else if tablet != nil { panel = "供奉陈列" }
+        else if view == "receipts" { panel = "供奉记录" }
+        else if view == "offerings" { panel = "随喜供养" }
+        else if shared != nil { panel = "朋友的寄语" }
+        else { panel = nil }
     }
 }
 
@@ -158,12 +183,15 @@ struct CustomerNativeLink: Identifiable {
     let route: String
 
     init?(_ url: URL) {
-        guard url.scheme == "askxuan-customer", url.host == "open",
+        guard url.scheme == "askxuan-customer", url.host == "open", url.user == nil, url.password == nil,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         let parts = components.path.split(separator: "/").map(String.init)
         guard (2...4).contains(parts.count), parts[0] == "c",
               parts.allSatisfy({ !$0.isEmpty && $0.count <= 128 && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" } }) else { return nil }
-        let roots = ["search","courtyard","temples","masters","services","diy","shop","rewards","activities",
+        if parts[1] == "live" {
+            guard parts.count == 3, let room = Int64(parts[2]), room > 0 else { return nil }
+        }
+        let roots = ["live","login","search","courtyard","temples","masters","services","diy","shop","rewards","activities",
                      "bookings","service-progress","addresses","favorites","coupons","profile","reviews","review",
                      "chats","community","messages","announcements","records","wallet","points","growth","ai","intentions"]
         guard roots.contains(parts[1]) else { return nil }

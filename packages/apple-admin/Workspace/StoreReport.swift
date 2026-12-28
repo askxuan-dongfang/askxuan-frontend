@@ -176,6 +176,13 @@ struct LogisticsDesk:View {
     @State private var error=""
     @State private var loading=false
     @State private var submitted=""
+    let initial:[String:String]
+    init(session:AdminSession,initial:[String:String] = [:]) {
+        self.session = session
+        self.initial = initial
+        _tab = State(initialValue: ["freight":1,"tracking":2][initial["tab"] ?? ""] ?? 0)
+        _tracking = State(initialValue:initial["trackingNo"] ?? "")
+    }
     var body:some View {
         let sections=OperationsCatalog.sections("/commerce/logistics",templeID:"")
         VStack(spacing:0) {
@@ -185,7 +192,7 @@ struct LogisticsDesk:View {
                 Text(L10n.text("物流追踪")).tag(2)
             }.pickerStyle(.segmented).labelsHidden().padding(.horizontal,16).padding(.vertical,8)
             if tab < sections.count {
-                DataPanel(session:session,resource:sections[tab]).id(tab)
+                DataPanel(session:session,resource:sections[tab],initial:initial).id(tab)
             } else {
                 Form {
                     Section {

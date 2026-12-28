@@ -42,3 +42,20 @@ bash build.sh iphoneos "$out/device"
 `Tests/NativeScreensHost.swift` 只在独立 iOS 模拟器测试目标中编译，不在四个应用包中。用户检查链接 DongFangApp Debug 模块和 [CustomerScreens](../ios-customer/Tests/CustomerScreens.swift)。大师检查定义 `ROLE_MASTER` 并链接 MasterApp Debug 模块和 [MasterScreens](../ios-master/Tests/MasterScreens.swift)。使用各自测试专用的 Bundle ID 和独立钥匙串。
 
 测试服务仅限本机回环网关。设置 `ASKXUAN_JOURNEY_API_URL` 为 `http://127.0.0.1:28080/api/v1`，或在十方同源转发测试中使用端口 28521。在宿主沙箱的临时目录放入专用合成登录响应 data 对象 `check.login` 与 `plan.json`。后者的 routes、capture、samples 都是路径到字符串的字典。routes 给出要加载的模板，capture 选择抽查截图，samples 传入测试记录编号。检查文件 `mounted.txt` 按页输出。无数据时回退列表或父页的路径不能计作相应详情完验。结束后删除测试宿主和全部登录文件，保留去敏后的结果。
+
+## 本机交互联调
+
+在配套的后端仓按 `scripts/dev/native-flows/README.md` 启动独立网关与临时数据，导出本次进程输出的 `NATIVE_FLOW_LAB`。本机测试网关固定在 127.0.0.1 的 28080 端口。只使用本轮创建的合成账号和专用模拟器，不连接已登录的个人设备。
+
+四个 iOS 工程使用正常 Debug 模拟器签名。平台与寺院目标构建时附加 `OTHER_SWIFT_FLAGS='$(inherited) -DNATIVE_ADMIN_CHECK'`。将要操作的 Debug 应用装入专用模拟器后，在前端仓根按需执行。可省略 `--open` 直接进入应用首页。后端位于同级目录时不需要传 `--backend`。
+
+```sh
+python3 apps/ios/Tests/start-interactive.py --udid "$UDID" customer --open /c/shop
+python3 apps/ios/Tests/start-interactive.py --udid "$UDID" master --open /m/fulfillment
+python3 apps/ios/Tests/start-interactive.py --udid "$UDID" platform --open /admin/commerce/categories
+python3 apps/ios/Tests/start-interactive.py --udid "$UDID" temple --open /temple/bookings
+```
+
+[启动器](Tests/start-interactive.py)只传入临时文件路径。用户与大师读取本机认证服务生成的登录响应，两个后台走登录和授权接口。交互模式不执行自动巡页。请记录实际点击、服务反馈和另一端读回结果。停止本机服务前完成所有需要会话的操作，清理临时模拟器的测试副本。交付 Release 包不含该测试入口。
+
+平台与寺院的 Mac 应用还可以用同一临时网关测试。Debug 下启用上面的编译参数，设置 `ASKXUAN_LOCAL_ACCEPTANCE=1` 和 `ASKXUAN_LOCAL_INTERACTIVE=1`，并按[管理端测试说明](../../packages/apple-admin/Tests/README.md)提供一次性登录文件。用于核对网络请求时可把 `ASKXUAN_FLOW_LOG` 指向专用临时文件。记录仅包含页面、HTTP 方法、路径和状态码。请在结束后移除登录文件。

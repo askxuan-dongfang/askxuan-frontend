@@ -66,11 +66,6 @@ private struct DiyEditorSnapshot {
     let fitAllowanceMm: Double
 }
 
-private struct LegacyDiyDesignEnvelope: Decodable {
-    let items: [DiyOrderItem]?
-    let materials: [DiyOrderItem]?
-}
-
 struct DiyGalleryCriteria: Equatable {
     var keyword = ""
     var fiveElement = ""
@@ -281,9 +276,11 @@ final class DiyViewModel: ObservableObject {
             currentDesign = design
             designDescription = design.description ?? ""
             designName = design.name
-            if let data = design.designData {
-                restoreDesignData(data, persist: persistRestoredDraft)
+            guard let data = design.designData, let document = DiyDesignDocument.restored(from: data) else {
+                throw APIError.serverError(400, "暂时无法读取设计，请重新加载")
             }
+            apply(document)
+            if persistRestoredDraft { persistDraft(stateText: "已恢复设计") }
             if checkAvailability { _ = await refreshOrderAvailability(designId: id, items: nil) }
         } catch {
             currentDesign = nil
@@ -567,27 +564,12 @@ final class DiyViewModel: ObservableObject {
     }
 
     func restoreDesignData(_ raw: String, persist: Bool = true) {
-        guard let data = raw.data(using: .utf8) else { return }
-        let decoder = JSONDecoder()
-        if let document = try? decoder.decode(DiyDesignDocument.self, from: data),
-           document.version == DiyDesignDocument.currentVersion {
-            fitAllowanceMm = document.fitAllowanceMm
-            apply(document)
-            if persist { persistDraft(stateText: "已恢复设计") }
+        guard let document = DiyDesignDocument.restored(from: raw) else {
+            errorMessage = "暂时无法读取设计，请重新加载"
             return
         }
-
-        let legacyItems: [DiyOrderItem]?
-        if let direct = try? decoder.decode([DiyOrderItem].self, from: data) {
-            legacyItems = direct
-        } else if let wrapped = try? decoder.decode(LegacyDiyDesignEnvelope.self, from: data) {
-            legacyItems = wrapped.items ?? wrapped.materials
-        } else {
-            legacyItems = nil
-        }
-        guard let legacyItems else { return }
-        applyLegacyItems(legacyItems)
-        if persist { persistDraft(stateText: "旧设计已转换") }
+        apply(document)
+        if persist { persistDraft(stateText: "已恢复设计") }
     }
 
     var isDesignOwner: Bool { currentDesign?.userId == authStore.userId }
@@ -597,7 +579,11 @@ final class DiyViewModel: ObservableObject {
         do {
             let copy: DiyDesign = try await apiClient.request(.diyDesignCopy(currentDesign.id))
             self.currentDesign = copy; designName = copy.name; designDescription = copy.description ?? ""
-            if let raw = copy.designData { restoreDesignData(raw) }
+            guard let raw = copy.designData, let document = DiyDesignDocument.restored(from: raw) else {
+                throw APIError.serverError(400, "暂时无法读取设计，请重新加载")
+            }
+            apply(document)
+            persistDraft(stateText: "已恢复设计")
             return true
         } catch { errorMessage = error.localizedDescription; return false }
     }
@@ -776,26 +762,6 @@ final class DiyViewModel: ObservableObject {
         wristSizeMm = min(max(document.wristSizeMm, 140), 200)
         let cordItem = document.cord ?? document.items.first { $0.subtype == "cord" }
         selectedCord = cordItem.map(material(from:))
-        selectedBeadId = beadSlots.first?.id
-        undoStack.removeAll()
-        redoStack.removeAll()
-        normalizePositions()
-        syncCartItems()
-        updateHistoryState()
-    }
-
-    private func applyLegacyItems(_ items: [DiyOrderItem]) {
-        beadSlots.removeAll()
-        selectedCord = nil
-        for item in items where item.quantity > 0 {
-            if item.subtype == "cord" {
-                selectedCord = material(from: item)
-                continue
-            }
-            for _ in 0..<min(item.quantity, max(0, 60 - beadSlots.count)) {
-                beadSlots.append(DiyBeadSlot(item: item, position: beadSlots.count))
-            }
-        }
         selectedBeadId = beadSlots.first?.id
         undoStack.removeAll()
         redoStack.removeAll()

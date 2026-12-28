@@ -84,6 +84,7 @@ struct ProductCategories: View {
     @State private var tree: CatalogTree?
     @State private var collapsed = Set<Int>()
     @State private var term = ""
+    private var query: String { term.trimmingCharacters(in: .whitespacesAndNewlines) }
     @State private var editor: CatalogCategory?
     @State private var deleting: CatalogCategory?
     @State private var busy = false
@@ -95,7 +96,16 @@ struct ProductCategories: View {
     var body: some View {
         VStack(spacing:0) {
             HStack {
-                TextField(L10n.text("搜索分类"), text:$term).textFieldStyle(.roundedBorder)
+                TextField(L10n.text("搜索分类"), text:$term)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("catalog.category.search")
+                if !term.isEmpty {
+                    Button { term = "" } label: {
+                        Label(L10n.text("清空搜索"), systemImage: "xmark.circle.fill").labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("catalog.category.clear")
+                }
                 if writable {
                     Button { editor = CatalogCategory() } label: { Label(L10n.text("新建分类"),systemImage:"plus") }
                         .managementTab(selected:true).disabled(tree == nil || busy)
@@ -115,17 +125,26 @@ struct ProductCategories: View {
                             }.padding(.vertical,6)
                         }
                     }
-                    let entries = tree.visible(collapsed:collapsed,search:term)
-                    if entries.isEmpty { ContentUnavailableView(L10n.text("暂无分类"),systemImage:"tray") }
+                    let entries = tree.visible(collapsed:collapsed,search:query)
+                    if tree.items.isEmpty {
+                        ContentUnavailableView(L10n.text("暂无分类"),systemImage:"tray")
+                    } else if entries.isEmpty {
+                        ContentUnavailableView.search(text: query)
+                    }
                     Section {
                         ForEach(entries) { item in categoryRow(item) }
                     } header: {
                         HStack {
-                            Text(L10n.text("共 \(tree.items.count) 个分类"))
+                            let count = query.isEmpty ? tree.items.count : entries.count
+                            Text(L10n.text("共 \(count) 个分类"))
+                                .contentTransition(reduced ? .identity : .numericText())
+                                .animation(reduced ? nil : .snappy(duration: 0.2), value: count)
                             Spacer()
-                            Button(L10n.lookup(collapsed.isEmpty ? "全部收起" : "全部展开")) {
-                                collapsed = collapsed.isEmpty ? Set(tree.items.filter(\.hasChildren).map(\.id)) : []
-                            }.buttonStyle(.borderless).disabled(!term.isEmpty)
+                            if query.isEmpty && tree.items.contains(where: \.hasChildren) {
+                                Button(L10n.lookup(collapsed.isEmpty ? "全部收起" : "全部展开")) {
+                                    collapsed = collapsed.isEmpty ? Set(tree.items.filter(\.hasChildren).map(\.id)) : []
+                                }.buttonStyle(.borderless)
+                            }
                         }
                     }
                 }
@@ -157,7 +176,7 @@ struct ProductCategories: View {
     private func categoryRow(_ item: CatalogTree.Item) -> some View {
         let row = item.category
         return HStack {
-            if item.hasChildren && term.isEmpty {
+            if item.hasChildren && query.isEmpty {
                 Button {
                     if !collapsed.insert(row.id).inserted { collapsed.remove(row.id) }
                 } label: {
@@ -166,7 +185,7 @@ struct ProductCategories: View {
                 }.buttonStyle(.borderless).accessibilityLabel(L10n.lookup(collapsed.contains(row.id) ? "展开子分类":"收起子分类"))
             } else { Image(systemName:"tag").frame(width:30).foregroundStyle(.secondary) }
             VStack(alignment:.leading,spacing:5) {
-                Text(term.isEmpty ? row.name : item.title).font(.headline)
+                Text(query.isEmpty ? row.name : item.title).font(.headline)
                 Text(L10n.text("第 \(row.level) 级 · 排序 \(row.sort)")).font(.caption).foregroundStyle(.secondary)
                 Text(L10n.text("编号 \(row.id) · 父级 \(row.parent)")).font(.caption).foregroundStyle(.secondary)
             }
@@ -181,9 +200,12 @@ struct ProductCategories: View {
                     if item.hasChildren { Text(L10n.text("请先处理子分类")) }
                 } label: {
                     Label(L10n.text("分类操作"),systemImage:"ellipsis.circle").labelStyle(.iconOnly)
-                }.disabled(busy)
+                }
+                .disabled(busy)
+                .accessibilityIdentifier("catalog.category.menu.\(row.id)")
+                .accessibilityLabel(L10n.text("分类操作") + " · " + item.title)
             }
-        }.padding(.leading,term.isEmpty ? CGFloat(item.ancestors.count * 14) : 0).padding(.vertical,5)
+        }.padding(.leading,query.isEmpty ? CGFloat(item.ancestors.count * 14) : 0).padding(.vertical,5)
     }
 
     private func remove(_ row: CatalogCategory) async {
@@ -229,7 +251,11 @@ private struct CategoryEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField(L10n.text("分类名称"),text:$row.name)
+                LabeledContent(L10n.text("分类名称")) {
+                    TextField(L10n.text("分类名称"), text: $row.name)
+                        .multilineTextAlignment(.trailing)
+                        .accessibilityIdentifier("catalog.category.name")
+                }
                 Picker(L10n.text("父级分类"),selection:$row.parent) {
                     Text(L10n.text("顶级分类")).tag(0)
                     ForEach(tree.parents(for:row)) { item in Text(item.title).tag(item.id) }
@@ -238,10 +264,14 @@ private struct CategoryEditor: View {
                     row.level = (tree.items.first { $0.id == parent }?.category.level ?? 0) + 1
                 }
                 LabeledContent(L10n.text("层级"),value:String(row.level))
-                TextField(L10n.text("排序"),value:$row.sort,format:.number.grouping(.never))
-                    #if os(iOS)
-                    .keyboardType(.numberPad)
-                    #endif
+                LabeledContent(L10n.text("排序")) {
+                    TextField(L10n.text("排序"), value: $row.sort, format: .number.grouping(.never))
+                        .multilineTextAlignment(.trailing).monospacedDigit()
+                        .accessibilityIdentifier("catalog.category.sort")
+                        #if os(iOS)
+                        .keyboardType(.numberPad)
+                        #endif
+                }
                 if row.sort < 0 { Text(L10n.text("排序不能为负数")).foregroundStyle(.red) }
                 TempleFeedback(loading:busy,error:error)
             }.formStyle(.grouped).disabled(busy)
@@ -290,6 +320,14 @@ struct BraceletSnapshot {
             wrist = (document["wristSizeMm"] as? NSNumber)?.doubleValue
             allowance = (document["fitAllowanceMm"] as? NSNumber)?.doubleValue
         } else { throw AdminIssue("作品材料格式无法识别") }
+    }
+
+    static func order(_ raw:String) throws -> Self {
+        if let wrapper=try JSONSerialization.jsonObject(with:Data(raw.utf8)) as? AdminRecord,
+           let nested=wrapper["designData"] as? String {
+            return try BraceletSnapshot(nested)
+        }
+        return try BraceletSnapshot(raw)
     }
 
     var materials: [AdminRecord] {
@@ -488,7 +526,7 @@ private struct BraceletPublication: View {
         }
     }
 
-    private static func render(_ beads:[AdminRecord]) -> SCNScene {
+    fileprivate static func render(_ beads:[AdminRecord]) -> SCNScene {
         #if os(iOS)
         typealias Pigment = UIColor
         #else
@@ -545,5 +583,36 @@ private struct BraceletPublication: View {
         camera.look(at:SCNVector3Zero)
         scene.rootNode.addChildNode(camera)
         return scene
+    }
+}
+
+
+/// Previews only the immutable order snapshot, never a newer gallery revision.
+struct OrderBraceletPreview: View {
+    let raw:String
+    @State private var scene:SCNScene?
+    @State private var message = ""
+    @State private var reset = 0
+
+    var body:some View {
+        Section(L10n.text("下单时的搭配")) {
+            if let scene {
+                SceneView(scene:scene,options:[.allowsCameraControl,.autoenablesDefaultLighting],antialiasingMode:.multisampling4X)
+                    .frame(height:245).clipShape(RoundedRectangle(cornerRadius:18))
+                    .accessibilityLabel(L10n.text("订单搭配预览")).id(reset)
+                Button(L10n.text("恢复视角")) { reset += 1 }
+                Text(L10n.text("按订单保存的珠序与尺寸预览，天然纹理和复杂挂件以实物为准。"))
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else if !message.isEmpty { Text(L10n.lookup(message)).foregroundStyle(.secondary) }
+        }
+        .task(id:raw) {
+            scene=nil
+            guard let snapshot=try? BraceletSnapshot.order(raw), !snapshot.beads.isEmpty else {
+                message="当前订单未保存可预览的珠序，请按下方用料明细核对。"
+                return
+            }
+            message=""
+            scene=BraceletPublication.render(snapshot.beads)
+        }
     }
 }

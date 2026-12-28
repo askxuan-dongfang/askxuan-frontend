@@ -43,6 +43,32 @@ swiftc packages/localization/native/AppLanguage.swift \
 
 六个目标共用主词表和原生补充词表。编辑界面后在 Mac 安装本仓 `packages/localization` 的锁定开发依赖，执行 `npm run generate:native`，检查 `native/Native-zh-Hant.json` 的变更。生成过程使用本机 SwiftSyntax 提取源代码文本，不修改独立网页仓的词表。
 
+## 管理端流程回归
+
+在前端仓根用 Bash 执行以下命令。离线测试从当前目录提取业务类型，直接复用原生的规则、字段和操作代码，不启动应用或接触账号。
+
+~~~bash
+set -e
+out=$(mktemp -d)
+cd packages/apple-admin
+awk '/^struct ProductCategories:/{hide=1} /^struct BraceletSnapshot /{hide=0} /^struct BraceletModeration:/{hide=1} !hide' Workspace/ManagementCatalog.swift > "$out/Catalog.swift"
+awk '/^struct OperationsEditor:/{exit} 1' Workspace/OperationsEditor.swift > "$out/Fields.swift"
+awk 'BEGIN{print "import Foundation"} /^enum AdminRoutes /{printing=1} printing' Workspace/AdminApp.swift > "$out/Routes.swift"
+awk '/^struct BoardReport:/{exit} 1' Workspace/BoardReport.swift > "$out/Analytics.swift"
+swiftc -parse-as-library ../localization/native/AppLanguage.swift Identity/Admin{Directory.generated,Access,Session}.swift \
+    Workspace/{AdminDisplay,ResourceCatalog,TempleContracts,PlatformRules,OperationCatalog}.swift \
+    "$out"/{Catalog,Fields,Routes,Analytics}.swift Tests/ManagementFlowChecks.swift -o "$out/check"
+"$out/check"
+~~~
+
+ManagementFlowIntegration.swift 是独立的本地联调命令行程序，链接 macOS 的 Debug AskXuanAdmin 模块和调试动态库，不加入应用目标。只接受单独创建的 applemgmtplatform 和 applemgmttemple 测试账号及本机回环网关，每次调用从标准输入读取一份新生成的登录证明。不要将登录响应、验证码或账号文件加入源码、日志或交付包。
+
+- 平台的 platform 参数检查快递公司、模板、地区、敏感词、优惠券、财务和模拟打款。reconcile 后跟已履约并评价的专用全院预约单号，验证模拟支付按订单号和支付单号查询以及只读权限。
+- 寺院的 gallery 后跟合成图片文件名，可测试上传和删除。fulfill 后跟专用全院预约单号与图片文件名，验证确认、开始、沟通、进度与回执。在合成客户请求补充后重跑 fulfill，客户确认并评价后使用 reply 和同一订单号验回复。仅使用测试订单，上传和发布会在测试库保留履约历史。
+- application 后跟专用寺院、独立法师两份已提交的申请编号，平台读取证明、通过申请并回读。profile 在寺院建立测试档案，master-audit 与 assign 分别在平台审核和寺院分配该测试法师。邮箱激活及恢复后的登录验证独立进行。
+- more 使用独立的只读岗位、测试账号和测试营销活动。ai-preview 只在本机纯模拟模型下使用，预览草稿和评测不保存配置。classic-preview 使用单独监听回环 28580 的经典模式网关。wallet 后跟专用全院模拟支付并已评价的预约号，校验模拟提现和重复提交。returns 依次传入本轮模拟商城订单编号、售后编号和测试标记，核验回环服务的模拟支付记录后再审核和退款。审批提交与异步退款到账分开核查。
+- 上述用例写入一次性服务数据并切换测试账号状态。结束后按本地联调环境约定销毁专属实例，不要连接共享数据库或线上服务。
+
 ## 交付包检查
 
 运行 `python3 packages/apple-admin/Tests/check-bundles.py 交付目录/iOS/*.zip 交付目录/macOS/*.zip`，将「交付目录」替换为实际路径。脚本核对六个标识、六包签名、Mac 双架构、iOS 模拟器架构及钥匙串所属的应用标识、源码和应用直接链接的框架，检查应用内有无 HTML、JavaScript 或 WebAssembly 资源，校验 DIY 原生素材署名元数据。此项检查不需要启动应用或提供账号。

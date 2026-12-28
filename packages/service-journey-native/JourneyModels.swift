@@ -67,6 +67,44 @@ struct JourneyIndex: Decodable {
   let page: Int
   let counts: JourneyCounts
 }
+struct JourneyScope: Equatable {
+  let filter: String
+  let query: String
+  let page: Int
+  let from: Date?
+  let to: Date?
+
+  init(route: String?, provider: Bool) {
+    let items = route.flatMap { URLComponents(string: $0)?.queryItems } ?? []
+    func value(_ key: String) -> String { items.first { $0.name == key }?.value ?? "" }
+    let allowed = provider
+      ? ["all", "pending", "confirmed", "in_progress", "revision", "receipt", "complete", "archive"]
+      : ["all", "active", "receipt", "complete", "archive"]
+    let chosen = value("filter")
+    filter = allowed.contains(chosen) ? chosen : "all"
+    query = String(value("q").trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.prefix(60))
+    let index = Int(value("page")) ?? 1
+    page = (1...10000).contains(index) ? index : 1
+    from = chosen == "archive" ? Self.date(value("from")) : nil
+    to = chosen == "archive" ? Self.date(value("to")) : nil
+  }
+
+  private static let format: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.calendar = Calendar(identifier: .gregorian)
+    f.dateFormat = "yyyy-MM-dd"
+    return f
+  }()
+
+  static func key(_ date: Date?) -> String { date.map(format.string(from:)) ?? "" }
+
+  private static func date(_ raw: String) -> Date? {
+    guard let date = format.date(from: raw), key(date) == raw else { return nil }
+    return date
+  }
+}
+
 struct JourneyEnvelope<T: Decodable>: Decodable { let data: T }
 struct JourneyActionResponse: Decodable {
   let status: String?

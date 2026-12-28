@@ -68,10 +68,15 @@ struct CommerceImageInput: View {
     }
 
     static func image(_ raw:String,origin:URL) -> URL? {
-        guard !raw.isEmpty, !raw.hasPrefix("//"), (raw.hasPrefix("/") || raw.hasPrefix("https://")),
+        guard !raw.isEmpty, !raw.hasPrefix("//"), !raw.contains("\\"),
               let url = URL(string:raw,relativeTo:origin)?.absoluteURL,
               url.user == nil && url.password == nil else { return nil }
-        return url
+        if url.scheme == "https",raw.hasPrefix("/") || raw.hasPrefix("https://") { return url }
+        #if DEBUG
+        if origin.host == "127.0.0.1",url.host == "127.0.0.1",url.scheme == "http",
+           raw.hasPrefix("/") || raw.hasPrefix("http://127.0.0.1:") { return url }
+        #endif
+        return nil
     }
 }
 

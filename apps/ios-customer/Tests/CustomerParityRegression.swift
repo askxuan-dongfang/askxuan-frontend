@@ -39,6 +39,17 @@ enum CustomerParityRegression {
         }
         print("PASS demo identity, service visibility, cancellation and paid conversation rules")
 
+        let paid = try decoder.decode(Booking.self, from: Data(#"{"id":"b","status":"completed","participationMode":"proxy","paymentNo":"test","paymentChannel":"mock","paymentStatus":"success"}"#.utf8))
+        precondition(paid.statusEnum == .completed && paid.modeLabel == "代办" && paid.paymentChannelText == "演示支付")
+        precondition(paid.paymentNo == "test" && paid.paymentStatusText == "支付成功")
+        let old = try decoder.decode(Booking.self, from: Data(#"{"id":"b","paymentChannel":"balance","paymentStatus":"refunded"}"#.utf8))
+        precondition(old.statusEnum == .unknown && !old.canCancel && old.paymentChannelText == "历史支付" && old.modeLabel == nil)
+        let archived = try decoder.decode(BookingReview.self, from: Data(#"{"id":1,"bookingId":"b","rating":4,"content":"摘要","images":"[\"/image.png\"]"}"#.utf8))
+        let current = try decoder.decode(BookingReview.self, from: Data(#"{"id":2,"bookingId":"b","rating":4,"content":"摘要","images":["/image.png"],"masterReply":"收到"}"#.utf8))
+        let empty = try decoder.decode(BookingReview.self, from: Data(#"{"id":3,"bookingId":"b","rating":4,"content":"摘要","images":null}"#.utf8))
+        precondition(current.masterReply == "收到" && archived.masterReply.isEmpty)
+        precondition(archived.images == current.images && current.images.count == 1 && empty.images.isEmpty)
+        print("PASS booking channel, mode, historic and current review images and reply")
         let base = URL(string: "https://example.org:8443/api/v1")!
         let path = "/api/v1/media/transfer/1?ref=a%2Bb"
         precondition(remoteMediaAddress(path, baseURL: base)?.absoluteString == "https://example.org:8443" + path)
@@ -51,7 +62,23 @@ enum CustomerParityRegression {
         precondition(ShifangLink(URL(string: "askxuan-customer://open/yunxiu/reading")!)?.reading == true)
         precondition(ShifangLink(URL(string: "askxuan-customer://open/yunxiu")!)?.reading == false)
         precondition(ShifangLink(URL(string: "askxuan-customer://other/yunxiu")!) == nil)
+        func entry(_ path: String) -> ShifangLink? { ShifangLink(URL(string: "askxuan-customer://open/yunxiu?" + path)!) }
+        precondition(entry("view=receipts&order=DEMO-1")?.order == "DEMO-1")
+        precondition(entry("view=offerings")?.panel == "随喜供养")
+        precondition(entry("view=oracle")?.panel == "抽签与掷筊")
+        precondition(entry("slip=5")?.slip == 5)
+        precondition(entry("view=history")?.panel == "造像史册" && entry("view=bronzes")?.panel == "造像史册")
+        precondition(entry("view=voices")?.panel == "祈愿回应")
+        precondition(entry("view=listen")?.panel == "诵读")
+        precondition(entry("view=wish")?.panel == "许愿与还愿" && entry("view=self")?.panel == "许愿与还愿")
+        precondition(entry("tablet=bad")?.panel == nil && entry("shared=example")?.panel == "朋友的寄语")
+        precondition(entry("tablet=cd930ec5-b92e-4e45-8b38-fabafeef01dc")?.panel == "供奉陈列")
         print("PASS signed media paths and three native garden entry points")
+        print("PASS 10 garden link checks, including read-only panel routing, share and receipt identifiers")
+        precondition(CustomerNativeLink(URL(string: "askxuan-customer://open/c/live/15")!)?.route == "/c/live/15")
+        for path in ["live/0", "live/room", "live/1/2"] {
+            precondition(CustomerNativeLink(URL(string: "askxuan-customer://open/c/" + path)!) == nil)
+        }
         let checkout = CustomerNativeLink(URL(string: "askxuan-customer://open/c/shop/orders/22")!)
         precondition(checkout?.route == "/c/shop/orders/22")
         let target = "/c/services/lamp?templeId=demo&date=2030-01-01&slotCode=morning"

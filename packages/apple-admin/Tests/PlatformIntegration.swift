@@ -169,7 +169,7 @@ enum PlatformIntegration {
                 await check("payout simulation only, create and reject, event history") {
                     let resource=try resource("/finance/payout-sandbox")
                     guard let create=OperationCatalog.create(resource,session:session) else { throw Failure.contract }
-                    let item=try await send(create,["amountCents":"800"])
+                    let item=try await send(create,["amountCents":"8.00"])
                     guard item["simulated"] as? Bool==true,!item.identifier.isEmpty else {throw Failure.contract}
                     let steps=OperationCatalog.actions(resource,row:item,session:session)
                     guard let reject=steps.first(where:{$0.fixed.firstText("action")=="reject"}) else {throw Failure.contract}

@@ -161,6 +161,7 @@ struct OrderListView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("customer.booking.\(booking.id)")
                     if booking.statusEnum == .completed {
                         Button {
                             reviewBooking = booking
@@ -196,13 +197,15 @@ struct OrderListView: View {
         if selectedTab == "all" || selectedTab == "diy" {
             orderSectionTitle("DIY 手串", count: diyOrders.count)
             ForEach(diyOrders) { order in
+                let summary = DiyOrderSummary(order: order)
                 NavigationLink {
                     CustomerDiyOrderDetailView(orderId: order.id)
                 } label: {
                     orderCard(
                         icon: "circle.grid.2x2",
-                        title: L10n.text("专属定制手串"),
-                        desc: order.source == "design_square" ? "设计广场下单" : "自定义设计",
+                        title: summary.title.isEmpty ? L10n.text("专属定制手串") : summary.title,
+                        desc: summary.rows.isEmpty ? (order.source == "design_square" ? "设计广场下单" : "自定义设计")
+                            : summary.rows.prefix(3).map(\.name).joined(separator: " · "),
                         amount: order.totalFeeText,
                         number: order.orderNo, kind: "diy_order", statusCode: order.status, status: order.statusDisplayText
                     )
@@ -335,7 +338,9 @@ struct CustomerBookingDetailView: View {
     @State private var review: BookingReview?
     @State private var showReview = false
     @State private var reviewLoaded = false
+    @State private var openedReview = false
     let bookingId: String
+    var requestReview = false
     @State private var booking: Booking?
     @State private var errorMessage: String?
 
@@ -347,17 +352,18 @@ struct CustomerBookingDetailView: View {
                         detailRow("预约单号", booking.id)
                         detailRow("状态", booking.statusDisplayText)
                         detailRow("寺院", booking.templeName ?? booking.templeId)
-                        detailRow("大师", booking.masterName ?? booking.masterId)
+                        detailRow("大师", booking.masterId.isEmpty ? "全院执行" : booking.masterName ?? booking.masterId)
                         detailRow("服务", booking.serviceName)
                         detailRow("日期", booking.bookingDate)
                         detailRow("时段", booking.timeSlot)
+                        if let mode = booking.modeLabel { detailRow("办理方式", mode) }
                     }
                     if let errorMessage { Section { Text(L10n.lookup(errorMessage)).foregroundStyle(.red) } }
                     Section {
                         if booking.hasConversation {
                             NavigationLink(booking.status == "cancelled" ? L10n.text("查看沟通记录") : booking.masterId.isEmpty ? L10n.text("联系寺院") : L10n.text("联系法师")) {
                                 ChatExperienceView(conversationID: booking.id, role: "customer", accountID: AuthStore.shared.userId)
-                            }
+                            }.accessibilityIdentifier("customer.booking.chat")
                         }
                         if booking.status == "pending_payment" {
                             if let deadline = booking.paymentExpireTime, !deadline.isEmpty { Text(L10n.text("支付截止时间：\(deadline)")) }
@@ -372,16 +378,33 @@ struct CustomerBookingDetailView: View {
                             Text(String(repeating: "★", count: min(5, max(0, review.rating)))).foregroundStyle(Color.stateWarning)
                             Text(review.content)
                             ReviewPhotos(urls: review.images)
-                            if !review.masterReply.isEmpty { Text(review.masterReply).foregroundStyle(.secondary) }
+                            if !review.masterReply.isEmpty {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Label(L10n.text("服务方回复"), systemImage: "arrowshape.turn.up.left")
+                                        .font(.footnote.weight(.medium)).foregroundStyle(Color.accentDefault)
+                                    Text(review.masterReply).textSelection(.enabled)
+                                }.accessibilityIdentifier("customer.booking.reply")
+                            }
+                            if !review.createTime.isEmpty { Text(review.createTime).font(.caption).foregroundStyle(.secondary) }
                         }
                     } else if reviewLoaded && booking.status == "completed" {
-                        Button(L10n.text("评价本次体验")) { showReview = true }
+                        Button(L10n.text("评价本次体验"), systemImage: "star.bubble") { showReview = true }
+                            .accessibilityIdentifier("customer.booking.review")
                     }
-                    Section(L10n.text("服务进度与回执")) { JourneyRecordPanel(bookingId: bookingId) { _ in Task { await load() } } }
+                    Section(L10n.text("服务进度与回执")) {
+                        JourneyRecordPanel(bookingId: bookingId, bookingStatus: booking.status, onStatusChange: { _ in Task { await load() } })
+                            .buttonStyle(.borderless)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
+                    }
                     Section(L10n.text("费用与备注")) {
                         detailRow("预约合同总额", booking.orderAmountText)
                         detailRow("法师执行费", String(format: "¥%.2f", booking.serviceFee ?? 0))
                         detailRow("寺院服务费与随喜", String(format: "¥%.2f", booking.meritMoney))
+                        if let status = booking.paymentStatusText { detailRow("支付状态", status) }
+                        if let channel = booking.paymentChannelText { detailRow("支付渠道", channel) }
+                        if let number = booking.paymentNo, !number.isEmpty { detailRow("支付单号", number).textSelection(.enabled) }
+                        if !booking.createdAt.isEmpty { detailRow("下单时间", String(booking.createdAt.prefix(19)).replacingOccurrences(of: "T", with: " ")) }
                         GrowthOrderPriceView(kind: "booking", number: booking.id)
                         if !booking.note.isEmpty {
                             Text(booking.note).foregroundStyle(Color.textSecondary)
@@ -390,7 +413,10 @@ struct CustomerBookingDetailView: View {
                 }
                 .scrollContentBackground(.hidden)
             } else if let errorMessage {
-                DFEmptyState(icon: "exclamationmark.triangle", title: L10n.text("预约加载失败"), subtitle: errorMessage)
+                VStack {
+                    DFEmptyState(icon: "exclamationmark.triangle", title: L10n.text("预约加载失败"), subtitle: errorMessage)
+                    Button(L10n.text("重新加载")) { Task { await load() } }.buttonStyle(.bordered).padding()
+                }
             } else {
                 DFLoadingView()
             }
@@ -405,7 +431,12 @@ struct CustomerBookingDetailView: View {
             Button(L10n.text("返回"), role: .cancel) {}
         }
         .sheet(isPresented: $showReview) {
-            if let booking { BookingReviewSheet(booking: booking) { Task { await load() } } }
+            if let booking {
+                BookingReviewSheet(booking: booking) {
+                    showReview = false
+                    Task { await load() }
+                }
+            }
         }
     }
 
@@ -435,9 +466,13 @@ struct CustomerBookingDetailView: View {
                     review = try await APIClient.shared.request(.bookingReviewById(bookingId))
                 } catch APIError.serverError(40409, _) { review = nil }
                 reviewLoaded = true
-            }
+                if requestReview, !openedReview, booking?.status == "completed", review == nil {
+                    openedReview = true
+                    showReview = true
+                }
+            } else { review = nil }
         } catch {
-            errorMessage = error.localizedDescription
+            if !Task.isCancelled { errorMessage = error.localizedDescription }
         }
     }
 
@@ -462,21 +497,29 @@ private struct CustomerDiyOrderDetailView: View {
     var body: some View {
         Group {
             if let order {
+                let summary = DiyOrderSummary(order: order)
                 List {
                     Section(L10n.text("制作与交付")) {
-                        if let logistics=order.logistics {Text("\(logistics.expressCompany) · \(logistics.trackingNo)").textSelection(.enabled)}
+                        if !summary.title.isEmpty { Text(summary.title).font(.headline) }
+                        if let logistics = order.logistics, !logistics.trackingNo.isEmpty {
+                            Label("\(logistics.expressCompany) · \(logistics.trackingNo)", systemImage: "shippingbox")
+                                .textSelection(.enabled)
+                        }
                         Text(L10n.text("选材 → 审核 → 制作 → 开光（选购）→ 发货 → 收货")).font(AppTypography.caption).foregroundStyle(Color.accentDefault)
                         if let errorMessage {Text(L10n.lookup(errorMessage)).foregroundStyle(.red)}
                         if order.status == "completed" {
                             NavigationLink(L10n.text("评价本次体验")) { NativeOrderReview(kind: "diy_order", orderID: order.id) }
                         }
                         if order.status=="shipped" {Button(L10n.text("确认收到作品")){confirmReceipt=true}.disabled(busy)}
-                        if order.status=="pending_review" && order.paymentStatus != "success" {Button(L10n.text("继续支付")){Task{await act(false)}}.disabled(busy)}
+                        if order.canPay {Button(L10n.text("继续支付")){Task{await act(false)}}.disabled(busy)}
                         Button(L10n.text("刷新制作进度")){Task{await load()}}.disabled(busy)
                     }
                     Section(L10n.text("订单")) {
                         detailRow("订单号", order.orderNo)
                         detailRow("状态", order.statusDisplayText)
+                        if let created = order.createTime, !created.isEmpty {
+                            detailRow("下单时间", String(created.prefix(16)).replacingOccurrences(of: "T", with: " "))
+                        }
                         detailRow("支付 / 退款", ["success":"已支付","pending":"待支付","refunding":"退款中","refunded":"已退款"][order.paymentStatus ?? "pending"] ?? "待确认")
                         detailRow("材料费", String(format: "¥%.2f", order.materialFee))
                         detailRow(order.consecrationService == nil ? "加持费" : "开光服务", String(format: "¥%.2f", order.blessFee))
@@ -485,20 +528,27 @@ private struct CustomerDiyOrderDetailView: View {
                         GrowthOrderPriceView(kind: "diy_order", number: order.orderNo)
                     }
                     DiyConsecrationSection(order: order)
-                    if let items = order.items, !items.isEmpty {
-                        Section(L10n.text("材料明细")) {
-                            ForEach(items) { item in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(L10n.lookup(item.materialName))
-                                        Text("\(item.spec) × \(item.quantity)")
-                                            .font(AppTypography.caption)
-                                            .foregroundStyle(Color.textTertiary)
-                                    }
-                                    Spacer()
-                                    Text(L10n.lookup(String(format: "¥%.2f", item.unitPrice * Double(item.quantity))))
+                    Section(L10n.lookup(summary.priced ? "材料明细" : "设计材料")) {
+                        if summary.rows.isEmpty {
+                            Text(L10n.text("此订单暂无材料明细记录。")).foregroundStyle(.secondary)
+                        }
+                        ForEach(Array(summary.rows.enumerated()), id: \.offset) { _, item in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(L10n.lookup(item.name))
+                                    let quantity = item.quantity.map { "× \($0)" } ?? L10n.text("数量待补充")
+                                    Text([item.spec, quantity].filter { !$0.isEmpty }.joined(separator: " · "))
+                                        .font(AppTypography.caption).foregroundStyle(Color.textTertiary)
+                                }
+                                Spacer()
+                                if let subtotal = item.subtotal {
+                                    Text(String(format: "¥%.2f", subtotal)).monospacedDigit()
                                 }
                             }
+                        }
+                        if !summary.priced && !summary.rows.isEmpty {
+                            Text(L10n.text("材料来自下单时的设计记录，费用以上方订单金额为准。"))
+                                .font(.footnote).foregroundStyle(Color.textSecondary)
                         }
                     }
                 }
@@ -519,6 +569,7 @@ private struct CustomerDiyOrderDetailView: View {
     @MainActor
     private func load() async {
         do {
+            errorMessage = nil
             order = try await APIClient.shared.request(.diyOrderById(orderId))
         } catch {
             errorMessage = error.localizedDescription
@@ -547,11 +598,9 @@ private struct BookingReviewSheet: View {
     let onSubmitted: () -> Void
 
     @State private var photos = [PhotosPickerItem]()
-    @State private var rating = 5
+    @State private var rating = 0
     @State private var content = ""
     @State private var isSubmitting = false
-    @State private var busy=false
-    @State private var confirmReceipt=false
     @State private var errorMessage: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -563,36 +612,21 @@ private struct BookingReviewSheet: View {
                     Text([booking.templeName, booking.masterName].compactMap { $0 }.joined(separator: " · "))
                         .foregroundStyle(Color.textSecondary)
                 }
-                Section(L10n.text("评分")) {
-                    HStack(spacing: 14) {
-                        ForEach(1...5, id: \.self) { value in
-                            Button {
-                                rating = value
-                            } label: {
-                                Image(systemName: value <= rating ? "star.fill" : "star")
-                                    .font(.system(size: 24))
-                                    .foregroundStyle(Color.stateWarning)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                Section(L10n.text("评价内容")) {
-                    TextField(L10n.text("请写下真实的服务体验"), text: $content, axis: .vertical)
-                        .lineLimit(4...8)
-                    ReviewPhotoPicker(selection: $photos).disabled(isSubmitting)
-                }
+                ReviewFields(rating: $rating, text: $content, photos: $photos)
+                    .disabled(isSubmitting)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .interactiveDismissDisabled(isSubmitting)
             .workspaceTitle(L10n.text("服务评价"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.text("取消")) { dismiss() }
+                    Button(L10n.text("取消")) { dismiss() }.disabled(isSubmitting)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.text("提交")) { Task { await submit() } }
-                        .disabled(isSubmitting || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button(L10n.lookup(isSubmitting ? "正在提交…" : "提交评价")) { Task { await submit() } }
+                        .disabled(isSubmitting || rating == 0 || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("customer.review.submit")
                 }
             }
             .alert(L10n.text("提交失败"), isPresented: .init(
@@ -610,11 +644,13 @@ private struct BookingReviewSheet: View {
     private func submit() async {
         guard !isSubmitting else { return }
         let text = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard rating > 0, !text.isEmpty else { return }
         isSubmitting = true
         defer { isSubmitting = false }
         do {
+            let owner = AuthStore.shared.sessionID
             let imageURLs = try await ReviewPhotoPicker.upload(photos)
+            guard AuthStore.shared.sessionID == owner else { throw CancellationError() }
             let request = BookingReviewCreateRequest(rating: rating, content: text, images: imageURLs)
             let _: BookingReviewCreateResponse = try await APIClient.shared.request(
                 .bookingReviewCreate(id: booking.id, request))
@@ -1193,8 +1229,9 @@ struct ReviewListView: View {
 
 // MARK: - 6. 优惠券
 struct CouponView: View {
-    @EnvironmentObject private var authStore: AuthStore
     @State private var coupons: [UserCoupon] = []
+    @State private var page = 1
+    @State private var hasMore = false
     @State private var isLoading = false
     @State private var errorMessage: String?
 
@@ -1213,10 +1250,10 @@ struct CouponView: View {
                     HStack(spacing: 0) {
                         VStack(spacing: 2) {
                             Text(L10n.lookup(item.valueText))
-                                .font(.system(size: 26, weight: .semibold))
+                                .font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                                 .foregroundStyle(Color.brandDefault)
                                 .monospacedDigit()
-                            Text(L10n.lookup(item.minAmount > 0 ? L10n.text("满¥\(Int(item.minAmount))可用") : L10n.text("无门槛")))
+                            Text(L10n.lookup(item.minAmount > 0 ? L10n.text("满¥\(item.minimumText)可用") : L10n.text("无门槛")))
                                 .font(AppTypography.micro)
                                 .foregroundStyle(Color.textTertiary)
                         }
@@ -1242,6 +1279,10 @@ struct CouponView: View {
                     .background(Color.bgSecondary)
                     .cornerRadius(AppRadius.lg)
                 }
+                if hasMore {
+                    Button(L10n.text("加载更多")) { Task { await loadCoupons(append: true) } }
+                        .frame(minHeight: 44).disabled(isLoading)
+                }
                 Spacer(minLength: AppSpacing.xl)
             }
             .padding(.horizontal, AppSpacing.lg)
@@ -1263,15 +1304,21 @@ struct CouponView: View {
     }
 
     @MainActor
-    private func loadCoupons() async {
+    private func loadCoupons(append: Bool = false) async {
+        guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         do {
+            let next = append ? page + 1 : 1
             let response: PageResponse<UserCoupon> = try await APIClient.shared.request(
-                .myCoupons(status: nil, page: 1, size: 50)
+                .myCoupons(status: nil, page: next, size: 50)
             )
-            coupons = response.list
+            var seen = Set(append ? coupons.map(\.id) : [])
+            coupons = (append ? coupons : []) + response.list.filter { seen.insert($0.id).inserted }
+            page = next
+            hasMore = !response.list.isEmpty && response.size * next < response.total
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = error.localizedDescription
         }
     }
@@ -2101,23 +2148,10 @@ struct NativeOrderReview: View {
                 }
                 NavigationLink(L10n.text("我的评价")) { ReviewListView() }
             } else if ready {
-                Section(L10n.text("评分")) {
-                    HStack(spacing: 6) {
-                        ForEach(1...5, id: \.self) { score in
-                            Button { rating = score } label: {
-                                Image(systemName: rating >= score ? "star.fill" : "star")
-                                    .font(.title2).foregroundStyle(Color.stateWarning).frame(width: 44, height: 44)
-                            }.accessibilityLabel(L10n.text("\(score)星")).buttonStyle(.plain)
-                        }
-                    }.sensoryFeedback(.selection, trigger: rating)
-                }
-                Section(L10n.text("体验说明")) {
-                    TextField(L10n.text("哪些地方满意，哪些地方可以改进？"), text: $text, axis: .vertical)
-                        .lineLimit(4...8)
-                    ReviewPhotoPicker(selection: $photos)
-                }
+                ReviewFields(rating: $rating, text: $text, photos: $photos)
                 Button(L10n.text("提交评价")) { Task { await submit() } }
-                    .disabled(rating == 0 || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.count > 500)
+                    .disabled(rating == 0 || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("customer.review.submit")
             }
             if busy { ProgressView() }
             if let error {
@@ -2158,6 +2192,43 @@ struct NativeOrderReview: View {
             ])
             submitted = Review(rating: rating, content: body, masterReply: nil, images: .array(urls.map(NativeSearchValue.string)))
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct ReviewFields: View {
+    @Binding var rating: Int
+    @Binding var text: String
+    @Binding var photos: [PhotosPickerItem]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Section(L10n.text("评分")) {
+            HStack(spacing: 2) {
+                ForEach(1...5, id: \.self) { score in
+                    Button {
+                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) { rating = score }
+                    } label: {
+                        Image(systemName: rating >= score ? "star.fill" : "star")
+                            .font(.title2).foregroundStyle(Color.stateWarning)
+                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel(L10n.text("\(score)星"))
+                        .accessibilityIdentifier("customer.review.star.\(score)")
+                        .accessibilityAddTraits(rating == score ? .isSelected : [])
+                }
+            }.frame(maxWidth: .infinity).sensoryFeedback(.selection, trigger: rating)
+        }
+        Section(L10n.text("体验说明")) {
+            TextField(L10n.text("请写下真实的服务体验"), text: $text, axis: .vertical)
+                .lineLimit(4...8).accessibilityIdentifier("customer.review.text")
+                .onChange(of: text) { _, value in
+                    if value.unicodeScalars.count > 500 { text = String(value.unicodeScalars.prefix(500)) }
+                }
+            Text("\(text.unicodeScalars.count) / 500").font(.caption).monospacedDigit()
+                .foregroundStyle(Color.textSecondary).frame(maxWidth: .infinity, alignment: .trailing)
+            ReviewPhotoPicker(selection: $photos)
+        }
     }
 }
 

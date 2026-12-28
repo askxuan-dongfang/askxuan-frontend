@@ -37,6 +37,8 @@ struct ShifangOrders: View {
     var venue: String?
     var directoryVersion: Int = 0
     var room: ShifangRoom? = nil
+    var orderNumber: String? = nil
+    @State private var expanded: String?
     @State private var catalog: ShifangCatalog?
     @State private var picked: ShifangCatalog.Product?
     @State private var action: OrderAction?
@@ -82,8 +84,12 @@ struct ShifangOrders: View {
                 }
                 Section(L10n.text("供奉记录")) {
                     if catalog.orders.isEmpty { Text(L10n.text("还没有问玄·十方的订单。")).foregroundStyle(.secondary) }
-                    ForEach(catalog.orders) { order in
-                        DisclosureGroup {
+                    if let orderNumber, !catalog.orders.isEmpty, !catalog.orders.contains(where: { $0.orderNo == orderNumber }) {
+                        Text(L10n.text("未找到该供奉记录")).foregroundStyle(.secondary)
+                    }
+                    ForEach(ordered(catalog.orders)) { order in
+                        DisclosureGroup(isExpanded: Binding(get: { expanded == order.id },
+                            set: { expanded = $0 ? order.id : nil })) {
                             Text(order.orderNo).textSelection(.enabled).font(.caption)
                             if let caption = order.details?["caption"]?.strings.first { Text(caption) }
                             if let name = order.details?["name"]?.strings.first { Text(name) }
@@ -103,11 +109,16 @@ struct ShifangOrders: View {
             }
         }
         .workspaceTitle((site == nil ? L10n.text("供奉记录") : L10n.text("随喜供养")))
-        .task { await load() }
+        .task { expanded = orderNumber; await load() }
         .refreshable { await load() }
         .confirmationDialog(L10n.lookup(action?.title ?? ""), isPresented: Binding(get: { action != nil }, set: { if !$0 { action = nil } }), presenting: action) { selected in
             Button(L10n.lookup(selected.title)) { Task { await run(selected) } }
         } message: { selected in Text(selected.order.title) }
+    }
+
+    private func ordered(_ rows: [ShifangCatalog.Order]) -> [ShifangCatalog.Order] {
+        guard let orderNumber, let row = rows.first(where: { $0.orderNo == orderNumber }) else { return rows }
+        return [row] + rows.filter { $0.orderNo != orderNumber }
     }
 
     private func allowed(_ product: ShifangCatalog.Product, catalog: ShifangCatalog) -> Bool {
@@ -312,6 +323,7 @@ struct ShifangExhibit: Decodable, Identifiable, Equatable {
 struct ShifangWall: View {
     let place: ShifangPlace
     @ObservedObject var room: ShifangRoom
+    var tablet: String? = nil
     @ObservedObject private var auth = AuthStore.shared
     @State private var rows: [ShifangExhibit] = []
     @State private var selection = 0
@@ -385,7 +397,16 @@ struct ShifangWall: View {
         error = nil
         defer { busy = false }
         do {
-            let rows = try await ShifangExhibit.fetch(place.site)
+            var rows = try await ShifangExhibit.fetch(place.site)
+            if let tablet {
+                let invited: ShifangExhibit = try await CashAPI.request("payments/garden/visit", body: ["id": tablet, "action": "visit"])
+                guard invited.site == place.site, invited.canVisit else {
+                    throw APIError.serverError(404, "未找到该供奉记录")
+                }
+                rows.removeAll { $0.id == invited.id }
+                rows.insert(invited, at: 0)
+                selection = 1
+            }
             try Task.checkCancellation()
             self.rows = rows
         } catch { if !Task.isCancelled { rows = []; self.error = error.localizedDescription } }

@@ -366,29 +366,55 @@ struct DiyMiniBracelet: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let count = slots.isEmpty ? fallbackCount : min(slots.count, 60)
-            let physical = DiyPhysicalLayout(slots: slots)
-            let radiusX = min(proxy.size.width * 0.32, 108)
-            let radiusY = min(proxy.size.height * 0.34, 82)
+            let shown = Array(slots.prefix(60))
+            let layout = DiyPhysicalLayout(slots: shown)
+            let projection = DiyCharmProjection(slots: shown, layout: layout)
+            let scale = min(proxy.size.width, proxy.size.height) * 0.46 / CGFloat(projection.reach)
+            let radius = CGFloat(layout.radius) * scale
             let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
 
             ZStack {
-                Ellipse()
-                    .stroke(Color(hex: "D8C797").opacity(0.55), lineWidth: 2)
-                    .frame(width: radiusX * 2, height: radiusY * 2)
-
-                ForEach(0..<count, id: \.self) { index in
-                    let slot = slots.indices.contains(index) ? slots[index] : nil
-                    let angle = slots.isEmpty ? -Double.pi / 2 + Double(index) / Double(max(count, 1)) * Double.pi * 2 : physical.angles[index]
-                    let size = slots.isEmpty ? CGFloat(20) : CGFloat((slot?.diameterMm ?? 10) / physical.radius) * radiusX
-                    DiyMaterialBead(name: slot?.materialName ?? "", category: slot?.subtype ?? "main_bead", size: size, isSelected: false, shape: slot?.shape ?? "round", colorHex: slot?.colorHex ?? fallbackColors[index % fallbackColors.count], textureKey: slot?.textureKey, finish: slot?.finish, translucency: slot?.translucency ?? 0, renderAssets: slot?.renderAssets, materialId: slot?.materialId ?? 0, materialType: slot?.materialType, imageURL: slot?.image)
-                        .frame(width: size, height: size)
-                        .shadow(color: Color.black.opacity(0.45), radius: 4, y: 3)
-                        .position(x: center.x + cos(angle) * radiusX, y: center.y + sin(angle) * radiusY)
+                Ellipse().stroke(Color(hex: "D8C797").opacity(0.7), lineWidth: 1.5)
+                    .frame(width: radius * 2, height: radius * 1.72).position(center)
+                if shown.isEmpty {
+                    ForEach(0..<fallbackCount, id: \.self) { index in
+                        let angle = -Double.pi / 2 + Double(index) / Double(fallbackCount) * 2 * .pi
+                        Circle().fill(Color(hex: fallbackColors[index % fallbackColors.count]))
+                            .frame(width: 20, height: 20)
+                            .position(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius * 0.86)
+                    }
+                } else {
+                    ForEach(shown.indices, id: \.self) { index in
+                        let angle = layout.angles[index]
+                        previewBead(shown[index], part: projection.parts[index], angle: angle, scale: scale)
+                            .position(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius * 0.86)
+                    }
                 }
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private func previewBead(_ slot: DiyBeadSlot, part: DiyCharmProjection.Part, angle: Double, scale: CGFloat) -> some View {
+        let size = CGFloat(part.diameter) * scale
+        let offset = CGFloat(part.offset) * scale
+        return ZStack {
+            if offset > 0 {
+                let link = max(size * 0.06, offset - size * 0.39)
+                let color = Color(hex: "AD7933")
+                Ellipse().stroke(color, lineWidth: max(0.7, size * 0.032))
+                    .frame(width: size * 0.08, height: size * 0.09)
+                Ellipse().stroke(color, lineWidth: max(0.7, size * 0.032))
+                    .frame(width: size * 0.10, height: link).offset(y: link * 0.5)
+            }
+            DiyMaterialBead(name: slot.materialName, category: slot.subtype, size: size, isSelected: false,
+                            shape: slot.shape ?? "round", colorHex: slot.colorHex, textureKey: slot.textureKey,
+                            finish: slot.finish, translucency: slot.translucency ?? 0, renderAssets: slot.renderAssets,
+                            materialId: slot.materialId, materialType: slot.materialType, imageURL: slot.image)
+                .frame(width: size, height: size)
+                .shadow(color: .black.opacity(0.24), radius: 2, y: 1.5)
+                .offset(y: offset)
+        }.rotationEffect(.radians(offset == 0 ? 0 : angle - .pi / 2 + part.turn))
     }
 }
 
@@ -456,8 +482,7 @@ struct DiyPreviewModePicker: View {
 
 enum DiyDesignPreview {
     static func slots(from raw: String?) -> [DiyBeadSlot] {
-        guard let raw, let data = raw.data(using: .utf8),
-              let document = try? JSONDecoder().decode(DiyDesignDocument.self, from: data) else { return [] }
+        guard let raw, let document = DiyDesignDocument.restored(from: raw) else { return [] }
         return document.beads.sorted { $0.position < $1.position }
     }
 }

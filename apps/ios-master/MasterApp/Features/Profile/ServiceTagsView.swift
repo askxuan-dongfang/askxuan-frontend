@@ -10,13 +10,24 @@ import SwiftUI
 
 struct ServiceTagsView: View {
     // 固定目录（与统一数据字典一致）
-    private static let catalog: [(code: String, name: String)] = [
-        ("S001", "祈福"), ("S002", "供灯"), ("S003", "上香"), ("S004", "还愿"),
-        ("S005", "超度"), ("S006", "开光"), ("S007", "化太岁"), ("S008", "求姻缘"),
-        ("S009", "求财运"), ("S010", "求事业"), ("S011", "求风水"), ("S012", "求健康"),
-        ("S013", "求学业")
+    private static let catalog: [(code: String, name: String, detail: String)] = [
+        ("S001", "祈福", "为信众祈福消灾，保佑平安"),
+        ("S002", "供灯", "佛前供灯续明，破除无明"),
+        ("S003", "上香", "敬香供养，心诚则灵"),
+        ("S004", "还愿", "还愿酬神，圆满誓约"),
+        ("S005", "超度", "超度亡灵，往生净土"),
+        ("S006", "开光", "为法器饰品开光，增强灵性"),
+        ("S007", "化太岁", "化解太岁，趋吉避凶"),
+        ("S008", "求姻缘", "姻缘测算与祈福"),
+        ("S009", "求财运", "招财纳福"),
+        ("S010", "求事业", "事业顺遂，贵人扶持"),
+        ("S011", "求风水", "风水调理，家宅安宁"),
+        ("S012", "求健康", "消灾祛病，身心康泰"),
+        ("S013", "求学业", "学业有成，金榜题名")
     ]
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var prices: [String: String] = [:]
     @State private var original: [String: String]?
     @State private var enabled = Set<String>()
@@ -43,23 +54,36 @@ struct ServiceTagsView: View {
             }
             if original != nil {
                 Section {
-                    ForEach(Self.catalog, id: \.code) { code, name in
-                        HStack(spacing: 10) {
-                            Toggle(L10n.lookup(name), isOn: Binding(
+                    ForEach(Self.catalog, id: \.code) { code, name, detail in
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                            : AnyLayout(HStackLayout(spacing: 10))
+                        layout {
+                            Toggle(isOn: Binding(
                                 get: { enabled.contains(code) },
                                 set: { on in
                                     if on { enabled.insert(code); if prices[code] == nil { prices[code] = "" } }
                                     else { enabled.remove(code) }
                                 }
-                            ))
+                            )) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(L10n.lookup(name)).font(.headline)
+                                    Text(L10n.lookup(detail)).font(.caption).foregroundStyle(Color.textSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }.accessibilityIdentifier("master.service.\(code)")
                             if enabled.contains(code) {
-                                Text("¥").foregroundStyle(Color.textSecondary)
-                                TextField(L10n.text("价格"), text: Binding(get: { prices[code] ?? "" }, set: { prices[code] = $0 }))
-                                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                                    .monospacedDigit().frame(width: 95, height: 44)
-                                    .accessibilityLabel(L10n.lookup(name) + L10n.text("价格"))
+                                HStack(spacing: 4) {
+                                    Text("¥").foregroundStyle(Color.textSecondary)
+                                    TextField(L10n.text("价格"), text: Binding(get: { prices[code] ?? "" }, set: { prices[code] = $0 }))
+                                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                                        .monospacedDigit().frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 88, minHeight: 44)
+                                        .accessibilityLabel(L10n.lookup(name) + L10n.text("价格"))
+                                        .accessibilityIdentifier("master.price.\(code)")
+                                }.transition(.opacity)
                             }
                         }.frame(minHeight: 48)
+                            .animation(reduceMotion ? nil : AppMotion.selection, value: enabled.contains(code))
                     }
                 } footer: {
                     Text(L10n.lookup(tags.count == enabled.count ? "关闭服务开关并保存，即可下架该服务。" : "请为每项已开启的服务填写不小于零的有效价格。"))

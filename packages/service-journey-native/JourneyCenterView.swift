@@ -11,6 +11,7 @@ struct JourneyCard<Content: View>: View {
 struct JourneySteps: View {
   let status: String
   private let states = ["confirmed", "in_progress", "pending_receipt", "completed"]
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   var body: some View {
     if status == "cancelled" {
       Text(L10n.text("预约已取消，已有记录保留。")).font(.caption).foregroundStyle(Color.textSecondary)
@@ -23,6 +24,7 @@ struct JourneySteps: View {
               systemName: index < current || status == "completed" || status == "reviewed"
                 ? "checkmark.circle.fill" : "\(index+1).circle"
             )
+            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
             .font(.title3).foregroundStyle(
               index <= current ? Color.accentDefault : Color.textSecondary.opacity(0.45))
             Text(L10n.lookup(title)).font(.caption2).foregroundStyle(
@@ -32,6 +34,7 @@ struct JourneySteps: View {
               L10n.text("\(title)，\(index < current ? L10n.text("已完成") : index == current ? L10n.text("当前阶段") : L10n.text("待进行"))"))
         }
       }.padding(.vertical, 8)
+          .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: status)
     }
   }
 }
@@ -92,14 +95,25 @@ struct JourneyCenterView: View {
   @State private var filter = "all"
   @State private var query = ""
   @State private var submittedQuery = ""
-  @State private var draftFrom = ""
-  @State private var draftTo = ""
-  @State private var from = ""
-  @State private var to = ""
+  @State private var start: Date?
+  @State private var end: Date?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  private var from: String { filter == "archive" ? JourneyScope.key(start) : "" }
+  private var to: String { filter == "archive" ? JourneyScope.key(end) : "" }
+  private var invalidRange: Bool { !from.isEmpty && !to.isEmpty && from > to }
   @State private var page = 1
   @State private var error: String?
   @State private var loading = false
   @Environment(\.scenePhase) private var scenePhase
+  init(route: String? = nil) {
+    let scope = JourneyScope(route: route, provider: JourneyHost.provider)
+    _filter = State(initialValue: scope.filter)
+    _query = State(initialValue: scope.query)
+    _submittedQuery = State(initialValue: scope.query)
+    _page = State(initialValue: scope.page)
+    _start = State(initialValue: scope.from)
+    _end = State(initialValue: scope.to)
+  }
   private var requestKey: String { "\(filter)|\(page)|\(submittedQuery)|\(from)|\(to)" }
   private var filters: [(String, String)] {
     JourneyHost.provider
@@ -128,7 +142,9 @@ struct JourneyCenterView: View {
             get: { filter == "archive" },
             set: {
               filter = $0 ? "archive" : "all"
-              page = 1
+              start = nil
+              end = nil
+              search()
             })
         ) {
           Text(L10n.text("服务进度")).tag(false)
@@ -138,37 +154,41 @@ struct JourneyCenterView: View {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack {
               ForEach(filters, id: \.0) { value, title in
-                Button(L10n.lookup(title)) {
+                Button {
                   filter = value
-                  page = 1
+                  search()
+                } label: {
+                  HStack(spacing: 5) {
+                    Text(L10n.lookup(title))
+                    if let count = count(for: value) {
+                      Text(String(count)).monospacedDigit()
+                        .contentTransition(reduceMotion ? .identity : .numericText())
+                    }
+                  }.frame(minHeight: 44)
                 }.buttonStyle(SecondaryActionButtonStyle()).tint(
                   filter == value ? Color.brandDefault : Color.textSecondary
                 )
                 .accessibilityAddTraits(filter == value ? .isSelected : [])
+                .accessibilityIdentifier("journey.filter.\(value)")
               }
             }
           }
         }
         HStack {
           TextField(L10n.text("搜索寺院、大师或服务"), text: $query).textFieldStyle(.roundedBorder).submitLabel(.search)
-            .onSubmit { search() }
+            .onSubmit { search() }.accessibilityIdentifier("journey.search")
+            .onChange(of: query) { _, value in
+              if value.unicodeScalars.count > 60 { query = String(value.unicodeScalars.prefix(60)) }
+            }
           Button(L10n.text("查找"), action: search)
         }
         if filter == "archive" {
-          HStack {
-            TextField(L10n.text("起始日期 YYYY-MM-DD"), text: $draftFrom).textFieldStyle(.roundedBorder)
-              .keyboardType(
-                .numbersAndPunctuation
-              ).accessibilityLabel(L10n.text("预约起始日期"))
-            TextField(L10n.text("结束日期 YYYY-MM-DD"), text: $draftTo).textFieldStyle(.roundedBorder)
-              .keyboardType(
-                .numbersAndPunctuation
-              ).accessibilityLabel(L10n.text("预约结束日期"))
-          }.font(.caption)
-          Button(L10n.text("应用日期")) {
-            from = draftFrom.trimmingCharacters(in: .whitespaces)
-            to = draftTo.trimmingCharacters(in: .whitespaces)
-            page = 1
+          JourneyCard {
+            dateField("预约起始日期", selection: $start)
+            dateField("预约结束日期", selection: $end)
+            if invalidRange {
+              Text(L10n.text("结束日期不能早于起始日期")).font(.footnote).foregroundStyle(.red)
+            }
           }
         }
         if let error {
@@ -176,7 +196,7 @@ struct JourneyCenterView: View {
           Button(L10n.text("重新加载")) { Task { await load() } }
         }
         if loading && data == nil { ProgressView(L10n.text("正在读取服务记录…")) }
-        if let data, error == nil {
+        if let data, error == nil && !invalidRange {
           if data.list.isEmpty {
             ContentUnavailableView(
               L10n.text("这里还没有服务记录"), systemImage: "doc.text", description: Text(L10n.text("新的预约与回执会在这里留存。")))
@@ -204,13 +224,16 @@ struct JourneyCenterView: View {
               HStack {
                 Text(L10n.text("\(row.receiptCount) 份回执留存")).font(.caption)
                 Spacer()
-                NavigationLink("\(row.status == "pending_receipt" ? "查看回执" : "查看完整过程") ↗") {
-                  JourneyDetailView(bookingId: row.id)
-                }.font(.subheadline)
+                NavigationLink {
+                  JourneyDetailView(bookingId: row.id, focusReceipts: row.status == "pending_receipt")
+                } label: {
+                  Label(L10n.lookup(row.status == "pending_receipt" ? "查看回执" : "查看完整过程"),
+                        systemImage: "chevron.forward").font(.subheadline).frame(minHeight: 44)
+                }.accessibilityIdentifier("journey.detail.\(row.id)")
               }
             }
           }
-          if data.total > 20 {
+          if page > 1 || data.total > 20 {
             HStack {
               Button(L10n.text("上一页")) { page -= 1 }.disabled(page <= 1 || loading)
               Spacer()
@@ -225,21 +248,62 @@ struct JourneyCenterView: View {
       .workspaceTitle(L10n.lookup(JourneyHost.provider ? L10n.text("履约工作台") : L10n.text("服务进度"))).navigationBarTitleDisplayMode(
         .inline
       )
-      .task(id: requestKey) { await load() }.refreshable { await load() }
+      .scrollDismissesKeyboard(.interactively)
+      .sensoryFeedback(.selection, trigger: filter)
+      .task(id: requestKey) {
+        data = nil
+        await load()
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .seconds(30)) } catch { return }
+          if scenePhase == .active && !loading { await load() }
+        }
+      }.refreshable { await load() }
       .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
   }
+  private func dateField(_ title: String, selection: Binding<Date?>) -> some View {
+    HStack {
+      Toggle(L10n.lookup(title), isOn: Binding(
+        get: { selection.wrappedValue != nil },
+        set: { selection.wrappedValue = $0 ? Date() : nil; search() }
+      ))
+      if let day = selection.wrappedValue {
+        DatePicker(L10n.lookup(title), selection: Binding(
+          get: { day }, set: { selection.wrappedValue = $0; search() }
+        ), displayedComponents: .date).datePickerStyle(.compact).labelsHidden()
+      }
+    }
+  }
+  private func count(for key: String) -> Int? {
+    guard let counts = data?.counts else { return nil }
+    switch key {
+    case "active": return counts.active
+    case "pending": return counts.pending
+    case "confirmed": return counts.confirmed
+    case "in_progress": return counts.executing
+    case "revision": return counts.revision
+    case "receipt": return counts.receipt
+    case "complete": return counts.complete
+    default: return nil
+    }
+  }
   private func search() {
-    submittedQuery = String(query.prefix(60))
+    submittedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
     page = 1
   }
   @MainActor private func load() async {
     let key = requestKey
+    error = nil
+    guard !invalidRange else { loading = false; return }
     loading = true
     do {
       let result = try await JourneyAPI.index(
         filter: filter, page: page, query: submittedQuery, from: from, to: to)
       try Task.checkCancellation()
       guard key == requestKey else { return }
+      if result.total < (page - 1) * 20 + 1 && page > 1 {
+        page = max(1, (result.total + 19) / 20)
+        return
+      }
       data = result
       error = nil
     } catch is CancellationError {} catch {

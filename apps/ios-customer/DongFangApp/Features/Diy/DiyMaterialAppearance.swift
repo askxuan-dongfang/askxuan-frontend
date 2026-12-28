@@ -130,16 +130,25 @@ struct DiyAppearanceProfile: Decodable {
         let indices: [Int32]
     }
     private static var accessoryMeshes: [String: SCNGeometry] = [:]
-    static func accessoryGeometry(_ kind: String) -> SCNGeometry? {
-        if let cached = accessoryMeshes[kind] { return cached.copy() as? SCNGeometry }
+    static func accessoryGeometry(_ kind: String, mounted: Bool = false) -> SCNGeometry? {
+        let cacheKey = mounted ? kind + ".mounted" : kind
+        if let cached = accessoryMeshes[cacheKey] { return cached.copy() as? SCNGeometry }
         guard let profile = DiyGeometry.profile(kind), let url = root?.appendingPathComponent(profile.file),
               let data = try? Data(contentsOf: url), let mesh = try? JSONDecoder().decode(Mesh.self, from: data),
               mesh.positions.count % 3 == 0, mesh.normals.count == mesh.positions.count, mesh.uv.count == mesh.positions.count / 3 * 2 else { return nil }
-        let vertices = stride(from: 0, to: mesh.positions.count, by: 3).map { SCNVector3(mesh.positions[$0], mesh.positions[$0+1], mesh.positions[$0+2]) }
-        let normals = stride(from: 0, to: mesh.normals.count, by: 3).map { SCNVector3(mesh.normals[$0], mesh.normals[$0+1], mesh.normals[$0+2]) }
+        var positions = mesh.positions
+        var vectors = mesh.normals
+        let fitted = mounted && DiyStockEye.fit(positions: &positions, normals: &vectors, indices: mesh.indices)
+        let vertices = stride(from: 0, to: positions.count, by: 3).map { SCNVector3(positions[$0], positions[$0+1], positions[$0+2]) }
+        let normals = stride(from: 0, to: vectors.count, by: 3).map { SCNVector3(vectors[$0], vectors[$0+1], vectors[$0+2]) }
         let uv = stride(from: 0, to: mesh.uv.count, by: 2).map { CGPoint(x: CGFloat(mesh.uv[$0]), y: CGFloat(mesh.uv[$0+1])) }
-        let geometry = SCNGeometry(sources: [.init(vertices: vertices), .init(normals: normals), .init(textureCoordinates: uv)], elements: [.init(indices: mesh.indices, primitiveType: .triangles)])
-        accessoryMeshes[kind] = geometry; return geometry.copy() as? SCNGeometry
+        let elements: [SCNGeometryElement] = fitted
+            ? [.init(indices: Array(mesh.indices.dropFirst(DiyStockEye.indexCount)), primitiveType: .triangles),
+               .init(indices: Array(mesh.indices.prefix(DiyStockEye.indexCount)), primitiveType: .triangles)]
+            : [.init(indices: mesh.indices, primitiveType: .triangles)]
+        let geometry = SCNGeometry(sources: [.init(vertices: vertices), .init(normals: normals), .init(textureCoordinates: uv)], elements: elements)
+        accessoryMeshes[cacheKey] = geometry
+        return geometry.copy() as? SCNGeometry
     }
     static func accessoryThumbnail(_ kind: String) -> UIImage? {
         guard let profile = DiyGeometry.profile(kind), let url = root?.appendingPathComponent(profile.thumbnail) else { return nil }

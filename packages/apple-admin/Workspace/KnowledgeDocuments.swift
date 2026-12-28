@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct KnowledgeLibraryView: View {
     @ObservedObject var session: AdminSession
+    @EnvironmentObject private var navigation:AdminNavigation
     @State private var result = AdminRecord()
     @State private var filter = ""
     @State private var adding = false
@@ -23,6 +24,11 @@ struct KnowledgeLibraryView: View {
                     Button { adding = true } label: { Label(L10n.text("新建知识库"), systemImage:"plus") }
                         .buttonStyle(.borderedProminent)
                         .disabled(loading || result.isEmpty)
+                }
+                if session.canOpen("/ai/connections/models") {
+                    Button { navigation.show("/ai/connections/models") } label: {
+                        Label(L10n.text("配置模型库"), systemImage:"slider.horizontal.3")
+                    }.buttonStyle(.borderless)
                 }
                 if loading { ProgressView() }
                 if !error.isEmpty { KnowledgeFailure(text:error) { revision += 1 } }

@@ -11,7 +11,8 @@ struct ShifangView: View {
     @State private var revision = 0
     @State private var bundledOnly = false
     @State private var largeView = false
-    @State private var panel: String?
+    private struct Panel: Identifiable { let id: String; var entry: ShifangLink? = nil }
+    @State private var panel: Panel?
     @State private var touring = false
     @State private var reading: Bool
 
@@ -122,6 +123,16 @@ struct ShifangView: View {
                     }.padding(.horizontal, 18).padding(.bottom, 32)
                 }
                 .refreshable { await load(); revision += 1 }
+                .sheet(item: $panel) { selected in
+                    NavigationStack {
+                        destination(selected, place: place)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button(L10n.text("关闭")) { panel = nil }
+                                }
+                            }
+                    }.presentationDragIndicator(.visible)
+                }
                 .fullScreenCover(isPresented: $largeView) {
                     NavigationStack {
                         ShifangScene(place: place).workspaceTitle(place.name)
@@ -140,7 +151,11 @@ struct ShifangView: View {
         .toolbar(.visible, for: .navigationBar)
         .task {
             await load()
-            if entry != nil, let target = place { selected = target.id; entry = nil }
+            if let entry, let target = place, !Task.isCancelled {
+                selected = target.id
+                self.entry = nil
+                if let name = entry.panel { panel = Panel(id: name, entry: entry) }
+            }
         }
         .task(id: connectionID) {
             guard !reading, site > 0, phase == .active else { room.close(); return }
@@ -236,36 +251,53 @@ struct ShifangView: View {
 
     private func actions(_ place: ShifangPlace) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 12)], spacing: 12) {
-            link("静修", "circle.hexagongrid", member: false) { ShifangPractice(place: place, room: room) }
-            link("造像史册", "books.vertical", member: false) { ShifangCollection(region: place.region) }
-            link("抽签与掷筊", "sparkles", member: false) { ShifangOracle(place: place) }
-            link("许愿与还愿", "flame") { ShifangWishes(place: place, room: room) }
-            link("祈愿回应", "waveform") { ShifangPrayer(place: place) }
-            link("随喜供养", "gift") {
-                ShifangOrders(site: place.site, hall: place.hall, venue: place.venue, directoryVersion: directory?.version ?? 0, room: room)
-            }
-            link("供奉陈列", "lamp.table") { ShifangWall(place: place,room: room) }
-            link("供奉记录", "list.bullet.rectangle") { ShifangOrders(room: room) }
-            link("活动与共修", "person.2") { ShifangCommunity(place: place) }
-            link("家人与反馈", "person.crop.rectangle.stack") { ShifangFamily(place: place) }
+            link("静修", "circle.hexagongrid")
+            link("造像史册", "books.vertical")
+            link("抽签与掷筊", "sparkles")
+            link("诵读", "book")
+            link("许愿与还愿", "flame")
+            link("祈愿回应", "waveform")
+            link("随喜供养", "gift")
+            link("供奉陈列", "lamp.table")
+            link("供奉记录", "list.bullet.rectangle")
+            link("活动与共修", "person.2")
+            link("家人与反馈", "person.crop.rectangle.stack")
         }
     }
 
-    private func link<Destination: View>(_ label: String, _ image: String, member: Bool = true,
-                                         @ViewBuilder destination: @escaping () -> Destination) -> some View {
-        Button { panel = label } label: {
+    private func link(_ label: String, _ image: String) -> some View {
+        Button { panel = Panel(id: label) } label: {
             Label(L10n.lookup(label), systemImage: image)
                 .font(AppTypography.body).foregroundStyle(Color.accentDefault)
                 .frame(maxWidth: .infinity, minHeight: 54).appCardSurface()
-        }.buttonStyle(CardPressButtonStyle())
-        .sheet(isPresented: Binding(get: { panel == label }, set: { if !$0 { panel = nil } })) {
-            NavigationStack {
-                Group {
-                    if member { destination().requireAuth(title: L10n.text("登录后使用") + L10n.lookup(label)) }
-                    else { destination() }
+        }.buttonStyle(CardPressButtonStyle()).accessibilityIdentifier("shifang." + image)
+    }
+
+    @ViewBuilder private func destination(_ selected: Panel, place: ShifangPlace) -> some View {
+        switch selected.id {
+        case "静修": ShifangPractice(place: place, room: room)
+        case "造像史册": ShifangCollection(region: place.region)
+        case "抽签与掷筊": ShifangOracle(place: place, initialNumber: selected.entry?.slip)
+        case "诵读":
+            if let map = ShifangMaps.data?.tours.first(where: { $0.site == place.site }) {
+                ShifangReading(map: map)
+            } else { ContentUnavailableView(L10n.text("暂无诵读内容"), systemImage: "book") }
+        default:
+            Group {
+                switch selected.id {
+                case "许愿与还愿": ShifangWishes(place: place, room: room)
+                case "祈愿回应": ShifangPrayer(place: place)
+                case "随喜供养":
+                    ShifangOrders(site: place.site, hall: place.hall, venue: place.venue, directoryVersion: directory?.version ?? 0, room: room)
+                case "供奉陈列": ShifangWall(place: place, room: room, tablet: selected.entry?.tablet)
+                case "供奉记录": ShifangOrders(room: room, orderNumber: selected.entry?.order)
+                case "活动与共修": ShifangCommunity(place: place)
+                case "家人与反馈": ShifangFamily(place: place)
+                case "朋友的寄语":
+                    if let shared = selected.entry?.shared { ShifangSharedWish(site: place.site, key: shared) }
+                default: EmptyView()
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("关闭")) { panel = nil } } }
-            }
+            }.requireAuth(title: L10n.text("登录后使用") + L10n.lookup(selected.id))
         }
     }
 
@@ -281,6 +313,13 @@ struct ShifangView: View {
 
 private struct ShifangOracle: View {
     let place: ShifangPlace
+    init(place: ShifangPlace, initialNumber: Int? = nil) {
+        self.place = place
+        let selected = initialNumber.flatMap { value in
+            ShifangArchive.bundled?.lines.indices.contains(value) == true ? value : nil
+        }
+        _number = State(initialValue: selected)
+    }
     @State private var number: Int?
     @State private var answer: String?
     @State private var shake = false
@@ -501,6 +540,12 @@ private struct ShifangWishes: View {
                         if wish.kind == "心愿", wish.finished == 0, (wish.expires ?? 0) > Int(Date().timeIntervalSince1970 * 1000) {
                             Button(L10n.text("还愿")) { resolving = wish }
                         }
+                        if wish.status == "public" || wish.status == "link" {
+                            let url = ShifangAPI.origin.appending(path: "yunxiu/").appending(queryItems: [
+                                .init(name: "site", value: String(wish.site)), .init(name: "shared", value: wish.id)
+                            ])
+                            ShareLink(item: url) { Label(L10n.text("分享记录"), systemImage: "square.and.arrow.up") }
+                        }
                         if wish.status != "private" {
                             Button(L10n.text("撤回")) { Task { await run("withdraw", ["id": wish.id]) } }
                         }
@@ -694,5 +739,48 @@ private struct ShifangFamily: View {
             }
             family = try await ShifangAPI.request("family", site: place.site)
         } catch { info = error.localizedDescription }
+    }
+}
+
+
+private struct ShifangSharedWish: View {
+    let site: Int
+    let key: String
+    @State private var wish: ShifangAPI.Wish?
+    @State private var error: String?
+    @State private var busy = false
+    @State private var sent = false
+
+    var body: some View {
+        List {
+            if let wish {
+                Section(wish.signature ?? L10n.text("匿名香客")) {
+                    Text(wish.body).font(AppTypography.reading).textSelection(.enabled)
+                    if let thanks = wish.gratitude, !thanks.isEmpty { Text(thanks).foregroundStyle(.secondary) }
+                    if wish.kind == "心愿", wish.mine != 1 {
+                        Button(L10n.lookup(sent ? "祝福已送到" : "随喜祝福")) { Task { await run(bless: true) } }
+                            .disabled(sent || busy)
+                    }
+                }
+            }
+            if busy { ProgressView() }
+            if let error {
+                Text(error).foregroundStyle(Color.stateError)
+                Button(L10n.text("重新加载")) { Task { await run() } }
+            }
+        }.workspaceTitle(L10n.text("朋友的寄语")).task { await run() }
+    }
+
+    private func run(bless: Bool = false) async {
+        guard !busy else { return }
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            if bless, let wish {
+                let _: NativeSearchValue = try await ShifangAPI.request("blessLight", site: wish.site, ["id": wish.id])
+                sent = true
+            } else { wish = try await ShifangAPI.request("shared", site: site, ["id": key]) }
+        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
     }
 }

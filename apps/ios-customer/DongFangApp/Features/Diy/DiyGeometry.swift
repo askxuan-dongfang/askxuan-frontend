@@ -155,6 +155,90 @@ enum DiyGeometry {
 }
 
 
+/// A flat preview has no gravity solver. Spread consecutive hanging bodies relative
+/// to their own eyes, preserving the cord angles and the measured wrist size.
+struct DiyCharmProjection {
+    struct Part {
+        let diameter: Double
+        let offset: Double
+        let width: Double
+        var turn = 0.0
+    }
+    let parts: [Part]
+    let reach: Double
+
+    init(slots: [DiyBeadSlot], layout: DiyPhysicalLayout) {
+        var result: [Part] = slots.map { slot in
+            let size = DiyGeometry.dimensions(slot)
+            let link = DiyGeometry.isSuspended(slot) ? DiyGeometry.profile(slot)?.connectorRatio ?? 0 : 0
+            return Part(diameter: size.diameterMm, offset: link > 0 ? (link + 0.42) * size.diameterMm : 0,
+                        width: size.spacingMm)
+        }
+        let n = result.count
+        // Start after an ordinary bead so a run crossing the last/first seam is kept intact.
+        let start = (result.firstIndex { $0.offset == 0 } ?? -1) + 1
+        var run: [Int] = []
+        for step in 0...n {
+            if step == n || result[(start + step) % n].offset == 0 {
+                let middle = (run.last.map { result[$0].turn } ?? 0) / 2
+                for i in run { result[i].turn = (result[i].turn - middle) / max(1, middle) }
+                run.removeAll(keepingCapacity: true)
+                continue
+            }
+            let i = (start + step) % n
+            if let last = run.last {
+                let prior = result[last]
+                let angle = (layout.angles[i] - layout.angles[last] + 2 * .pi).truncatingRemainder(dividingBy: 2 * .pi)
+                let gap = 2 * (layout.radius + prior.offset) * sin(angle / 2)
+                let width = (prior.width + result[i].width) / 2
+                result[i].turn = prior.turn + max(0, width - gap) / prior.offset
+            }
+            run.append(i)
+        }
+        parts = result
+        reach = layout.radius + result.reduce(4.0) { max($0, $1.offset + $1.diameter / 2) }
+    }
+}
+
+/// The catalog's first indexed surface is its original 24 × 8 suspension eye.
+/// Only this surface is reshaped. Imported and merchant-authored meshes never enter here.
+enum DiyStockEye {
+    static let vertexCount = 25 * 9
+    static let indexCount = 24 * 8 * 6
+
+    static func fit(positions: inout [Float], normals: inout [Float], indices: [Int32]) -> Bool {
+        let first = vertexCount * 3
+        guard positions.count > first, normals.count == positions.count, indices.count > indexCount,
+              indices.prefix(indexCount).max() == Int32(vertexCount - 1),
+              indices.dropFirst(indexCount).min() == Int32(vertexCount),
+              let top = stride(from: first + 2, to: positions.count, by: 3).map({ positions[$0] }).min() else { return false }
+        let start: Float = -0.13
+        let end = top + 0.025
+        let axis = (end - start) / 2
+        let center = (start + end) / 2
+        let a = cos(Float(0.48)), b = sin(Float(0.48))
+        for i in 0...24 {
+            let u = Float(i) * 2 * .pi / 24
+            for k in 0...8 {
+                let v = Float(k) * 2 * .pi / 8
+                let base = (i * 9 + k) * 3
+                let radius = 1 + 0.145 * cos(v)
+                let x = radius * cos(u) * axis
+                let y = radius * sin(u) * 0.063
+                let z = 0.145 * sin(v) * 0.085
+                positions[base] = a * z - b * y
+                positions[base + 1] = b * z + a * y
+                positions[base + 2] = center - x
+                let normal = simd_normalize(SIMD3<Float>(cos(v) * cos(u) / axis, cos(v) * sin(u) / 0.063, sin(v) / 0.085))
+                normals[base] = a * normal.z - b * normal.y
+                normals[base + 1] = b * normal.z + a * normal.y
+                normals[base + 2] = -normal.x
+            }
+        }
+        return true
+    }
+}
+
 enum DiyGravity {
     static let step = 1.0 / 120
     static func initialOrientation(slots: [DiyBeadSlot] = [], angles: [Double] = []) -> simd_quatf {
@@ -250,7 +334,13 @@ enum DiyGravity {
         }
         mutating func push(_ point: Int, delta: SIMD3<Double>) {
             if flexible { points[point] += delta }
-            else { for index in 1..<points.count { points[index] += delta } }
+            else if point > 1 {
+                // Rotate a rigid body about its eye. A contact at its midpoint needs
+                // twice the tip displacement to keep the center out of its neighbor.
+                points[3] += delta * (point == 2 ? 2 : 1)
+            } else {
+                for index in 1..<points.count { points[index] += delta }
+            }
         }
     }
     struct Simulation {

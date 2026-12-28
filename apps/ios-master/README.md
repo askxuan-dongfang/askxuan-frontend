@@ -49,3 +49,13 @@ Debug 构建可通过 `ASKXUAN_JOURNEY_API_URL=http://127.0.0.1:18417/api/v1` �
 把 `Tests/MasterIntegration.swift` 作为独立 DEBUG 测试宿主的源码，宿主通过 `@testable import MasterApp` 使用应用的会话和网络层。测试启动前设置 `ASKXUAN_JOURNEY_API_URL=http://127.0.0.1:28080/api/v1`，再将 `ASKXUAN_INTEGRATION_LOGIN` 指向测试沙箱里仅含本机合成账号登录响应 data 的 JSON 文件。不得把该文件加入工程、源码或验收日志。
 
 调用 `let checks = try await MasterIntegration.run()`。逐项检查返回的 PASS、FAIL 和 SKIP，空列表跳过的详情需补数据再测。测试会临时修改本机合成账号的参考定价，读回后恢复原值并再次核对。只对一次性隔离数据库运行，不使用线上账号。测试不发消息、不提交审核、不执行资金操作。
+
+### 应用链接
+
+使用 `askxuan-master://open/m/` 下的站内路径，可从工作台、履约、预约、咨询、内容、加持、日程、收支、评价、成长与设置等入口进入原生页面。预约、聊天、加持和履约记录支持详情编号。履约列表支持按状态、日期、搜索词及页码定位，详情的 `#receipts` 可定位至回执。未登录时等登录成功再打开，申请人保留在认证流程。记录归属由服务端会话检查。登录和申请页由认证状态控制，不通过工作台链接指派角色。
+
+```sh
+out=$(mktemp -d)
+xcrun swiftc -swift-version 5 MasterApp/App/Configuration.swift Tests/MasterLinks.swift -o "$out/master-links"
+"$out/master-links"
+```

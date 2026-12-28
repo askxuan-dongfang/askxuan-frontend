@@ -53,6 +53,8 @@ final class APIClient {
             }
             if todayFails && date != nil { throw URLError(.timedOut) }
             result = data[endpoint.path]!
+        case .masterBookingReview:
+            result = data["admin/masters/reviews"]!
         case .masterReviews(let rating, let page, let size):
             if page == 2 && failOnce { failOnce = false; throw URLError(.timedOut) }
             if rating == nil && size != 1 { await withCheckedContinuation { pending = $0 } }
@@ -122,6 +124,16 @@ final class APIClient {
         check(calendar.resting, "explicit rest day")
         await calendar.save(restDay: true)
         check(api.writes.count == 2, "already resting cannot be re-submitted")
+        let byBooking = Endpoint.masterBookingReview("1")
+        let scope = Dictionary(uniqueKeysWithValues: (byBooking.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        check(byBooking.path == "admin/reviews" && byBooking.httpMethod == .GET && scope["targetType"] == "booking"
+              && scope["targetId"] == "1" && scope["status"] == "normal", "booking review uses the scoped query")
+        let linked = ReviewsViewModel(bookingID: "1")
+        await linked.load()
+        check(linked.reviews.map(\.id) == [1] && linked.nextPage == nil, "linked review excludes unrelated bookings")
+        let noMatch = ReviewsViewModel(bookingID: "other")
+        await noMatch.load()
+        check(noMatch.reviews.isEmpty, "missing review does not fall back to an unrelated order")
         let reviews = ReviewsViewModel()
         await reviews.loadSummary()
         check(reviews.summary?.average == 4.67 && reviews.summary?.count == 3, "master summary independent of page average")

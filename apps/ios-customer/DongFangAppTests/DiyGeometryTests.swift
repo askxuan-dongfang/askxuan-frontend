@@ -275,3 +275,88 @@ struct DiyGeometryTests {
 }
 
 private final class DiyGeometryFixtureBundle: NSObject {}
+
+
+struct DiySuspensionTests {
+    private func slot(_ name: String, diameter: Double = 18) -> DiyBeadSlot {
+        let category = name == "珠" ? "main_bead" : "pendant"
+        let material = Material(id: 99, name: name, spec: "\(diameter)mm", unitPrice: 1, unit: "颗",
+                                category: category, shape: category == "pendant" ? category : "round",
+                                diameterMm: diameter, image: "", stock: 65, status: "on_shelf")
+        return DiyBeadSlot(material: material, position: 0)
+    }
+
+    @Test func eyesOccupyCordAndAdjacentCharmsFanAcrossSeam() {
+        let gourd = slot("朱砂葫芦吊坠"), peace = slot("和田玉平安扣")
+        let rounds = Array(repeating: slot("珠", diameter: 10), count: 11)
+        let beads = [gourd, gourd] + rounds + [peace] + rounds + [gourd]
+        let ring = DiyPhysicalLayout(slots: beads)
+        let narrow = DiyPhysicalLayout(slots: beads.map { DiyGeometry.isSuspended($0) ? slot("珠", diameter: 2) : $0 })
+        #expect(abs(ring.radius - narrow.radius) < 0.000001)
+        func distance(_ i: Int, _ j: Int) -> Double {
+            2 * ring.radius * abs(sin((ring.angles[i] - ring.angles[j]) / 2))
+        }
+        #expect(abs(distance(0, 1) - 2) < 0.000001)
+        #expect(abs(distance(25, 0) - 2) < 0.000001)
+        #expect(abs(distance(12, 13) - 6) < 0.000001)
+        #expect(abs(distance(13, 14) - 6) < 0.000001)
+        let path = DiyGeometry.cordPoints(slots: beads, layout: ring)
+        #expect(path.first == path.last)
+        #expect(path.allSatisfy { abs(hypot($0.x, $0.z) - ring.radius) < 0.5 })
+        let parts = DiyCharmProjection(slots: beads, layout: ring).parts
+        #expect(parts[25].turn < 0 && parts[1].turn > 0 && abs(parts[0].turn) < 0.001)
+        #expect(parts[13].offset > 0 && parts[2].offset == 0)
+        #expect(DiyGeometry.dimensions(slot("葫芦", diameter: 25)).pitchMm == 2.5)
+        #expect(DiyCharmProjection(slots: [], layout: .init(slots: [])).parts.isEmpty)
+    }
+
+    @Test func adjacentRigidBodiesSeparateWithoutLengtheningTheBail() {
+        var state = DiyGravity.Simulation()
+        state.chains = (0..<8).map { i in
+            DiyGravity.Chain(id: String(i), anchor: [Double(i) * 0.14, 0, 0],
+                             connector: 0.05, bodyLength: 0.5, radius: 0.13, flexible: i >= 3)
+        }
+        for _ in 0..<960 { state.advance(delta: 1.0 / 120, colliders: []) }
+        for i in 1...2 {
+            #expect(simd_distance(state.chains[i].points[2], state.chains[i-1].points[2]) > 0.24)
+        }
+        for chain in state.chains {
+            #expect(abs(simd_distance(chain.points[0], chain.points[1]) - 0.05) < 0.000001)
+        }
+    }
+
+    @Test func stockEyePreservesBodyAndTouchesTheCap() throws {
+        struct Mesh: Decodable { var positions, normals: [Float]; let indices: [Int32] }
+        let root = try #require(Bundle.main.url(forResource: "DiyMaterials", withExtension: nil))
+        for kind in ["pendant_lotus", "pendant_woodfish", "pendant_generic", "tassel", "tassel_knot"] {
+            let model = try #require(DiyGeometry.profile(kind))
+            let original = try JSONDecoder().decode(Mesh.self, from: Data(contentsOf: root.appendingPathComponent(model.file)))
+            var vertices = original.positions, normals = original.normals
+            let fitted = DiyStockEye.fit(positions: &vertices, normals: &normals, indices: original.indices)
+            #expect(fitted)
+            let first = DiyStockEye.vertexCount * 3
+            #expect(vertices.dropFirst(first) == original.positions.dropFirst(first))
+            #expect(normals.dropFirst(first) == original.normals.dropFirst(first))
+            let bottom = try #require(stride(from: 2, to: first, by: 3).map { vertices[$0] }.max())
+            let top = try #require(stride(from: first + 2, to: vertices.count, by: 3).map { vertices[$0] }.min())
+            #expect(bottom >= top)
+        }
+    }
+
+    @Test func restoredDesignHonorsPositionsStableKeysAndCord() throws {
+        let raw = #"{"version":2,"wristSizeMm":174,"beads":[{"position":1,"slotId":"old","materialId":7,"materialName":"玛瑙","spec":"8mm","unitPrice":2},{"position":0,"slotId":"old","materialId":8,"materialName":"葫芦","subtype":"pendant","shape":"pendant","spec":"18mm","unitPrice":1}],"items":[{"materialId":12,"materialName":"弹力线","subtype":"cord","unitPrice":0,"quantity":1,"spec":"1mm"}]}"#
+        let restored = try #require(DiyDesignDocument.restored(from: raw))
+        #expect(restored.wristSizeMm == 174 && restored.cord?.materialId == 12)
+        let ordered = restored.beads.sorted { $0.position < $1.position }
+        #expect(ordered.map(\.materialId) == [8,7])
+        #expect(Set(ordered.map(\.slotId)).count == 2)
+        #expect(DiyGeometry.isSuspended(ordered[0]) && ordered[0].diameterMm == 18)
+        let saved = try JSONEncoder().encode(restored)
+        let again = try #require(DiyDesignDocument.restored(from: String(decoding: saved, as: UTF8.self)))
+        #expect(restored == again)
+        let wrapped = #"{"materials":[{"materialId":7,"materialName":"木珠","spec":"8mm","quantity":3,"unitPrice":2}]}"#
+        let old = try #require(DiyDesignDocument.restored(from: wrapped))
+        #expect(old.beads.count == 3 && Set(old.beads.map(\.id)).count == 3)
+        #expect(DiyDesignDocument.restored(from: "broken") == nil)
+    }
+}
