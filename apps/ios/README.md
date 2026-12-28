@@ -59,3 +59,14 @@ python3 apps/ios/Tests/start-interactive.py --udid "$UDID" temple --open /temple
 [启动器](Tests/start-interactive.py)只传入临时文件路径。用户与大师读取本机认证服务生成的登录响应，两个后台走登录和授权接口。交互模式不执行自动巡页。请记录实际点击、服务反馈和另一端读回结果。停止本机服务前完成所有需要会话的操作，清理临时模拟器的测试副本。交付 Release 包不含该测试入口。
 
 平台与寺院的 Mac 应用还可以用同一临时网关测试。Debug 下启用上面的编译参数，设置 `ASKXUAN_LOCAL_ACCEPTANCE=1` 和 `ASKXUAN_LOCAL_INTERACTIVE=1`，并按[管理端测试说明](../../packages/apple-admin/Tests/README.md)提供一次性登录文件。用于核对网络请求时可把 `ASKXUAN_FLOW_LOG` 指向专用临时文件。记录仅包含页面、HTTP 方法、路径和状态码。请在结束后移除登录文件。
+
+### 订单图片
+
+用户端、两款 iOS 后台和两款 Mac 后台共用 [Common.xcassets](Resources/Common.xcassets) 内的三张目录商品照片，文件名与独立 H5 的 `public/assets/product-*.jpg` 一致。目录照片更新后，按相同名称同步这三个图像集，再用下列命令比较原件。新增商品和上传图仍按服务端返回的地址显示。
+
+```sh
+for photo in ../web-h5/public/assets/product-*.jpg; do
+    filename=$(basename "$photo")
+    cmp "$photo" "Resources/Common.xcassets/${filename%.jpg}.imageset/$filename"
+done
+```

@@ -43,6 +43,7 @@ targets:
     dependencies:
       - package: WebRTC
     sources:
+      - path: ../ios/Resources/Common.xcassets
       - path: ../../packages/localization/native
       - path: ../../packages/localization/zh-Hant.json
         buildPhase: resources

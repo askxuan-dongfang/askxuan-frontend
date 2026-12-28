@@ -625,10 +625,14 @@ private struct TempleComposer: View {
                 } else {
                     throw AdminIssue("不支持的图片格式")
                 }
-                let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
-                defer { try? FileManager.default.removeItem(at: url) }
+                // The API stores the multipart filename. Keep the unique value in the directory only.
+                let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+                defer { try? FileManager.default.removeItem(at: directory) }
+                let name = L10n.text("服务照片") + " \(draft.files.count + 1)." + ext
+                let url = directory.appendingPathComponent(name)
                 try content.write(to: url, options: .atomic)
-                try await addMedia(url, name: L10n.text("服务照片") + " \(draft.files.count + 1)." + ext)
+                try await addMedia(url, name: name)
             }
         } catch { self.error = error.localizedDescription }
     }

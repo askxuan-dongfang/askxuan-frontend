@@ -164,7 +164,7 @@ final class H5ParityUITests: XCTestCase {
         app.launchEnvironment["ASKXUAN_JOURNEY_API_URL"] = "http://127.0.0.1:8913/api/v1"
         app.launchArguments = ["-askxuan.appearance", "light"]
         app.launch()
-        for (entry, title, searchLabel, match) in [
+        for (entry, _, searchLabel, match) in [
             ("home-temples", "找寺院", "搜索寺院列表", "末页台湾祈福禅院"),
             ("home-masters", "找师傅", "搜索师傅列表", "末页台湾祈福平台师傅")
         ] {

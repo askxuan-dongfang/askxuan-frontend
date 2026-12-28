@@ -7,24 +7,38 @@ struct TemplePicture: View {
     @State private var expanded = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
-    var body: some View {
-        Button { expanded = true } label: {
+    private var catalogPhoto: String? {
+        let name = url.deletingPathExtension().lastPathComponent
+        guard url.path == "/assets/" + name + ".jpg",
+              ["product-xiaoyezitan", "product-xiaoyezitan-2", "product-xingyueputi"].contains(name),
+              url.query == nil else { return nil }
+        return name
+    }
+
+    @ViewBuilder private func preview(large: Bool) -> some View {
+        if let catalogPhoto {
+            Image(catalogPhoto).resizable().scaledToFit()
+        } else {
             AsyncImage(url: url, transaction: Transaction(animation: reduced ? nil : .easeOut(duration: 0.18))) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
-                else if phase.error != nil { Label(L10n.text("图片无法访问"), systemImage: "photo.badge.exclamationmark") }
-                else { ProgressView() }
+                else if phase.error != nil {
+                    if large { ContentUnavailableView(L10n.text("图片无法访问"), systemImage: "photo") }
+                    else { Image(systemName: "photo.badge.exclamationmark").accessibilityLabel(L10n.text("图片无法访问")) }
+                } else { ProgressView() }
             }
+        }
+    }
+
+    var body: some View {
+        Button { expanded = true } label: {
+            preview(large: false)
             .frame(maxWidth: .infinity).frame(height: height)
             .background(Color("Jade").opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain).accessibilityLabel(L10n.lookup(title))
         .sheet(isPresented: $expanded) {
             NavigationStack {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFit().padding() }
-                    else if phase.error != nil { ContentUnavailableView(L10n.text("图片无法访问"), systemImage: "photo") }
-                    else { ProgressView() }
-                }.navigationTitle(L10n.lookup(title)).toolbar {
+                preview(large: true).padding().navigationTitle(L10n.lookup(title)).toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button(L10n.text("完成")) { expanded = false } }
                 }
             }.managementSheet()

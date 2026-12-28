@@ -208,6 +208,15 @@ enum AdminDisplay {
         "unhandled":"待跟进","following":"跟进中","escalated":"已提请平台协助","pending_reviewing":"待审核","locked":"已锁定"
     ]
     static func label(_ key: String) -> String { L10n.lookup(labels[key] ?? key) }
+    /// Keep the server's business clock. Remove the ISO separator and zone suffix for display only.
+    static func timestamp(_ raw: String) -> String {
+        guard raw.count >= 19, raw.contains("T"),
+              raw.range(of: #"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:\+08:00)?$"#, options: .regularExpression) != nil else {
+            return raw
+        }
+        return String(raw.prefix(19)).replacingOccurrences(of: "T", with: " ")
+    }
+
     static func value(_ raw: Any?, _ key: String) -> String {
         if let n = raw as? NSNumber {
             if CFGetTypeID(n) == CFBooleanGetTypeID() { return L10n.lookup(n.boolValue ? "是" : "否") }
@@ -223,6 +232,7 @@ enum AdminDisplay {
             return n.stringValue
         }
         if let s = raw as? String {
+            if key.hasSuffix("Time") || key.hasSuffix("At") { return timestamp(s) }
             if key == "bankCard" {
                 guard s.count >= 8 else { return s }
                 return String(s.prefix(4)) + " **** **** " + String(s.suffix(4))
@@ -305,7 +315,7 @@ struct EntryRow: View {
                 }
                 if !record.firstText("dispute").isEmpty { Label(L10n.text("需复核"),systemImage:"exclamationmark.triangle").font(.caption).foregroundStyle(.orange) }
                 if !time.isEmpty && time != record.recordTitle {
-                    Text(time).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text(AdminDisplay.timestamp(time)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             Spacer(minLength:4)

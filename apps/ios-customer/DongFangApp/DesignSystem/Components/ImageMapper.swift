@@ -77,6 +77,13 @@ enum ImageMapper {
         return nil
     }
 
+    /// Use the catalogue photo for an explicit product path, including in order snapshots.
+    /// Only older records without a media path need a name-based fallback.
+    static func shopImage(path: String, title: String) -> String {
+        if path.hasPrefix("/") || path.hasPrefix("https://") || path.hasPrefix("http://") { return path }
+        return productImage(for: title) ?? path
+    }
+
     /// 根据商品名称查找本地 asset
     static func productImage(for name: String) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespaces)

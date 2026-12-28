@@ -83,7 +83,6 @@ struct DongFangApp: App {
             .appLanguage()
                 .preferredColorScheme(AppTheme(rawValue: themeValue)?.colorScheme)
                 .appVisualDefaults()
-                .tint(Color.brandDefault)
                 .task { await chatNotifications.refresh(); await chatNotifications.monitor() }
                 .onChange(of: authStore.isLoggedIn) { _,_ in Task { await chatNotifications.refresh() } }
                 .onOpenURL { url in
@@ -156,6 +155,7 @@ struct DongFangApp: App {
                         .appVisualDefaults()
                     }
                 }
+                .tint(Color.brandDefault)
                 // Presentations created above share the same signed-in account as the tab hierarchy.
                 .environmentObject(authStore)
         }

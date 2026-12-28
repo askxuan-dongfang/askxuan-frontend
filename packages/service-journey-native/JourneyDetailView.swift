@@ -58,6 +58,7 @@ struct JourneyRecordPanel: View {
             JourneyHost.orderDetail(bookingId, requestReview: progress.status == "completed")
           } label: {
             Label(L10n.lookup(progress.status == "completed" ? "评价本次服务" : "查看我的评价"), systemImage: "star.bubble")
+              .foregroundStyle(Color.textOnBrand)
               .frame(maxWidth: .infinity, minHeight: 44)
           }.buttonStyle(.borderedProminent).accessibilityIdentifier("journey.review")
         }
@@ -113,6 +114,7 @@ struct JourneyRecordPanel: View {
           Button(L10n.text("留存这份记录")) { completed = false }.buttonStyle(.borderedProminent).foregroundStyle(
             Color.textOnBrand)
         }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.bgPrimary)
+          .tint(Color.brandDefault)
           .presentationDetents([.medium]).presentationDragIndicator(.visible)
       }
   }

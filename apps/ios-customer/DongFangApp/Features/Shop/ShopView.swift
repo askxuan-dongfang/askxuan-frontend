@@ -397,8 +397,7 @@ struct ShopProductDetailView: View {
     }
 
     private var imageAsset: String {
-        if viewModel.product.mainImage.hasPrefix("http") || viewModel.product.mainImage.hasPrefix("/catalog-experiences/") { return viewModel.product.mainImage }
-        return ImageMapper.productImage(for: viewModel.product.name) ?? viewModel.product.mainImage
+        ImageMapper.shopImage(path: viewModel.product.mainImage, title: viewModel.product.name)
     }
 
     private var quantityStepper: some View {
@@ -512,8 +511,7 @@ struct ShopCartView: View {
     }
 
     private func imageAsset(_ item: ShopCartItem) -> String {
-        if item.image.hasPrefix("http") || item.image.hasPrefix("/catalog-experiences/") { return item.image }
-        return ImageMapper.productImage(for: item.productName) ?? item.image
+        ImageMapper.shopImage(path: item.image, title: item.productName)
     }
 }
 
@@ -868,7 +866,7 @@ struct ShopOrderDetailView: View {
             if !order.note.isEmpty { LabeledContent(L10n.text("订单备注"), value: order.note) }
             if let logistics = order.logistics, !logistics.trackingNo.isEmpty {
                 Label("\(logistics.expressCompany) · \(logistics.trackingNo)", systemImage: "shippingbox").textSelection(.enabled)
-                if !logistics.shipTime.isEmpty { LabeledContent(L10n.text("发货时间"), value: logistics.shipTime) }
+                if !logistics.shipTime.isEmpty { LabeledContent(L10n.text("发货时间"), value: String(logistics.shipTime.prefix(16)).replacingOccurrences(of: "T", with: " ")) }
             }
         }
     }
@@ -879,7 +877,7 @@ struct ShopOrderDetailView: View {
                 let terms = CustomerCatalog.english ? order.catalogSnapshot?["shop-product:\(item.productId)"] : nil
                 HStack(spacing: 12) {
                     if let image = item.image, !image.isEmpty {
-                        RemoteImage(urlString: image, placeholderIcon: "bag").frame(width: 56, height: 56)
+                        RemoteImage(urlString: ImageMapper.shopImage(path: image, title: item.productName), placeholderIcon: "bag").frame(width: 56, height: 56)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                     VStack(alignment: .leading, spacing: 6) {
