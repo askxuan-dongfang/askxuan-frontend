@@ -27,7 +27,9 @@ struct Booking: Identifiable, Decodable {
     let meritMoney: Double
 	let totalFee: Double?
 	let paymentStatus: String?
-	let paymentNo: String?
+    let paymentNo: String?
+    var participationMode: String? = nil
+    var paymentChannel: String? = nil
     let meritMoneyTier: String
     let status: String
     let note: String
@@ -45,6 +47,8 @@ enum BookingStatus: String, Decodable {
     case cancelled     = "cancelled"      // 已取消（终态）
     case reviewed      = "reviewed"       // 已评价（终态）
 
+    case unknown
+
     /// 是否终态
     var isTerminal: Bool { self == .reviewed || self == .cancelled || self == .completed }
 
@@ -52,6 +56,7 @@ enum BookingStatus: String, Decodable {
     var badgeInfo: (text: String, color: Color) {
         switch self {
 		case .pendingPayment: return ("待支付", .textTertiary)
+        case .unknown: return ("未知状态", .textTertiary)
         case .pending:    return ("待确认", .stateWarning)
         case .confirmed:  return ("已确认", .accentDefault)
         case .pendingReceipt: return ("待确认回执", .accentDefault)
@@ -89,6 +94,6 @@ extension Booking {
 
     /// 状态枚举（兜底 unknown）
     var statusEnum: BookingStatus {
-        BookingStatus(rawValue: status) ?? .pending
+        BookingStatus(rawValue: status) ?? .unknown
     }
 }

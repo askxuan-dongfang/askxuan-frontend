@@ -4,6 +4,9 @@ import SwiftUI
 
 enum LanguagePreference: String, CaseIterable, Identifiable {
     case system, simplified = "zh-Hans", traditional = "zh-Hant"
+    #if ASKXUAN_CUSTOMER
+    case english = "en"
+    #endif
     static let storageKey = "askxuan.language"
     var id: String { rawValue }
     var title: String {
@@ -11,6 +14,9 @@ enum LanguagePreference: String, CaseIterable, Identifiable {
         case .system: return L10n.lookup("跟随系统")
         case .simplified: return "简体中文"
         case .traditional: return "繁體中文"
+        #if ASKXUAN_CUSTOMER
+        case .english: return "English"
+        #endif
         }
     }
     func resolved(languages: [String]) -> String {
@@ -41,18 +47,28 @@ final class AppLanguageStore {
 
 enum L10n {
     static let store = AppLanguageStore.shared
-    private static let traditional: [String: String] = {
-        guard let url = Bundle.main.url(forResource: "zh-Hant", withExtension: "json"),
+    private static let traditional = catalog("zh-Hant").merging(catalog("Native-zh-Hant")) { shared, _ in shared }
+    #if ASKXUAN_CUSTOMER
+    private static let english = catalog("en")
+    #endif
+
+    private static func catalog(_ language: String) -> [String: String] {
+        guard let url = Bundle.main.url(forResource: language, withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let result = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
         return result
-    }()
+    }
 
     /// Exact UI catalog lookup; arbitrary service data and user content are never transliterated.
     static func lookup<T>(_ value: T) -> T {
-        guard store.resolved == "zh-Hant", let source = value as? String,
-              let target = traditional[source] else { return value }
-        return (target as? T) ?? value
+        guard let source = value as? String else { return value }
+        switch store.resolved {
+        case "zh-Hant": return (traditional[source] as? T) ?? value
+        #if ASKXUAN_CUSTOMER
+        case "en": return (english[source] as? T) ?? value
+        #endif
+        default: return value
+        }
     }
 
     static func text(_ message: Message) -> String { message.rendered }

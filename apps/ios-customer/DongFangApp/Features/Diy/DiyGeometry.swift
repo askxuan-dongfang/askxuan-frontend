@@ -26,11 +26,12 @@ enum DiyGeometry {
         return try? JSONDecoder().decode(Catalog.self, from: data)
     }()
     static func kind(shape: String?, category: String?, materialId: Int64, name: String? = nil) -> String? {
-        guard let kind = ["three_way", "buddha_head", "pendant", "tassel"].first(where: { shape == $0 || category == $0 }) else { return nil }
+        let types: [String] = ["three_way", "buddha_head", "pendant", "tassel"]
+        guard let kind = types.first(where: { shape == $0 || category == $0 }) else { return nil }
         if kind == "pendant" || kind == "tassel" {
             let fallback = kind == "pendant" ? "pendant_generic" : "tassel"
             if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return catalog?.nameVariants.first(where: { variant in variant.matches.contains(where: { name.contains($0) }) })?.kind ?? fallback
+                return catalog?.nameVariants.first(where: { variant in variant.kind.hasPrefix(kind) && variant.matches.contains(where: { name.contains($0) }) })?.kind ?? fallback
             }
             return catalog?.byMaterialId[String(materialId)] ?? fallback
         }
@@ -46,7 +47,17 @@ enum DiyGeometry {
         return DiyGravity.isSuspended(dimensions(bead).kind)
     }
     static func profile(_ bead: DiyBeadSlot) -> Profile? {
-        guard let studio = studio(bead) else { return dimensions(bead).kind.flatMap(profile) }
+        guard let studio = studio(bead) else {
+            let size = dimensions(bead)
+            guard let kind = size.kind, let stock = profile(kind) else { return nil }
+            guard kind == "pendant_gourd" || kind == "pendant_peace" else { return stock }
+            let halfWidth = size.spacingMm / size.diameterMm / 2
+            let halfDepth = (kind == "pendant_gourd" ? 0.38 : 0.205) / 2
+            return Profile(pitchRatio: stock.pitchRatio, spacingRatio: halfWidth * 2, radialRatio: stock.radialRatio,
+                           minX: -halfWidth, maxX: halfWidth, minY: -halfDepth, maxY: halfDepth,
+                           minZ: -0.067, maxZ: size.maxZ / size.diameterMm, file: stock.file, thumbnail: stock.thumbnail,
+                           anchors: ["mount": [0,0,0]], connectorRatio: min(0.35, 3.4 / size.diameterMm))
+        }
         let diameter = studio.dimensionsMm.max() ?? 10
         let size = studio.dimensionsMm.map { $0 / diameter }
         return Profile(pitchRatio: studio.part == "hanging" ? 2 / diameter : size[0],
@@ -67,8 +78,17 @@ enum DiyGeometry {
         let diameter = bead.diameterMm.isFinite ? max(2, min(40, bead.diameterMm)) : 10
         let kind = kind(shape: bead.shape, category: bead.subtype, materialId: bead.materialId, name: bead.materialName)
         if let kind, let model = profile(kind) {
-            return .init(diameterMm: diameter, pitchMm: max(2, diameter * model.pitchRatio), spacingMm: diameter * model.spacingRatio,
-                         radialMm: diameter * model.radialRatio, centerHeightMm: 0, minZ: model.minZ * diameter, maxZ: model.maxZ * diameter, kind: kind)
+            let carving: (width: Double, height: Double)?
+            switch kind {
+            case "pendant_gourd": carving = (0.38, 0.87)
+            case "pendant_peace": carving = (0.89, 0.93)
+            default: carving = nil
+            }
+            return .init(diameterMm: diameter, pitchMm: max(2, diameter * model.pitchRatio),
+                         spacingMm: diameter * (carving?.width ?? model.spacingRatio),
+                         radialMm: diameter * model.radialRatio, centerHeightMm: 0,
+                         minZ: (carving == nil ? model.minZ : -0.067) * diameter,
+                         maxZ: (carving?.height ?? model.maxZ) * diameter, kind: kind)
         }
         var pitch = diameter * (bead.shape == "disc" ? 0.45 : bead.shape == "barrel" ? 1.15 : 1)
         if bead.shape == "barrel", let expression = try? NSRegularExpression(pattern: #"(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)"#, options: .caseInsensitive),
@@ -87,7 +107,7 @@ enum DiyGeometry {
         let physical = slots.map(dimensions)
         func attachment(_ index: Int, side: String) -> SIMD3<Double> {
             let size = physical[index], angle = angles[index]
-            let local = studio(slots[index]) == nil ? size.kind.flatMap(profile)?.anchors[side] : nil
+            let local = studio(slots[index]) == nil && !isSuspended(slots[index]) ? size.kind.flatMap(profile)?.anchors[side] : nil
             let anchor: SIMD3<Double>
             if let local, local.count == 3 { anchor = SIMD3(local[0], local[1], local[2]) * size.diameterMm }
             else { anchor = SIMD3(side == "left" ? -size.pitchMm / 2 : size.pitchMm / 2, 0, 0) }
@@ -134,6 +154,90 @@ enum DiyGeometry {
     }
 }
 
+
+/// A flat preview has no gravity solver. Spread consecutive hanging bodies relative
+/// to their own eyes, preserving the cord angles and the measured wrist size.
+struct DiyCharmProjection {
+    struct Part {
+        let diameter: Double
+        let offset: Double
+        let width: Double
+        var turn = 0.0
+    }
+    let parts: [Part]
+    let reach: Double
+
+    init(slots: [DiyBeadSlot], layout: DiyPhysicalLayout) {
+        var result: [Part] = slots.map { slot in
+            let size = DiyGeometry.dimensions(slot)
+            let link = DiyGeometry.isSuspended(slot) ? DiyGeometry.profile(slot)?.connectorRatio ?? 0 : 0
+            return Part(diameter: size.diameterMm, offset: link > 0 ? (link + 0.42) * size.diameterMm : 0,
+                        width: size.spacingMm)
+        }
+        let n = result.count
+        // Start after an ordinary bead so a run crossing the last/first seam is kept intact.
+        let start = (result.firstIndex { $0.offset == 0 } ?? -1) + 1
+        var run: [Int] = []
+        for step in 0...n {
+            if step == n || result[(start + step) % n].offset == 0 {
+                let middle = (run.last.map { result[$0].turn } ?? 0) / 2
+                for i in run { result[i].turn = (result[i].turn - middle) / max(1, middle) }
+                run.removeAll(keepingCapacity: true)
+                continue
+            }
+            let i = (start + step) % n
+            if let last = run.last {
+                let prior = result[last]
+                let angle = (layout.angles[i] - layout.angles[last] + 2 * .pi).truncatingRemainder(dividingBy: 2 * .pi)
+                let gap = 2 * (layout.radius + prior.offset) * sin(angle / 2)
+                let width = (prior.width + result[i].width) / 2
+                result[i].turn = prior.turn + max(0, width - gap) / prior.offset
+            }
+            run.append(i)
+        }
+        parts = result
+        reach = layout.radius + result.reduce(4.0) { max($0, $1.offset + $1.diameter / 2) }
+    }
+}
+
+/// The catalog's first indexed surface is its original 24 × 8 suspension eye.
+/// Only this surface is reshaped. Imported and merchant-authored meshes never enter here.
+enum DiyStockEye {
+    static let vertexCount = 25 * 9
+    static let indexCount = 24 * 8 * 6
+
+    static func fit(positions: inout [Float], normals: inout [Float], indices: [Int32]) -> Bool {
+        let first = vertexCount * 3
+        guard positions.count > first, normals.count == positions.count, indices.count > indexCount,
+              indices.prefix(indexCount).max() == Int32(vertexCount - 1),
+              indices.dropFirst(indexCount).min() == Int32(vertexCount),
+              let top = stride(from: first + 2, to: positions.count, by: 3).map({ positions[$0] }).min() else { return false }
+        let start: Float = -0.13
+        let end = top + 0.025
+        let axis = (end - start) / 2
+        let center = (start + end) / 2
+        let a = cos(Float(0.48)), b = sin(Float(0.48))
+        for i in 0...24 {
+            let u = Float(i) * 2 * .pi / 24
+            for k in 0...8 {
+                let v = Float(k) * 2 * .pi / 8
+                let base = (i * 9 + k) * 3
+                let radius = 1 + 0.145 * cos(v)
+                let x = radius * cos(u) * axis
+                let y = radius * sin(u) * 0.063
+                let z = 0.145 * sin(v) * 0.085
+                positions[base] = a * z - b * y
+                positions[base + 1] = b * z + a * y
+                positions[base + 2] = center - x
+                let normal = simd_normalize(SIMD3<Float>(cos(v) * cos(u) / axis, cos(v) * sin(u) / 0.063, sin(v) / 0.085))
+                normals[base] = a * normal.z - b * normal.y
+                normals[base + 1] = b * normal.z + a * normal.y
+                normals[base + 2] = -normal.x
+            }
+        }
+        return true
+    }
+}
 
 enum DiyGravity {
     static let step = 1.0 / 120
@@ -230,7 +334,13 @@ enum DiyGravity {
         }
         mutating func push(_ point: Int, delta: SIMD3<Double>) {
             if flexible { points[point] += delta }
-            else { for index in 1..<points.count { points[index] += delta } }
+            else if point > 1 {
+                // Rotate a rigid body about its eye. A contact at its midpoint needs
+                // twice the tip displacement to keep the center out of its neighbor.
+                points[3] += delta * (point == 2 ? 2 : 1)
+            } else {
+                for index in 1..<points.count { points[index] += delta }
+            }
         }
     }
     struct Simulation {

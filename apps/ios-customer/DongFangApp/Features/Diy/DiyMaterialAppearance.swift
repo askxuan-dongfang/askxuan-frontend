@@ -130,16 +130,25 @@ struct DiyAppearanceProfile: Decodable {
         let indices: [Int32]
     }
     private static var accessoryMeshes: [String: SCNGeometry] = [:]
-    static func accessoryGeometry(_ kind: String) -> SCNGeometry? {
-        if let cached = accessoryMeshes[kind] { return cached.copy() as? SCNGeometry }
+    static func accessoryGeometry(_ kind: String, mounted: Bool = false) -> SCNGeometry? {
+        let cacheKey = mounted ? kind + ".mounted" : kind
+        if let cached = accessoryMeshes[cacheKey] { return cached.copy() as? SCNGeometry }
         guard let profile = DiyGeometry.profile(kind), let url = root?.appendingPathComponent(profile.file),
               let data = try? Data(contentsOf: url), let mesh = try? JSONDecoder().decode(Mesh.self, from: data),
               mesh.positions.count % 3 == 0, mesh.normals.count == mesh.positions.count, mesh.uv.count == mesh.positions.count / 3 * 2 else { return nil }
-        let vertices = stride(from: 0, to: mesh.positions.count, by: 3).map { SCNVector3(mesh.positions[$0], mesh.positions[$0+1], mesh.positions[$0+2]) }
-        let normals = stride(from: 0, to: mesh.normals.count, by: 3).map { SCNVector3(mesh.normals[$0], mesh.normals[$0+1], mesh.normals[$0+2]) }
+        var positions = mesh.positions
+        var vectors = mesh.normals
+        let fitted = mounted && DiyStockEye.fit(positions: &positions, normals: &vectors, indices: mesh.indices)
+        let vertices = stride(from: 0, to: positions.count, by: 3).map { SCNVector3(positions[$0], positions[$0+1], positions[$0+2]) }
+        let normals = stride(from: 0, to: vectors.count, by: 3).map { SCNVector3(vectors[$0], vectors[$0+1], vectors[$0+2]) }
         let uv = stride(from: 0, to: mesh.uv.count, by: 2).map { CGPoint(x: CGFloat(mesh.uv[$0]), y: CGFloat(mesh.uv[$0+1])) }
-        let geometry = SCNGeometry(sources: [.init(vertices: vertices), .init(normals: normals), .init(textureCoordinates: uv)], elements: [.init(indices: mesh.indices, primitiveType: .triangles)])
-        accessoryMeshes[kind] = geometry; return geometry.copy() as? SCNGeometry
+        let elements: [SCNGeometryElement] = fitted
+            ? [.init(indices: Array(mesh.indices.dropFirst(DiyStockEye.indexCount)), primitiveType: .triangles),
+               .init(indices: Array(mesh.indices.prefix(DiyStockEye.indexCount)), primitiveType: .triangles)]
+            : [.init(indices: mesh.indices, primitiveType: .triangles)]
+        let geometry = SCNGeometry(sources: [.init(vertices: vertices), .init(normals: normals), .init(textureCoordinates: uv)], elements: elements)
+        accessoryMeshes[cacheKey] = geometry
+        return geometry.copy() as? SCNGeometry
     }
     static func accessoryThumbnail(_ kind: String) -> UIImage? {
         guard let profile = DiyGeometry.profile(kind), let url = root?.appendingPathComponent(profile.thumbnail) else { return nil }
@@ -335,5 +344,105 @@ struct DiyAppearanceProfile: Decodable {
             }
         }
         return SCNGeometry(sources: [.init(vertices: vertices), .init(normals: normals), .init(textureCoordinates: uv)], elements: [.init(indices: indices, primitiveType: .triangles)])
+    }
+}
+
+// The profiles use the same suspension-eye coordinate system as the stock H5 charms.
+// Keep artist-authored templates and uploaded meshes untouched.
+extension DiyMaterialAppearance {
+    static func carvedCharm(_ kind: String) -> SCNGeometry? {
+        guard kind == "pendant_gourd" || kind == "pendant_peace" else { return nil }
+        let gourd = kind == "pendant_gourd"
+        let profile: [SIMD2<Float>] = gourd
+            ? [[0,0.084],[0.05,0.10],[0.086,0.136],[0.121,0.198],[0.125,0.25],[0.11,0.31],
+               [0.076,0.362],[0.065,0.397],[0.08,0.44],[0.143,0.514],[0.181,0.592],[0.19,0.68],
+               [0.17,0.764],[0.121,0.831],[0.058,0.86],[0,0.87]]
+            : [[0.123,-0.052],[0.151,-0.081],[0.224,-0.102],[0.348,-0.094],[0.416,-0.066],
+               [0.445,-0.026],[0.445,0.026],[0.416,0.066],[0.348,0.094],[0.224,0.102],[0.151,0.081],
+               [0.123,0.052],[0.116,0],[0.123,-0.052]]
+        var vertices: [SCNVector3] = []
+        var normals: [SCNVector3] = []
+        var uv: [CGPoint] = []
+        var stone: [Int32] = [], brass: [Int32] = []
+        let segments = 48
+        func sample(_ row: Int) -> SIMD2<Float> {
+            let position = Float(max(0, min(segments, row))) * Float(profile.count - 1) / Float(segments)
+            let i = min(profile.count - 2, Int(position))
+            let t = position - Float(i)
+            let a = profile[max(0, i-1)], b = profile[i], c = profile[i+1], d = profile[min(profile.count-1, i+2)]
+            let v = (c-a) * 0.5, w = (d-b) * 0.5
+            let cubic = 2 * (b-c) + v + w
+            let square = 3 * (c-b) - 2 * v - w
+            return ((cubic * t + square) * t + v) * t + b
+        }
+        for row in 0...segments {
+            let point = sample(row)
+            let direction = simd_normalize(sample(row + 1) - sample(row - 1))
+            for k in 0...segments {
+                let angle = 2 * Float.pi * Float(k) / Float(segments)
+                let x = sin(angle), y = cos(angle)
+                if gourd {
+                    vertices.append(SCNVector3(point.x * x, -point.x * y, point.y))
+                    normals.append(SCNVector3(direction.y * x, -direction.y * y, -direction.x))
+                } else {
+                    vertices.append(SCNVector3(point.x * x, point.y, 0.485 + point.x * y))
+                    normals.append(SCNVector3(direction.y * x, -direction.x, direction.y * y))
+                }
+                uv.append(CGPoint(x: Double(k) / Double(segments), y: Double(row) / Double(segments)))
+                guard row > 0, k > 0 else { continue }
+                let right = Int32(vertices.count - 1), left = right - Int32(segments + 1)
+                stone += [left - 1, left, right, left - 1, right, right - 1]
+            }
+        }
+        func metalTube(_ path: [SIMD3<Float>], thickness: Float, axis: SIMD3<Float>) {
+            let first = Int32(vertices.count), sides = 10
+            for i in path.indices {
+                let tangent = simd_normalize(path[(i + 1) % path.count] - path[(i + path.count - 1) % path.count])
+                let outward = simd_normalize(simd_cross(tangent, axis))
+                let across = simd_cross(outward, tangent)
+                for j in 0..<sides {
+                    let phi = Float(j) / Float(sides) * 2 * Float.pi
+                    let normal = outward * cos(phi) + across * sin(phi)
+                    vertices.append(SCNVector3(path[i] + normal * thickness))
+                    normals.append(SCNVector3(normal))
+                    uv.append(.zero)
+                    let a = first + Int32(i * sides + j)
+                    let b = first + Int32(i * sides + (j+1) % sides)
+                    let c = first + Int32(((i+1) % path.count) * sides + j)
+                    let d = first + Int32(((i+1) % path.count) * sides + (j+1) % sides)
+                    brass += [a,c,d, a,d,b]
+                }
+            }
+        }
+        let angles = (0..<32).map { Float($0) / 16 * Float.pi }
+        let eye: [SIMD3<Float>] = angles.map { SIMD3(0, sin($0)*0.053, cos($0)*0.053) }
+        metalTube(eye, thickness: 0.014, axis: [1,0,0])
+        if gourd {
+            for z: Float in [0.115, 0.386] {
+                let trim: [SIMD3<Float>] = angles.map { SIMD3(sin($0)*0.065, cos($0)*0.065, z) }
+                metalTube(trim, thickness: 0.011, axis: [0,0,1])
+            }
+            let cap: [SIMD3<Float>] = angles.map { SIMD3(sin($0)*0.031, cos($0)*0.031, 0.078) }
+            metalTube(cap, thickness: 0.031, axis: [0,0,1])
+        } else {
+            for side: Float in [-1, 1] {
+                let strap: [SIMD3<Float>] = [[0,0,0.012],[side*0.014,0.084,0.055],[side*0.029,0.12,0.20],
+                                              [side*0.042,0.10,0.355],[side*0.038,0,0.422],[side*0.042,-0.10,0.355],
+                                              [side*0.029,-0.12,0.20],[side*0.014,-0.084,0.055]]
+                metalTube(strap, thickness: 0.0105, axis: [1,0,0])
+            }
+        }
+        return SCNGeometry(sources: [.init(vertices: vertices), .init(normals: normals), .init(textureCoordinates: uv)],
+                           elements: [.init(indices: stone, primitiveType: .triangles), .init(indices: brass, primitiveType: .triangles)])
+    }
+
+    static func metalLink() -> SCNMaterial {
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        material.diffuse.contents = UIColor(red: 0.78, green: 0.58, blue: 0.31, alpha: 1)
+        material.metalness.contents = 0.76
+        material.roughness.contents = 0.32
+        material.isDoubleSided = true
+        return material
     }
 }

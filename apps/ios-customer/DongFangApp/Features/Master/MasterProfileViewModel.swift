@@ -28,8 +28,12 @@ final class MasterProfileViewModel: ObservableObject {
             let detail: Master = try await apiClient.request(.masterById(id))
             self.master = detail
             do {
-                let list: [TempleServiceInfo] = try await apiClient.request(.templeServices(detail.templeId))
-                self.services = list.filter { $0.status == "on_shelf" }
+                guard !detail.templeId.isEmpty else { services = []; isLoading = false; return }
+                let response: TempleServiceListResponse = try await apiClient.request(.templeServices(detail.templeId))
+                self.services = response.list.filter { service in
+                    (service.status.isEmpty || service.status == "on_shelf") && service.price.isFinite && service.price >= 0 &&
+                        detail.serviceFee(at: detail.templeId, for: service.serviceCode) != nil
+                }
             } catch {
                 self.services = []
             }

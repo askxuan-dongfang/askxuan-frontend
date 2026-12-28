@@ -79,6 +79,9 @@ struct AccountEntryFields: View {
     let send: () -> Void
     @FocusState private var field: Field?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var requiresPassword: Bool {
+        mode == "login" || mode == "register" || mode == "activate" || mode == "reset"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -88,12 +91,12 @@ struct AccountEntryFields: View {
                         .accessibilityLabel(L10n.text("邮箱／用户名")).accountFieldSurface()
                         .focused($field, equals: .account).submitLabel(.next).onSubmit { field = .password }
                 }
-            } else {
+            } else if mode != "google" {
                 AccountInput(title: L10n.text("邮箱")) {
                     TextField("", text: $email).keyboardType(.emailAddress).textContentType(.emailAddress)
                         .accessibilityLabel(L10n.text("邮箱")).accountFieldSurface()
                         .focused($field, equals: .email).submitLabel(.next)
-                        .onSubmit { field = mode == "register" ? .username : .password }
+                        .onSubmit { field = mode == "register" ? .username : requiresPassword ? .password : .captcha }
                         .onChange(of: email) { _, _ in code = "" }
                 }
             }
@@ -104,20 +107,27 @@ struct AccountEntryFields: View {
                         .focused($field, equals: .username).submitLabel(.next).onSubmit { field = .password }
                 }
             }
-            AccountPasswordField(title: mode == "reset" ? L10n.text("新密码") : L10n.text("密码"),
-                                 password: $password, current: mode == "login")
-                .focused($field, equals: .password).submitLabel(.next).onSubmit { field = .captcha }
-                .id(mode)
-            if mode != "login" {
-                Text(L10n.text("12–128 个字符，可使用密码管理器生成"))
-                    .font(.footnote).foregroundStyle(Color.textSecondary).padding(.top, -10)
+            if requiresPassword {
+                AccountPasswordField(title: mode == "reset" ? L10n.text("新密码") : L10n.text("密码"),
+                                     password: $password, current: mode == "login")
+                    .focused($field, equals: .password).submitLabel(.next).onSubmit { field = .captcha }
+                    .id(mode)
+                if mode != "login" {
+                    Text(L10n.text("12–128 个字符，可使用密码管理器生成"))
+                        .font(.footnote).foregroundStyle(Color.textSecondary).padding(.top, -10)
+                }
             }
             AccountInput(title: L10n.text("图片验证码")) {
                 HStack(spacing: 10) {
                     TextField(L10n.text("5 位数字"), text: $human)
                         .keyboardType(.numberPad).accessibilityLabel(L10n.text("图片验证码"))
                         .focused($field, equals: .captcha).accountFieldSurface()
-                        .onChange(of: human) { _, value in human = String(value.filter { $0.isASCII && $0.isNumber }.prefix(5)) }
+                        .onChange(of: human) { _, value in
+                            human = String(value.filter { $0.isASCII && $0.isNumber }.prefix(5))
+                            if human.count == 5 {
+                                field = mode == "login" || mode == "google" || retryAt == .distantPast ? nil : .emailCode
+                            }
+                        }
                     Button(action: reload) {
                         Group {
                             if let raw = captcha?.split(separator: ",").last,
@@ -132,21 +142,24 @@ struct AccountEntryFields: View {
                     }.accessibilityLabel(L10n.text("更换图片验证码"))
                 }
             }
-            if mode != "login" {
+            if mode != "login" && mode != "google" {
                 AccountInput(title: L10n.text("邮箱验证码")) {
                     HStack(spacing: 10) {
                         TextField(L10n.text("6 位数字"), text: $code)
                             .keyboardType(.numberPad).textContentType(.oneTimeCode)
                             .accessibilityLabel(L10n.text("邮箱验证码")).focused($field, equals: .emailCode)
                             .accountFieldSurface()
-                            .onChange(of: code) { _, value in code = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6)) }
+                            .onChange(of: code) { _, value in
+                                code = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
+                                if code.count == 6 { field = nil }
+                            }
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             let seconds = max(0, Int(ceil(retryAt.timeIntervalSince(context.date))))
                             Button(action: send) {
                                 Text(seconds > 0 ? L10n.text("\(seconds) 秒后重发") : L10n.text("发送验证码"))
                                     .font(.callout.weight(.medium)).monospacedDigit().frame(maxWidth: 132, minHeight: 48)
                                     .background(Color.brandDefault.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
-                            }.disabled(seconds > 0 || !emailEnabled || email.isEmpty || human.count != 5)
+                            }.disabled(seconds > 0 || !emailEnabled || !email.contains("@") || human.count != 5)
                         }
                     }
                 }
@@ -166,6 +179,18 @@ struct AccountEntryFields: View {
                 Spacer()
                 Button(L10n.text("完成")) { field = nil }
             }
+        }
+    }
+}
+
+
+extension View {
+    @ViewBuilder
+    func accountSubmitStyle() -> some View {
+        if #available(iOS 26, *) {
+            self.buttonStyle(.glassProminent).tint(Color.brandDefault)
+        } else {
+            self.buttonStyle(.borderedProminent).tint(Color.brandDefault)
         }
     }
 }

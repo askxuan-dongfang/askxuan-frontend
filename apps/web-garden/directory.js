@@ -185,3 +185,27 @@ export function installDirectory(data, lang = 'zh-CN') {
   }
   milestones.splice(0, milestones.length, ...data.rewards.filter((r) => r.enabled !== false))
 }
+
+// The native reader only needs open, published halls and their public descriptions.
+// Keep the site/slot identifiers used by attendance, speech and garden orders.
+export function visitorDirectory(config, active, language = 'zh-CN') {
+  const { rooms } = resolveDirectory(config, language)
+  const places = []
+  for (const room of rooms) {
+    if (room.closed || !active(room.site)) continue
+    for (const [hall, main] of room.chapels.entries()) {
+      if (main.closed) continue
+      for (const figure of [main, ...main.companions]) {
+        places.push({
+          id: figure.study, site: room.site, hall, room: room.title, region: room.country, zone: room.zone,
+          venue: figure.venue, reference: figure.reference, city: figure.city, title: figure.title,
+          name: figure.name, note: figure.note, model: figure.model, chant: room.chant,
+        })
+      }
+    }
+  }
+  return {
+    version: config.version ?? 1, maintenance: config.maintenance,
+    message: config.maintenance ? config.message : '', places,
+  }
+}

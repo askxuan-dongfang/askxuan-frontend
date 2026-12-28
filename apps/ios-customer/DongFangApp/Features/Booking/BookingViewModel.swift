@@ -45,19 +45,32 @@ final class BookingViewModel: ObservableObject {
     private let apiClient: APIClient
     private let authStore: AuthStore
     private var availabilityGeneration = 0
+    private let participationMode: String
+    private let recommended: (service: String, date: String?, slot: String?)?
+    var needsFreshSelection: Bool {
+        !isLoadingAvailability && recommended?.date == AppDateFormatter.day.string(from: selectedDate)
+            && selectedSlotCode.isEmpty && recommended?.slot != nil
+    }
 
     init(master: Master?,
          templeId: String,
          templeName: String,
          serviceType: ServiceType? = nil,
+         recommended: (service: String, date: String?, slot: String?)? = nil,
+         participationMode: String = "",
          apiClient: APIClient = .shared,
          authStore: AuthStore? = nil) {
         self.master = master
         self.templeId = templeId
         self.templeName = templeName
         self.serviceType = serviceType
+        self.recommended = recommended
+        self.participationMode = ["onsite", "proxy"].contains(participationMode) ? participationMode : ""
         self.apiClient = apiClient
         self.authStore = authStore ?? .shared
+        if let date = recommended?.date, let index = upcomingDates.prefix(7).firstIndex(where: { AppDateFormatter.day.string(from: $0) == date }) {
+            selectedDateIndex = index
+        }
     }
 
     // MARK: - 计算属性
@@ -92,9 +105,8 @@ final class BookingViewModel: ObservableObject {
 
 	/// 大师执行费：大师已配置该服务标签时按标签价分流，否则为 nil（回退原计价）
 	var masterTagFee: Double? {
-		guard let master, let code = selectedService?.serviceCode,
-		      let tags = master.serviceTags else { return nil }
-		return tags.first(where: { $0.serviceCode == code && ($0.status ?? "enabled") == "enabled" })?.price
+        guard let code = selectedService?.serviceCode else { return nil }
+        return master?.serviceFee(at: templeId, for: code)
 	}
 
 	/// 展示总额：标签存在 = 大师执行费 + 寺院服务费 + 功德；否则 = 服务费 + 功德
@@ -109,11 +121,17 @@ final class BookingViewModel: ObservableObject {
 		defer { isLoading = false }
 		do {
 			let response: TempleServiceListResponse = try await apiClient.request(.templeServices(templeId))
-			var list = response.list.filter { $0.status == "on_shelf" }
+            var list = response.list.filter { item in
+                guard (item.status.isEmpty || item.status == "on_shelf"), item.price.isFinite, item.price >= 0 else { return false }
+                return master == nil || master?.serviceFee(at: templeId, for: item.serviceCode) != nil
+            }
 			// 服务详情页进入时锁定当前服务类型
 			if let type = serviceType {
 				list = list.filter { ServiceType.from(serviceCode: $0.serviceCode) == type }
 			}
+            if let recommended, !recommended.service.isEmpty {
+                list = list.filter { $0.serviceCode == recommended.service || String($0.id) == recommended.service }
+            }
 			services = list
 			if !services.contains(where: { $0.serviceCode == selectedServiceId }) {
 				selectedServiceId = services.first?.serviceCode ?? ""
@@ -140,9 +158,14 @@ final class BookingViewModel: ObservableObject {
 			guard generation == availabilityGeneration, serviceID == selectedServiceId,
 			      date == AppDateFormatter.day.string(from: selectedDate) else { return }
 			availabilityServiceFee = response.serviceFee
-			availableSlots = response.slots
+            availableSlots = response.slots.filter { slot in
+                guard participationMode.isEmpty || slot.participationMode == participationMode else { return false }
+                guard let start = AppDateFormatter.full.date(from: date + " " + slot.timeRange.prefix(5) + ":00") else { return true }
+                return start > Date()
+            }
 			if !availableSlots.contains(where: { $0.slotCode == selectedSlotCode && $0.available }) {
-				selectedSlotCode = availableSlots.first(where: { $0.available })?.slotCode ?? ""
+                let preferred = recommended?.date == date ? recommended?.slot : nil
+                selectedSlotCode = availableSlots.first(where: { $0.available && (preferred == nil || $0.slotCode == preferred) })?.slotCode ?? ""
 			}
 		} catch {
 			guard generation == availabilityGeneration else { return }

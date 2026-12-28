@@ -2,32 +2,42 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleLocalizations</key>
-	<array><string>zh-Hans</string><string>zh-Hant</string></array>
+	<key>ASKXUAN_API_BASE_URL</key>
+	<string>$(ASKXUAN_API_BASE_URL)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>问玄法师端</string>
+	<string>问玄大师</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0.0.1</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>askxuan-master</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
-	<string>1</string>
-	<key>ASKXUAN_API_BASE_URL</key>
-	<string>$(ASKXUAN_API_BASE_URL)</string>
-	<key>OPENIM_API_URL</key>
-	<string>$(OPENIM_API_URL)</string>
-	<key>OPENIM_WS_URL</key>
-	<string>$(OPENIM_WS_URL)</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
@@ -43,6 +53,19 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>用于视频咨询通话</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于录制咨询语音和语音通话</string>
+	<key>OPENIM_API_URL</key>
+	<string>$(OPENIM_API_URL)</string>
+	<key>OPENIM_WS_URL</key>
+	<string>$(OPENIM_WS_URL)</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>AskXuanSerif-Medium.ttf</string>
+		<string>AskXuanSerif-Semibold.ttf</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
@@ -52,24 +75,20 @@
 		<key>UIImageRespectsSafeAreaInsets</key>
 		<true/>
 	</dict>
-	<key>UIRequiresFullScreen</key>
-	<true/>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleDefault</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-	<key>UIAppFonts</key>
-	<array>
-		<string>AskXuanSerif-Medium.ttf</string>
-		<string>AskXuanSerif-Semibold.ttf</string>
-	</array>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>用于录制咨询语音和语音通话</string>
-	<key>NSCameraUsageDescription</key>
-	<string>用于视频咨询通话</string>
 </dict>
 </plist>

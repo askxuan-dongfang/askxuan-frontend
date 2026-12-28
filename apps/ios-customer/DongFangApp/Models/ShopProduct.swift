@@ -36,6 +36,11 @@ struct ShopProduct: Codable, Identifiable, Hashable {
         case isExperience, sourceName, sourceUrl, sourceNote
     }
 
+    var hasNamedOptions: Bool {
+        skus?.contains { !$0.specName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            !$0.specValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } == true
+    }
+
     var priceText: String { "¥\(String(format: "%.2f", price))" }
     var marketPriceText: String? {
         guard let mp = marketPrice, mp > price else { return nil }
@@ -108,6 +113,7 @@ struct ShopOrderCreateRequest: Codable {
     let addressId: Int64
     let note: String
     let items: [ShopOrderItemRequest]
+    var catalogRevisions: [String: String]? = nil
 }
 
 struct ShopOrderCreateResult: Codable {
@@ -127,10 +133,23 @@ struct ShopOrder: Codable, Identifiable, Hashable {
     let addressId: Int64
     let note: String
     let items: [ShopOrderItem]?
+    var catalogSnapshot: CustomerCatalog.Snapshot? = nil
+    var paymentExpireTime: String? = nil
+    var freightAmount: Double? = nil
     let logistics: ShopOrderLogistics?
     let createTime: String
 
     var isExperience: Bool { orderNo.hasPrefix("EXO-") }
+    var merchandiseAmount: Double? {
+        guard let items, !items.isEmpty else { return nil }
+        return items.reduce(0) { $0 + ($1.price * 100).rounded() * Double($1.quantity) } / 100
+    }
+
+    var freight: Double? {
+        if let freightAmount { return freightAmount }
+        guard let merchandiseAmount, (merchandiseAmount * 100).rounded() == (totalAmount * 100).rounded() else { return nil }
+        return 0
+    }
 
     var statusText: String {
         switch status {

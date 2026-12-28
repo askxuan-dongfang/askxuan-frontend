@@ -34,7 +34,7 @@ private struct IdentityCaptcha: Decodable {
   let id: String
   let image: String
 }
-private struct IdentityOptions: Decodable {
+struct IdentityOptions: Decodable {
   let emailEnabled: Bool
   let smsEnabled: Bool
   let agreementVersion: String
@@ -129,8 +129,8 @@ struct LoginView: View {
             if busy && !sendingCode { ProgressView() }
             Text(L10n.lookup(busy && !sendingCode ? L10n.text("正在处理…") : mode == "login" ? L10n.text("登录") : mode == "register" ? L10n.text("注册并登录") : mode == "activate" ? L10n.text("验证邮箱并激活") : L10n.text("重置密码")))
             Spacer()
-          }.frame(minHeight: 36)
-        }.buttonStyle(.borderedProminent).tint(Color.brandDefault).disabled(
+          }.frame(minHeight: 36).foregroundStyle(Color.textOnBrand)
+        }.accountSubmitStyle().disabled(
           busy || captcha == nil || (mode != "login" && options?.emailEnabled != true))
           .accessibilityIdentifier("login-submit")
         Button(L10n.lookup(mode == "login" ? L10n.text("忘记密码") : L10n.text("返回登录"))) { mode = mode == "login" ? "reset" : "login" }
@@ -254,6 +254,7 @@ struct LoginView: View {
       failure = "用户名需为 4–32 位英文字母或数字，以字母开头"
       return
     }
+    if mode != "login" && code.count != 6 { failure = "请输入六位邮箱验证码"; return }
     if mode != "login" && !(12...128).contains(password.count) {
       failure = "密码需为 12–128 个字符"
       return

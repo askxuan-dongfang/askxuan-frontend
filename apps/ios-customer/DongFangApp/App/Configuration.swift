@@ -2,7 +2,7 @@
 //  Configuration.swift
 //  DongFangApp
 //
-//  环境与全局配置：构建设置指向公网 IP HTTPS Demo。
+//  环境与全局配置：构建设置指向站点 HTTPS 服务。
 //
 
 import Foundation
@@ -22,8 +22,8 @@ enum AppEnvironment {
 
     var displayName: String {
         switch self {
-        case .debug:   return "Debug（公网 IP Demo）"
-        case .release: return "Release（公网 IP）"
+        case .debug:   return "Debug（站点联调）"
+        case .release: return "Release（站点）"
         }
     }
 }
@@ -31,7 +31,7 @@ enum AppEnvironment {
 /// 全局配置
 enum AppConfig {
     /// API BaseURL（已包含版本前缀 /api/v1）
-    /// - Debug/Release：构建设置中的公网 IP HTTPS 地址
+    /// - Debug/Release：构建设置中的站点 HTTPS 地址
     static let baseURL: URL = {
         #if DEBUG
         if let value=ProcessInfo.processInfo.environment["ASKXUAN_JOURNEY_API_URL"], let url=URL(string:value), ["localhost","127.0.0.1"].contains(url.host ?? "") { return url }
@@ -43,9 +43,22 @@ enum AppConfig {
         #if DEBUG
         return URL(string: "http://localhost:8080/api/v1")!
         #else
-        return URL(string: "https://101.96.228.71/api/v1")!
+        return URL(string: "https://wenxuan.eliaukcloud.cn:8443/api/v1")!
         #endif
     }()
+
+    static var usingLocalFixture: Bool {
+        #if DEBUG
+        ["localhost", "127.0.0.1"].contains(baseURL.host ?? "")
+        #else
+        false
+        #endif
+    }
+
+    static var fixtureScreen: String? {
+        guard usingLocalFixture else { return nil }
+        return ProcessInfo.processInfo.environment["ASKXUAN_NATIVE_SCREEN"]
+    }
 
     static let openIMAPIURL: String = {
         if let value = Bundle.main.object(forInfoDictionaryKey: "OPENIM_API_URL") as? String, !value.isEmpty {
@@ -54,7 +67,7 @@ enum AppConfig {
         #if DEBUG
         return "http://localhost:10002"
         #else
-        return "https://101.96.228.71/openim-api"
+        return "https://wenxuan.eliaukcloud.cn:8443/openim-api"
         #endif
     }()
 
@@ -65,7 +78,7 @@ enum AppConfig {
         #if DEBUG
         return "ws://localhost:10001"
         #else
-        return "wss://101.96.228.71/openim-ws"
+        return "wss://wenxuan.eliaukcloud.cn:8443/openim-ws"
         #endif
     }()
 
@@ -77,7 +90,7 @@ enum AppConfig {
         #if DEBUG
         return "ws://localhost:8080/ws"
         #else
-        return "wss://101.96.228.71/ws"
+        return "wss://wenxuan.eliaukcloud.cn:8443/ws"
         #endif
     }()
 
@@ -95,7 +108,7 @@ enum AppConfig {
     }()
 
     /// Keychain 中存储 JWT Token 的 Service 名
-    static let keychainService = "com.dongfang.customer"
+    static let keychainService = usingLocalFixture ? "com.dongfang.customer.fixture" : "com.dongfang.customer"
 
     /// Keychain 中存储 JWT Token 的 Key
     static let tokenKey = "df_jwt_token"
@@ -112,4 +125,103 @@ enum AppConfig {
     /// API 客户端识别头
     static let clientType = "customer"
     static let clientVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.1"
+}
+
+struct ShifangLink: Identifiable {
+    let id = UUID()
+    let reading: Bool
+    let site: Int?
+    let hall: Int?
+    let panel: String?
+    let slip: Int?
+    let order: String?
+    let tablet: String?
+    let shared: String?
+
+    init?(_ url: URL) {
+        guard url.scheme == "askxuan-customer", url.host == "open", url.user == nil, url.password == nil,
+              ["/yunxiu", "/yunxiu/reading", "/c/quiet"].contains(url.path) else { return nil }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        reading = url.path == "/yunxiu/reading" || items.contains { $0.name == "light" }
+        site = items.first { $0.name == "site" }?.value.flatMap(Int.init)
+        hall = items.first { $0.name == "hall" }?.value.flatMap(Int.init)
+        func parameter(_ key: String) -> String? {
+            guard let value = items.first(where: { $0.name == key })?.value, !value.isEmpty, value.count <= 128 else { return nil }
+            return value
+        }
+        let view = parameter("view")
+        slip = parameter("slip").flatMap(Int.init)
+        order = view == "receipts" ? parameter("order") : nil
+        tablet = parameter("tablet").flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
+        shared = parameter("shared")
+        if view == "wish" { panel = "许愿与还愿" }
+        else if slip != nil || view == "oracle" { panel = "抽签与掷筊" }
+        else if view == "listen" { panel = "诵读" }
+        else if view == "self" { panel = "许愿与还愿" }
+        else if view == "voices" { panel = "祈愿回应" }
+        else if view == "history" || view == "bronzes" { panel = "造像史册" }
+        else if tablet != nil { panel = "供奉陈列" }
+        else if view == "receipts" { panel = "供奉记录" }
+        else if view == "offerings" { panel = "随喜供养" }
+        else if shared != nil { panel = "朋友的寄语" }
+        else { panel = nil }
+    }
+}
+
+/// Media transfers can use the gateway origin or an absolute, signed provider URL.
+func remoteMediaAddress(_ address: String, baseURL: URL) -> URL? {
+    guard !address.hasPrefix("//"), !address.contains("\\"),
+          let url = URL(string: address, relativeTo: address.hasPrefix("/") ? baseURL : nil)?.absoluteURL,
+          ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil,
+          url.user == nil, url.password == nil else { return nil }
+    return url
+}
+
+/// Route only to known native pages. Do not forward incoming strings to a browser or a network URL.
+struct CustomerNativeLink: Identifiable {
+    let id = UUID()
+    let route: String
+
+    init?(_ url: URL) {
+        guard url.scheme == "askxuan-customer", url.host == "open", url.user == nil, url.password == nil,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let parts = components.path.split(separator: "/").map(String.init)
+        guard (2...4).contains(parts.count), parts[0] == "c",
+              parts.allSatisfy({ !$0.isEmpty && $0.count <= 128 && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" } }) else { return nil }
+        if parts[1] == "live" {
+            guard parts.count == 3, let room = Int64(parts[2]), room > 0 else { return nil }
+        }
+        let roots = ["live","login","search","courtyard","temples","masters","services","diy","shop","rewards","activities",
+                     "bookings","service-progress","addresses","favorites","coupons","profile","reviews","review",
+                     "chats","community","messages","announcements","records","wallet","points","growth","ai","intentions"]
+        guard roots.contains(parts[1]) else { return nil }
+        route = components.percentEncodedPath + (components.percentEncodedQuery.map { "?" + $0 } ?? "") +
+            (components.percentEncodedFragment.map { "#" + $0 } ?? "")
+    }
+}
+
+struct CustomerMarketingActivity: Decodable {
+    let name, startTime, endTime: String
+    let description, imageUrl, location: String?
+    private enum CodingKeys: String, CodingKey { case name, startTime, endTime, config }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = (try? values.decode(String.self, forKey: .name)) ?? ""
+        startTime = (try? values.decode(String.self, forKey: .startTime)) ?? ""
+        endTime = (try? values.decode(String.self, forKey: .endTime)) ?? ""
+        let raw = (try? values.decode(String.self, forKey: .config)) ?? ""
+        let fields = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any]
+        func text(_ key: String) -> String? {
+            guard let value = fields?[key] as? String, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return value
+        }
+        description = text("description")
+        location = text("location")
+        if let source = text("imageUrl"), !source.contains("\n"), !source.contains("\r"),
+           let image = remoteMediaAddress(source, baseURL: AppConfig.baseURL),
+           source.hasPrefix("/") || image.scheme == "https" {
+            imageUrl = source
+        } else { imageUrl = nil }
+    }
 }

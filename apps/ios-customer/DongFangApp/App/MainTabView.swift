@@ -25,17 +25,15 @@ struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        let appearance = UITabBarAppearance()
-        if #available(iOS 26.0, *) {
-            // iOS 26+ 使用原生液态玻璃 TabBar
-            appearance.configureWithTransparentBackground()
-        } else {
-            appearance.configureWithOpaqueBackground()
+        // Let the system supply its adaptive tab bar material.
+        if #unavailable(iOS 26.0) {
+            let appearance = UITabBarAppearance()
+            appearance.configureWithDefaultBackground()
             appearance.backgroundColor = UIColor(Color.bgPrimary.opacity(0.92))
+            appearance.shadowColor = UIColor(Color.borderDivider)
+            UITabBar.appearance().standardAppearance = appearance
+            UITabBar.appearance().scrollEdgeAppearance = appearance
         }
-        appearance.shadowColor = UIColor(Color.borderDivider)
-        UITabBar.appearance().standardAppearance = appearance
-        UITabBar.appearance().scrollEdgeAppearance = appearance
         UIScrollView.appearance().keyboardDismissMode = .interactive
     }
 
@@ -80,7 +78,7 @@ struct MainTabView: View {
                     .navigationDestination(for: AuthRoute.self) { _ in LoginView() }
             }
             .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AskXuanReportConversation"))) { _ in navigationPaths[2] = NavigationPath() }
-            .tabItem { Label(L10n.text("AI问事"), systemImage: "sparkles") }
+            .tabItem { Label(L10n.text("问玄"), systemImage: "safari") }
             .tag(2)
 
             // 商城：游客可浏览，下单时拦截

@@ -27,7 +27,7 @@ struct ChatView: View {
     @ObservedObject private var chatNotifications=NativeChatNotifications.shared
     @State private var liveRooms: [LiveRoom] = []
 
-    private let tabTitles = ["我的收藏", "我的私聊", "大师广场"]
+    private let tabTitles = ["我的关注", "我的私聊", "大师广场"]
 
     init(initialTab: Int? = nil) {
         if let initialTab, (0...2).contains(initialTab) { _selectedTab = State(initialValue: initialTab) }
@@ -68,6 +68,11 @@ struct ChatView: View {
                 .foregroundStyle(Color.accentDefault)
 
             HStack(spacing: 6) {
+                NavigationLink {
+                    NativeMessageCenterView()
+                } label: {
+                    Image(systemName: "bell").frame(width: 44, height: 44)
+                }.accessibilityLabel(L10n.text("消息中心"))
                 Spacer()
                 connectionIndicator
             }
@@ -112,7 +117,8 @@ struct ChatView: View {
     // MARK: - 子 Tab
     private var subTabs: some View {
         HStack(spacing: 0) {
-            ForEach(Array(tabTitles.enumerated()), id: \.offset) { index, title in
+            ForEach([1, 0, 2], id: \.self) { index in
+                let title = tabTitles[index]
                 let isSelected = selectedTab == index
                 Button {
                     AppMotion.perform {
@@ -461,7 +467,7 @@ private struct CommunityPostCard: View {
             ZStack {
                 Color.bgTertiary
                 if let urlString = post.coverUrl ?? (post.type == "video" ? media?.coverUrl : media?.playbackUrl), !urlString.isEmpty,
-                   let url = URL(string: urlString) {
+                   let url = resolvedMediaURL(urlString) {
                     AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
                 } else {
                     Image(systemName: post.type == "video" ? "video" : "photo.on.rectangle")
@@ -625,7 +631,7 @@ private struct CommunityImage: View {
     var body: some View {
         ZStack {
             Color.bgTertiary
-            if let media, let url = URL(string: media.playbackUrl), !media.playbackUrl.isEmpty {
+            if let media, let url = resolvedMediaURL(media.playbackUrl), !media.playbackUrl.isEmpty {
                 AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { ProgressView() }
             } else { ContentUnavailableView(L10n.text("图片暂不可用"), systemImage: "photo") }
         }
@@ -638,7 +644,7 @@ private struct CommunityVideoPlayer: View {
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         Group { if let player { VideoPlayer(player: player) } else { ContentUnavailableView(L10n.text("视频暂不可播放"), systemImage: "video.slash") } }
-        .task(id: media?.playbackUrl) { player?.pause(); player = nil; if let media, media.status == "ready", !media.playbackUrl.isEmpty, let url = URL(string: media.playbackUrl) { player = AVPlayer(url: url) } }
+        .task(id: media?.playbackUrl) { player?.pause(); player = nil; if let media, media.status == "ready", !media.playbackUrl.isEmpty, let url = resolvedMediaURL(media.playbackUrl) { player = AVPlayer(url: url) } }
         .onDisappear { player?.pause() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { player?.pause() } }
     }
@@ -698,7 +704,7 @@ private struct MediaPlaybackView: View {
 
     var body: some View {
         VStack(spacing: AppSpacing.lg) {
-            if let media, media.status == "ready", let url = URL(string: media.playbackUrl), !media.playbackUrl.isEmpty {
+            if let media, media.status == "ready", let url = resolvedMediaURL(media.playbackUrl), !media.playbackUrl.isEmpty {
                 VideoPlayer(player: AVPlayer(url: url))
                     .aspectRatio(9 / 16, contentMode: .fit)
                 Text(L10n.lookup(title)).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
@@ -721,16 +727,37 @@ private struct MediaPlaybackView: View {
     }
 }
 
-private struct LiveViewerView: View {
-    let room: LiveRoom
+struct LiveViewerView: View {
+    @ObservedObject private var im = OpenIMManager.shared
+    @Environment(\.scenePhase) private var phase
+    @State private var player: AVPlayer?
+    @State private var current: LiveRoom?
+    @State private var issue: String?
+    @State private var sending = false
+    private let roomID: Int64
+    private let initialTitle: String
+
+    init(room: LiveRoom) {
+        roomID = room.id
+        initialTitle = room.title
+    }
+
+    init(roomID: Int64) {
+        self.roomID = roomID
+        initialTitle = L10n.text("直播")
+    }
     @State private var chatText = ""
     @State private var sendState = ""
 
     var body: some View {
         VStack(spacing: 12) {
-            if let url = URL(string: room.watchUrl), !room.watchUrl.isEmpty {
-                VideoPlayer(player: AVPlayer(url: url))
-                    .aspectRatio(9 / 16, contentMode: .fit)
+            if let issue {
+                ContentUnavailableView(L10n.text("直播暂不可用"), systemImage: "video.slash", description: Text(issue))
+                Button(L10n.text("重试")) { Task { await load() } }
+            } else if current == nil {
+                ProgressView(L10n.text("直播加载中…"))
+            } else if let player {
+                VideoPlayer(player: player).aspectRatio(9 / 16, contentMode: .fit)
             } else {
                 ContentUnavailableView(L10n.text("直播流暂不可用"), systemImage: "video.slash")
             }
@@ -738,20 +765,44 @@ private struct LiveViewerView: View {
                 TextField(L10n.text("发送群聊消息"), text: $chatText)
                     .textFieldStyle(.roundedBorder)
                 Button {
-                    let text = chatText
-                    OpenIMManager.shared.sendGroupMessage(text: text, groupID: room.openimGroupId) { success in
+                    guard let group = current?.openimGroupId else { return }
+                    let draft = chatText
+                    sending = true
+                    im.sendGroupMessage(text: draft.trimmingCharacters(in: .whitespacesAndNewlines), groupID: group) { success in
+                        sending = false
                         sendState = success ? "已发送" : "发送失败"
-                        if success { chatText = "" }
+                        if success && chatText == draft { chatText = "" }
                     }
                 } label: {
                     Image(systemName: "paperplane.fill")
                 }
-                .disabled(chatText.isEmpty || room.openimGroupId.isEmpty)
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityLabel(L10n.text("发送群聊消息"))
+                .disabled(sending || im.connectionState != .connected || chatText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || current?.openimGroupId.isEmpty != false)
             }
             if !sendState.isEmpty { Text(L10n.lookup(sendState)).font(AppTypography.caption).foregroundStyle(.secondary) }
         }
         .padding()
-        .workspaceTitle(L10n.lookup(room.title))
+        .workspaceTitle(L10n.lookup(current?.title ?? initialTitle))
+        .toolbar { ToolbarItem(placement: .topBarTrailing) {
+            Text(L10n.lookup(im.connectionState == .connected ? "已连接" : im.connectionState == .connecting ? "连接中" : "未连接")).font(.caption)
+        }}
+        .task(id: roomID) { await load() }
+        .onDisappear { player?.pause() }
+        .onChange(of: phase) { _, value in if value != .active { player?.pause() } }
+    }
+    private func load() async {
+        player?.pause()
+        player = nil
+        current = nil
+        issue = nil
+        do {
+            let detail: LiveRoom = try await APIClient.shared.request(.liveRoomById(roomID))
+            guard !Task.isCancelled else { return }
+            guard detail.status == "live" else { issue = L10n.text("直播不存在或已结束"); return }
+            current = detail
+            if let url = resolvedMediaURL(detail.watchUrl) { player = AVPlayer(url: url) }
+        } catch { if !Task.isCancelled { issue = error.localizedDescription } }
     }
 }
 

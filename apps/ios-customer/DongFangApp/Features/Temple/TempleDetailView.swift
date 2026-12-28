@@ -8,6 +8,12 @@
 import SwiftUI
 
 struct TempleDetailView: View {
+    @State private var catalog = CustomerCatalog()
+    private var templeKey: CustomerCatalog.Key { .init(.temple, templeId) }
+    private var title: String { catalog.text(templeKey, viewModel.temple?.name ?? templeName) }
+    private var keys: [CustomerCatalog.Key] {
+        [templeKey] + viewModel.services.map { .init(.service, $0.id) } + viewModel.masters.map { .init(.master, $0.id) }
+    }
     let templeId: String
     let templeName: String
 
@@ -28,14 +34,12 @@ struct TempleDetailView: View {
                     } else {
                         tabBar
                         tabContent
+                        NativePublicReviews(master: false, code: templeId)
                     }
                     Spacer(minLength: 100)
                 }
             }
             .ignoresSafeArea(edges: .top)
-
-            if viewModel.temple != nil {
-            }
 
             if viewModel.isLoading, viewModel.temple == nil {
                 ProgressView(L10n.text("正在加载寺院信息"))
@@ -47,6 +51,7 @@ struct TempleDetailView: View {
         }
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
+        .customerCatalog($catalog, keys: keys)
         .task {
             if viewModel.temple == nil { await viewModel.load(id: templeId) }
             await syncFavoriteState()
@@ -125,7 +130,7 @@ struct TempleDetailView: View {
     // MARK: - 信息栏
     private var infoBar: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            Text(L10n.lookup(viewModel.temple?.name ?? templeName))
+            Text(title)
                 .font(AppTypography.title(22))
                 .foregroundStyle(Color.accentDefault)
 
@@ -149,7 +154,7 @@ struct TempleDetailView: View {
             }
 
             if let desc = viewModel.temple?.description {
-                Text(L10n.lookup(desc))
+                Text(catalog.text(templeKey, desc, field: "description"))
                     .font(AppTypography.body)
                     .foregroundStyle(Color.textSecondary)
                     .lineLimit(3)
@@ -200,11 +205,11 @@ struct TempleDetailView: View {
 
     private var basicInfoPanel: some View {
         VStack(spacing: 0) {
-            infoRow(label: L10n.text("寺院名称"), value: viewModel.temple?.name ?? templeName)
+            infoRow(label: L10n.text("寺院名称"), value: title)
             infoRow(label: L10n.text("所属地区"), value: viewModel.temple?.region ?? "—")
             infoRow(label: L10n.text("宗教类型"), value: viewModel.temple?.type ?? "—")
             infoRow(label: L10n.text("所属教派"), value: viewModel.temple?.sect ?? "—")
-            infoRow(label: L10n.text("详细地址"), value: viewModel.temple?.address ?? "—")
+            infoRow(label: L10n.text("详细地址"), value: catalog.text(templeKey, viewModel.temple?.address ?? "—", field: "address"))
             infoRow(label: L10n.text("运营状态"), value: viewModel.temple?.status ?? "正常", isLast: true)
 
             if !viewModel.images.isEmpty {
@@ -291,7 +296,11 @@ struct TempleDetailView: View {
                     serviceCard(service, type: type)
                 }
             } else {
-                serviceCard(service, type: nil)
+                NavigationLink {
+                    BookingView(templeId: templeId, templeName: viewModel.temple?.name ?? templeName,
+                                recommendedService: service.serviceCode, date: nil, slot: nil)
+                        .requireAuth(title: L10n.text("登录后预约服务"))
+                } label: { serviceCard(service, type: nil) }
             }
         }
         .buttonStyle(.plain)
@@ -308,7 +317,7 @@ struct TempleDetailView: View {
             }
             .frame(width: 36, height: 36)
 
-            Text(L10n.lookup(service.serviceName))
+            Text(catalog.text(.init(.service, service.id), service.serviceName))
                 .font(AppTypography.body.weight(.semibold))
                 .foregroundStyle(Color.textPrimary)
             Text(L10n.text("立即预约"))
@@ -335,7 +344,7 @@ struct TempleDetailView: View {
                         NavigationLink(value: master) {
                             VStack(spacing: 6) {
                                 RemoteAvatar(urlString: master.avatar, size: 64)
-                                Text(L10n.lookup(master.dharmaName))
+                                Text(catalog.text(.init(.master, master.id), master.dharmaName))
                                     .font(AppTypography.supporting.weight(.semibold))
                                     .foregroundStyle(Color.textPrimary)
                                     .lineLimit(1)

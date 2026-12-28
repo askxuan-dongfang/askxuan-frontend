@@ -61,17 +61,15 @@ struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        let appearance = UITabBarAppearance()
-        if #available(iOS 26.0, *) {
-            // iOS 26+ 使用原生液态玻璃 TabBar
-            appearance.configureWithTransparentBackground()
-        } else {
-            appearance.configureWithOpaqueBackground()
-            appearance.backgroundColor = UIColor(Color.bgPrimary).withAlphaComponent(0.92)
+        // Let the system supply its adaptive tab bar material.
+        if #unavailable(iOS 26.0) {
+            let appearance = UITabBarAppearance()
+            appearance.configureWithDefaultBackground()
+            appearance.backgroundColor = UIColor(Color.bgPrimary.opacity(0.92))
+            appearance.shadowColor = UIColor(Color.borderDivider)
+            UITabBar.appearance().standardAppearance = appearance
+            UITabBar.appearance().scrollEdgeAppearance = appearance
         }
-        appearance.shadowColor = UIColor(Color.borderDivider)
-        UITabBar.appearance().standardAppearance = appearance
-        UITabBar.appearance().scrollEdgeAppearance = appearance
         UIScrollView.appearance().keyboardDismissMode = .interactive
     }
 

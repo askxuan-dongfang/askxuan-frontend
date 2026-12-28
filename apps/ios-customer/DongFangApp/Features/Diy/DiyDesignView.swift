@@ -336,7 +336,7 @@ struct DiyDesignView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
                         ForEach(filteredMaterials) { material in materialCard(material) }
                     }.padding(.horizontal, 10)
-                    Link(L10n.text("材质素材来源"), destination: URL(string: "/assets/diy/materials-v2/credits.html", relativeTo: AppConfig.baseURL)!.absoluteURL)
+                    NavigationLink(L10n.text("材质素材来源")) { DiyMaterialCredits() }
                         .font(.caption2).foregroundStyle(Color.textSecondary).padding(.vertical, 12)
                 }
                 }.scrollDismissesKeyboard(.interactively)
@@ -570,6 +570,8 @@ struct DiyMaterialBead: View {
                     if let image = phase.image { image.resizable().scaledToFit() }
                     else { Image(systemName: "cube.transparent").font(.system(size: size * 0.65)).foregroundStyle(Color.textTertiary) }
                 }
+            } else if studio?.isValid != true, let accessory, ["pendant_gourd", "pendant_peace"].contains(accessory) {
+                DiyCarvedSymbol(gourd: accessory == "pendant_gourd")
             } else if let accessory, let mask = DiyMaterialAppearance.accessoryThumbnail(accessory) {
                 ZStack {
                     palette.base
@@ -666,6 +668,46 @@ struct DiyMaterialBead: View {
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
+    }
+}
+
+private struct DiyCarvedSymbol: View {
+    let gourd: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            context.translateBy(x: size.width / 2, y: size.height / 2)
+            let scale = min(size.width, size.height) / 48
+            context.scaleBy(x: scale, y: scale)
+            let metal = GraphicsContext.Shading.color(Color(hex: "B58233"))
+            let tones = gourd ? ["ED7A63", "BA342D", "801318", "70101A"] : ["F4F7E9", "D4E0CF", "B1C5AE", "849E88"]
+            let stone = GraphicsContext.Shading.radialGradient(Gradient(colors: tones.map { Color(hex: $0) }),
+                                                              center: CGPoint(x: -5, y: -8), startRadius: 0, endRadius: 30)
+            context.stroke(Path(ellipseIn: CGRect(x: -1.2, y: -22.75, width: 2.4, height: 4.5)), with: metal, lineWidth: 1.2)
+            if gourd {
+                var body = Path()
+                body.move(to: CGPoint(x: 0, y: -17))
+                body.addCurve(to: CGPoint(x: -4, y: -5), control1: CGPoint(x: -4, y: -17), control2: CGPoint(x: -8, y: -11))
+                body.addQuadCurve(to: CGPoint(x: -4, y: 1), control: CGPoint(x: -1, y: -2))
+                body.addCurve(to: CGPoint(x: 0, y: 21), control1: CGPoint(x: -12, y: 10), control2: CGPoint(x: -9, y: 21))
+                body.addCurve(to: CGPoint(x: 4, y: 1), control1: CGPoint(x: 9, y: 21), control2: CGPoint(x: 12, y: 10))
+                body.addQuadCurve(to: CGPoint(x: 4, y: -5), control: CGPoint(x: 1, y: -2))
+                body.addCurve(to: CGPoint(x: 0, y: -17), control1: CGPoint(x: 8, y: -11), control2: CGPoint(x: 4, y: -17))
+                context.fill(body, with: stone)
+                context.fill(Path(roundedRect: CGRect(x: -2.7, y: -19, width: 5.4, height: 3.4), cornerRadius: 1.5), with: metal)
+                var trim = Path()
+                trim.move(to: CGPoint(x: -3.5, y: -3))
+                trim.addQuadCurve(to: CGPoint(x: 3.5, y: -3), control: CGPoint(x: 0, y: -1.5))
+                context.stroke(trim, with: metal, lineWidth: 1.25)
+            } else {
+                context.stroke(Path(ellipseIn: CGRect(x: -13.6, y: -11, width: 27.2, height: 27.2)), with: stone, lineWidth: 15.2)
+                var strap = Path()
+                strap.move(to: CGPoint(x: -2, y: -3.2))
+                strap.addQuadCurve(to: CGPoint(x: 0, y: -20), control: CGPoint(x: -2, y: -16))
+                strap.addQuadCurve(to: CGPoint(x: 2, y: -3.2), control: CGPoint(x: 2, y: -16))
+                context.stroke(strap, with: metal, lineWidth: 1.2)
+            }
+        }
     }
 }
 
@@ -822,7 +864,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
         view.allowsCameraControl = false
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
-        view.preferredFramesPerSecond = 30
+        view.preferredFramesPerSecond = 60
         view.isPlaying = false
         view.accessibilityLabel = L10n.text("手串 3D 工作台")
         view.accessibilityIdentifier = "diy-3d-stage"
@@ -931,6 +973,9 @@ struct DiyNativeStage3D: UIViewRepresentable {
             view.isOpaque = false; view.backgroundColor = .clear; scene.background.contents = UIColor.clear
             if drag == nil { render(owner.slots) }
             fitCamera()
+            // A bracelet without pendants never starts the physics display link.
+            // Request one frame for the initial scene and each material selection.
+            view.setNeedsDisplay()
         }
         func fitCamera(force: Bool = false, preserveZoom: Bool = false) {
             guard let view, let owner, drag == nil, view.bounds.width > 0, view.bounds.height > 0 else { return }
@@ -1041,13 +1086,20 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 let geometrySignature = bead.hashValue ^ layout.radius.hashValue
                 if signatures[bead.id] != geometrySignature {
                     signatures[bead.id] = geometrySignature
-                    let accessory = studio == nil ? physical.kind.flatMap { DiyMaterialAppearance.accessoryGeometry($0) } : nil
+                    let carving = studio == nil ? physical.kind.flatMap(DiyMaterialAppearance.carvedCharm) : nil
+                    let accessory = carving ?? (studio == nil ? physical.kind.flatMap { DiyMaterialAppearance.accessoryGeometry($0, mounted: suspended) } : nil)
                     let geometry: SCNGeometry
                     if let studio { geometry = studioGeometry(studio) ?? SCNGeometry() }
                     else { geometry = accessory ?? DiyMaterialAppearance.geometry(radius: CGFloat(physical.diameterMm * scale / 2), shape: bead.shape ?? "round", axialLength: CGFloat(physical.pitchMm * scale)) }
                     let material = SCNMaterial(); material.lightingModel = .physicallyBased
                     material.diffuse.contents = texture(bead); DiyMaterialAppearance.apply(bead, to: material)
-                    if studio?.source != "generated" { geometry.materials = [material] }
+                    if carving != nil {
+                        material.isDoubleSided = true
+                        material.roughness.contents = physical.kind == "pendant_gourd" ? 0.4 : 0.29
+                        geometry.materials = [material, DiyMaterialAppearance.metalLink()]
+                    } else if studio == nil && suspended && geometry.elements.count == 2 {
+                        geometry.materials = [material, DiyMaterialAppearance.metalLink()]
+                    } else if studio?.source != "generated" { geometry.materials = [material] }
                     node.geometry = nil; node.childNodes.forEach { $0.removeFromParentNode() }
                     let body = SCNNode(geometry: geometry); body.name = "body"
                     let vertices = DiyMaterialAppearance.vertices(of: geometry)
@@ -1064,7 +1116,22 @@ struct DiyNativeStage3D: UIViewRepresentable {
                             template: geometry, vertices: vertices.map { ($0 - origin) * diameter },
                             normals: DiyMaterialAppearance.vertices(of: geometry, semantic: .normal), scale: scale
                         )
-                        let connector = SCNNode(); connector.name = "connector"; node.addChildNode(connector)
+                        let connector = SCNNode()
+                        connector.name = "connector"
+                        node.addChildNode(connector)
+                        let eye = SCNNode()
+                        eye.name = "eye"
+                        node.addChildNode(eye)
+                        let ring = SCNTorus(ringRadius: CGFloat(0.72 * scale), pipeRadius: CGFloat(0.245 * scale))
+                        ring.materials = [DiyMaterialAppearance.metalLink()]
+                        for side: Float in [-1, 1] {
+                            let loop = SCNNode(geometry: ring)
+                            loop.position.y = side * Float(0.32 * scale)
+                            eye.addChildNode(loop)
+                        }
+                        let link = SCNTorus(ringRadius: CGFloat(scale), pipeRadius: CGFloat(0.2 * scale))
+                        link.materials = [DiyMaterialAppearance.metalLink()]
+                        connector.geometry = link
                     }
                     node.addChildNode(body); bodyVertices[bead.id] = vertices
                     let assets = DiyRenderAssets.parse(bead.renderAssets)
@@ -1079,6 +1146,10 @@ struct DiyNativeStage3D: UIViewRepresentable {
                         highlight.cullMode = .front; highlight.writesToDepthBuffer = false
                         outlineGeometry.materials = [highlight]; body.addChildNode(outline)
                     }
+                }
+                if let eye = node.childNode(withName: "eye", recursively: false) {
+                    let tangent = orientation.act(SIMD3<Float>(Float(sin(angle)), 0, Float(-cos(angle))))
+                    eye.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: tangent)
                 }
                 if let profile = hangingProfile {
                     let anchor = SIMD3<Double>(worldAnchor), diameter = physical.diameterMm * scale
@@ -1115,6 +1186,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
             if drag == nil && (changed || !dynamics.settled) { startSettling() }
             updateAccessibility()
             updateModelStatus()
+            view?.setNeedsDisplay()
         }
         private func applyDynamics(delta: Double = 0) {
             twisting = false
@@ -1152,9 +1224,18 @@ struct DiyNativeStage3D: UIViewRepresentable {
                 if let outline = body.childNode(withName: "selection", recursively: false), !outline.isHidden, let material = outline.geometry?.firstMaterial {
                     let highlighted = SCNGeometry(sources: sources, elements: template.elements); highlighted.materials = [material]; outline.geometry = highlighted
                 }
-                if let connector = node.childNode(withName: "connector", recursively: false) {
-                    connector.geometry = DiyMaterialAppearance.cordGeometry(points: [SIMD3<Double>.zero, (chain.points[1] - anchor) / mesh.scale], scale: mesh.scale)
-                    connector.geometry?.materials = cord.geometry?.materials ?? []
+                if let connector = node.childNode(withName: "connector", recursively: false),
+                   let eye = node.childNode(withName: "eye", recursively: false) {
+                    let delta = SIMD3<Float>(chain.points[1] - anchor)
+                    let length = simd_length(delta)
+                    let inset = min(Float(0.68 * mesh.scale), length * 0.35)
+                    let axis = simd_normalize(delta)
+                    let tangent = eye.simdOrientation.act(SIMD3<Float>(0, 1, 0))
+                    let normal = DiyGravity.transportedFacing(simd_cross(axis, tangent), direction: axis)
+                    let right = simd_normalize(simd_cross(normal, axis))
+                    connector.simdPosition = axis * ((length + inset) / 2)
+                    connector.simdOrientation = simd_quatf(simd_float3x3(columns: (right, normal, axis)))
+                    connector.simdScale = SIMD3<Float>(0.83, 1, (length - inset) / Float(2 * mesh.scale))
                 }
             }
         }
@@ -1167,7 +1248,7 @@ struct DiyNativeStage3D: UIViewRepresentable {
             guard settlingLink == nil else { return }
             lastFrame = CACurrentMediaTime()
             let link = CADisplayLink(target: self, selector: #selector(settle(_:)))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
             link.add(to: .main, forMode: .common); settlingLink = link; view?.isPlaying = true
         }
         @objc private func settle(_ link: CADisplayLink) {
@@ -1362,8 +1443,16 @@ struct DiyNativeStage3D: UIViewRepresentable {
 
 private final class DiyStageSceneView: SCNView {
     var onLayout: (() -> Void)?
-    override func layoutSubviews() { super.layoutSubviews(); onLayout?() }
-    override func didMoveToWindow() { super.didMoveToWindow(); onLayout?() }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?()
+        if !bounds.isEmpty { setNeedsDisplay() }
+    }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        onLayout?()
+        if window != nil { setNeedsDisplay() }
+    }
 }
 
 // A six-point threshold separates a tap from a direct bead drag. A second
@@ -1396,4 +1485,38 @@ private final class DiyDirectDragGestureRecognizer: UIGestureRecognizer {
 private final class DiyBeadAccessibilityElement: UIAccessibilityElement {
     var activate: (() -> Void)?
     override func accessibilityActivate() -> Bool { activate?(); return activate != nil }
+}
+
+
+// Source credits mirrored from the shared DiyMaterials distribution.
+private struct DiyMaterialCredits: View {
+    struct Entry { let title, note: String; let links: [String] }
+    private static let sources = [
+        Entry(title: "Rosewood veneer", note: "Jenelle van Heerden · CC0 实物木皮 PBR 扫描参考，不代表小叶紫檀木种鉴定", links: ["https://creativecommons.org/publicdomain/zero/1.0/", "https://polyhaven.com/a/rosewood_veneer1"]),
+        Entry(title: "Studio Small 09", note: "Sergej Majboroda · CC0 真实摄影棚 HDRI", links: ["https://creativecommons.org/publicdomain/zero/1.0/", "https://polyhaven.com/a/studio_small_09"]),
+        Entry(title: "虎眼石", note: "Jonathan Zander · CC BY-SA 3.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/3.0/", "https://commons.wikimedia.org/wiki/File:Polished_Tiger%27s_eye_Macro.JPG"]),
+        Entry(title: "凤眼菩提种子", note: "Christopher J. Fynn · CC BY-SA 4.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/4.0/", "https://commons.wikimedia.org/wiki/File:Bodhi_seed_mala.jpg"]),
+        Entry(title: "软玉", note: "James St. John · CC BY 2.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by/2.0/", "https://commons.wikimedia.org/wiki/File:Nephrite_jade_%28Precambrian%29_%28Granite_Mountains%2C_Fremont_County%2C_Wyoming%2C_USA%29_5.jpg"]),
+        Entry(title: "波罗的海琥珀", note: "W.carter · CC BY-SA 4.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/4.0/", "https://commons.wikimedia.org/wiki/File:Tumble-polished_Baltic_amber_2.jpg"]),
+        Entry(title: "红玉髓", note: "jaja_1985 · CC BY 2.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by/2.0/", "https://commons.wikimedia.org/wiki/File:Carnelian_-_tumble_polished_stone.jpg"]),
+        Entry(title: "绿松石", note: "Géry PARENT · Public domain 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/publicdomain/mark/1.0/", "https://commons.wikimedia.org/wiki/File:Turquoise_polie_%28USA%29.jpg"]),
+        Entry(title: "青金石", note: "Adam Ognisty · CC BY-SA 3.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/3.0/", "https://commons.wikimedia.org/wiki/File:2_lapis_lazuli.jpg"]),
+        Entry(title: "粉晶", note: "Ba7rainsun · CC BY-SA 4.0 原始实拍参考；运行时裁切、镜像及按材料配置调色。非在售 SKU 实拍。渲染纹理沿用原图授权。", links: ["https://creativecommons.org/licenses/by-sa/4.0/", "https://commons.wikimedia.org/wiki/File:Rosecuartezar.jpg"]),
+        Entry(title: "配件模型与缩略图", note: "AskXuan 自建程序模型：三通、母珠佛头、莲花、葫芦、平安扣、木鱼吊坠及流苏。两端读取相同网格、尺寸和连接参数；缩略图来自同一网格的离线投影。不是在售 SKU 扫描或尺寸鉴定，雕刻细节仅作搭配示意。", links: [])
+    ]
+    var body: some View {
+        List {
+            Text(L10n.text("实拍和扫描素材仅供搭配参考，不作为在售商品、产地或品级证明。"))
+            ForEach(Self.sources, id: \.title) { source in
+                Section(source.title) {
+                    Text(source.note)
+                    ForEach(Array(source.links.enumerated()), id: \.offset) { i, raw in
+                        if let url = URL(string: raw) {
+                            Link(L10n.lookup(i == 0 ? "许可说明" : "原始来源"), destination: url)
+                        }
+                    }
+                }
+            }
+        }.workspaceTitle(L10n.text("材质素材来源")).toolbar(.visible, for: .navigationBar)
+    }
 }

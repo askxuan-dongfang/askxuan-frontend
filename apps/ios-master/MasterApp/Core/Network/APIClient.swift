@@ -112,18 +112,6 @@ final class APIClient {
         }
     }
 
-    /// Recover an expired embedded token once; server revocation always ends the captured login.
-    func recoverEmbeddedSession(_ context: AuthRequestSession, allowsRefresh: Bool, terminalRevocation: Bool = false) async throws -> AuthRequestSession {
-        var initialAttempt = true
-        return try await withSessionRecovery(context, allowsRefresh: allowsRefresh) { current in
-            if initialAttempt {
-                initialAttempt = false
-                throw AuthenticationFailure(code: terminalRevocation ? 40105 : 40102, message: L10n.text("登录已过期，请重新登录"))
-            }
-            return current
-        }
-    }
-
     private func withSessionRecovery<T>(_ context: AuthRequestSession, usesSession: Bool = true, allowsRefresh: Bool = true,
                                          operation: (AuthRequestSession) async throws -> T) async throws -> T {
         do {
@@ -300,3 +288,13 @@ final class APIClient {
 
 /// 空数据占位（用于解析仅含 code/message 的错误响应）
 private struct EmptyData: Decodable {}
+
+extension APIClient {
+    func uploadMedia(_ data: Data, video: Bool = false, coverID: Int64? = nil) async throws -> MediaAsset {
+        let input = try MasterMedia.credential(for: data, video: video)
+        let ticket: MediaUploadCredential = try await request(.mediaUploadCredential(input))
+        guard let destination = MasterMedia.url(ticket.uploadUrl, base: baseURL) else { throw APIError.invalidURL }
+        try await upload(data, to: destination, headers: ticket.uploadHeaders)
+        return try await request(.mediaComplete(id: ticket.mediaId, coverMediaId: coverID))
+    }
+}

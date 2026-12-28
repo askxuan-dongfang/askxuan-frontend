@@ -3,10 +3,12 @@ import SwiftUI
 // MARK: - 积分活动：消耗积分参与，奖品由平台预算承担
 struct RewardPrize: Codable, Identifiable {
     let id: Int64
-    let name, kind, image: String
+    var name: String
+    let kind, image: String
     let value: Int64
     let quantity, awardedCount: Int
-    let platform, instructions: String
+    let platform: String
+    var instructions: String
     let expiresAt: Int64
     let redemptionUrl: String
     var probabilityBps: Int? = nil
@@ -24,7 +26,12 @@ func rewardWheelSlots(prizes: [RewardPrize], configured: [Int]? = nil) -> [Int] 
     let base = Array(prizes.indices) + (hasLoss ? [-1] : [])
     return (0..<10).map { base.isEmpty ? -1 : base[$0 % base.count] }
 }
-struct RewardJoinRequest: Encodable { let expectedPoints: Int64; let requestKey: String; var prizeId: Int64? = nil }
+struct RewardJoinRequest: Encodable {
+    let expectedPoints: Int64
+    let requestKey: String
+    var prizeId: Int64? = nil
+    var catalogRevisions: [String: String]? = nil
+}
 struct RewardRedemption: Decodable {
     let code, url, platform, instructions: String
     let expiresAt: Int64
@@ -35,7 +42,11 @@ struct RewardRedemption: Decodable {
 }
 struct RewardCampaign: Codable, Identifiable {
     let id: Int64
-    let title, kind, prizeName, image, description, rules: String
+    var title: String
+    let kind: String
+    var prizeName: String
+    let image: String
+    var description, rules: String
     let prizeValue, budget, pointsCost: Int64
     let prizeQuantity, capacity, participantCount, awardedCount: Int
     let startsAt, endsAt, drawnAt: Int64
@@ -49,6 +60,27 @@ struct RewardCampaign: Codable, Identifiable {
     func poolPrize(id: Int64?) -> RewardPrize? {
         if let id { return displayPrizes.first { $0.id == id } }
         return displayPrizes.count == 1 ? displayPrizes.first : nil
+    }
+    var catalogKeys: [CustomerCatalog.Key] {
+        [.init(.campaign, id)] + displayPrizes.map { .init(.prize, $0.id) }
+    }
+
+    func translated(_ catalog: CustomerCatalog) -> Self {
+        guard CustomerCatalog.english else { return self }
+        let key = CustomerCatalog.Key(.campaign, id)
+        var result = self
+        result.title = catalog.text(key, title)
+        result.description = catalog.text(key, description, field: "description")
+        result.rules = catalog.text(key, rules, field: "rules")
+        result.prizeName = catalog.text(key, prizeName, field: "prizeName")
+        result.prizes = prizes?.map { source in
+            var prize = source
+            let key = CustomerCatalog.Key(.prize, source.id)
+            prize.name = catalog.text(key, source.name)
+            prize.instructions = catalog.text(key, source.instructions, field: "rules")
+            return prize
+        }
+        return result
     }
     var displaySlots: [Int] { rewardWheelSlots(prizes: displayPrizes, configured: wheelSlots) }
     func wheelAngle(for entry: RewardEntry?) -> Double {
@@ -89,6 +121,17 @@ struct RewardEntry: Codable, Identifiable {
     var code, outcome, title: String
     var prizeId: Int64? = nil
     var prizeName: String? = nil
+    var catalogSnapshot: CustomerCatalog.Snapshot? = nil
+    var acceptedCampaign: CustomerCatalog.Translation? {
+        CustomerCatalog.english ? catalogSnapshot?["reward-campaign:\(campaignId)"] : nil
+    }
+    var acceptedPrize: CustomerCatalog.Translation? {
+        guard CustomerCatalog.english, let prizeId else { return nil }
+        return catalogSnapshot?["reward-prize:\(prizeId)"]
+    }
+    var recordTitle: String {
+        acceptedPrize?.text("title") ?? acceptedCampaign?.text("title") ?? prizeName.flatMap { $0.isEmpty ? nil : $0 } ?? title
+    }
     var outcomeText: String { ["pending":"等待开奖","won":"恭喜中奖","lost":"本期未中奖"][outcome] ?? outcome }
 }
 struct RewardOrder: Codable, Identifiable {
@@ -104,7 +147,7 @@ struct RewardOrder: Codable, Identifiable {
     var statusText: String { ["awaiting_address":"待填写地址","pending":"待发货","shipped":"已发货","completed":"已完成","delivered":"已发放"][status] ?? status }
 }
 struct RewardDetail: Decodable {
-    let campaign: RewardCampaign
+    var campaign: RewardCampaign
     var mine: RewardEntry?
     let winners: [RewardEntry]
     let pointsBalance: Int64
@@ -342,6 +385,8 @@ struct RewardPoolProductCard: View {
     }
 }
 struct RewardsView: View {
+    @State private var catalog = CustomerCatalog()
+    private var displayedCampaigns: [RewardCampaign] { campaigns.map { $0.translated(catalog) } }
     var embedded: Bool
     var onBalanceChange: ((Int64) -> Void)?
     init(initialTab: Int = 1, embedded: Bool = false, onBalanceChange: ((Int64) -> Void)? = nil) { _tab = State(initialValue: initialTab); self.embedded = embedded; self.onBalanceChange = onBalanceChange }
@@ -370,20 +415,24 @@ struct RewardsView: View {
             if tab == 1, let wheel {
                 if campaigns.count > 1 {
                     Picker(L10n.text("选择转盘活动"), selection: Binding(get: { wheel.id }, set: { selectedWheel = $0 })) {
-                        ForEach(campaigns) { Text(L10n.lookup($0.title)).tag($0.id) }
+                        ForEach(displayedCampaigns) { Text(L10n.lookup($0.title)).tag($0.id) }
                     }.tint(Color.accentDefault).padding(.horizontal)
                 }
                 RewardDetailView(id: wheel.id, embedded: true, onBalanceChange: onBalanceChange).id(wheel.id)
             } else {
                 List {
-                    if tab == 0 { ForEach(RewardPoolProduct.catalog(campaigns)) { RewardPoolProductCard(product: $0, onBalanceChange: onBalanceChange) } }
+                    if tab == 0 { ForEach(RewardPoolProduct.catalog(displayedCampaigns)) { RewardPoolProductCard(product: $0, onBalanceChange: onBalanceChange) } }
                     if tab == 2 {
                         ForEach(entries) { e in
                             NavigationLink { RewardDetailView(id: e.campaignId, prizeID: e.prizeId) } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: e.outcome == "won" ? "sparkles" : "ticket").font(.title2).foregroundStyle(Color.accentDefault)
                                     VStack(alignment: .leading, spacing: 8) {
-                                        HStack { Text(L10n.lookup(e.prizeName.flatMap { $0.isEmpty ? nil : $0 } ?? e.title)); Spacer(); Text(L10n.lookup(e.outcomeText)).font(AppTypography.caption).foregroundStyle(Color.accentDefault) }
+                                        HStack { Text(e.recordTitle); Spacer(); Text(L10n.lookup(e.outcomeText)).font(AppTypography.caption).foregroundStyle(Color.accentDefault) }
+                                        if let review = e.acceptedCampaign {
+                                            if let rules = review.text("rules") { Text(rules).font(.footnote) }
+                                            if let terms = e.acceptedPrize?.text("rules") { Text(terms).font(.footnote) }
+                                        }
                                         Text(L10n.text("消耗 \(e.pointsSpent) 积分 · \(rewardDate(e.createdAt))")).font(AppTypography.caption).foregroundStyle(.secondary)
                                         Text(L10n.lookup(e.code)).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
                                     }
@@ -391,7 +440,7 @@ struct RewardsView: View {
                             }
                         }
                     }
-                    if tab == 4 { ForEach(campaigns) { c in
+                    if tab == 4 { ForEach(displayedCampaigns) { c in
                         if c.kind == "pool" {
                             ForEach(RewardPoolProduct.catalog([c]).filter { $0.phase == "drawn" }) { product in
                                 NavigationLink { RewardDetailView(id: c.id, prizeID: product.prize.id) } label: {
@@ -417,6 +466,7 @@ struct RewardsView: View {
             }
         }.background(Color.bgPrimary)
         .workspaceTitle(L10n.lookup(embedded ? (tab < 2 ? L10n.text("积分中心") : L10n.text("积分记录")) : L10n.text("积分活动"))).navigationBarTitleDisplayMode(.inline)
+        .customerCatalog($catalog, keys: campaigns.flatMap(\.catalogKeys))
         .task(id: "\(tab)-\(page)-\(auth.userId)") { await load() }
         .onChange(of: tab) { _, _ in page = 1; selectedWheel = nil }
         .sheet(item: $redemption) { RewardRedemptionSheet(order: $0) }
@@ -489,6 +539,20 @@ struct RewardDeliverySteps: View {
 }
 
 struct RewardDetailView: View {
+    @State private var catalog = CustomerCatalog()
+    @State private var catalogRefresh = 0
+    private var joiningKeys: [CustomerCatalog.Key] {
+        guard let campaign = detail?.campaign else { return [] }
+        if campaign.kind == "wheel" { return campaign.catalogKeys }
+        guard let prize = campaign.poolPrize(id: prizeID) else { return [] }
+        return [.init(.campaign, id), .init(.prize, prize.id)]
+    }
+    private var blocked: Bool { catalog.blocked(joiningKeys) }
+    private var displayedDetail: RewardDetail? {
+        guard var current = detail else { return nil }
+        current.campaign = current.campaign.translated(catalog)
+        return current
+    }
     let id: Int64
     var prizeID: Int64? = nil
     var embedded = false
@@ -511,9 +575,10 @@ struct RewardDetailView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     if let error { VStack { Text(L10n.lookup(error)).font(AppTypography.caption).foregroundStyle(.red); Button(L10n.text("重新加载")) { Task { await load() } } }.rewardPanel() }
-                    if let d = detail {
+                    if let d = displayedDetail {
+                        if blocked && !joiningKeys.isEmpty { CatalogNotice() }
                         if d.campaign.kind == "wheel" {
-                            RewardWheelExperience(detail: d, busy: busy, spinning: spinning, rotation: rotation, hasError: error != nil, onJoin: { confirming = true }, onResult: { result = d.mine }).id("reward-art")
+                            RewardWheelExperience(detail: d, busy: busy, spinning: spinning, rotation: rotation, hasError: blocked || error != nil, onJoin: { confirming = true }, onResult: { result = d.mine }).id("reward-art")
                         } else if let prize = d.campaign.poolPrize(id: prizeID) {
                             poolPrize(prize, detail: d).rewardPanel()
                             RewardCountdown(endsAt: d.campaign.endsAt)
@@ -532,6 +597,7 @@ struct RewardDetailView: View {
         }
         .background(Color.bgPrimary)
         .workspaceTitle(L10n.lookup(embedded ? L10n.text("积分中心") : detail?.campaign.kind == "wheel" ? L10n.text("幸运转盘") : L10n.text("奖品详情"))).navigationBarTitleDisplayMode(.inline)
+        .customerCatalog($catalog, keys: detail?.campaign.catalogKeys ?? [], refresh: catalogRefresh)
         .task(id: "\(id)-\(auth.userId)") {
             await load()
             while !Task.isCancelled { do { try await Task.sleep(for: .seconds(15)) } catch { return }; if !busy { await load() } }
@@ -573,7 +639,7 @@ struct RewardDetailView: View {
             if let mine { ticket(mine) }
             Button(L10n.lookup(busy ? "正在参与…" : mine != nil ? "已参与该奖品" : phase != "open" ? phaseText : d.pointsBalance < d.campaign.pointsCost ? "积分不足" : "\(d.campaign.pointsCost) 积分参与")) { selectedPrize = prize; confirming = true }
                 .buttonStyle(.borderedProminent).tint(Color.accentDefault)
-                .disabled(busy || mine != nil || phase != "open" || error != nil || d.pointsBalance < d.campaign.pointsCost || d.campaign.pointsCost < 1)
+                .disabled(blocked || busy || mine != nil || phase != "open" || error != nil || d.pointsBalance < d.campaign.pointsCost || d.campaign.pointsCost < 1)
                 .accessibilityIdentifier("reward-pool-join-\(prize.id)")
             if let announcement = prize.announcement, !announcement.isEmpty { Text(announcement).font(.subheadline) }
             if let drawnAt = prize.drawnAt, drawnAt > 0 {
@@ -611,10 +677,10 @@ struct RewardDetailView: View {
         } catch is CancellationError {} catch { self.error = error.localizedDescription }
     }
     @MainActor private func participate() async {
-        guard !busy, let d = detail else { return }
+        guard !blocked, !busy, let d = detail else { return }
         let c = d.campaign
         if c.kind == "pool" {
-            guard let selectedPrize, d.poolEntry(prizeID: selectedPrize.id) == nil else { return }
+            guard let selectedPrize, selectedPrize.id == c.poolPrize(id: prizeID)?.id, d.poolEntry(prizeID: selectedPrize.id) == nil else { return }
         }
         busy = true; error = nil; defer { busy = false; spinning = false }
         do {
@@ -622,7 +688,7 @@ struct RewardDetailView: View {
             let keyName = "reward-attempt:\(auth.userId):\(id)" + (prizeID.map { ":\($0)" } ?? "")
             let requestKey = UserDefaults.standard.string(forKey: keyName) ?? UUID().uuidString
             UserDefaults.standard.set(requestKey, forKey: keyName)
-            let entry: RewardEntry = try await APIClient.shared.request(.rewardJoin(id, c.pointsCost, requestKey, prizeId: prizeID))
+            let entry: RewardEntry = try await APIClient.shared.request(.rewardJoin(id, c.pointsCost, requestKey, prizeId: prizeID, revisions: catalog.checkout(joiningKeys)))
             UserDefaults.standard.removeObject(forKey: keyName)
             try Task.checkCancellation()
             guard c.kind == "wheel" else {
@@ -636,6 +702,9 @@ struct RewardDetailView: View {
             withAnimation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 3.7)) { rotation += 2520 + (target - rotation.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) }
             if !reduceMotion { try await Task.sleep(for: .milliseconds(3700)) }
             try Task.checkCancellation(); await load(); result = entry
+        } catch APIError.serverError(46010, let message) {
+            catalogRefresh += 1
+            self.error = message
         } catch is CancellationError {} catch { self.error = error.localizedDescription }
     }
 }

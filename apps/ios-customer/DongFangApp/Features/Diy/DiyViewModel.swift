@@ -66,9 +66,17 @@ private struct DiyEditorSnapshot {
     let fitAllowanceMm: Double
 }
 
-private struct LegacyDiyDesignEnvelope: Decodable {
-    let items: [DiyOrderItem]?
-    let materials: [DiyOrderItem]?
+struct DiyGalleryCriteria: Equatable {
+    var keyword = ""
+    var fiveElement = ""
+    var meaning = ""
+
+    var filtered: Bool { !keyword.isEmpty || !fiveElement.isEmpty || !meaning.isEmpty }
+
+    func endpoint(page: Int) -> Endpoint {
+        if !filtered { return .diyDesigns(page: page, size: 20) }
+        return .diyDesignSearch(page: page, size: 20, keyword: keyword, fiveElement: fiveElement, meaning: meaning)
+    }
 }
 
 @MainActor
@@ -76,7 +84,10 @@ final class DiyViewModel: ObservableObject {
     // MARK: - Data
     @Published var designs: [DiyDesign] = []
     @Published var hasMoreDesigns = false
+    @Published private(set) var designTotal = 0
     private var designsPage = 0
+    private var galleryCriteria: DiyGalleryCriteria?
+    private var galleryRequest = UUID()
     @Published var materials: [Material] = []
     @Published var orders: [DiyOrder] = []
     @Published var addresses: [UserAddress] = []
@@ -183,31 +194,67 @@ final class DiyViewModel: ObservableObject {
     }
 
     // MARK: - Loading
-    func loadDesigns(append: Bool = false) async {
-        guard !isLoading else { return }
-        let page = append ? designsPage + 1 : 1
+    func updateGallery(_ criteria: DiyGalleryCriteria) async {
+        // Keep the loaded pages when returning from a design detail.
+        guard galleryCriteria != criteria || designsPage == 0 else { return }
+        let delayed = galleryCriteria != nil && galleryCriteria?.keyword != criteria.keyword && !criteria.keyword.isEmpty
+        await loadDesigns(matching: criteria, debounce: delayed)
+    }
+
+    func loadDesigns(append: Bool = false, matching criteria: DiyGalleryCriteria? = nil, debounce: Bool = false) async {
+        let requested = criteria ?? galleryCriteria ?? DiyGalleryCriteria()
+        if append {
+            guard !isLoading, hasMoreDesigns, requested == galleryCriteria else { return }
+        } else {
+            galleryCriteria = requested
+            designsPage = 0
+            designTotal = 0
+            designs = []
+            hasMoreDesigns = false
+        }
+        let page = designsPage + 1
+        let request = UUID()
+        galleryRequest = request
         isLoading = true
         errorMessage = nil
+        defer { if request == galleryRequest { isLoading = false } }
         do {
-            let response: PageResponse<DiyDesign> = try await apiClient.request(
-                .diyDesigns(page: page, size: 20))
-            designs = append ? designs + response.list : response.list
+            if debounce { try await Task.sleep(for: .milliseconds(240)) }
+            guard request == galleryRequest else { return }
+            let response: PageResponse<DiyDesign> = try await apiClient.request(requested.endpoint(page: page))
+            try Task.checkCancellation()
+            guard request == galleryRequest else { return }
+            var seen = Set(designs.map(\.id))
+            let incoming = response.list.filter { seen.insert($0.id).inserted }
+            designs += incoming
             designsPage = page
-            hasMoreDesigns = response.list.count == 20
+            designTotal = response.total
+            hasMoreDesigns = !response.list.isEmpty && page * response.size < response.total
         } catch {
-            if !append { designs = [] }
+            guard !Task.isCancelled, request == galleryRequest else { return }
+            // A failed append leaves the previous page and its retry cursor intact.
             errorMessage = error.localizedDescription
         }
-        isLoading = false
     }
 
     func loadMaterials() async {
         isLoading = true
         errorMessage = nil
         do {
-            let response: PageResponse<Material> = try await apiClient.request(
-                .diyMaterials(category: nil, page: 1, size: 100))
-            materials = response.list
+            var catalog = [Material]()
+            var ids = Set<Int64>()
+            var page = 1
+            while true {
+                let response: PageResponse<Material> = try await apiClient.request(
+                    .diyMaterials(category: nil, page: page, size: 100))
+                try Task.checkCancellation()
+                let batch = response.list.filter { ids.insert($0.id).inserted }
+                guard !batch.isEmpty else { break }
+                catalog += batch
+                if catalog.count >= response.total { break }
+                page += 1
+            }
+            materials = catalog
             syncCartItems()
         } catch {
             materials = []
@@ -229,9 +276,11 @@ final class DiyViewModel: ObservableObject {
             currentDesign = design
             designDescription = design.description ?? ""
             designName = design.name
-            if let data = design.designData {
-                restoreDesignData(data, persist: persistRestoredDraft)
+            guard let data = design.designData, let document = DiyDesignDocument.restored(from: data) else {
+                throw APIError.serverError(400, "暂时无法读取设计，请重新加载")
             }
+            apply(document)
+            if persistRestoredDraft { persistDraft(stateText: "已恢复设计") }
             if checkAvailability { _ = await refreshOrderAvailability(designId: id, items: nil) }
         } catch {
             currentDesign = nil
@@ -487,6 +536,17 @@ final class DiyViewModel: ObservableObject {
     }
 
     // MARK: - Design document
+    // The proposal has already been checked against the live catalog. Only
+    // apply it after the user explicitly accepts replacing any existing draft.
+    func applyProposal(beads: [DiyBeadSlot], cord: Material, wrist: Int, name: String, allowance: Double = 8) {
+        recordMutation()
+        currentDesign = nil
+        designName = String(name.prefix(40))
+        designDescription = ""
+        apply(DiyEditorSnapshot(beads: beads, cord: cord, wristSizeMm: wrist, fitAllowanceMm: allowance))
+        finishMutation()
+    }
+
     func designDocument() -> DiyDesignDocument {
         let orderedBeads = beadSlots.enumerated().map { index, bead -> DiyBeadSlot in
             var value = bead
@@ -504,27 +564,12 @@ final class DiyViewModel: ObservableObject {
     }
 
     func restoreDesignData(_ raw: String, persist: Bool = true) {
-        guard let data = raw.data(using: .utf8) else { return }
-        let decoder = JSONDecoder()
-        if let document = try? decoder.decode(DiyDesignDocument.self, from: data),
-           document.version == DiyDesignDocument.currentVersion {
-            fitAllowanceMm = document.fitAllowanceMm
-            apply(document)
-            if persist { persistDraft(stateText: "已恢复设计") }
+        guard let document = DiyDesignDocument.restored(from: raw) else {
+            errorMessage = "暂时无法读取设计，请重新加载"
             return
         }
-
-        let legacyItems: [DiyOrderItem]?
-        if let direct = try? decoder.decode([DiyOrderItem].self, from: data) {
-            legacyItems = direct
-        } else if let wrapped = try? decoder.decode(LegacyDiyDesignEnvelope.self, from: data) {
-            legacyItems = wrapped.items ?? wrapped.materials
-        } else {
-            legacyItems = nil
-        }
-        guard let legacyItems else { return }
-        applyLegacyItems(legacyItems)
-        if persist { persistDraft(stateText: "旧设计已转换") }
+        apply(document)
+        if persist { persistDraft(stateText: "已恢复设计") }
     }
 
     var isDesignOwner: Bool { currentDesign?.userId == authStore.userId }
@@ -534,11 +579,15 @@ final class DiyViewModel: ObservableObject {
         do {
             let copy: DiyDesign = try await apiClient.request(.diyDesignCopy(currentDesign.id))
             self.currentDesign = copy; designName = copy.name; designDescription = copy.description ?? ""
-            if let raw = copy.designData { restoreDesignData(raw) }
+            guard let raw = copy.designData, let document = DiyDesignDocument.restored(from: raw) else {
+                throw APIError.serverError(400, "暂时无法读取设计，请重新加载")
+            }
+            apply(document)
+            persistDraft(stateText: "已恢复设计")
             return true
         } catch { errorMessage = error.localizedDescription; return false }
     }
-    func setPublication(_ published: Bool) async {
+    func setPublication(_ published: Bool, tags: DiyDesignTags? = nil) async {
         guard let design = currentDesign, !isSubmitting else { return }
         guard !published || design.publicationEligibility?.canPublish == true else {
             errorMessage = design.publicationEligibility?.localizedMessage ?? L10n.text("发布资格暂不可用，请刷新后重试")
@@ -547,7 +596,9 @@ final class DiyViewModel: ObservableObject {
         errorMessage = nil
         isSubmitting = true; defer { isSubmitting = false }
         do {
-            currentDesign = try await apiClient.request(.diyDesignStatus(design.id, .init(revision: design.revision ?? 1, status: published ? "public" : "private")))
+            let request = DiyDesignStatusRequest(revision: design.revision ?? 1, status: published ? "public" : "private",
+                                                 tags: published ? tags : nil)
+            currentDesign = try await apiClient.request(.diyDesignStatus(design.id, request))
             successMessage = published ? "作品已发布，可分享与复制" : "作品已转为私密"
         } catch { errorMessage = error.localizedDescription }
     }
@@ -645,19 +696,13 @@ final class DiyViewModel: ObservableObject {
         }
     }
 
-    func createPayment(for order: DiyOrder, channel: String) async -> PaymentCreateResult? {
+    func createPayment(for order: DiyOrder) async -> PaymentCreateResult? {
+        guard !isSubmitting else { return nil }
         isSubmitting = true
         errorMessage = nil
         defer { isSubmitting = false }
         do {
-            return try await apiClient.request(
-                .paymentCreate(PaymentCreateRequest(
-                    orderType: "diy_order",
-                    orderNo: order.orderNo,
-                    amount: order.totalFee,
-                    channel: channel,
-                    userId: authStore.userId
-                )))
+            return try await CashCheckout.pay("diy_order", order.orderNo)
         } catch {
             errorMessage = error.localizedDescription
             return nil
@@ -717,26 +762,6 @@ final class DiyViewModel: ObservableObject {
         wristSizeMm = min(max(document.wristSizeMm, 140), 200)
         let cordItem = document.cord ?? document.items.first { $0.subtype == "cord" }
         selectedCord = cordItem.map(material(from:))
-        selectedBeadId = beadSlots.first?.id
-        undoStack.removeAll()
-        redoStack.removeAll()
-        normalizePositions()
-        syncCartItems()
-        updateHistoryState()
-    }
-
-    private func applyLegacyItems(_ items: [DiyOrderItem]) {
-        beadSlots.removeAll()
-        selectedCord = nil
-        for item in items where item.quantity > 0 {
-            if item.subtype == "cord" {
-                selectedCord = material(from: item)
-                continue
-            }
-            for _ in 0..<min(item.quantity, max(0, 60 - beadSlots.count)) {
-                beadSlots.append(DiyBeadSlot(item: item, position: beadSlots.count))
-            }
-        }
         selectedBeadId = beadSlots.first?.id
         undoStack.removeAll()
         redoStack.removeAll()
@@ -834,5 +859,39 @@ struct DiyCartItem: Identifiable, Hashable {
 private extension Data {
     func asString() -> String? {
         String(data: self, encoding: .utf8)
+    }
+}
+
+/// Keep the public samples in sync with web-h5/src/features/diy/samples.ts.
+struct CourtyardBracelet: Identifiable {
+    static let names = ["蜜蜡", "青金石", "岫玉", "星月菩提"]
+    let main: Material
+    let cord: Material
+    let beads: [DiyBeadSlot]
+    let price: Double
+    var id: Int64 { main.id }
+
+    static func count(wrist: Int, allowance: Double) -> Int {
+        Int(((Double(wrist) + allowance) / 10 + Double.pi).rounded())
+    }
+
+    static func available(in inventory: [Material], count: Int = 16) -> [Self] {
+        guard (1...60).contains(count) else { return [] }
+        let stock = inventory.filter { $0.status == "on_shelf" && $0.stock > 0 && $0.unitPrice.isFinite && $0.unitPrice >= 0 }
+        func round(_ name: String) -> Material? {
+            stock.first { $0.category == "main_bead" && $0.name == name && $0.shape == "round" && $0.diameterMm == 10 }
+        }
+        guard let accent = round("小叶紫檀圆珠"), let cord = stock.first(where: { $0.category == "cord" && $0.name == "弹力绳" }) else { return [] }
+        let accents = (count + 1) / 4
+        guard accent.stock >= accents else { return [] }
+        return names.compactMap { name in
+            guard let main = round(name), main.stock >= count - accents else { return nil }
+            let slots = (0..<count).map { index in
+                let material = index % 4 == 2 ? accent : main
+                return DiyBeadSlot(material: material, position: index, slotId: "sample-\(material.id)-\(index)")
+            }
+            let total = cord.unitPrice + Double(accents) * accent.unitPrice + Double(count - accents) * main.unitPrice
+            return Self(main: main, cord: cord, beads: slots, price: total)
+        }
     }
 }

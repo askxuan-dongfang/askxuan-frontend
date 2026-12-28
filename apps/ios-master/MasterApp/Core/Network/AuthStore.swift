@@ -51,7 +51,11 @@ final class AuthStore: ObservableObject {
 
     // MARK: - Keychain
 
+    #if DEBUG
+    private let service = AppConfig.usingLocalFixture ? "com.askxuan.master.fixture" : "com.askxuan.master"
+    #else
     private let service = "com.askxuan.master"
+    #endif
     private let tokenKey = "df_master_token"
     private let refreshTokenKey = "df_master_refresh_token"
     private let imTokenKey = "df_master_im_token"

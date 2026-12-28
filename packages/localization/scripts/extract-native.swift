@@ -2,7 +2,7 @@ import Foundation
 import SwiftSyntax
 import SwiftParser
 let root = CommandLine.arguments[1]
-let folders = ["apps/ios-customer/DongFangApp", "apps/ios-master/MasterApp", "apps/macos-admin/AskXuanAdmin", "packages/profile-native", "packages/service-journey-native", "packages/chat-native", "packages/localization/native"]
+let folders = ["apps/ios-customer/DongFangApp", "apps/ios-master/MasterApp", "packages/apple-admin/Identity", "packages/apple-admin/Workspace", "packages/growth-native", "packages/profile-native", "packages/service-journey-native", "packages/chat-native", "packages/localization/native"]
 var phrases = Set<String>()
 final class Extractor: SyntaxVisitor {
     override func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind {

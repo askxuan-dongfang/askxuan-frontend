@@ -51,7 +51,7 @@ struct CreatorWalletView: View {
     var body: some View {
         List {
             Section {
-                Text(L10n.text("独立于消费余额，仅现金创作收益可申请提现。"))
+                Text(L10n.text("独立于历史奖励，仅现金创作收益可申请提现。"))
                 if let notice { Text(L10n.lookup(notice)).foregroundStyle(Color.stateSuccess).accessibilityAddTraits(.updatesFrequently) }
                 if let error { Text(L10n.lookup(error)).foregroundStyle(Color.stateError) }
             }.listRowBackground(Color.bgSecondary)
@@ -75,7 +75,7 @@ struct CreatorWalletView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             NavigationLink("设计 #\(reward.designId)") { DiyDetailView(designId: reward.designId) }
                             Text(L10n.lookup(reward.orderNo)).font(.caption).textSelection(.enabled)
-                            Text(L10n.text("\(reward.kind == "cash" ? L10n.text("现金收益") : reward.kind == "balance" ? L10n.text("消费余额") : L10n.text("优惠券")) · \(reward.kind == "coupon" ? L10n.text("1 张") : money(reward.amountCents)) · \(statuses[reward.status] ?? reward.status)"))
+                            Text(L10n.text("\(reward.kind == "cash" ? L10n.text("现金收益") : reward.kind == "balance" ? L10n.text("历史奖励") : L10n.text("优惠券")) · \(reward.kind == "coupon" ? L10n.text("1 张") : money(reward.amountCents)) · \(statuses[reward.status] ?? reward.status)"))
                             if !reward.reason.isEmpty { Text(reward.reason).font(.footnote) }
                             Text(L10n.lookup(reward.createdAt)).font(.caption).foregroundStyle(.secondary)
                         }
@@ -120,7 +120,7 @@ struct CreatorWalletView: View {
     }
     private func policyText(_ policy: CreatorWalletData.Policy) -> String {
         let benefit = policy.kind == "coupon" ? "券面额、门槛及有效期以券详情为准" : "材料实付的 \(Decimal(policy.rateBps) / 100)%，每单最高 \(money(policy.capCents))"
-        return (policy.enabled ? "新订单奖励：\(policy.kind == "cash" ? "现金收益" : policy.kind == "balance" ? "消费余额" : "优惠券")；\(benefit)，完成订单 \(policy.waitDays) 天后结算。" : "新订单奖励暂未开启。") + "自购、模拟支付不计奖，退款会撤销奖励。历史订单按下单时规则执行。"
+        return (policy.enabled ? "新订单奖励：\(policy.kind == "cash" ? "现金收益" : policy.kind == "balance" ? "历史奖励" : "优惠券")；\(benefit)，完成订单 \(policy.waitDays) 天后结算。" : "新订单奖励暂未开启。") + "自购、模拟支付不计奖，退款会撤销奖励。历史订单按下单时规则执行。"
     }
     private var withdrawalForm: some View {
         NavigationStack {

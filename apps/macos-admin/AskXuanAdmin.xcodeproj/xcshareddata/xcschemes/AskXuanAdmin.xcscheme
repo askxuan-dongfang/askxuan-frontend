@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "AE4227B677E20B12EAEC7C83"
-               BuildableName = "AskXuanAdmin.app"
+               BuildableName = "问玄管理台.app"
                BlueprintName = "AskXuanAdmin"
                ReferencedContainer = "container:AskXuanAdmin.xcodeproj">
             </BuildableReference>
@@ -33,26 +33,13 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AE4227B677E20B12EAEC7C83"
-            BuildableName = "AskXuanAdmin.app"
+            BuildableName = "问玄管理台.app"
             BlueprintName = "AskXuanAdmin"
             ReferencedContainer = "container:AskXuanAdmin.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "D17995FF66042A7138BE567B"
-               BuildableName = "AskXuanAdminTests.xctest"
-               BlueprintName = "AskXuanAdminTests"
-               ReferencedContainer = "container:AskXuanAdmin.xcodeproj">
-            </BuildableReference>
-         </TestableReference>
       </Testables>
-      <CommandLineArguments>
-      </CommandLineArguments>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
@@ -69,7 +56,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AE4227B677E20B12EAEC7C83"
-            BuildableName = "AskXuanAdmin.app"
+            BuildableName = "问玄管理台.app"
             BlueprintName = "AskXuanAdmin"
             ReferencedContainer = "container:AskXuanAdmin.xcodeproj">
          </BuildableReference>
@@ -86,7 +73,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AE4227B677E20B12EAEC7C83"
-            BuildableName = "AskXuanAdmin.app"
+            BuildableName = "问玄管理台.app"
             BlueprintName = "AskXuanAdmin"
             ReferencedContainer = "container:AskXuanAdmin.xcodeproj">
          </BuildableReference>

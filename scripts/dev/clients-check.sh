@@ -30,11 +30,13 @@ check_path() {
 check_url "寺院管理台" "http://127.0.0.1:5173/login"
 check_url "旧商城地址兼容" "http://127.0.0.1:5175/shop/login"
 check_url "统一管理台" "http://127.0.0.1:5175/login"
-check_path "C 端 iOS workspace" "$ROOT_DIR/apps/ios-customer/DongFangApp.xcworkspace"
-check_path "大师端 iOS workspace" "$ROOT_DIR/apps/ios-master/MasterApp.xcworkspace"
+check_path "问玄东方" "$ROOT_DIR/apps/ios-customer/DongFangApp.xcworkspace"
+check_path "问玄大师" "$ROOT_DIR/apps/ios-master/MasterApp.xcworkspace"
+check_path "双后台 iOS" "$ROOT_DIR/apps/ios/AskXuan.xcodeproj"
+check_path "双后台 Mac" "$ROOT_DIR/apps/macos-admin/AskXuanAdmin.xcodeproj"
 
 if [ "$FAILED" -eq 0 ]; then
-  echo "OK: 两个管理应用、旧商城兼容地址及两套 iOS 入口检查通过"
+  echo "OK: 两个管理应用、旧商城兼容地址及 Apple 应用工程检查通过"
 else
   exit 1
 fi

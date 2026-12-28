@@ -38,6 +38,36 @@ struct DiyPublicationContractTests {
         #expect(store.data(forKey: key) == saved)
     }
 
+    @Test func designsPreservePageAndFilterQueryItems() throws {
+        let own = Endpoint.diyMyDesigns(page: 3, size: 50)
+        #expect(own.queryItems == [URLQueryItem(name: "page", value: "3"), URLQueryItem(name: "size", value: "50")])
+        let plaza = Endpoint.diyDesignSearch(page: 2, size: 20, keyword: " 松 & 水 ", fiveElement: "wood", meaning: "study")
+        let entries = try #require(plaza.queryItems)
+        #expect(entries.map(\.name) == ["page", "size", "keyword", "fiveElement", "meaning"])
+        #expect(entries.map(\.value) == ["2", "20", "松 & 水", "wood", "study"])
+    }
+
+    @Test func galleryMetadataUsesKnownLabelsAndStableOrder() throws {
+        let data = Data(#"{"id":99,"name":"山月","authorName":"长风","useCount":6,"totalPrice":50,"status":"public","fiveElements":["water","wood"],"meanings":["sleep","unknown","peace","sleep"]}"#.utf8)
+        let design = try JSONDecoder().decode(DiyDesign.self, from: data)
+        #expect(design.authorName == "长风")
+        #expect(design.useCount == 6)
+        #expect(design.tagLabels == ["木", "水", "健康平安", "安神助眠"])
+        let old = try JSONDecoder().decode(DiyDesign.self, from: Data(legacy.utf8))
+        #expect(old.tagLabels.isEmpty)
+    }
+
+    @Test func publicationCarriesOnlySelectedTagsAndConfirmedRevision() throws {
+        let tags = DiyDesignTags(fiveElements: ["wood"], meanings: ["study", "peace"])
+        let request = DiyDesignStatusRequest(revision: 8, status: "public", tags: tags)
+        let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String:Any])
+        #expect(object["revision"] as? Int == 8)
+        #expect((object["tags"] as? [String:[String]])?["meanings"] == ["study", "peace"])
+        let unpublish = DiyDesignStatusRequest(revision: 9, status: "private")
+        let data = try JSONEncoder().encode(unpublish)
+        #expect(!(String(decoding: data, as: UTF8.self).contains("tags")))
+    }
+
     @Test func existingOrderDoesNotGrantPublicationWithoutAuthoritativeEligibility() throws {
         let item = try JSONDecoder().decode(MyDesignItem.self, from: Data(legacy.utf8))
         #expect(item.hasOrder)

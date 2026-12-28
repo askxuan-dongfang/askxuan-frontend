@@ -173,6 +173,10 @@ struct UserReview: Codable, Identifiable {
     let images: String
     let status: String
     let createTime: String
+    var masterReply: String? = nil
+    var imageURLs: [String] {
+        (try? JSONDecoder().decode([String].self, from: Data(images.utf8))) ?? []
+    }
 }
 
 struct UserCoupon: Codable, Identifiable {
@@ -190,9 +194,17 @@ struct UserCoupon: Codable, Identifiable {
     let minAmount: Double
     let endTime: String
 
-    var valueText: String {
-        type == "discount" ? "\(Int(value * 10))折" : String(format: "¥%.0f", value)
+    private func amount(_ number: Double) -> String {
+        number.formatted(.number.locale(Locale(identifier: "zh_CN")).grouping(.never).precision(.fractionLength(0...2)))
     }
+
+    var valueText: String {
+        // Legacy coupons use a ratio (0.80), while the current platform accepts a discount in tenths (8.5).
+        if type == "discount" { return amount(value < 1 ? value * 10 : value) + "折" }
+        return "¥" + amount(value)
+    }
+
+    var minimumText: String { amount(minAmount) }
 
     var statusText: String {
         switch status {

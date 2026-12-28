@@ -1,24 +1,23 @@
-# 问玄管理台 · Mac
+# 问玄管理台和问玄寺院 · 原生 Mac 应用
 
-一个 macOS 应用，切换运营后台与寺院后台。最低 macOS 14；页面由现有生产站点提供，Web 的页面、功能、主题、响应式布局与动画发布后直接同步。
+在 Xcode 27 打开 [AskXuanAdmin.xcodeproj](AskXuanAdmin.xcodeproj)。最低 macOS 14，支持 Apple 芯片与 Intel 两种架构。业务页面由 SwiftUI、AppKit、Charts 和 SceneKit 原生绘制。两款应用分别登录并使用各自的钥匙串会话。
 
-- `⌘1` 运营后台、`⌘2` 寺院后台；两个后台使用独立持久 WebKit 数据仓库，分别登录，切换保留当前页面。
-- `⌘[` / `⌘]` 后退/前进，`⌘R` 刷新，`⇧⌘H` 返回首页。
-- `⌘+` / `⌘-` / `⌘0` 调整缩放，`⌘P` 打印。
-- 文件选择使用系统打开面板；下载和报表导出使用系统保存面板。网页弹窗、取消、错误重试均有原生承接。
-- HTTPS 走系统证书验证，未放宽证书校验。管理员账号、验证码、权限与两个 Web 后台一致。
+| 角色 | Scheme | 应用标识 | 深链示例 |
+| --- | --- | --- | --- |
+| 平台和商城 | AskXuanAdmin | `com.askxuan.admin.mac` | `askxuan-admin://open/admin/commerce/orders` |
+| 寺院 | AskXuanTemple | `com.askxuan.temple.mac` | `askxuan-temple://open/temple/bookings` |
 
-构建：
+主窗口按岗位显示分组侧栏。使用 ⌘K 查找功能、⌘R 刷新、⇧⌘H 返回首页，或从系统「管理台」菜单直达当前账号可见的入口。列表支持筛选和查看详情。上传、图片和附件通过系统文件面板操作。当前页可导出为 CSV。外观和语言从账号菜单切换。平台版沿用此前管理台应用的标识，升级后原网页会话不会作为原生登录凭据使用。
+
+## 构建
+
+在本目录执行以下命令。只在工程定义或源文件清单变化后执行第一行。
 
 ```sh
-xcodegen generate --spec apps/macos-admin/project.yml
-bash apps/macos-admin/build.sh /absolute/output-directory
+xcodegen generate
+bash build.sh "$(mktemp -d /private/tmp/askxuan-mac.XXXXXXXX)"
 ```
 
-构建时使用临时输出目录；验收后将 App、ZIP、签名记录和必要测试结果归入工作区 `artifacts/native/YYYY-MM/<task>-YYYYMMDD/`，并更新 `artifacts/native/README.md`。不要在 `artifacts/` 顶层新建日期目录。现有交付位于 `artifacts/native/2026-10/native-parity-mac-20261015/`；完整归档规则见文档仓库的 `docs/guides/本地项目目录与维护.md`。
+脚本按两个目标生成通用版应用和 ZIP，检查签名、应用图标及 CPU 架构。本机 ad-hoc 签名用于本地测试，正式外部分发还需要 Developer ID 与 Apple 公证。
 
-生产地址通过工程 `ASKXUAN_WEB_BASE_URL` 构建设置写入 `Info.plist`。Debug 构建可使用仅允许 localhost / 127.0.0.1 的 `ASKXUAN_MAC_TEST_ORIGIN` 环境变量做本地测试；Release 不读取该测试地址。
-
-构建脚本默认生成 Universal（Apple Silicon + Intel）本机签名测试包。正式分发需要 Developer ID Application 证书及 Apple 公证；本机 ad-hoc 签名不等于公证，也不等于 App Store 发布。不要以关闭 Gatekeeper 或绕过 TLS 作为安装/连接步骤。
-
-实现依据：[Apple WKWebsiteDataStore 文档](https://developer.apple.com/documentation/webkit/wkwebsitedatastore)。
+`ASKXUAN_API_ORIGIN` 是编译时写入 Info.plist 的 HTTPS API 源站。默认连接家服，前台操作按服务端权限执行。见[共享业务代码](../../packages/apple-admin/Workspace)、[测试说明](../../packages/apple-admin/Tests/README.md)及 [iOS 配置](../ios/README.md)。

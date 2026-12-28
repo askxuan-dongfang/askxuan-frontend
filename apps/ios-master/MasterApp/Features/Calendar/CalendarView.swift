@@ -30,10 +30,9 @@ final class CalendarViewModel: ObservableObject {
     @Published var selectedSlots: Set<String> = []
 
     @Published private(set) var ready = false
+    @Published private(set) var configuredDays: Set<String> = []
     private var loadGeneration = 0
     private let apiClient: APIClient
-    private let calendar = Calendar(identifier: .gregorian)
-
     init(apiClient: APIClient = .shared) {
         self.apiClient = apiClient
     }
@@ -53,6 +52,15 @@ final class CalendarViewModel: ObservableObject {
         Array(Set(templateSlots + timeSlots)).sorted()
     }
 
+    var changed: Bool { ready && Set(timeSlots) != selectedSlots }
+    var canSave: Bool { changed && !selectedSlots.isEmpty && !isLoading && !isSaving }
+    var resting: Bool { !schedules.isEmpty && timeSlots.isEmpty }
+
+    func discard() {
+        selectedSlots = Set(timeSlots)
+        successMessage = nil
+    }
+
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
@@ -69,6 +77,8 @@ final class CalendarViewModel: ObservableObject {
             ready = true
             schedules = resp.list
             selectedSlots = Set(resp.list.flatMap { $0.timeSlots })
+            if selectedSlots.isEmpty { configuredDays.remove(requestedDate) }
+            else { configuredDays.insert(requestedDate) }
         } catch let error as APIError {
             guard generation == loadGeneration else { return }
             errorMessage = error.errorDescription
@@ -84,12 +94,14 @@ final class CalendarViewModel: ObservableObject {
     }
 
     func selectDate(_ date: Date) async {
-        guard !isSaving else { return }
+        guard !isSaving, DFDateFormatter.day.string(from: date) != selectedDateString else { return }
         selectedDate = date
         await load()
     }
 
     func toggle(_ slot: String) {
+        guard ready, !isSaving else { return }
+        successMessage = nil
         if selectedSlots.contains(slot) {
             selectedSlots.remove(slot)
         } else {
@@ -98,17 +110,17 @@ final class CalendarViewModel: ObservableObject {
     }
 
     func save(restDay: Bool = false) async {
-        guard ready, !isSaving else { return }
+        guard ready, !isSaving, restDay ? !resting || changed : canSave else { return }
         isSaving = true
         errorMessage = nil
         successMessage = nil
         let slots = restDay ? [] : availableSlots.filter { selectedSlots.contains($0) }
         do {
             let _: ScheduleUpdateResponse = try await apiClient.request(
-                .masterScheduleUpdate(date: selectedDateString, timeSlots: slots, status: slots.isEmpty ? "off" : "available", revision: schedules.first?.revision ?? 0)
+                .masterScheduleUpdate(date: selectedDateString, timeSlots: slots, status: restDay ? "off" : "available", revision: schedules.first?.revision ?? 0)
             )
             await load()
-            successMessage = restDay ? "已设为休息日" : "日程已保存"
+            if ready { successMessage = restDay ? "已设为休息日" : "日程已保存" }
         } catch let error as APIError {
             ready = false
             errorMessage = error.errorDescription
@@ -136,16 +148,21 @@ struct CalendarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var viewModel = CalendarViewModel()
 
-    private let weeks = ["日", "一", "二", "三", "四", "五", "六"]
+    @Environment(\.dismiss) private var dismiss
+    @State private var pending: CalendarIntent?
+    @State private var confirmRest = false
+    private enum CalendarIntent { case select(Date), reload, leave }
+    private let weeks = ["一", "二", "三", "四", "五", "六", "日"]
     private let calendar = Calendar(identifier: .gregorian)
 
     var body: some View {
         ScrollView {
-            VStack(spacing: AppSpacing.lg) {
-                monthHeader
-                weekHeader
-                calendarGrid
-                scheduleSection
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 32) {
+                    month.frame(minWidth: 366, maxWidth: 470)
+                    scheduleSection.frame(minWidth: 320, maxWidth: 470)
+                }
+                VStack(spacing: AppSpacing.md) { month; scheduleSection }
             }
             .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.bottom, AppSpacing.xl)
@@ -153,28 +170,88 @@ struct CalendarView: View {
         .background(Color.bgPrimary)
         .workspaceTitle(L10n.text("日程管理"), identifier: "calendar.title")
         .toolbar(.visible, for: .navigationBar)
-        .task { await viewModel.load() }
-        .refreshable { await viewModel.load() }
+        .navigationBarBackButtonHidden(viewModel.changed || viewModel.isSaving)
+        .toolbar {
+            if viewModel.changed || viewModel.isSaving {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(L10n.text("返回"), systemImage: "chevron.backward") { request(.leave) }
+                        .disabled(viewModel.isSaving)
+                }
+            }
+        }
+        .task { if !viewModel.ready { await viewModel.load() } }
+        .refreshable {
+            guard !viewModel.isSaving else { return }
+            if viewModel.changed { pending = .reload } else { await viewModel.load() }
+        }
+        .confirmationDialog(L10n.text("时段修改尚未保存。放弃修改并离开这一天？"),
+                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible, presenting: pending) { intent in
+            Button(L10n.text("放弃修改"), role: .destructive) { perform(intent) }
+            Button(L10n.text("继续编辑"), role: .cancel) {}
+        }
+        .confirmationDialog(L10n.text("将 \(viewModel.selectedDateString) 设为休息日？"),
+                            isPresented: $confirmRest, titleVisibility: .visible) {
+            Button(L10n.text("确认设为休息日"), role: .destructive) { Task { await viewModel.save(restDay: true) } }
+            Button(L10n.text("取消"), role: .cancel) {}
+        } message: {
+            Text(L10n.text("当天将不再接受新的预约，已有订单仍需履约。"))
+        }
+        .sensoryFeedback(.selection, trigger: viewModel.selectedDateString)
+        .sensoryFeedback(.success, trigger: viewModel.successMessage) { _, new in new != nil }
+    }
+
+    private var month: some View {
+        VStack(spacing: AppSpacing.sm) {
+            monthHeader
+            weekHeader
+            calendarGrid
+        }
+    }
+
+    private func request(_ intent: CalendarIntent) {
+        guard !viewModel.isSaving else { return }
+        if case .select(let next) = intent, calendar.isDate(next,inSameDayAs:viewModel.selectedDate) { return }
+        if viewModel.changed { pending = intent } else { perform(intent) }
+    }
+
+    private func perform(_ intent: CalendarIntent) {
+        switch intent {
+        case .leave: dismiss()
+        case .reload: Task { await viewModel.load() }
+        case .select(let next): Task { await viewModel.selectDate(next) }
+        }
+    }
+
+    private func changeMonth(_ offset: Int) {
+        guard let month = calendar.dateInterval(of:.month,for:viewModel.selectedDate)?.start,
+              let next = calendar.date(byAdding:.month,value:offset,to:month) else { return }
+        request(.select(next))
     }
 
     // MARK: - 月份头
 
     private var monthHeader: some View {
         let title = dateFormatter("yyyy年MM月").string(from: viewModel.selectedDate)
-        return HStack {
-            Text(L10n.lookup(title))
-                .font(.pageTitle)
+        return HStack(spacing: 2) {
+            Text(title)
+                .font(.pageTitle).lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(.textPrimary)
-            Spacer()
-            Button {
-                Task { await viewModel.load() }
-            } label: {
-                Image(systemName: "arrow.clockwise.circle")
-                    .foregroundStyle(.accentDefault)
+            Spacer(minLength: 0)
+            Button { changeMonth(-1) } label: {
+                Image(systemName: "chevron.left").frame(width: 44,height: 44)
+            }.accessibilityLabel(L10n.text("上一月"))
+            Button(L10n.text("今天")) { request(.select(.now)) }.frame(minHeight: 44)
+            Button { changeMonth(1) } label: {
+                Image(systemName: "chevron.right").frame(width: 44,height: 44)
+            }.accessibilityLabel(L10n.text("下一月"))
+            Button { request(.reload) } label: {
+                Image(systemName: "arrow.clockwise").frame(width:44,height:44)
             }
             .accessibilityLabel(L10n.text("刷新日程"))
             .accessibilityIdentifier("calendar.reload")
         }
+        .disabled(viewModel.isSaving)
         .padding(.top, AppSpacing.sm)
     }
 
@@ -193,24 +270,22 @@ struct CalendarView: View {
 
     private var calendarGrid: some View {
         let days = daysInMonth()
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 6) {
-            ForEach(days, id: \.self) { date in
-                if date == Date.distantPast {
-                    Color.clear.frame(height: 40)
-                } else {
-                    dayCell(date)
-                }
-            }
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
+            ForEach(days, id: \.self) { date in dayCell(date) }
         }
+        .animation(reduceMotion ? nil : AppMotion.selection,value:viewModel.selectedDateString)
     }
 
     private func dayCell(_ date: Date) -> some View {
         let isSelected = calendar.isDate(date, inSameDayAs: viewModel.selectedDate)
         let isToday = calendar.isDateInToday(date)
         let day = calendar.component(.day, from: date)
+        let key = DFDateFormatter.day.string(from: date)
+        let configured = viewModel.configuredDays.contains(key)
+        let neighbor = !calendar.isDate(date,equalTo:viewModel.selectedDate,toGranularity:.month)
 
         return Button {
-            Task { await viewModel.selectDate(date) }
+            request(.select(date))
         } label: {
             ZStack {
                 if isSelected {
@@ -223,32 +298,27 @@ struct CalendarView: View {
                 }
                 Text("\(day)")
                     .font(AppTypography.body.weight(isSelected ? .bold : .regular))
-                    .foregroundStyle(isSelected ? .white : (isToday ? .accentDefault : .textPrimary))
+                    .foregroundStyle(isSelected ? Color.textOnBrand : (neighbor ? Color.textTertiary : (isToday ? Color.accentDefault : Color.textPrimary)))
+                if configured {
+                    Circle().fill(isSelected ? Color.textOnBrand : Color.brandDefault)
+                        .frame(width: 4,height: 4).offset(y: 15)
+                }
             }
-            .frame(height: 40)
+            .frame(height: 44)
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(CardPressButtonStyle())
-        .accessibilityIdentifier("calendar.day.\(DFDateFormatter.day.string(from: date))")
+        .disabled(viewModel.isSaving)
+        .accessibilityIdentifier("calendar.day.\(key)")
+        .accessibilityLabel(key)
+        .accessibilityValue(configured ? L10n.text("已设置当天时段") : "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func daysInMonth() -> [Date] {
-        guard let range = calendar.range(of: .day, in: .month, for: viewModel.selectedDate),
-              let firstOfMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: viewModel.selectedDate)) else {
-            return []
-        }
-        let weekday = calendar.component(.weekday, from: firstOfMonth)
-        var dates: [Date] = []
-        // 前置空位
-        for _ in 0..<(weekday - 1) {
-            dates.append(Date.distantPast)
-        }
-        for day in range {
-            if let d = calendar.date(byAdding: .day, value: day - 1, to: firstOfMonth) {
-                dates.append(d)
-            }
-        }
-        return dates
+        guard let first = calendar.dateInterval(of: .month, for: viewModel.selectedDate)?.start else { return [] }
+        let leading = (calendar.component(.weekday, from: first) + 5) % 7
+        return (0..<42).compactMap { calendar.date(byAdding: .day, value: $0 - leading, to: first) }
     }
 
     // MARK: - 日程区
@@ -272,12 +342,15 @@ struct CalendarView: View {
             } else {
                 Text(L10n.text("与寺院端共用排班。调整仅影响新预约，已有订单仍需履约。"))
                     .font(AppTypography.caption).foregroundStyle(.textSecondary)
-                if viewModel.ready && viewModel.timeSlots.isEmpty {
-                    Text(L10n.lookup(viewModel.schedules.isEmpty ? "尚未设置日期排班，当前沿用服务时段" : "当日未设置可用时段"))
+                if viewModel.changed {
+                    Text(L10n.lookup(viewModel.selectedSlots.isEmpty ? "尚未勾选时段。如需停约，请设置休息日。" : "时段已修改，保存后生效"))
+                        .font(AppTypography.caption).foregroundStyle(.accentDefault)
+                } else if let success = viewModel.successMessage {
+                    Text(L10n.lookup(success)).font(AppTypography.caption).foregroundStyle(.stateSuccess)
+                } else if viewModel.ready {
+                    Text(L10n.lookup(viewModel.schedules.isEmpty ? "尚未设置日期排班，当前沿用服务时段" : viewModel.resting ? "休息日，当天不接受新预约" : "已设置当天时段"))
                         .font(AppTypography.caption).foregroundStyle(.textSecondary)
                 }
-                Text(L10n.text("时段勾选保存后生效；明确停约请设置休息日。"))
-                    .font(AppTypography.caption).foregroundStyle(.textSecondary)
                 ForEach(viewModel.availableSlots, id: \.self) { slot in
                     Button {
                         viewModel.toggle(slot)
@@ -308,12 +381,13 @@ struct CalendarView: View {
 
                 HStack(spacing: AppSpacing.md) {
                     Button {
-                        Task { await viewModel.save(restDay: true) }
+                        confirmRest = true
                     } label: {
                         Text(L10n.text("设置休息日")).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(SecondaryActionButtonStyle())
                     .tint(.textSecondary)
+                    .disabled(viewModel.resting && !viewModel.changed)
 
                     Button {
                         Task { await viewModel.save() }
@@ -324,16 +398,19 @@ struct CalendarView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.brandDefault)
+                    .accountSubmitStyle()
+                    .disabled(!viewModel.canSave)
+                    .accessibilityIdentifier("calendar.save")
                 }
                 .disabled(viewModel.isSaving || viewModel.isLoading || !viewModel.ready)
 
-                if let success = viewModel.successMessage {
-                    Text(L10n.lookup(success)).font(AppTypography.caption).foregroundStyle(.stateSuccess)
+                if viewModel.changed {
+                    Button(L10n.text("撤销本次修改")) { viewModel.discard() }
+                        .frame(minHeight:44).accessibilityIdentifier("calendar.discard")
                 }
                 if let error = viewModel.errorMessage {
                     Text(L10n.lookup(error)).font(AppTypography.caption).foregroundStyle(.stateError)
+                    Button(L10n.text("重新加载")) { request(.reload) }.frame(minHeight:44)
                 }
             }
         }

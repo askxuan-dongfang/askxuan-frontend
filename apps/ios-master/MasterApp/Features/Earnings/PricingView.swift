@@ -11,8 +11,9 @@ import SwiftUI
 
 @MainActor
 final class PricingViewModel: ObservableObject {
-    @Published var pricingText: String = ""
-    @Published var selectedTiers: Set<String> = []
+    @Published var pricingText: String = "" { didSet { message = nil } }
+    @Published var selectedTiers: [String] = []
+    @Published private(set) var loaded = false
     @Published var isLoading: Bool = false
     @Published var isSaving: Bool = false
     @Published var message: String? = nil
@@ -33,9 +34,19 @@ final class PricingViewModel: ObservableObject {
         do {
             let profile: MasterProfile = try await apiClient.request(.masterProfile)
             originalPricing = profile.pricing
-            pricingText = profile.pricing
-            // 解析已有档位
-            selectedTiers = Set(presetTiers.filter { profile.pricing.contains($0) })
+            let parts = profile.pricing.components(separatedBy: "\n")
+            let prefix = "功德金档位："
+            let first = parts.first ?? ""
+            let tiers = first.hasPrefix(prefix) ? String(first.dropFirst(prefix.count)).components(separatedBy: " / ") : []
+            if !tiers.isEmpty && tiers.allSatisfy(presetTiers.contains) {
+                selectedTiers = tiers
+                let note = parts.dropFirst().joined(separator: "\n")
+                pricingText = note.hasPrefix("说明：") ? String(note.dropFirst(3)) : note
+            } else {
+                pricingText = profile.pricing
+                selectedTiers = []
+            }
+            loaded = true
         } catch let error as APIError {
             message = error.errorDescription
         } catch {
@@ -45,38 +56,27 @@ final class PricingViewModel: ObservableObject {
     }
 
     func toggleTier(_ tier: String) {
-        if selectedTiers.contains(tier) {
-            selectedTiers.remove(tier)
-        } else {
-            selectedTiers.insert(tier)
-        }
-        rebuildPricingText()
+        if selectedTiers.contains(tier) { selectedTiers.removeAll { $0 == tier } }
+        else { selectedTiers.append(tier) }
+        message = nil
     }
 
-    /// 根据选中档位重建说明文本
-    private func rebuildPricingText() {
-        let tiers = presetTiers.filter { selectedTiers.contains($0) }
-        if tiers.isEmpty {
-            return  // 保留自定义文本
-        }
-        let customPart = pricingText
-            .components(separatedBy: CharacterSet(charactersIn: "¥"))
-            .filter { !$0.isEmpty && !presetTiers.contains("¥" + $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        pricingText = "功德金档位：" + tiers.joined(separator: " / ")
-            + (customPart.isEmpty ? "" : "\n说明：" + customPart.joined())
+    var serialized: String {
+        guard !selectedTiers.isEmpty else { return pricingText }
+        return "功德金档位：" + selectedTiers.joined(separator: " / ")
+            + (pricingText.isEmpty ? "" : "\n说明：" + pricingText)
     }
 
-    var canSave: Bool {
-        !isSaving && pricingText != originalPricing
-    }
+    var canSave: Bool { loaded && !isSaving && serialized != originalPricing }
 
     func save() async {
+        guard canSave else { return }
         isSaving = true
         message = nil
         do {
-            let req = MasterProfileUpdateRequest(pricing: pricingText)
+            let req = MasterProfileUpdateRequest(pricing: serialized)
             let _: MasterProfile = try await apiClient.request(.masterProfileUpdate(req))
-            originalPricing = pricingText
+            originalPricing = serialized
             message = "定价已更新"
         } catch let error as APIError {
             message = error.errorDescription
@@ -93,14 +93,19 @@ struct PricingView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: AppSpacing.lg) {
-                // 当前定价说明
-                pricingEditor
+                tierSelector.disabled(!viewModel.loaded || viewModel.isSaving)
+                pricingEditor.disabled(!viewModel.loaded || viewModel.isSaving)
+                if !viewModel.loaded {
+                    if viewModel.isLoading { ProgressView() }
+                    else { Button(L10n.text("重试")) { Task { await viewModel.load() } } }
+                }
 
-                // 档位选择
-                tierSelector
+                if !viewModel.selectedTiers.isEmpty {
+                    Text(viewModel.selectedTiers.joined(separator: " / "))
+                        .font(.callout.monospacedDigit()).foregroundStyle(Color.brandDefault)
+                }
 
-                // 保存按钮
-                PrimaryButton(title: L10n.text("保存定价"), icon: "checkmark.circle.fill",
+                PrimaryButton(title: L10n.text("保存说明"), icon: "checkmark.circle.fill",
                               isEnabled: viewModel.canSave,
                               isLoading: viewModel.isSaving) {
                     Task { await viewModel.save() }
@@ -114,15 +119,19 @@ struct PricingView: View {
                 }
 
                 tipsCard
+                NavigationLink(L10n.text("服务与价格")) { ServiceTagsView() }
             }
             .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.bottom, AppSpacing.xl)
         }
         .background(Color.bgPrimary)
-        .workspaceTitle(L10n.text("定价管理"))
+        .workspaceTitle(L10n.text("参考档位与说明"))
         .navigationBarTitleDisplayMode(.large)
 
-        .task { await viewModel.load() }
+        .task { if !viewModel.loaded { await viewModel.load() } }
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(MasterDraftGuard(changed: viewModel.canSave, saving: viewModel.isSaving))
+        .sensoryFeedback(.selection, trigger: viewModel.selectedTiers)
     }
 
     private var pricingEditor: some View {
@@ -132,7 +141,7 @@ struct PricingView: View {
                     Image(systemName: "tag.fill")
                         .font(AppTypography.body)
                         .foregroundStyle(.accentDefault)
-                    Text(L10n.text("定价说明"))
+                    Text(L10n.text("补充说明（选填）"))
                         .font(.cardTitle)
                         .foregroundStyle(.textPrimary)
                 }
@@ -153,7 +162,7 @@ struct PricingView: View {
 
     private var tierSelector: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
-            Text(L10n.text("常用功德金档位"))
+            Text(L10n.text("参考档位"))
                 .font(.sectionTitle)
                 .foregroundStyle(.textPrimary)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())],
@@ -165,7 +174,7 @@ struct PricingView: View {
                     } label: {
                         Text(L10n.lookup(tier))
                             .font(AppTypography.body.weight(selected ? .bold : .regular))
-                            .foregroundStyle(selected ? .white : .textPrimary)
+                            .foregroundStyle(selected ? Color.textOnBrand : Color.textPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
                             .background(
@@ -177,6 +186,7 @@ struct PricingView: View {
                             .cornerRadius(AppRadius.md)
                     }
                     .buttonStyle(CardPressButtonStyle())
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
         }
@@ -187,7 +197,7 @@ struct PricingView: View {
             HStack(alignment: .top, spacing: AppSpacing.sm) {
                 Image(systemName: "info.circle.fill")
                     .foregroundStyle(.accentDefault)
-                Text(L10n.text("定价说明将展示给信众，建议明确各档位对应的服务内容。档位调整不影响已下单的预约。"))
+                Text(L10n.text("参考档位只用于个人说明。实际收费请在「服务与价格」中设置。"))
                     .font(AppTypography.caption)
                     .foregroundStyle(.textSecondary)
             }

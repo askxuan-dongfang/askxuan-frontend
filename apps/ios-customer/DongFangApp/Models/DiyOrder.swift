@@ -7,8 +7,39 @@
 
 import Foundation
 
+/// Wire values and display order match the published gallery.
+struct DiyDesignTags: Codable, Hashable {
+    static let elements: [(code: String, label: String)] = [
+        ("metal", "金"), ("wood", "木"), ("water", "水"),
+        ("fire", "火"), ("earth", "土")
+    ]
+    static let meaningsOptions: [(code: String, label: String)] = [
+        ("study", "助力学业"), ("social", "提升人缘"), ("love", "爱情姻缘"),
+        ("wealth", "招财守财"), ("peace", "健康平安"), ("protection", "辟邪护身"),
+        ("warding", "防小人"), ("career", "事业顺遂"), ("purify", "净化磁场"),
+        ("calm", "稳定情绪"), ("sleep", "安神助眠"), ("benefactor", "招贵人"),
+        ("communication", "沟通表达"), ("confidence", "自信气场"), ("beauty", "美容养颜"),
+        ("vitality", "活力气血")
+    ]
+    var fiveElements: [String] = []
+    var meanings: [String] = []
+
+    var labels: [String] {
+        Self.elements.filter { fiveElements.contains($0.code) }.map(\.label)
+            + Self.meaningsOptions.filter { meanings.contains($0.code) }.map(\.label)
+    }
+}
+
 /// DIY 设计
 struct DiyDesign: Codable, Identifiable, Hashable {
+    var authorName: String? = nil
+    var useCount: Int? = nil
+    var fiveElements: [String]? = nil
+    var meanings: [String]? = nil
+    var tags: DiyDesignTags {
+        DiyDesignTags(fiveElements: fiveElements ?? [], meanings: meanings ?? [])
+    }
+    var tagLabels: [String] { tags.labels }
     var revision: Int64? = nil
     var sourceDesignId: Int64? = nil
     var sourcePublicationId: Int64? = nil
@@ -27,6 +58,7 @@ struct DiyDesign: Codable, Identifiable, Hashable {
     let createTime: String?
 
     enum CodingKeys: String, CodingKey {
+        case authorName, useCount, fiveElements, meanings
         case id, name, status, revision, sourceDesignId, sourcePublicationId, description
         case publicationEligibility, publication, draftChanged
         case designNo, userId, designData, totalPrice, blessServiceCode, createTime
@@ -85,6 +117,61 @@ struct DiyDesignDocument: Codable, Hashable {
         self.beads = beads
         self.cord = cord
         self.items = items
+    }
+}
+
+extension DiyDesignDocument {
+    /// Web designs may omit display defaults. Keep authored slot order and model data
+    /// instead of falling back to the grouped purchase items.
+    static func restored(from raw: String) -> Self? {
+        let bytes = Data(raw.utf8)
+        let decoder = JSONDecoder()
+        if let document = try? decoder.decode(Self.self, from: bytes), document.version == currentVersion,
+           Set(document.beads.map(\.slotId)).count == document.beads.count,
+           document.beads.allSatisfy({ !$0.slotId.isEmpty }) { return document }
+        guard let source = try? JSONSerialization.jsonObject(with: bytes) else { return nil }
+        let envelope = source as? [String: Any]
+        if let version = envelope?["version"] as? Int, version > currentVersion { return nil }
+        let original = envelope?["beads"] as? [[String: Any]]
+        guard let rows = original ?? (source as? [[String: Any]])
+            ?? (envelope?["items"] as? [[String: Any]]) ?? (envelope?["materials"] as? [[String: Any]]) else { return nil }
+
+        var keys = Set<String>()
+        var beads = [[String: Any]]()
+        var cord = envelope?["cord"] as? [String: Any]
+        for (index, row) in rows.enumerated() {
+            if row["subtype"] as? String == "cord" { cord = row; continue }
+            let quantity = original == nil ? (row["quantity"] as? Int ?? 1) : 1
+            guard quantity > 0, beads.count < 60 else { continue }
+            let spec = row["spec"] as? String ?? ""
+            let diameter = Double(spec.lowercased().replacingOccurrences(of: "mm", with: "")
+                .replacingOccurrences(of: "毫米", with: "").trimmingCharacters(in: .whitespaces)) ?? 10
+            for _ in 0..<min(quantity, 60 - beads.count) {
+                var value = row
+                var key = row["slotId"] as? String ?? ""
+                if key.isEmpty || keys.contains(key) {
+                    key = "restored-\(index)-\(beads.count)"
+                    while keys.contains(key) { key += "-" }
+                }
+                keys.insert(key)
+                value["slotId"] = key
+                value["position"] = original == nil ? beads.count : (row["position"] as? Int ?? index)
+                value["image"] = row["image"] as? String ?? ""
+                value["subtype"] = row["subtype"] as? String ?? "main_bead"
+                value["diameterMm"] = row["diameterMm"] as? Double ?? ((4...30).contains(diameter) ? diameter : 10)
+                beads.append(value)
+            }
+        }
+        guard let bytes = try? JSONSerialization.data(withJSONObject: beads),
+              let slots = try? decoder.decode([DiyBeadSlot].self, from: bytes) else { return nil }
+        if cord == nil { cord = (envelope?["items"] as? [[String: Any]])?.first { $0["subtype"] as? String == "cord" } }
+        var selectedCord: DiyOrderItem?
+        if let cord, let bytes = try? JSONSerialization.data(withJSONObject: cord) {
+            selectedCord = try? decoder.decode(DiyOrderItem.self, from: bytes)
+        }
+        return Self(wristSizeMm: envelope?["wristSizeMm"] as? Int ?? 160,
+                    fitAllowanceMm: envelope?["fitAllowanceMm"] as? Double ?? 8,
+                    beads: slots, cord: selectedCord, items: [])
     }
 }
 
@@ -183,6 +270,76 @@ struct DiyBeadSlot: Codable, Identifiable, Hashable {
     }
 }
 
+/// Older orders have only a design snapshot. Its historical prices are not payable amounts.
+struct DiyOrderSummary {
+    struct Row: Equatable {
+        let name: String
+        let spec: String
+        var quantity: Int?
+        let subtotal: Double?
+    }
+
+    let title: String
+    let rows: [Row]
+    let priced: Bool
+
+    init(order: DiyOrder) {
+        let snapshot = Self.document(order.designSnapshot)
+        let top = snapshot as? [String: Any]
+        title = Self.text(top?["name"])
+        var lines = (order.items ?? []).compactMap { item -> Row? in
+            let name = Self.text(item.materialName)
+            guard !name.isEmpty else { return nil }
+            return Row(name: name, spec: item.spec, quantity: item.quantity,
+                       subtotal: item.unitPrice * Double(item.quantity))
+        }
+        if lines.isEmpty, let pricing = Self.document(order.pricingSnapshot) as? [String: Any] {
+            lines = Self.materials(pricing["items"], priced: true)
+        }
+        priced = !lines.isEmpty
+        if lines.isEmpty {
+            let design = Self.document(top?["designData"]) ?? snapshot
+            let record = design as? [String: Any]
+            lines = Self.materials(record?["items"] ?? design)
+            if lines.isEmpty {
+                for bead in Self.materials(record?["beads"]) {
+                    if let index = lines.firstIndex(where: { $0.name == bead.name && $0.spec == bead.spec }) {
+                        lines[index].quantity = (lines[index].quantity ?? 0) + 1
+                    } else {
+                        lines.append(Row(name: bead.name, spec: bead.spec, quantity: 1, subtotal: nil))
+                    }
+                }
+                if let cord = record?["cord"] { lines += Self.materials([cord]) }
+            }
+        }
+        rows = lines
+    }
+
+    private static func document(_ value: Any?) -> Any? {
+        guard let raw = value as? String else { return value }
+        return try? JSONSerialization.jsonObject(with: Data(raw.utf8))
+    }
+
+    private static func text(_ value: Any?) -> String {
+        (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    private static func materials(_ value: Any?, priced: Bool = false) -> [Row] {
+        guard let list = value as? [Any] else { return [] }
+        return list.compactMap { raw in
+            guard let item = raw as? [String: Any] else { return nil }
+            let name = text(item["materialName"])
+            guard !name.isEmpty else { return nil }
+            let count = item["quantity"] as? Int
+            var total: Double?
+            if priced, let price = item["unitPrice"] as? Double, let count {
+                total = price * Double(count)
+            }
+            return Row(name: name, spec: text(item["spec"]), quantity: count, subtotal: total)
+        }
+    }
+}
+
 /// DIY 订单
 struct DiyOrder: Codable, Identifiable, Hashable {
     var logistics:DiyOrderLogistics? = nil
@@ -223,9 +380,16 @@ struct DiyOrder: Codable, Identifiable, Hashable {
     }
 
     var totalFeeText: String { String(format: "¥%.2f", totalFee) }
+    var canPay: Bool { status == "pending_review" && paymentStatus == "pending" }
     var statusDisplayText: String {
+        if canPay { return "待付款" }
         if status == "pending_review" {
-            return paymentStatus == "success" ? "待审核" : "待付款"
+            switch paymentStatus {
+            case "refunding": return "退款中"
+            case "refunded": return "已退款"
+            case "closed", "failed": return "支付未完成"
+            default: return "待审核"
+            }
         }
         switch status {
         case "pending": return "待付款"
@@ -238,6 +402,7 @@ struct DiyOrder: Codable, Identifiable, Hashable {
         case "shipped":        return "已发货"
         case "completed":      return "已完成"
         case "cancelled":      return "已取消"
+        case "in_return":      return "售后中"
         default:               return status
         }
     }
@@ -419,14 +584,6 @@ struct DiyOrderAvailabilityRequest: Codable {
     let items: [DiyOrderItem]?
 }
 
-struct PaymentCreateRequest: Codable {
-    let orderType: String
-    let orderNo: String
-    let amount: Double
-    let channel: String
-    let userId: String
-}
-
 struct PaymentCreateResult: Codable {
     let id: Int64
     let paymentNo: String
@@ -458,7 +615,11 @@ extension DiyDesign {
 
 struct DiyOrderLogistics:Codable,Hashable {let expressCompany:String;let trackingNo:String;let shipTime:String}
 
-struct DiyDesignStatusRequest: Codable { let revision: Int64; let status: String }
+struct DiyDesignStatusRequest: Codable {
+    let revision: Int64
+    let status: String
+    var tags: DiyDesignTags? = nil
+}
 struct DiyImageCrop: Codable, Hashable { let x, y, width, height, imageWidth, imageHeight: Double }
 struct DiyMaterialStudio: Codable, Hashable {
     struct Model: Codable, Hashable {
@@ -514,7 +675,11 @@ struct DiyPhysicalLayout {
     let innerMm: Double
     init(slots: [DiyBeadSlot], wrist: Double = 160, allowance: Double = 8) {
         let physical = slots.map(DiyGeometry.dimensions)
-        let widths = physical.map { max($0.pitchMm, $0.spacingMm) }
+        // The cord only touches a pendant at its bail. Its body hangs underneath.
+        let suspended = slots.map(DiyGeometry.isSuspended)
+        let widths = physical.enumerated().map { i, size in
+            suspended[i] ? size.pitchMm : max(size.pitchMm, size.spacingMm)
+        }
         let totalPitch = physical.reduce(0) { $0 + $1.pitchMm }
         let mean = totalPitch > 0 ? physical.reduce(0) { $0 + $1.radialMm * $1.pitchMm } / totalPitch : 10
         var r = (wrist + allowance) / (Double.pi * 2) + mean / 2
@@ -530,10 +695,23 @@ struct DiyPhysicalLayout {
             r = max(r, high)
         }
         let steps = chords.map { 2 * asin(min(1, $0 / (2 * r))) }
-        let gap = slots.isEmpty ? 0 : max(0, Double.pi * 2 - steps.reduce(0, +)) / Double(slots.count)
+        let slack = max(0, Double.pi * 2 - steps.reduce(0, +))
+        let clearance = steps.indices.map { i -> Double in
+            let next = (i + 1) % slots.count
+            guard suspended[i] && suspended[next] else { return 0 }
+            let width = (physical[i].spacingMm + physical[next].spacingMm) / 2
+            let needed = 2 * asin(min(1, width / (2 * r))) - steps[i]
+            return min(3 * slack / Double(slots.count), max(0, needed))
+        }
+        let requested = clearance.reduce(0, +)
+        let share = requested > 0 ? min(1, slack / requested) : 0
+        let gap = slots.isEmpty ? 0 : max(0, slack - requested) / Double(slots.count)
         var angle = -Double.pi / 2
         var result: [Double] = []
-        for step in steps { result.append(angle); angle += step + gap }
+        for i in steps.indices {
+            result.append(angle)
+            angle += steps[i] + clearance[i] * share + gap
+        }
         radius = r; angles = result; innerMm = max(0, totalPitch - Double.pi * mean)
     }
 }

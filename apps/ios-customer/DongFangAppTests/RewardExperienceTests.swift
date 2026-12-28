@@ -224,7 +224,9 @@ private struct RewardWheelMotionFixture: View {
     }
 
     func testProductTypographyRendersChineseAndNumericContent() async throws {
-        XCTAssertEqual(AppTypography.serifName, "AskXuanSerif-Semibold")
+        // Product headings and the brand wordmark use distinct weights.
+        XCTAssertEqual(AppTypography.serifName, "AskXuanSerif-Medium")
+        XCTAssertNotNil(UIFont(name: "AskXuanSerif-Semibold", size: 18))
         XCTAssertNotNil(UIFont(name: "HelveticaNeue", size: 14))
         for width in [320.0, 390.0, 768.0] {
             let content = VStack(alignment: .leading, spacing: 18) {

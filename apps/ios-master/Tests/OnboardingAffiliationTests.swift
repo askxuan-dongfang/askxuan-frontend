@@ -75,3 +75,17 @@ func malformedSelectionsAreRejected(codes: [String]) {
     #expect(OnboardingAffiliation.validationError(profile: profile, catalog: catalog, catalogReady: true, submit: false) != nil)
     #expect(OnboardingAffiliation.validationError(profile: profile, catalog: catalog, catalogReady: true, submit: true) != nil)
 }
+
+@Test func incompleteProfileCanSaveButNotSubmit() {
+    var profile = WorkProfile()
+    #expect(profile.formError(submit: false) == nil)
+    #expect(profile.formError(submit: true) == "请填写对外称呼／法名")
+    profile.name = "示例"; profile.legalName = "测试"; profile.contact = "0000"
+    profile.region = "本地"; profile.position = "师傅"
+    #expect(profile.formError(submit: true) == nil)
+    profile.sect = String(repeating: "字", count: 33)
+    #expect(profile.formError(submit: false) != nil)
+    profile.sect = nil
+    profile.description = String(repeating: "字", count: 513)
+    #expect(profile.formError(submit: true) != nil)
+}

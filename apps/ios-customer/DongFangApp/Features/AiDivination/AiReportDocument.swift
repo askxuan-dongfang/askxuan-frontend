@@ -17,6 +17,7 @@ struct AiReportBlock: Codable {
     var items: [AiReportItem]?
     var columns: [String]?
     var rows: [[String]]?
+    var geometry: AiFloorPlan? = nil
     var sourceName: String { ["bazi":"八字排盘", "bazi_dayun":"大运流年", "ziwei":"紫微排盘", "liuyao":"六爻排盘", "qimen":"奇门排盘", "tarot":"塔罗抽牌", "almanac":"黄历计算"][source] ?? source }
 }
 struct AiReportItem: Codable { let label: String; let value: String; var detail: String? }
@@ -30,9 +31,13 @@ struct AiReportDocumentView: View {
         if let blocks = document.blocks, !blocks.isEmpty {
             VStack(alignment: .leading, spacing: 20) {
                 Label(L10n.text("盘面与依据"), systemImage: "chart.xyaxis.line").font(AppTypography.section)
-                ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                    AiReportBlockView(block: block, barsPresented: reduceMotion || appeared)
-                    Divider()
+                if PlatePresentation.primary(blocks) != nil {
+                    ChartBlocks(blocks: blocks)
+                } else {
+                    ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                        AiReportBlockView(block: block, barsPresented: reduceMotion || appeared)
+                        Divider()
+                    }
                 }
             }.accessibilityElement(children: .contain).accessibilityLabel(L10n.text("报告图表"))
             .onAppear {
@@ -70,6 +75,14 @@ struct AiReportBlockView: View {
             VStack(spacing: 10) { ForEach(Array(items.enumerated()), id: \.offset) { _, item in tile(item) } }
         } else {
         switch block.kind {
+        case "floorplan":
+            if let plan = block.geometry, plan.valid {
+                AiFloorOutline(rooms: plan.rooms, bounds: plan.extent)
+                    .aspectRatio(plan.extent.width / plan.extent.height, contentMode: .fit)
+                    .frame(maxHeight: 340).padding(12)
+                    .background(Color.bgTertiary, in: .rect(cornerRadius: 12))
+            }
+            ForEach(items.indices, id: \.self) { tile(items[$0]) }
         case "elements":
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: 12) {
@@ -116,7 +129,7 @@ struct AiReportBlockView: View {
                 }
             }
         case "pillars", "pairs", "cards":
-            LazyVGrid(columns: block.kind == "pillars" && !typeSize.isAccessibilitySize ? Array(repeating: GridItem(.flexible(minimum: 0), spacing: 8), count: 4) : [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : 135))], spacing: 10) {
+            LazyVGrid(columns: items.count == 1 ? [GridItem(.flexible())] : block.kind == "pillars" && !typeSize.isAccessibilitySize ? Array(repeating: GridItem(.flexible(minimum: 0), spacing: 8), count: 4) : [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : 135))], spacing: 10) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in tile(item) }
             }
         default:

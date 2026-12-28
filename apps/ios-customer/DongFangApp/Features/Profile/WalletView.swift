@@ -14,7 +14,6 @@ struct CustomerWallet: Decodable {
 }
 
 struct WalletView: View {
- @State private var cashBalance: CashBalance?
     @EnvironmentObject private var auth: AuthStore
     @State private var mode = "channel"
     @State private var filter = "all"
@@ -30,9 +29,8 @@ struct WalletView: View {
     var body: some View {
         List {
             Section { NavigationLink { CreatorWalletView().id(auth.sessionID) } label: { Label(L10n.text("创作收益与提现"), systemImage: "paintpalette") } }
-            Section { NavigationLink { CashBalanceView() } label: { VStack(alignment: .leading, spacing: 8) { Label(L10n.lookup(cashBalance?.mode == "demo" ? L10n.text("测试余额（模拟）") : L10n.text("钱包余额")), systemImage: "wallet.bifold"); Text(L10n.lookup(cashBalance.map { "¥" + CashAPI.money($0.availableCents) } ?? "—")).font(.largeTitle.bold()).monospacedDigit(); Text(L10n.text("充值 · 余额流水 · 原路退款")).font(.caption).foregroundStyle(.secondary) } } }
             Section {
-                Picker(L10n.text("账单渠道"), selection: $mode) { Text(L10n.text("真实消费")).tag("channel"); Text(L10n.text("演示账单")).tag("mock") }.pickerStyle(.segmented)
+                Picker(L10n.text("账单渠道"), selection: $mode) { Text(L10n.text("真实消费")).tag("channel"); Text(L10n.text("模拟收支")).tag("mock") }.pickerStyle(.segmented)
                 VStack(alignment: .leading, spacing: 18) {
                     Label(L10n.lookup(mode == "mock" ? L10n.text("演示累计支付") : L10n.text("累计支付记录")), systemImage: "wallet.bifold")
                         .font(.subheadline).foregroundStyle(Color.textSecondary)
@@ -61,7 +59,7 @@ struct WalletView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(L10n.text("支付单号：\(entry.paymentNo)"))
                                 Text(L10n.text("订单编号：\(entry.orderNo)"))
-                                Text(L10n.text("支付渠道：\(entry.channel == "demo_balance" ? L10n.text("模拟余额支付") : entry.channel == "mock" ? L10n.text("演示支付") : entry.channel == "wechat" ? L10n.text("微信支付") : entry.channel == "alipay" ? L10n.text("支付宝") : entry.channel)"))
+                                Text(L10n.text("支付渠道：\(CashPayment.channelTitle(entry.channel))"))
                                 ForEach(entry.refunds) { refund in
                                     VStack(alignment: .leading, spacing: 6) {
                                         Text("\(refunds[refund.status] ?? refund.status) · \(money(refund.amountCents))").fontWeight(.medium)
@@ -69,7 +67,16 @@ struct WalletView: View {
                                         Text("\(refund.createdAt) · \(refund.refundNo)").foregroundStyle(.secondary)
                                     }.padding(.vertical, 8)
                                 }
-                                if entry.orderType == "booking" {
+                                if entry.status == "pending", entry.channel == "stripe" {
+                                    NavigationLink(L10n.text("查看支付结果")) { NativePaymentResult(paymentNo: entry.paymentNo) }
+                                }
+                                if entry.orderType == "garden_order" {
+                                    NavigationLink(L10n.text("查看供奉记录")) { ShifangOrders() }
+                                } else if entry.orderType == "consultation" {
+                                    NavigationLink(L10n.text("查看关联对话")) {
+                                        ChatExperienceView(conversationID: entry.orderNo, role: "customer", accountID: auth.userId)
+                                    }
+                                } else if entry.orderType == "booking" {
                                     NavigationLink("查看关联预约") { CustomerBookingDetailView(bookingId: entry.orderNo) }
                                 } else if entry.orderType == "shop_order" || entry.orderType == "diy_order" {
                                     NavigationLink("查看我的订单") { OrderListView(initialStatus: entry.orderType == "shop_order" ? "shop" : "diy") }
@@ -98,10 +105,10 @@ struct WalletView: View {
                     }
                 } else { ProgressView(L10n.text("正在读取账单…")) }
             }
-            Section { Text(L10n.text("钱包余额与真实消费分别记账。积分与功德值独立记录。")).font(.caption).foregroundStyle(.secondary) }
+            Section { Text(L10n.text("积分用于兑换与活动，成长值用于成长记录，均与现金账单分开。")).font(.caption).foregroundStyle(.secondary) }
         }
         .scrollContentBackground(.hidden).background(Color.bgPrimary)
-        .workspaceTitle(L10n.text("我的钱包")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
+        .workspaceTitle(L10n.text("收支记录")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
         .onChange(of: mode) { _, _ in page = 1 }
         .onChange(of: filter) { _, _ in page = 1 }
         .task(id: requestKey) { await load() }
@@ -116,33 +123,55 @@ struct WalletView: View {
         do {
             let result: CustomerWallet = try await APIClient.shared.request(.wallet(mode: mode, filter: filter, page: page))
             guard !Task.isCancelled, key == requestKey else { return }; data = result
-            let cash: CashBalance = try await CashAPI.request("payments/wallet/balance")
-            guard !Task.isCancelled, key == requestKey else { return }; cashBalance = cash
         } catch { guard !Task.isCancelled, key == requestKey else { return }; self.error = error.localizedDescription }
     }
 }
 
-// Cash and points are independent accounts. Shared by every native checkout.
 struct CashQuote: Decodable {
-    var pricing: GrowthPriceQuote? = nil
-    var mode: String? = nil; var balanceChannel: String? = nil
+    let pricing: GrowthPriceQuote?
     let payment: CashPayment?
-    let amountCents: Int64; let availableCents: Int64
-    let balanceEnabled: Bool; let mockEnabled: Bool; let experience: Bool
+    let amountCents: Int64
+    let stripeEnabled: Bool
+    let mockEnabled: Bool
+    let experience: Bool
+    let pendingPaymentNo: String?
 
-    // Reports debit the current wallet ledger; the non-debiting mock channel is excluded.
-    var walletChannel: String { balanceChannel ?? "balance" }
-    func allowsMock(for orderType: String) -> Bool { orderType != "ai_report" && mockEnabled }
+    var channel: String? {
+        guard amountCents >= 0, stripeEnabled != mockEnabled else { return nil }
+        if mockEnabled { return pendingPaymentNo == nil ? "mock" : nil }
+        return experience ? nil : "stripe"
+    }
 }
-struct CashPayment: Decodable { let id: Int64; let paymentNo: String; let status: String; let channel: String }
-struct CashBalance: Decodable {
-    var mode: String? = nil
-    struct Channel: Decodable, Identifiable { let id: String; let enabled: Bool }
-    struct Entry: Decodable, Identifiable { let id: Int64; let kind: String; let referenceNo: String; let deltaCents: Int64; let balanceAfterCents: Int64; let createdAt: String }
-    struct Recharge: Decodable, Identifiable { let rechargeNo: String; var id: String { rechargeNo }; let channel: String; let amountCents: Int64; let status: String; let payUrl: String; let refundCents: Int64; let createdAt: String }
-    let availableCents: Int64; let heldCents: Int64; let enabled: Bool
-    let channels: [Channel]; let entries: [Entry]; let recharges: [Recharge]; let hasMore: Bool
+
+struct CashPayment: Decodable {
+    let id: Int64
+    let paymentNo: String
+    let status: String
+    let channel: String
+    let payUrl: String?
+    let gardenOrderNo: String?
+
+    var checkoutURL: URL? {
+        guard channel == "stripe", status == "pending", let payUrl, let url = URL(string: payUrl),
+              url.scheme == "https", url.host == "checkout.stripe.com", url.user == nil, url.password == nil,
+              url.port == nil || url.port == 443 else { return nil }
+        return url
+    }
+
+    static func channelTitle(_ channel: String) -> String {
+        switch channel {
+        case "mock": L10n.text("模拟支付")
+        case "stripe": L10n.text("Stripe 银行卡")
+        case "demo_balance": L10n.text("历史模拟支付")
+        default: L10n.text("历史支付")
+        }
+    }
+
+    static func status(_ paymentNo: String, cancel: Bool = false) async throws -> Self {
+        try await CashAPI.request("payments/checkout/status", body: ["paymentNo": paymentNo, "cancel": cancel])
+    }
 }
+
 enum CashAPI {
     static func request<T: Decodable>(_ path: String, body: [String: Any]? = nil) async throws -> T {
         guard let url = URL(string: APIClient.shared.baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/" + path) else { throw APIError.invalidURL }
@@ -162,7 +191,7 @@ enum CashAPI {
         active = true; defer { active = false }
         let owner = AuthStore.shared.requestSession
         let quote: CashQuote = try await CashAPI.request("payments/checkout/quote", body:["orderType":kind,"orderNo":no])
-        guard AuthStore.shared.requestSession == owner else { throw CancellationError() }
+        guard AuthStore.shared.sessionID == owner.id else { throw CancellationError() }
         if let paid = quote.payment, paid.status == "success" { return PaymentCreateResult(id: paid.id, paymentNo: paid.paymentNo, payUrl: nil) }
         guard var top = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).filter({ $0.activationState == .foregroundActive }).flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { throw CancellationError() }
         while let next = top.presentedViewController { top = next }
@@ -184,144 +213,193 @@ enum CashAPI {
 private struct NativeCashier: View {
     @State var quote: CashQuote; let kind: String; let no: String; let owner: AuthRequestSession
     let finish: (Result<PaymentCreateResult, Error>) -> Void
-    @State private var channel: String
-    init(quote: CashQuote, kind: String, no: String, owner: AuthRequestSession, finish: @escaping (Result<PaymentCreateResult, Error>) -> Void) {
-        self._quote = State(initialValue: quote)
-        self._channel = State(initialValue: quote.walletChannel)
-        self.kind = kind; self.no = no; self.owner = owner; self.finish = finish
-    }
+    @Environment(\.scenePhase) private var phase
+    @State private var pending: CashPayment?
+    @State private var selectedOffer: GrowthOffer?
     @State private var busy = false
     @State private var error: String?
-    var demo: Bool { quote.mode == "demo" }
-    var balanceChannel: String { quote.walletChannel }
-    @State private var selectedOffer: GrowthOffer?
     @State private var stale = false
-    var offer: GrowthOffer? { selectedOffer ?? quote.pricing?.snapshot.selected }
-    var amount: Int64 { channel == "mock" ? quote.pricing?.grossCents ?? quote.amountCents : offer?.payableCents ?? quote.amountCents }
-    var canBalance: Bool { quote.balanceEnabled && quote.availableCents >= (offer?.payableCents ?? quote.amountCents) }
+    @State private var confirmingCancel = false
+
+    private var offer: GrowthOffer? { selectedOffer ?? quote.pricing?.snapshot.selected }
+    private var amount: Int64 { offer?.payableCents ?? quote.amountCents }
+    private var pendingNo: String? { pending?.paymentNo ?? quote.pendingPaymentNo }
+    private var actionTitle: String {
+        if busy { return L10n.text("正在确认…") }
+        if pendingNo != nil { return L10n.text("继续银行卡支付") }
+        return quote.mockEnabled ? L10n.text("确认模拟支付") : L10n.text("前往 Stripe 支付")
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section { Text("¥\(CashAPI.money(amount))").font(.largeTitle.bold()).monospacedDigit(); Text(L10n.text("订单 \(no)")).font(.caption).foregroundStyle(.secondary) }
-                if let pricing=quote.pricing, let offer, channel == "balance" {
+                Section {
+                    Text("¥" + CashAPI.money(amount)).font(.largeTitle.bold()).monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text(L10n.text("订单 \(no)")).font(.caption).foregroundStyle(.secondary)
+                }
+                if let pricing = quote.pricing, let offer, pendingNo == nil {
                     Section(L10n.text("选择优惠")) {
                         ForEach(pricing.snapshot.offers) { candidate in
-                            Button { selectedOffer=candidate } label: {
-                                HStack { VStack(alignment:.leading,spacing:5) {Text(GrowthAPI.label(candidate.kind));Text("¥"+GrowthAPI.money(candidate.payableCents)).font(.subheadline)};Spacer();if candidate.id==offer.id {Image(systemName:"checkmark.circle.fill")} }
-                            }.disabled(busy||stale)
+                            Button {
+                                AppMotion.perform(AppMotion.reveal) { selectedOffer = candidate }
+                            } label: {
+                                HStack {
+                                    Text(GrowthAPI.label(candidate.kind))
+                                    Spacer()
+                                    Text("¥" + GrowthAPI.money(candidate.payableCents)).monospacedDigit()
+                                    Image(systemName: candidate.id == offer.id ? "checkmark.circle.fill" : "circle")
+                                }
+                            }.disabled(busy || stale)
                         }
                         DisclosureGroup(L10n.text("查看优惠与成长明细")) {
-                            ForEach(offer.lines) { line in VStack(alignment:.leading,spacing:5) {Text(L10n.lookup(line.name)+" · ¥"+GrowthAPI.money(line.netCents));if line.discountCents>0 {Text(L10n.text("已优惠")+" ¥"+GrowthAPI.money(line.discountCents))};if !line.eligible {Text(L10n.text("不参与优惠")).font(.caption)} } }
-                            Text(L10n.text("预计成长值")+" +\(offer.estimatedGrowth) · "+L10n.text("完成后经过 7 天观察期入账"))
+                            ForEach(offer.lines) { line in
+                                Text(L10n.lookup(line.name) + " · ¥" + GrowthAPI.money(line.netCents))
+                                if line.discountCents > 0 { Text(L10n.text("已优惠") + " ¥" + GrowthAPI.money(line.discountCents)) }
+                                if !line.eligible { Text(L10n.text("不参与优惠")).font(.caption) }
+                            }
+                            Text(L10n.text("预计成长值") + " +\(offer.estimatedGrowth) · " + L10n.text("完成后经过 7 天观察期入账"))
                         }
-                        Text(L10n.text("优惠不叠加；确认时会重新核验价格与额度。" )).font(.caption)
                     }
                 }
-                Section(L10n.text("支付方式")) {
-                    Button { channel = balanceChannel } label: { HStack { Label(L10n.lookup(demo ? L10n.text("模拟余额支付") : L10n.text("钱包余额")), systemImage: "wallet.bifold"); Spacer(); if channel == balanceChannel { Image(systemName: "checkmark.circle.fill") } } }.disabled(busy || !canBalance)
-                    Text(L10n.lookup(quote.experience && !demo ? L10n.text("体验订单不能使用真实余额") : L10n.text("可用 ¥\(CashAPI.money(quote.availableCents))\(quote.balanceEnabled ? (canBalance ? "" : L10n.text(" · 余额不足")) : L10n.text(" · 暂未开通"))"))).font(.caption).foregroundStyle(.secondary)
-                    if quote.allowsMock(for: kind) { Button { channel = "mock" } label: { HStack { Text(L10n.text("演示支付，不扣真实资金")); Spacer(); if channel == "mock" { Image(systemName: "checkmark.circle.fill") } } }.disabled(busy) }
-                }
-                if let error { Section { Text(L10n.lookup(error)).foregroundStyle(.red);if stale {Button(L10n.text("重新获取报价")){Task{await refreshQuote()}}.disabled(busy)} } }
                 Section {
-                    Button(L10n.lookup(busy ? L10n.text("正在确认…") : channel == "mock" ? L10n.text("确认演示支付") : L10n.text("\(demo ? L10n.text("模拟支付") : L10n.text("确认支付")) ¥\(CashAPI.money(amount))"))) { Task { await pay() } }.disabled(busy || stale || (channel == balanceChannel && !canBalance)).accessibilityIdentifier("cashier-confirm")
-                    NavigationLink("查看钱包与充值") { CashBalanceView().onDisappear { Task { await refreshQuote() } } }.disabled(busy)
-                } footer: { Text(L10n.lookup(demo ? L10n.text("扣减测试余额，不收取真实费用。退款退回测试余额。") : L10n.text("余额支付的退款退回钱包，充值款可申请原路退回。"))) }
-            }.workspaceTitle(L10n.text("确认支付")).navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("取消")) { finish(.failure(APIError.serverError(409, "订单已保留，可稍后继续支付"))) }.disabled(busy) } }
-        }.task { await refreshQuote() }
-    }
-    @MainActor private func refreshQuote() async {
-            do {
-                let refreshed: CashQuote = try await CashAPI.request("payments/checkout/quote", body:["orderType":kind,"orderNo":no])
-                guard !Task.isCancelled else { return }
-                if let paid = refreshed.payment, paid.status == "success" { finish(.success(PaymentCreateResult(id: paid.id, paymentNo: paid.paymentNo, payUrl: nil))); return }
-                guard AuthStore.shared.requestSession == owner else {throw CancellationError()}
-                quote = refreshed
-                selectedOffer = refreshed.pricing?.snapshot.selected;stale=false;error=nil
-                channel = canBalance ? balanceChannel : quote.allowsMock(for: kind) ? "mock" : balanceChannel
-            } catch { self.error = error.localizedDescription }
+                    if quote.channel != nil || pendingNo != nil {
+                        Text(L10n.lookup(quote.mockEnabled ? "仅模拟收支，不会扣款。" : "Stripe 银行卡 · 退款原路返回"))
+                        Button(actionTitle) { Task { await checkout(open: true) } }
+                            .accessibilityIdentifier("cashier-confirm").disabled(busy || stale)
+                    } else {
+                        Text(L10n.text("此订单暂未开通支付"))
+                    }
+                    if pendingNo != nil {
+                        Button(L10n.text("重新查询")) { Task { await checkout(open: false) } }.disabled(busy)
+                        Button(L10n.text("关闭本次支付"), role: .destructive) { confirmingCancel = true }.disabled(busy)
+                    }
+                    if let error { Text(L10n.lookup(error)).foregroundStyle(Color.stateError) }
+                    if stale { Button(L10n.text("重新获取报价")) { Task { await refreshQuote() } }.disabled(busy) }
+                }
+            }
+            .workspaceTitle(L10n.text("确认支付"))
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("取消"), action: cancel).disabled(busy) } }
+            .confirmationDialog(L10n.text("关闭本次支付"), isPresented: $confirmingCancel) {
+                Button(L10n.text("确认关闭"), role: .destructive) { Task { await checkout(open: false, closing: true) } }
+            }
+        }
+        .onChange(of: phase) { _, value in
+            if value == .active, pendingNo != nil { Task { await checkout(open: false) } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AskXuanPaymentReturn"))) { _ in
+            if pendingNo != nil { Task { await checkout(open: false) } }
+        }
     }
 
-    @MainActor private func pay() async {
-        guard !busy, AuthStore.shared.requestSession == owner else { error = "登录账户已变化，请关闭重试"; return }
-        busy = true; defer { busy = false }
+    private func cancel() { finish(.failure(APIError.serverError(409, "订单已保留，可稍后继续支付"))) }
+
+    @MainActor private func refreshQuote() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
         do {
-            var body:[String:Any] = ["orderType":kind,"orderNo":no,"expectedCents":amount,"channel":channel]
-            if channel == "balance", let pricing=quote.pricing,let offer {
-                let held:GrowthPriceQuote=try await CashAPI.request("payments/checkout/reserve",body:["orderType":kind,"orderNo":no,"quoteId":pricing.quoteId,"offerKind":offer.kind,"couponId":offer.couponId,"expectedCents":amount]);body["quoteId"]=held.quoteId
-            }
-            let p: CashPayment = try await CashAPI.request("payments/checkout", body: body)
-            guard p.status == "success" else { throw APIError.serverError(409, "支付结果待确认，请刷新订单") }
-            await GrowthSync.shared.refresh()
-            finish(.success(PaymentCreateResult(id: p.id, paymentNo: p.paymentNo, payUrl: nil)))
-        } catch { if case APIError.serverError(let code, _) = error, [40901, 40902, 40903, 40941].contains(code) {stale=true}; self.error = error.localizedDescription }
-    }
-}
-struct CashBalanceView: View {
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.openURL) private var openURL
-    @State private var data: CashBalance?
-    @State private var error: String?
-    @State private var amount = "100"
-    @State private var channel = "wechat"
-    @State private var requestID = UUID().uuidString
-    @State private var busy = false
-    @State private var page = 1
-    @State private var refund: CashBalance.Recharge?
-    private var demo: Bool { data?.mode == "demo" }
-    private let labels = ["recharge": "充值到账", "payment": "余额支付", "order_refund": "订单退款", "refund_hold": "充值退款冻结", "recharge_refund": "充值款已退回"]
-    var body: some View {
-        Form {
-            Section(L10n.lookup(demo ? L10n.text("测试余额（模拟）") : L10n.text("可用余额"))) {
-                Text(L10n.lookup(data.map { "¥" + CashAPI.money($0.availableCents) } ?? "—")).font(.largeTitle.bold()).monospacedDigit()
-                Text(L10n.text("退款冻结 ¥\(CashAPI.money(data?.heldCents ?? 0))")).font(.caption).foregroundStyle(.secondary)
-                Button(L10n.text("刷新余额")) { Task { await load() } }
-            }
-            if let error { Section { Text(L10n.lookup(error)).foregroundStyle(.red) } }
-            Section(L10n.text("充值")) {
-                TextField(L10n.text("充值金额（元）"), text: $amount).keyboardType(.decimalPad).disabled(busy)
-                Picker(L10n.text("支付方式"), selection: $channel) { ForEach(data?.channels ?? []) { c in Text(L10n.lookup(c.id == "demo" ? L10n.text("模拟充值") : c.id == "wechat" ? L10n.text("微信支付") : L10n.text("支付宝"))).tag(c.id) } }.disabled(busy)
-                Button(L10n.lookup(busy ? L10n.text("正在处理…") : demo ? L10n.text("确认模拟充值") : L10n.text("前往支付"))) { Task { await recharge() } }.disabled(busy || data?.channels.first(where: { $0.id == channel })?.enabled != true)
-                Text(L10n.lookup(demo ? L10n.text("测试余额用于体验支付及退款，不代表真实资金，不可兑换或提现。") : data?.channels.contains(where: \.enabled) == true ? L10n.text("支付确认后到账。返回后请刷新余额。") : L10n.text("微信、支付宝充值暂未开通。演示支付不会增加余额。"))).font(.caption).foregroundStyle(.secondary)
-            }
-            Section(L10n.text("余额流水")) {
-                ForEach(data?.entries ?? []) { e in VStack(alignment: .leading, spacing: 6) { HStack { Text(L10n.lookup(labels[e.kind] ?? e.kind)); Spacer(); Text(L10n.lookup((e.deltaCents > 0 ? "+" : "") + CashAPI.money(e.deltaCents))).monospacedDigit() }; Text(L10n.lookup(e.createdAt)).font(.caption).foregroundStyle(.secondary); Text(L10n.text("余额 ¥\(CashAPI.money(e.balanceAfterCents))")).font(.caption) } }
-                if data?.entries.isEmpty == true { Text(L10n.lookup(demo ? L10n.text("暂无测试余额变动") : L10n.text("暂无真实余额变动"))).foregroundStyle(.secondary) }
-                HStack { Button(L10n.text("上一页")) { page -= 1 }.disabled(page == 1); Spacer(); Text(L10n.text("第 \(page) 页")); Spacer(); Button(L10n.text("下一页")) { page += 1 }.disabled(data?.hasMore != true) }.buttonStyle(.borderless)
-            }
-            Section(L10n.lookup(demo ? L10n.text("模拟充值记录") : L10n.text("充值与原路退款"))) {
-                ForEach(data?.recharges ?? []) { r in VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.text("\(r.channel == "demo" ? L10n.text("模拟") : r.channel == "wechat" ? L10n.text("微信") : L10n.text("支付宝"))充值 ¥\(CashAPI.money(r.amountCents))"))
-                    Text(L10n.lookup(["pending":"等待支付确认","success":"充值成功","refund_pending":"原路退款处理中","refunded":"充值退款完成","closed":"充值已关闭"][r.status] ?? r.status)).font(.caption).foregroundStyle(.secondary)
-                    Text(L10n.lookup(r.createdAt)).font(.caption2)
-                    if r.status == "success", (data?.availableCents ?? 0) > 0 { Button(L10n.text("申请原路退回")) { refund = r }.disabled(busy) }
-                } }
-            }
-        }.workspaceTitle(L10n.text("钱包余额")).navigationBarTitleDisplayMode(.inline)
-            .task(id: page) { await load() }.refreshable { await load() }
-            .onChange(of: amount) { _, _ in requestID = UUID().uuidString }
-            .onChange(of: channel) { _, _ in requestID = UUID().uuidString }
-            .onChange(of: scenePhase) { _, value in if value == .active { Task { await load() } } }
-            .confirmationDialog(L10n.lookup(demo ? L10n.text("撤回测试余额") : L10n.text("确认原路退款")), isPresented: Binding(get: { refund != nil }, set: { if !$0 { refund = nil } }), presenting: refund) { r in
-                Button(L10n.text("退回 ¥\(CashAPI.money(min(r.amountCents, data?.availableCents ?? 0)))")) { Task { await refundRecharge(r) } }
-                Button(L10n.text("取消"), role: .cancel) { refund = nil }
-            } message: { _ in Text(L10n.lookup(demo ? L10n.text("撤回本次充值的测试余额，不向任何账户转账。") : L10n.text("先冻结相应余额，再退回本次充值的微信／支付宝账户。每笔充值支持一次退款。"))) }
-    }
-    @MainActor private func load() async { do { data = try await CashAPI.request("payments/wallet/balance?page=\(page)"); if data?.channels.first(where: { $0.id == channel && $0.enabled }) == nil, let first = data?.channels.first(where: \.enabled) { channel = first.id }; error = nil } catch { self.error = error.localizedDescription } }
-    @MainActor private func recharge() async {
-        guard !busy else { return }; busy = true; defer { busy = false }
-        do {
-            guard amount.range(of: "^\\d+(\\.\\d{1,2})?$", options: .regularExpression) != nil, let value = Decimal(string: amount), value >= 1, value <= 5000 else { throw APIError.serverError(400, "请输入 1 至 5000 元，最多两位小数") }
-            let cents = NSDecimalNumber(decimal: value * 100).int64Value
-            let r: CashBalance.Recharge = try await CashAPI.request("payments/wallet/recharges", body: ["channel": channel, "amountCents": cents, "requestId": requestID])
-            if r.status == "success" { await load(); requestID = UUID().uuidString; return }
-            guard let url = URL(string: r.payUrl), url.scheme == "https", ["wx.tenpay.com","openapi.alipay.com","openapi-sandbox.dl.alipaydev.com"].contains(url.host ?? "") else { throw APIError.invalidURL }
-            openURL(url)
+            let updated: CashQuote = try await CashAPI.request("payments/checkout/quote", body: ["orderType": kind, "orderNo": no])
+            guard AuthStore.shared.sessionID == owner.id else { throw CancellationError() }
+            if let paid = updated.payment, paid.status == "success" { await complete(paid); return }
+            quote = updated
+            selectedOffer = nil
+            stale = false
+            error = nil
         } catch { self.error = error.localizedDescription }
     }
-    @MainActor private func refundRecharge(_ r: CashBalance.Recharge) async {
-        guard !busy else { return }; busy = true; defer { busy = false }
-        do { let _: CashBalance.Recharge = try await CashAPI.request("payments/wallet/recharge/refund", body: ["rechargeNo": r.rechargeNo, "amountCents": min(r.amountCents, data?.availableCents ?? 0)]); refund = nil; await load() } catch { self.error = error.localizedDescription }
+
+    @MainActor private func complete(_ payment: CashPayment) async {
+        await GrowthSync.shared.refresh()
+        finish(.success(PaymentCreateResult(id: payment.id, paymentNo: payment.paymentNo, payUrl: nil)))
+    }
+
+    @MainActor private func checkout(open: Bool, closing: Bool = false) async {
+        guard !busy else { return }
+        guard AuthStore.shared.sessionID == owner.id else { error = "登录账户已变化，请关闭重试"; return }
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            let result: CashPayment
+            if let pendingNo {
+                result = try await CashPayment.status(pendingNo, cancel: closing)
+            } else {
+                guard let channel = quote.channel, open else { return }
+                var body: [String: Any] = ["orderType": kind, "orderNo": no, "expectedCents": amount, "channel": channel]
+                if let pricing = quote.pricing, let offer {
+                    let held: GrowthPriceQuote = try await CashAPI.request("payments/checkout/reserve", body: [
+                        "orderType": kind, "orderNo": no, "quoteId": pricing.quoteId, "offerKind": offer.kind,
+                        "couponId": offer.couponId, "expectedCents": amount
+                    ])
+                    guard AuthStore.shared.sessionID == owner.id, held.payableCents == amount else { throw APIError.serverError(40941, "报价已变化") }
+                    body["quoteId"] = held.quoteId
+                }
+                result = try await CashAPI.request("payments/checkout", body: body)
+            }
+            guard AuthStore.shared.sessionID == owner.id else { throw CancellationError() }
+            if result.status == "closed" { cancel(); return }
+            if result.status == "success", result.channel == quote.channel { await complete(result); return }
+            if result.status == "pending", result.channel == "stripe" {
+                pending = result
+                if open, let url = result.checkoutURL, await UIApplication.shared.open(url) { return }
+            }
+            error = "正在确认支付结果，请查看收支记录"
+        } catch {
+            if case APIError.serverError(let code, _) = error, [40901, 40902, 40903, 40941].contains(code) { stale = true }
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+struct NativePaymentResult: View {
+    let paymentNo: String
+    @Environment(\.scenePhase) private var phase
+    @EnvironmentObject private var auth: AuthStore
+    @State private var payment: CashPayment?
+    @State private var busy = false
+    @State private var error: String?
+    @State private var confirmingCancel = false
+
+    var body: some View {
+        List {
+            Section {
+                if let payment {
+                    Label(L10n.lookup(["success":"支付成功", "pending":"待支付", "closed":"已关闭", "failed":"支付失败", "refunded":"已退款", "refunding":"退款中"][payment.status] ?? "等待确认"),
+                          systemImage: payment.status == "success" ? "checkmark.circle.fill" : "creditcard")
+                    Text(paymentNo).textSelection(.enabled).font(.caption)
+                    if payment.status == "pending" {
+                        if let url = payment.checkoutURL {
+                            Button(L10n.text("继续银行卡支付")) { UIApplication.shared.open(url) }
+                        }
+                        Button(L10n.text("关闭本次支付"), role: .destructive) { confirmingCancel = true }
+                    }
+                    if payment.gardenOrderNo != nil { NavigationLink(L10n.text("回到问玄·十方查看供奉")) { ShifangOrders() } }
+                }
+                if let error { Text(error).foregroundStyle(Color.stateError) }
+                if busy { ProgressView() } else { Button(L10n.text("重新查询")) { Task { await refresh() } } }
+            }.disabled(busy)
+            NavigationLink(L10n.text("收支记录")) { WalletView() }
+        }
+        .workspaceTitle(L10n.text("支付结果")).toolbar(.visible, for: .navigationBar)
+        .task(id: auth.sessionID) { payment = nil; await refresh() }
+        .onChange(of: phase) { _, status in
+            if status == .active, payment?.status == "pending" { Task { await refresh() } }
+        }
+        .confirmationDialog(L10n.text("关闭本次支付"), isPresented: $confirmingCancel) {
+            Button(L10n.text("确认关闭"), role: .destructive) { Task { await refresh(cancel: true) } }
+        }
+    }
+
+    @MainActor private func refresh(cancel: Bool = false) async {
+        guard !busy else { return }
+        guard !paymentNo.isEmpty, auth.isLoggedIn else { error = L10n.text("请登录后查看支付结果"); return }
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            payment = try await CashPayment.status(paymentNo, cancel: cancel)
+            if payment?.status == "success" { await GrowthSync.shared.refresh() }
+        } catch { self.error = error.localizedDescription }
     }
 }

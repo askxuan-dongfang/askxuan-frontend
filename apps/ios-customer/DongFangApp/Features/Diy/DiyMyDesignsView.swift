@@ -15,9 +15,10 @@ struct DiyMyDesignsView: View {
     @State private var selectedFilter = "all"
     @StateObject private var editorModel = DiyViewModel()
     @State private var showEditor = false
+    @State private var page = 1
+    @State private var more = false
     @State private var publicationDesign: MyDesignItem?
     @State private var publishesSelection = false
-    @State private var showPublicationConfirm = false
     @State private var busyDesignId: Int64?
 
     var body: some View {
@@ -61,12 +62,20 @@ struct DiyMyDesignsView: View {
                                     HStack {
                                         Button(L10n.text("继续编辑")) { openEditor(design) }
                                             .accessibilityIdentifier("diy-edit-design-\(design.id)")
+                                        NavigationLink {
+                                            DiyDetailView(designId: design.id, mine: true)
+                                        } label: {
+                                            Image(systemName: "eye").frame(width: 44, height: 44)
+                                        }.accessibilityLabel(L10n.text("作品详情"))
                                         Spacer()
                                         if design.status == "public" {
                                             Button(L10n.text("下架")) { confirmPublication(design, published: false) }
                                                 .accessibilityIdentifier("diy-unpublish-design-\(design.id)")
                                         }
-                                        if design.status != "public" || design.draftChanged == true {
+                                        if design.status == "public", design.draftChanged != true {
+                                            Button(L10n.text("编辑标签")) { confirmPublication(design, published: true) }
+                                                .accessibilityIdentifier("diy-tags-\(design.id)")
+                                        } else {
                                             Button(L10n.lookup(design.status == "public" ? "发布新定稿" : "发布到广场")) {
                                                 confirmPublication(design, published: true)
                                             }.disabled(!design.canPublish)
@@ -96,6 +105,10 @@ struct DiyMyDesignsView: View {
                             Button(L10n.text("重新加载")) { Task { await load() } }.frame(minHeight: 44)
                         }
                     }
+                    if more {
+                        Button(L10n.text("浏览更多作品")) { Task { await load(append: true) } }
+                            .frame(maxWidth: .infinity, minHeight: 44).disabled(isLoading)
+                    }
                 }
                 .padding(16).padding(.bottom, AppSpacing.navBottom)
             }
@@ -106,8 +119,8 @@ struct DiyMyDesignsView: View {
         .task { await load() }
         .boardVisit(.diy)
         .sheet(isPresented: $showEditor, onDismiss: { Task { await load() } }) { NavigationStack { DiyDesignView(viewModel: editorModel) } }
-        .confirmationDialog(L10n.lookup(publishesSelection ? "将发布已付款且确认的定稿版本，供其他人分享、复制和定制。" : "下架后，仅你可见；已有副本与订单保留。"), isPresented: $showPublicationConfirm, titleVisibility: .visible) {
-            Button(L10n.lookup(publishesSelection ? "确认发布" : "确认下架")) { updatePublication() }
+        .sheet(item: $publicationDesign, onDismiss: { Task { await load() } }) { item in
+            DiyPublicationSheet(item: item, publish: publishesSelection)
         }
         .alert(L10n.text("提示"), isPresented: Binding(get: { errorMessage != nil && !designs.isEmpty }, set: { if !$0 { errorMessage = nil } })) {
             Button(L10n.text("好的"), role: .cancel) {}
@@ -125,27 +138,9 @@ struct DiyMyDesignsView: View {
             else { errorMessage = editorModel.errorMessage ?? L10n.text("暂时无法打开作品") }
         }
     }
-    private func updatePublication() {
-        guard let design = publicationDesign, busyDesignId == nil else { return }
-        let shouldPublish = publishesSelection
-        busyDesignId = design.id
-        Task {
-            await editorModel.loadDesign(id: design.id, checkAvailability: false, persistRestoredDraft: false)
-            if editorModel.currentDesign?.id == design.id && editorModel.isDesignOwner {
-                await editorModel.setPublication(shouldPublish)
-            }
-            let failure = editorModel.errorMessage
-            busyDesignId = nil
-            await load()
-            if let failure { errorMessage = failure }
-        }
-    }
-
     private func confirmPublication(_ design: MyDesignItem, published: Bool) {
-        guard !published || design.canPublish else { return }
-        publicationDesign = design
         publishesSelection = published
-        showPublicationConfirm = true
+        publicationDesign = design
     }
 
     @ViewBuilder
@@ -164,15 +159,18 @@ struct DiyMyDesignsView: View {
         designs.filter { selectedFilter == "all" || (selectedFilter == "ordered" ? $0.hasOrder : $0.status == "public") }
     }
 
-    private func load() async {
+    private func load(append: Bool = false) async {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         errorMessage = nil
         do {
-            let resp: PageResponse<MyDesignItem> = try await APIClient.shared.request(
-                .diyMyDesigns(page: 1, size: 50))
-            designs = resp.list
+            let next = append ? page + 1 : 1
+            let resp: PageResponse<MyDesignItem> = try await APIClient.shared.request(.diyMyDesigns(page: next, size: 50))
+            var seen = Set(append ? designs.map(\.id) : [])
+            designs = (append ? designs : []) + resp.list.filter { seen.insert($0.id).inserted }
+            page = next
+            more = !resp.list.isEmpty && next * resp.size < resp.total
         } catch {
             if (error as? APIError)?.isCancellation == true || error is CancellationError { return }
             errorMessage = error.localizedDescription
@@ -265,5 +263,132 @@ struct DiyMyDesignsView: View {
         case "in_return":             return "退换中"
         default:                      return status ?? "已下单"
         }
+    }
+}
+
+/// Load the author's revision before showing the confirmation. Keep that revision until the user refreshes.
+private struct DiyPublicationSheet: View {
+    let item: MyDesignItem
+    let publish: Bool
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var model = DiyViewModel()
+    @State private var tags = DiyDesignTags()
+    @State private var loadedTags = false
+
+    private var ready: Bool {
+        model.isDesignOwner && model.currentDesign?.id == item.id && model.errorMessage == nil
+            && (!publish || model.currentDesign?.publicationEligibility?.canPublish == true)
+    }
+
+    private var title: String {
+        if !publish { return L10n.text("下架作品") }
+        if item.status != "public" { return L10n.text("发布到广场") }
+        return item.draftChanged == true ? L10n.text("发布新定稿") : L10n.text("编辑发布标签")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if model.isLoading {
+                        ProgressView(L10n.text("正在核验发布资格…"))
+                    } else if let failure = model.errorMessage {
+                        Label(L10n.lookup(failure), systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                    } else if let design = model.currentDesign {
+                        Text(design.name).font(.headline)
+                        if !publish {
+                            Text(L10n.text("下架后，其他人将无法查看或复制作品，已有副本与订单不受影响。"))
+                        } else if let result = design.publicationEligibility {
+                            Text(result.localizedMessage)
+                        } else {
+                            Text(L10n.text("发布资格暂不可用，请刷新后重试"))
+                        }
+                    }
+                    if !ready && !model.isLoading {
+                        Button(L10n.text("刷新资格")) { Task { await refresh() } }
+                    }
+                }
+                if publish && loadedTags {
+                    options(L10n.text("五行"), choices: DiyDesignTags.elements, selected: $tags.fiveElements)
+                    options(L10n.text("寓意"), choices: DiyDesignTags.meaningsOptions, selected: $tags.meanings)
+                }
+            }
+            .disabled(model.isSubmitting)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.text("取消")) { dismiss() }.disabled(model.isSubmitting)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.lookup(!publish ? "确认下架" : item.status == "public" ? "确认更新" : "确认发布"),
+                           role: publish ? nil : .destructive) {
+                        Task {
+                            await model.setPublication(publish, tags: tags)
+                            if model.errorMessage == nil { dismiss() }
+                        }
+                    }.disabled(!ready || model.isLoading || model.isSubmitting)
+                }
+            }
+            .task { await refresh() }
+            .interactiveDismissDisabled(model.isSubmitting)
+        }
+    }
+
+    private func refresh() async {
+        await model.loadDesign(id: item.id, checkAvailability: false, persistRestoredDraft: false)
+        if let design = model.currentDesign, !loadedTags {
+            tags = design.tags
+            loadedTags = true
+        }
+    }
+
+    private func options(_ name: String, choices: [(code: String, label: String)], selected: Binding<[String]>) -> some View {
+        Section(name + L10n.text(" · 选填，可多选")) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 108))], spacing: 8) {
+                ForEach(choices, id: \.code) { choice in
+                    let active = selected.wrappedValue.contains(choice.code)
+                    Button {
+                        AppMotion.perform {
+                            if active { selected.wrappedValue.removeAll { $0 == choice.code } }
+                            else { selected.wrappedValue.append(choice.code) }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: active ? "checkmark.circle.fill" : "circle")
+                                .contentTransition(.symbolEffect(.replace))
+                            Text(L10n.lookup(choice.label))
+                        }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(active ? Color.accentDefault : Color.textSecondary)
+                            .background(active ? Color.accentDefault.opacity(0.1) : Color.clear, in: Capsule())
+                    }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+                }
+            }
+        }
+    }
+}
+
+struct DiyOwnedEditor: View {
+    let designID: Int64
+    @StateObject private var model = DiyViewModel()
+
+    var body: some View {
+        Group {
+            if model.isDesignOwner, model.currentDesign?.id == designID {
+                DiyDesignView(viewModel: model)
+            } else if model.isLoading {
+                ProgressView(L10n.text("正在展开作品"))
+            } else {
+                ContentUnavailableView {
+                    Label(L10n.text("暂时无法打开作品"), systemImage: "lock")
+                } actions: {
+                    Button(L10n.text("重新加载")) { Task { await load() } }
+                }
+            }
+        }.task(id: designID) { await load() }
+    }
+
+    private func load() async {
+        await model.loadDesign(id: designID, checkAvailability: false, persistRestoredDraft: false)
     }
 }

@@ -40,6 +40,7 @@ enum Endpoint {
     case masterBookingDetail(id: String)
     /// PUT admin/masters/bookings/{id}/confirm
     case masterBookingConfirm(id: String, remark: String?)
+    case masterBookingCancel(id: String, remark: String)
     /// PUT admin/masters/bookings/{id}/start
     case masterBookingStart(id: String, remark: String?)
     /// PUT admin/masters/bookings/{id}/complete
@@ -98,6 +99,9 @@ enum Endpoint {
     // MARK: - 评价
     /// GET admin/masters/reviews
     case masterReviews(rating: Int?, page: Int, size: Int)
+    case masterBookingReview(String)
+    case reviewRatings
+    case masterReviewReply(id: Int64, content: String)
 
     // MARK: - 社区内容 / 大师广场
     /// GET admin/masters/community/posts
@@ -141,6 +145,8 @@ enum Endpoint {
             return "admin/masters/bookings"
         case .masterBookingDetail(let id):
             return "admin/masters/bookings/\(id)"
+        case .masterBookingCancel(let id, _):
+            return "admin/masters/bookings/\(id)/cancel"
         case .masterBookingConfirm(let id, _):
             return "admin/masters/bookings/\(id)/confirm"
         case .masterBookingStart(let id, _):
@@ -195,6 +201,12 @@ enum Endpoint {
         // 评价
         case .masterReviews:
             return "admin/masters/reviews"
+        case .masterBookingReview:
+            return "admin/reviews"
+        case .reviewRatings:
+            return "reviews/ratings"
+        case .masterReviewReply(let id, _):
+            return "admin/reviews/\(id)/reply"
         // 社区内容
         case .masterCommunityPosts:
             return "admin/masters/community/posts"
@@ -221,8 +233,8 @@ enum Endpoint {
         case .liveRoomClose(let id):
             return "live/rooms/\(id)/close"
         // 提现
-        case .simulateWalletPayout: return "finance/wallet/master/simulate-payout"
-        case .providerWallet: return "finance/wallet/master"
+        case .simulateWalletPayout: return "finance/records/master/simulate-payout"
+        case .providerWallet: return "finance/records/master"
         case .withdrawalApply:
             return "admin/finance/withdrawals/apply"
         }
@@ -233,12 +245,12 @@ enum Endpoint {
         switch self {
  case .accountAuth(_,let body): return body == nil ? .GET:.POST
         case .simulateWalletPayout, .adminLogin, .authRefresh, .authIMToken, .withdrawalApply, .registerDeviceToken, .bookingChatSend, .chatSend,
-             .masterServiceTagsUpdate,
+             .masterReviewReply,
              .masterCommunityPostCreate, .mediaUploadCredential, .mediaComplete,
              .liveRoomCreate, .liveRoomStart, .liveRoomClose:
             return .POST
-        case .masterScheduleUpdate, .masterProfileUpdate,
-             .masterBookingConfirm, .masterBookingStart, .masterBookingComplete,
+        case .masterScheduleUpdate, .masterProfileUpdate, .masterServiceTagsUpdate,
+             .masterBookingConfirm, .masterBookingStart, .masterBookingComplete, .masterBookingCancel,
              .blessingTaskAccept, .blessingTaskStart, .blessingTaskComplete, .blessingTaskReject,
              .masterMessageRead, .masterCommunityPostUpdate, .masterCommunityPostStatus,
              .liveRoomBindOpenIM:
@@ -299,6 +311,11 @@ enum Endpoint {
                 URLQueryItem(name: "page", value: String(page)),
                 URLQueryItem(name: "size", value: String(size))
             ]
+        case .masterBookingReview(let bookingId):
+            return [URLQueryItem(name: "targetType", value: "booking"),
+                    URLQueryItem(name: "targetId", value: bookingId),
+                    URLQueryItem(name: "status", value: "normal"),
+                    URLQueryItem(name: "page", value: "1"), URLQueryItem(name: "size", value: "1")]
         case .masterReviews(let rating, let page, let size):
             var items = [
                 URLQueryItem(name: "page", value: String(page)),
@@ -331,6 +348,8 @@ enum Endpoint {
             return AnyEncodable(req)
         case .authRefresh(let refresh):
             return AnyEncodable(["refreshToken": refresh])
+        case .masterBookingCancel(_, let remark):
+            return AnyEncodable(RemarkBody(remark: remark))
         case .masterBookingConfirm(_, let remark), .masterBookingStart(_, let remark),
              .masterBookingComplete(_, let remark):
             return AnyEncodable(RemarkBody(remark: remark))
@@ -340,6 +359,8 @@ enum Endpoint {
             return AnyEncodable(CertificateBody(certificateUrls: urls))
         case .masterScheduleUpdate(let date, let timeSlots, let status, let revision):
             return AnyEncodable(ScheduleUpdateBody(revision: revision, date: date, timeSlots: timeSlots, status: status))
+        case .masterReviewReply(_, let content):
+            return AnyEncodable(["replierType": "master", "replierId": "", "content": content])
         case .masterServiceTagsUpdate(let req):
             return AnyEncodable(req)
         case .masterProfileUpdate(let req):

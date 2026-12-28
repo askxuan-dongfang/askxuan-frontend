@@ -10,153 +10,133 @@ import SwiftUI
 
 struct ServiceTagsView: View {
     // 固定目录（与统一数据字典一致）
-    private static let catalog: [(code: String, name: String)] = [
-        ("S001", "祈福"), ("S002", "供灯"), ("S003", "上香"), ("S004", "还愿"),
-        ("S005", "超度"), ("S006", "开光"), ("S007", "化太岁"), ("S008", "求姻缘"),
-        ("S009", "求财运"), ("S010", "求事业"), ("S011", "求风水"), ("S012", "求健康"),
-        ("S013", "求学业")
+    private static let catalog: [(code: String, name: String, detail: String)] = [
+        ("S001", "祈福", "为信众祈福消灾，保佑平安"),
+        ("S002", "供灯", "佛前供灯续明，破除无明"),
+        ("S003", "上香", "敬香供养，心诚则灵"),
+        ("S004", "还愿", "还愿酬神，圆满誓约"),
+        ("S005", "超度", "超度亡灵，往生净土"),
+        ("S006", "开光", "为法器饰品开光，增强灵性"),
+        ("S007", "化太岁", "化解太岁，趋吉避凶"),
+        ("S008", "求姻缘", "姻缘测算与祈福"),
+        ("S009", "求财运", "招财纳福"),
+        ("S010", "求事业", "事业顺遂，贵人扶持"),
+        ("S011", "求风水", "风水调理，家宅安宁"),
+        ("S012", "求健康", "消灾祛病，身心康泰"),
+        ("S013", "求学业", "学业有成，金榜题名")
     ]
 
-    @State private var myTags: [String: Double] = [:]   // serviceCode -> price
-    @State private var isLoading = false
-    @State private var isSaving = false
-    @State private var errorMessage: String?
-    @State private var saveMessage = ""
-    @State private var showSaveMessage = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var prices: [String: String] = [:]
+    @State private var original: [String: String]?
+    @State private var enabled = Set<String>()
+    @State private var saving = false
+    @State private var loading = false
+    @State private var error: String?
+    @State private var saved = false
 
-    var body: some View {
-        Group {
-            if isLoading && myTags.isEmpty {
-                ProgressView(L10n.text("正在加载服务标签"))
-                    .tint(Color.accentDefault)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: AppSpacing.md) {
-                        Text(L10n.text("勾选你提供的服务并定价；取消勾选即下架该标签。"))
-                            .font(AppTypography.caption)
-                            .foregroundStyle(Color.textTertiary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, AppSpacing.lg)
-                            .padding(.top, AppSpacing.md)
-
-                        ForEach(Self.catalog, id: \.code) { item in
-                            tagRow(item)
-                        }
-                    }
-                    .padding(.bottom, AppSpacing.navBottom + 32)
-                }
-                .refreshable { await load() }
-            }
+    private var current: [String: String] { prices.filter { enabled.contains($0.key) } }
+    private var changed: Bool { original != nil && original != current }
+    private var tags: [MasterServiceTagPayload] {
+        enabled.sorted().compactMap { code in
+            guard let text = prices[code], let value = Double(text), value.isFinite, value >= 0 else { return nil }
+            return MasterServiceTagPayload(serviceCode: code, price: value)
         }
-        .background(Color.bgPrimary)
-        .workspaceTitle(L10n.text("服务标签"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    save()
-                } label: {
-                    if isSaving {
-                        ProgressView().tint(Color.accentDefault)
-                    } else {
-                        Text(L10n.text("保存")).font(AppTypography.body.weight(.semibold))
-                            .foregroundStyle(Color.accentDefault)
-                    }
-                }
-                .disabled(isSaving)
-            }
-        }
-        .alert(L10n.text("保存结果"), isPresented: $showSaveMessage) {
-            Button(L10n.text("知道了"), role: .cancel) {}
-        } message: {
-            Text(L10n.lookup(saveMessage))
-        }
-        .task { await load() }
     }
 
-    private func tagRow(_ item: (code: String, name: String)) -> some View {
-        let enabled = myTags[item.code] != nil
-        return HStack(spacing: AppSpacing.md) {
-            Button {
-                if enabled {
-                    myTags.removeValue(forKey: item.code)
-                } else {
-                    myTags[item.code] = 0
-                }
-            } label: {
-                Image(systemName: enabled ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(enabled ? Color.brandDefault : Color.textTertiary)
+    var body: some View {
+        List {
+            if loading { ProgressView(L10n.text("正在加载服务与价格")) }
+            if let error {
+                Text(L10n.lookup(error)).foregroundStyle(Color.stateError)
+                if original == nil { Button(L10n.text("重试")) { Task { await load() } } }
             }
-            .buttonStyle(CardPressButtonStyle())
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.lookup(item.name)).font(AppTypography.body.weight(.medium))
-                    .foregroundStyle(Color.textPrimary)
-                Text(L10n.lookup(item.code)).font(.caption2).foregroundStyle(Color.textTertiary)
-            }
-
-            Spacer()
-
-            if enabled {
-                HStack(spacing: 4) {
-                    Text("¥")
-                        .font(AppTypography.supporting)
-                        .foregroundStyle(Color.textSecondary)
-                    TextField(L10n.text("价格"), text: Binding(
-                        get: { myTags[item.code].map { String(format: "%.0f", $0) } ?? "" },
-                        set: { myTags[item.code] = Double($0) ?? 0 }
-                    ))
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 88)
-                    .font(AppTypography.body)
-                    .foregroundStyle(Color.brandDefault)
+            if original != nil {
+                Section {
+                    ForEach(Self.catalog, id: \.code) { code, name, detail in
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                            : AnyLayout(HStackLayout(spacing: 10))
+                        layout {
+                            Toggle(isOn: Binding(
+                                get: { enabled.contains(code) },
+                                set: { on in
+                                    if on { enabled.insert(code); if prices[code] == nil { prices[code] = "" } }
+                                    else { enabled.remove(code) }
+                                }
+                            )) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(L10n.lookup(name)).font(.headline)
+                                    Text(L10n.lookup(detail)).font(.caption).foregroundStyle(Color.textSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }.accessibilityIdentifier("master.service.\(code)")
+                            if enabled.contains(code) {
+                                HStack(spacing: 4) {
+                                    Text("¥").foregroundStyle(Color.textSecondary)
+                                    TextField(L10n.text("价格"), text: Binding(get: { prices[code] ?? "" }, set: { prices[code] = $0 }))
+                                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                                        .monospacedDigit().frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 88, minHeight: 44)
+                                        .accessibilityLabel(L10n.lookup(name) + L10n.text("价格"))
+                                        .accessibilityIdentifier("master.price.\(code)")
+                                }.transition(.opacity)
+                            }
+                        }.frame(minHeight: 48)
+                            .animation(reduceMotion ? nil : AppMotion.selection, value: enabled.contains(code))
+                    }
+                } footer: {
+                    Text(L10n.lookup(tags.count == enabled.count ? "关闭服务开关并保存，即可下架该服务。" : "请为每项已开启的服务填写不小于零的有效价格。"))
+                        .foregroundStyle(tags.count == enabled.count ? Color.textSecondary : Color.stateError)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color.bgTertiary)
-                .cornerRadius(AppRadius.md)
+                .disabled(saving)
+                .listRowBackground(Color.bgSecondary)
             }
         }
-        .padding(.horizontal, AppSpacing.lg)
-        .padding(.vertical, 10)
-        .background(Color.bgSecondary)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.borderDivider).frame(height: 1).padding(.leading, 60)
+        .scrollContentBackground(.hidden).background(Color.bgPrimary)
+        .workspaceTitle(L10n.text("服务与价格")).navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            if #available(iOS 27.0, *) {
+                ToolbarItem(placement: .topBarPinnedTrailing) { saveButton }.visibilityPriority(.high)
+            } else {
+                ToolbarItem(placement: .confirmationAction) { saveButton }
+            }
         }
+        .alert(L10n.text("服务与价格已保存"), isPresented: $saved) { Button(L10n.text("完成")) {} }
+        .task { if original == nil { await load() } }
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(MasterDraftGuard(changed: changed, saving: saving))
+        .sensoryFeedback(.success, trigger: saved) { _, value in value }
+    }
+
+    private var saveButton: some View {
+        Button(L10n.text("保存")) { Task { await save() } }
+            .disabled(!changed || saving || loading || tags.count != enabled.count)
     }
 
     private func load() async {
-        if myTags.isEmpty { isLoading = true }
-        errorMessage = nil
+        loading = true
+        error = nil
+        defer { loading = false }
         do {
-            let resp: MasterServiceTagsResponse = try await APIClient.shared.request(.masterServiceTags)
-            var map: [String: Double] = [:]
-            for t in resp.list {
-                map[t.serviceCode] = t.price
-            }
-            myTags = map
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        isLoading = false
+            let response: MasterServiceTagsResponse = try await APIClient.shared.request(.masterServiceTags)
+            for item in response.list { prices[item.serviceCode] = NSDecimalNumber(value: item.price).stringValue }
+            original = prices
+            enabled = Set(prices.keys)
+        } catch { self.error = error.localizedDescription }
     }
 
-    private func save() {
-        isSaving = true
-        let tags = myTags.map { MasterServiceTagPayload(serviceCode: $0.key, price: $0.value) }
-        Task {
-            defer { isSaving = false }
-            do {
-                let _: MasterServiceTagsResponse = try await APIClient.shared.request(
-                    .masterServiceTagsUpdate(MasterServiceTagsUpdateRequest(tags: tags)))
-                saveMessage = "服务标签已保存"
-            } catch {
-                saveMessage = error.localizedDescription
-            }
-            showSaveMessage = true
-        }
+    private func save() async {
+        guard changed, !saving, !loading, tags.count == enabled.count else { return }
+        saving = true
+        defer { saving = false }
+        do {
+            let _: MasterServiceTagsResponse = try await APIClient.shared.request(
+                .masterServiceTagsUpdate(MasterServiceTagsUpdateRequest(tags: tags)))
+            original = current
+            error = nil
+            saved = true
+        } catch { self.error = error.localizedDescription }
     }
 }

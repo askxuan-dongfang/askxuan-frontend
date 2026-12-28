@@ -1,6 +1,6 @@
 # 问玄东方前端 0.0.1
 
-本仓库维护信众/法师原生 iOS、统一运营与寺院 Web 后台及共享视觉资源。`apps/web-h5` 位于本目录内，但属于独立 Git 仓库，须单独查看状态和提交。
+本仓库维护四款 iOS、两款 macOS 应用、统一运营与寺院 Web 后台及共享视觉资源。`apps/web-h5` 位于本目录内，但属于独立 Git 仓库，须单独查看状态和提交。
 
 ## 当前入口
 
@@ -9,8 +9,10 @@
 | [web-h5](apps/web-h5/README.md) | 信众与法师 H5 | `/c/*`、`/m/*`；独立仓库 `main` |
 | [web-platform-admin](apps/web-platform-admin/README.md) | 统一运营后台，含商城业务与权限控制 | 部署 `/admin/`，商城 `/admin/commerce/*` |
 | [web-temple-admin](apps/web-temple-admin/README.md) | 寺院机构后台 | 部署 `/temple/` |
-| [ios-customer](apps/ios-customer/README.md) | 信众原生 SwiftUI App | `DongFangApp.xcworkspace` |
-| [ios-master](apps/ios-master/README.md) | 法师原生 SwiftUI App | `MasterApp.xcworkspace` |
+| [ios](apps/ios/README.md) | 问玄管理台和问玄寺院 iOS | [AskXuan.xcodeproj](apps/ios/AskXuan.xcodeproj) |
+| [macos-admin](apps/macos-admin/README.md) | 问玄管理台、问玄寺院 | [AskXuanAdmin.xcodeproj](apps/macos-admin/AskXuanAdmin.xcodeproj) |
+| [ios-customer](apps/ios-customer/README.md) | 问玄东方 · 用户原生端 | `DongFangApp.xcworkspace` |
+| [ios-master](apps/ios-master/README.md) | 问玄大师 · 师傅原生端 | `MasterApp.xcworkspace` |
 
 产品能力与验收边界以[当前产品说明](../askXuan-docs/docs/product/产品现状与能力边界.md)和[四册手册](../askXuan-docs/docs/guides/手册目录.md)为准，目录存在不代表所有客户端功能完全一致或已上架。
 
@@ -36,7 +38,7 @@ make clients-down
 
 `/shop/*` 只保留旧书签和旧会话迁移，不再有独立商城应用、依赖安装或构建。兼容页由统一后台生成到 `dist/legacy/shop/index.html`，随同一发布版本交付；不改变寺院 `/temple/` 的独立入口。
 
-`make clients-up` 不启动 H5，也不自动运行 iOS。`OPEN_IOS=1 make clients-up` 可同时打开现有两个 workspace。
+`make clients-up` 不启动 H5，也不自动运行 iOS。`OPEN_IOS=1 make clients-up` 可同时打开四角色 iOS 工程。
 
 H5 与管理端同时开发时单独选择空闲端口，例如：
 
@@ -48,13 +50,15 @@ npm run dev -- --host 127.0.0.1 --port 5186
 
 信众入口 `http://127.0.0.1:5186/c`，法师入口 `/m`。后端联调按[后端 README](../askXuan-backend/README.md)准备网关；前端页面可打开不等于接口已可用。
 
-## iOS 与构建缓存
+## Apple 应用与构建缓存
 
-日常打开两个 `.xcworkspace`。清理 `apps/ios-*/build` 只会失去编译产物，重新在 Xcode Build/Run 或使用对应 README 的 `xcodebuild` 命令即可恢复。`Pods` 和 `Podfile.lock` 应保留；依赖缺失时在对应 app 内运行 `pod install`。不要把清缓存变成重新生成工程或更改签名。
+在 Xcode 27 中分别打开[用户端](apps/ios-customer/README.md)、[大师端](apps/ios-master/README.md)、[两款 iOS 管理应用](apps/ios/README.md)和[两款 Mac 应用](apps/macos-admin/README.md)。所有业务界面由 SwiftUI、UIKit、AppKit、Charts 和 SceneKit 绘制，通过接口与后端交互。网页更新后，原生功能需要同步开发、测试和发版。
+
+用户端和大师端各自维护 `.xcworkspace`，OpenIM 使用 CocoaPods，WebRTC 通过 Swift Package Manager 解析。已安装依赖的工程直接构建即可。管理端工程使用系统框架。工程定义变更后，按各目录说明重新生成对应 Xcode 工程。
 
 Vite `.vite` 缓存在下次开发启动时重建；npm 下载缓存缺失时可能重新联网下载。`e2e`、`packages/mock-server` 也各自按需 `npm ci`。
 
-`make clients-ios-smoke` 会真实构建、运行模拟器并写入 `e2e/artifacts/ios/`，不是无副作用的状态检查。
+`make clients-ios-smoke` 运行用户和大师端的验收脚本，会真实构建、运行模拟器并写入 `e2e/artifacts/ios/`，不是无副作用的状态检查。
 
 ## 视觉与品牌权威源
 

@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 商品导航由后台分类驱动；排序与库存过滤在服务端分页前完成。
 struct ShopView: View {
+    @State private var catalog = CustomerCatalog()
     @Namespace private var categorySelection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var viewModel: ShopViewModel
@@ -78,6 +79,7 @@ struct ShopView: View {
         }.background(Color.bgPrimary).foregroundStyle(Color.textPrimary)
             .toolbar(.hidden, for: .navigationBar)
             .boardVisit(.shop)
+            .customerCatalog($catalog, keys: loadsRemoteData ? viewModel.products.map { .init(.product, $0.id) } : [])
             .task { if loadsRemoteData { if viewModel.products.isEmpty { await viewModel.load() }; await viewModel.loadCategories() } }
             .refreshable { if loadsRemoteData { await viewModel.load(); await viewModel.loadCategories() } }
     }
@@ -137,7 +139,7 @@ struct ShopView: View {
                         else if let tag = product.tags?.split(whereSeparator: { $0 == "," || $0 == "，" }).first { badge(String(tag)) }
                     }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.lookup(product.name)).font(AppTypography.body.weight(.medium)).lineLimit(2).frame(minHeight: 38, alignment: .top)
+                    Text(catalog.text(.init(.product, product.id), product.name)).font(AppTypography.body.weight(.medium)).lineLimit(2).frame(minHeight: 38, alignment: .top)
                     Text(L10n.lookup(product.priceText)).appNumericFont(21, weight: .semibold).foregroundStyle(Color.brandDefault).monospacedDigit()
                 }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
             }.appCardSurface()
@@ -147,6 +149,11 @@ struct ShopView: View {
 }
 
 struct ShopProductDetailView: View {
+    @State private var catalog = CustomerCatalog()
+    private var productKey: CustomerCatalog.Key { .init(.product, viewModel.product.id) }
+    private var blocked: Bool {
+        CustomerCatalog.english && (viewModel.product.hasNamedOptions || catalog.blocked([productKey]))
+    }
     @StateObject private var viewModel: ShopProductDetailViewModel
     @StateObject private var cart = ShopCartStore.shared
     @State private var selectedSkuId: Int64?
@@ -211,7 +218,8 @@ struct ShopProductDetailView: View {
                 }
                 VStack(alignment: .leading, spacing: AppSpacing.md) {
                     if viewModel.product.isExperience == true { experienceNotice() }
-                    Text(L10n.lookup(viewModel.product.name))
+                    if blocked { CatalogNotice() }
+                    Text(catalog.text(productKey, viewModel.product.name))
                         .font(AppTypography.title(24))
                         .foregroundStyle(.textPrimary)
                     HStack(alignment: .firstTextBaseline) {
@@ -243,7 +251,7 @@ struct ShopProductDetailView: View {
                     Text(L10n.text("商品说明"))
                         .font(AppTypography.reading.weight(.semibold))
                         .foregroundStyle(.textPrimary)
-                    Text(L10n.lookup(viewModel.product.description))
+                    Text(catalog.text(productKey, viewModel.product.description, field: "description"))
                         .font(AppTypography.body)
                         .foregroundStyle(.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -278,6 +286,7 @@ struct ShopProductDetailView: View {
                 .buttonStyle(.plain)
             }
         }
+        .customerCatalog($catalog, keys: [productKey])
         .task { await syncFavoriteState() }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: AppSpacing.md) {
@@ -317,7 +326,7 @@ struct ShopProductDetailView: View {
         }
     }
 
-    private var canPurchase: Bool { viewModel.verified && !viewModel.isLoading && availableStock > 0 && viewModel.product.status == "on_shelf" }
+    private var canPurchase: Bool { !blocked && viewModel.verified && !viewModel.isLoading && availableStock > 0 && viewModel.product.status == "on_shelf" }
     private var specificationSheet: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
@@ -328,7 +337,7 @@ struct ShopProductDetailView: View {
                 RemoteImage(urlString: imageAsset, placeholderIcon: "bag", contentMode: .fill).frame(width: 80, height: 80).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 8) {
                     Text("¥\(unitPrice, specifier: "%.2f")").font(.system(size: 24, weight: .semibold)).foregroundStyle(Color.brandDefault)
-                    Text(L10n.lookup(viewModel.product.name)).font(AppTypography.body).lineLimit(2)
+                    Text(catalog.text(productKey, viewModel.product.name)).font(AppTypography.body).lineLimit(2)
                     Text(L10n.text("可选 \(availableStock) 件")).font(AppTypography.caption).foregroundStyle(Color.textTertiary)
                 }
             }
@@ -388,8 +397,7 @@ struct ShopProductDetailView: View {
     }
 
     private var imageAsset: String {
-        if viewModel.product.mainImage.hasPrefix("http") || viewModel.product.mainImage.hasPrefix("/catalog-experiences/") { return viewModel.product.mainImage }
-        return ImageMapper.productImage(for: viewModel.product.name) ?? viewModel.product.mainImage
+        ImageMapper.shopImage(path: viewModel.product.mainImage, title: viewModel.product.name)
     }
 
     private var quantityStepper: some View {
@@ -409,6 +417,8 @@ struct ShopProductDetailView: View {
 }
 
 struct ShopCartView: View {
+    @State private var catalog = CustomerCatalog()
+    private var blocked: Bool { !selected.isEmpty && catalog.blocked(selected.map { .init(.product, $0.productId) }) }
     @StateObject private var cart = ShopCartStore.shared
 
     @State private var excluded: Set<String> = []
@@ -423,6 +433,7 @@ struct ShopCartView: View {
             } else {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: AppSpacing.md) {
+                        if blocked { CatalogNotice() }
                         ForEach(cart.items) { item in cartRow(item) }
                     }
                     .padding(AppSpacing.lg).padding(.bottom, 84)
@@ -432,6 +443,7 @@ struct ShopCartView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.bgPrimary)
         .workspaceTitle(L10n.text("购物车"))
+        .customerCatalog($catalog, keys: cart.items.map { .init(.product, $0.productId) })
         .boardVisit(.shop)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
@@ -452,7 +464,7 @@ struct ShopCartView: View {
                             .frame(maxWidth: .infinity).frame(height: 44)
                             .background(Color.brandDefault)
                             .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg))
-                    }.disabled(selected.isEmpty).opacity(selected.isEmpty ? 0.5 : 1)
+                    }.disabled(selected.isEmpty || blocked).opacity(selected.isEmpty || blocked ? 0.5 : 1)
                 }
                 .padding(.horizontal, AppSpacing.lg).padding(.vertical, AppSpacing.sm)
                 .background(.ultraThinMaterial)
@@ -471,7 +483,7 @@ struct ShopCartView: View {
                 .frame(width: 60, height: 70).clipped()
                 .clipShape(RoundedRectangle(cornerRadius: AppRadius.sm))
             VStack(alignment: .leading, spacing: 5) {
-                Text(item.productName).font(AppTypography.body.weight(.semibold)).foregroundStyle(.textPrimary).lineLimit(2)
+                Text(catalog.text(.init(.product, item.productId), item.productName)).font(AppTypography.body.weight(.semibold)).foregroundStyle(.textPrimary).lineLimit(2)
                 Text(L10n.lookup((item.isExperience == true ? L10n.text("体验商品 · ") : "") + item.skuSpec)).font(AppTypography.micro).foregroundStyle(.textTertiary)
                 Text("¥\(item.unitPrice, specifier: "%.2f")")
                     .font(AppTypography.body.weight(.semibold)).foregroundStyle(.brandDefault)
@@ -499,12 +511,17 @@ struct ShopCartView: View {
     }
 
     private func imageAsset(_ item: ShopCartItem) -> String {
-        if item.image.hasPrefix("http") || item.image.hasPrefix("/catalog-experiences/") { return item.image }
-        return ImageMapper.productImage(for: item.productName) ?? item.image
+        ImageMapper.shopImage(path: item.image, title: item.productName)
     }
 }
 
 struct ShopCheckoutView: View {
+    @State private var catalog = CustomerCatalog()
+    private var productKeys: [CustomerCatalog.Key] { checkoutItems.map { .init(.product, $0.productId) } }
+    private var blocked: Bool {
+        if let pending = viewModel.pendingRequest { return CustomerCatalog.english && pending.catalogRevisions == nil }
+        return catalog.blocked(productKeys)
+    }
     @EnvironmentObject private var authStore: AuthStore
     @StateObject private var cart = ShopCartStore.shared
     @StateObject private var viewModel = ShopCheckoutViewModel()
@@ -538,6 +555,7 @@ struct ShopCheckoutView: View {
             }
         }
         .task { await viewModel.loadAddresses() }
+        .customerCatalog($catalog, keys: productKeys, refresh: viewModel.catalogRefresh)
     }
 
     private var checkoutContent: some View {
@@ -565,10 +583,12 @@ struct ShopCheckoutView: View {
 
                 section(title: L10n.text("商品清单"), icon: "bag") {
                     VStack(spacing: AppSpacing.sm) {
+                        if blocked { CatalogNotice() }
                         ForEach(checkoutItems) { item in
                             HStack(alignment: .top) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(item.productName).font(AppTypography.supporting.weight(.medium)).foregroundStyle(.textPrimary)
+                                    Text(catalog.text(.init(.product, item.productId), item.productName)).font(AppTypography.supporting.weight(.medium)).foregroundStyle(.textPrimary)
+                                    if CustomerCatalog.english { CatalogTerms(terms: catalog.items[.init(.product, item.productId)]) }
                                     Text("\(item.skuSpec) × \(item.quantity)").font(AppTypography.micro).foregroundStyle(.textTertiary)
                                 }
                                 Spacer()
@@ -603,11 +623,11 @@ struct ShopCheckoutView: View {
             HStack(spacing: AppSpacing.md) {
                 Text("¥\(checkoutTotal, specifier: "%.2f")")
                     .font(.system(size: 20, weight: .semibold)).foregroundStyle(.brandDefault)
-                DFPrimaryButton(title: L10n.text("提交并模拟支付"), icon: "creditcard",
-                                isEnabled: viewModel.selectedAddressId != nil && !checkoutItems.isEmpty,
+                DFPrimaryButton(title: L10n.text("提交订单并支付"), icon: "creditcard",
+                                isEnabled: !blocked && viewModel.selectedAddressId != nil && !checkoutItems.isEmpty,
                                 isLoading: viewModel.isSubmitting) {
                     Task {
-                        if await viewModel.submit(items: checkoutItems) {
+                        if await viewModel.submit(items: checkoutItems, catalog: catalog) {
                             guard authStore.userId == checkoutOwner else { return }
                             if consumesCart { cart.consume(checkoutItems) }
                             showResult = true
@@ -644,18 +664,18 @@ struct ShopPaymentResultView: View {
             VStack(spacing: AppSpacing.sm) {
                 Text(L10n.lookup(succeeded ? L10n.text("支付成功") : L10n.text("支付结果待确认")))
                     .font(.system(size: 24, weight: .semibold)).foregroundStyle(.textPrimary)
-                Text(L10n.lookup(order.isExperience ? L10n.text("体验订单已记录，支付和物流均为模拟，不实际扣款、发货或发放消费积分。") : (succeeded ? L10n.text("本次使用本地模拟支付，订单已进入待发货流程。") : L10n.text("支付单已创建，可稍后在订单中查询结果。"))))
+                Text(L10n.lookup(order.isExperience ? L10n.text("体验订单已记录，支付和物流均为模拟，不实际扣款、发货或发放消费积分。") : (succeeded ? L10n.text("订单已支付，可在商城订单中查看履约进度。") : L10n.text("支付单已创建，可稍后在订单中查询结果。"))))
                     .font(AppTypography.supporting).foregroundStyle(.textSecondary).multilineTextAlignment(.center)
             }
             VStack(spacing: AppSpacing.sm) {
                 resultRow("订单号", order.orderNo)
                 resultRow("支付单号", payment.paymentNo)
                 resultRow("实付金额", "¥\(String(format: "%.2f", payment.amount))")
-                resultRow("支付渠道", payment.channel == "mock" ? "本地模拟支付" : payment.channel)
+                resultRow("支付渠道", CashPayment.channelTitle(payment.channel))
             }
             .padding(AppSpacing.lg).background(Color.bgSecondary)
             .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg))
-            NavigationLink { ShopOrderListView() } label: {
+            NavigationLink { ShopOrderDetailView(orderId: order.id, paid: succeeded) } label: {
                 Label(L10n.text("查看商城订单"), systemImage: "doc.text")
                     .font(AppTypography.body.weight(.semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 44).background(Color.brandDefault)
@@ -676,7 +696,7 @@ struct ShopPaymentResultView: View {
 struct ShopOrderListView: View {
     @StateObject private var viewModel = ShopOrderListViewModel()
     @State private var selectedStatus: String? = nil
-    private let statuses: [(String?, String)] = [(nil, "全部"), ("pending_payment", "待付款"), ("paid", "待发货"), ("shipped", "待收货"), ("completed", "已完成")]
+    private let statuses: [(String?, String)] = [(nil, "全部"), ("pending_payment", "待付款"), ("paid", "待发货"), ("shipped", "待收货"), ("completed", "已完成"), ("in_return", "售后中"), ("cancelled", "已取消")]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -684,15 +704,16 @@ struct ShopOrderListView: View {
                 HStack(spacing: AppSpacing.sm) {
                     ForEach(Array(statuses.enumerated()), id: \.offset) { _, item in
                         Button {
-                            selectedStatus = item.0
-                            Task { await viewModel.load(status: item.0) }
+                            AppMotion.perform { selectedStatus = item.0 }
                         } label: {
                             Text(L10n.lookup(item.1)).font(AppTypography.caption.weight(selectedStatus == item.0 ? .semibold : .regular))
                                 .foregroundStyle(selectedStatus == item.0 ? Color.white : Color.textSecondary)
                                 .padding(.horizontal, 13).padding(.vertical, 8)
                                 .background(selectedStatus == item.0 ? Color.brandDefault : Color.bgTertiary)
                                 .clipShape(Capsule())
-                        }.buttonStyle(.plain)
+                        }
+                        .buttonStyle(CardPressButtonStyle())
+                        .accessibilityAddTraits(selectedStatus == item.0 ? .isSelected : [])
                     }
                 }.padding(.horizontal, AppSpacing.lg).padding(.vertical, AppSpacing.md)
             }
@@ -704,6 +725,7 @@ struct ShopOrderListView: View {
                         LazyVStack(spacing: AppSpacing.md) {
                             ForEach(viewModel.orders) { order in
                                 NavigationLink { ShopOrderDetailView(orderId: order.id) } label: { orderCard(order) }.buttonStyle(.plain)
+                                    .accessibilityIdentifier("customer.shop.order.\(order.id)")
                             }
                         }.padding(.horizontal, AppSpacing.lg).padding(.bottom, AppSpacing.xl)
                     }
@@ -711,7 +733,7 @@ struct ShopOrderListView: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Color.bgPrimary).workspaceTitle(L10n.text("商城订单")).navigationBarTitleDisplayMode(.inline)
-        .task { await viewModel.load() }.refreshable { await viewModel.load(status: selectedStatus) }
+        .task(id: selectedStatus) { await viewModel.load(status: selectedStatus) }.refreshable { await viewModel.load(status: selectedStatus) }
     }
 
     private func orderCard(_ order: ShopOrder) -> some View {
@@ -732,63 +754,246 @@ struct ShopOrderListView: View {
     }
 }
 
-struct ShopReturnRecord: Decodable,Identifiable {
-    let id:Int64; let returnNo:String; let status:String; let reason:String; let refundAmount:Double
-    let carrier:String; let trackingNo:String; let reviewNote:String
-    var statusText:String { ["pending_review":"等待审核","approved":"审核通过，请寄回商品","return_shipping":"退货运输中","return_received":"已收货，等待退款","refunding":"退款处理中","completed":"退款完成","rejected":"申请已拒绝"][status] ?? status }
+struct ShopReturnRecord: Decodable, Identifiable {
+    let id: Int64
+    let returnNo: String
+    let status: String
+    let reason: String
+    let refundAmount: Double
+    let carrier, trackingNo, reviewNote: String
+
+    var statusText: String {
+        ["pending_review":"等待商家审核", "approved":"审核通过，请寄回商品", "return_shipping":"商品寄回中",
+         "return_received":"商家已收货，等待退款", "refunding":"退款处理中", "completed":"退款已完成",
+         "rejected":"申请已拒绝"][status] ?? status
+    }
 }
-struct ShopReturnCreated:Decodable {let id:Int64;let returnNo:String}
+struct ShopReturnCreated: Decodable { let id: Int64; let returnNo: String }
+
 struct ShopOrderDetailView: View {
-    let orderId:Int64
-    @State private var order:ShopOrder?
-    @State private var returns:[ShopReturnRecord]=[]
-    @State private var errorMessage:String?
-    @State private var busy=false
-    @State private var reason=""
-    @State private var carrier=""
-    @State private var tracking=""
-    @State private var confirmReceipt=false
-    var body:some View {
+    private enum Action { case pay, cancel, receive, requestReturn, ship(Int64) }
+
+    let orderId: Int64
+    @State private var order: ShopOrder?
+    @State private var returns: [ShopReturnRecord]?
+    @State private var errorMessage: String?
+    @State private var busy = false
+    @State private var reason = ""
+    @State private var carrier = ""
+    @State private var tracking = ""
+    @State private var confirmCancel = false
+    @State private var confirmReceipt = false
+    @State private var paymentConfirmed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(orderId: Int64, paid: Bool = false) {
+        self.orderId = orderId
+        _paymentConfirmed = State(initialValue: paid)
+    }
+
+    private var awaitingSync: Bool { paymentConfirmed && order?.status == "pending_payment" }
+    private var cleanReason: String { reason.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var cleanCarrier: String { carrier.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var cleanTracking: String { tracking.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
         List {
             if let order {
                 if order.isExperience { Section { experienceNotice() } }
-                Section(L10n.text("订单进度")) {
-                    Text(L10n.lookup(order.statusText)).font(AppTypography.section).foregroundStyle(Color.accentDefault)
-                    Text(L10n.lookup(order.orderNo)).font(AppTypography.caption).textSelection(.enabled)
-                    HStack{Text(L10n.text("订单金额"));Spacer();Text(L10n.lookup(String(format:"¥%.2f",order.payAmount))).bold()}
-                    GrowthOrderPriceView(kind: "shop_order", number: order.orderNo)
-                    if let logistics=order.logistics,!logistics.trackingNo.isEmpty {Label("\(logistics.expressCompany) · \(logistics.trackingNo)",systemImage:"shippingbox").textSelection(.enabled)}
+                overview(order)
+                itemRows(order)
+                actions(order)
+                if let returns {
+                    if ["paid", "shipped", "completed"].contains(order.status),
+                       !returns.contains(where: { $0.status != "rejected" }) {
+                        returnForm
+                    }
+                    ForEach(returns) { record in afterSale(record) }
                 }
-                Section(L10n.text("商品清单")) {ForEach(order.items ?? []) {item in HStack{Text(item.productName);Spacer();Text("×\(item.quantity)");Text(L10n.lookup(String(format:"¥%.2f",item.price*Double(item.quantity))))}}}
-                if order.status=="pending_payment" {Section{Text(L10n.text("继续支付已有订单，在收银台选择支付方式。")).font(.footnote);Button(L10n.text("继续支付")){Task{await act("pay")}}.disabled(busy)}}
-                if order.status=="shipped" {Button(L10n.text("确认收货")){confirmReceipt=true}.disabled(busy)}
-                if ["paid","shipped","completed"].contains(order.status) && !returns.contains(where:{$0.status != "rejected"}) {Section(L10n.text("申请售后")) {TextField(L10n.text("填写退货或退款原因"),text:$reason,axis:.vertical).lineLimit(3...5);Button(L10n.text("提交售后申请")){Task{await act("return")}}.disabled(busy||reason.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)}}
-                ForEach(returns){r in Section(L10n.text("售后进度")) {
-                    Text(L10n.lookup(r.statusText)).font(.headline);Text(L10n.lookup(r.returnNo)).font(AppTypography.caption);Text(r.reason)
-                    if !r.reviewNote.isEmpty{Text(L10n.text("审核说明：\(r.reviewNote)"))}
-                    if !r.trackingNo.isEmpty{Text("\(r.carrier) · \(r.trackingNo)").textSelection(.enabled)}
-                    if r.status=="approved"{Text(L10n.text("请先与商家核对退货地址，寄出后填写运单。")).font(.footnote);TextField(L10n.text("物流公司"),text:$carrier);TextField(L10n.text("运单号"),text:$tracking);Button(L10n.text("提交寄回物流")){Task{await act("ship",returnId:r.id)}}.disabled(busy||carrier.isEmpty||tracking.isEmpty)}
-                }}
-            } else if busy {ProgressView()} else {Text(L10n.text("订单详情尚未加载"))}
-            if let errorMessage {Text(L10n.lookup(errorMessage)).foregroundStyle(.red)}
-            Button(L10n.text("刷新订单进度")){Task{await load()}}.disabled(busy)
-        }.scrollContentBackground(.hidden).background(Color.bgPrimary).workspaceTitle(L10n.text("订单详情")).navigationBarTitleDisplayMode(.inline)
-        .task{await load()}.refreshable{await load()}
-        .alert(L10n.text("确认已收到商品？"),isPresented:$confirmReceipt){Button(L10n.text("返回"),role:.cancel){};Button(L10n.text("确认收货")){Task{await act("confirm")}}}
-    }
-    @MainActor private func load()async{busy=true;defer{busy=false};do{order=try await APIClient.shared.request(.shopOrderById(orderId));returns=try await APIClient.shared.request(.shopReturns(orderId));errorMessage=nil}catch{errorMessage=error.localizedDescription}}
-    @MainActor private func act(_ action:String,returnId:Int64=0)async{
-        guard !busy,let order else{return};busy=true;errorMessage=nil
-        do{
-            switch action {
-            case "pay":let result:PaymentCreateResult=try await APIClient.shared.request(.paymentCreate(PaymentCreateRequest(orderType:"shop_order",orderNo:order.orderNo,amount:order.payAmount,channel:"mock",userId:AuthStore.shared.userId)));let paid:PaymentRecord=try await APIClient.shared.request(.paymentById(result.id));if paid.status != "success" {errorMessage="支付结果待确认，请刷新订单"}
-            case "confirm":let _:ShopOrder=try await APIClient.shared.request(.shopOrderConfirm(orderId))
-            case "return":let _:ShopReturnCreated=try await APIClient.shared.request(.shopReturnCreate(orderId,reason));reason=""
-            case "ship":let _:PointsActionResult=try await APIClient.shared.request(.shopReturnShip(returnId,carrier,tracking))
-            default:break
+            } else if !busy { Text(L10n.text("订单详情尚未加载")) }
+            if busy { ProgressView() }
+            if let errorMessage { Text(L10n.lookup(errorMessage)).foregroundStyle(.red) }
+            Button(L10n.text("刷新订单进度")) { Task { await load() } }
+                .disabled(busy).accessibilityIdentifier("customer.shop.reload")
+        }
+        .scrollContentBackground(.hidden).background(Color.bgPrimary)
+        .workspaceTitle(L10n.text("订单详情")).navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .task { await load() }.refreshable { await load() }
+        .task(id: awaitingSync) {
+            guard awaitingSync else { return }
+            for _ in 0..<10 {
+                do {
+                    try await Task.sleep(for: .milliseconds(1200))
+                    guard awaitingSync else { return }
+                    if busy { continue }
+                    let latest: ShopOrder = try await APIClient.shared.request(.shopOrderById(orderId))
+                    guard !Task.isCancelled, awaitingSync else { return }
+                    order = latest
+                    if latest.status != "pending_payment" { return }
+                } catch is CancellationError { return }
+                catch { if !Task.isCancelled { errorMessage = error.localizedDescription }; return }
             }
-            await load()
-        }catch{errorMessage=error.localizedDescription};busy=false
+        }
+        .confirmationDialog(L10n.text("取消这笔订单？"), isPresented: $confirmCancel, titleVisibility: .visible) {
+            Button(L10n.text("确认取消"), role: .destructive) { Task { await act(.cancel) } }
+            Button(L10n.text("返回"), role: .cancel) {}
+        }
+        .alert(order?.isExperience == true ? L10n.text("完成模拟收货？") : L10n.text("确认已收到商品？"),
+               isPresented: $confirmReceipt) {
+            Button(L10n.text("返回"), role: .cancel) {}
+            Button(L10n.text("确认收货")) { Task { await act(.receive) } }
+        }
+    }
+
+    private func amount(_ value: Double) -> String { String(format: "¥%.2f", value) }
+
+    private func overview(_ order: ShopOrder) -> some View {
+        Section(L10n.text("订单进度")) {
+            Text(L10n.lookup(awaitingSync ? "已支付，订单同步中" : order.statusText))
+                .font(AppTypography.section).foregroundStyle(Color.accentDefault)
+                .contentTransition(.opacity).animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: order.status)
+                .accessibilityIdentifier("customer.shop.status")
+            Text(order.orderNo).font(AppTypography.caption).textSelection(.enabled)
+            if !order.createTime.isEmpty {
+                LabeledContent(L10n.text("下单时间"), value: String(order.createTime.prefix(16)).replacingOccurrences(of: "T", with: " "))
+            }
+            LabeledContent(L10n.text("商品金额"), value: order.merchandiseAmount.map(amount) ?? "—")
+            LabeledContent(L10n.text("运费"), value: order.freight.map(amount) ?? L10n.text("待核对"))
+            LabeledContent(L10n.lookup(order.status == "pending_payment" && !awaitingSync ? "应付合计" : "订单金额"),
+                           value: amount(order.payAmount)).bold().monospacedDigit()
+            if order.status != "pending_payment" { GrowthOrderPriceView(kind: "shop_order", number: order.orderNo) }
+            if !order.note.isEmpty { LabeledContent(L10n.text("订单备注"), value: order.note) }
+            if let logistics = order.logistics, !logistics.trackingNo.isEmpty {
+                Label("\(logistics.expressCompany) · \(logistics.trackingNo)", systemImage: "shippingbox").textSelection(.enabled)
+                if !logistics.shipTime.isEmpty { LabeledContent(L10n.text("发货时间"), value: String(logistics.shipTime.prefix(16)).replacingOccurrences(of: "T", with: " ")) }
+            }
+        }
+    }
+
+    private func itemRows(_ order: ShopOrder) -> some View {
+        Section(L10n.text("商品清单")) {
+            ForEach(order.items ?? []) { item in
+                let terms = CustomerCatalog.english ? order.catalogSnapshot?["shop-product:\(item.productId)"] : nil
+                HStack(spacing: 12) {
+                    if let image = item.image, !image.isEmpty {
+                        RemoteImage(urlString: ImageMapper.shopImage(path: image, title: item.productName), placeholderIcon: "bag").frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(terms?.text("title") ?? item.productName)
+                        let spec = item.skuSpec.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text("默认规格")
+                        Text("\(spec) · ×\(item.quantity)").font(.caption).foregroundStyle(Color.textSecondary)
+                    }
+                    Spacer()
+                    Text(amount(item.price * Double(item.quantity))).monospacedDigit()
+                }
+                CatalogTerms(terms: terms, accepted: true)
+            }
+        }
+    }
+
+    @ViewBuilder private func actions(_ order: ShopOrder) -> some View {
+        if order.status == "pending_payment" && !paymentConfirmed {
+            Section {
+                if let deadline = order.paymentExpireTime, !deadline.isEmpty { Text(L10n.text("支付截止时间：\(deadline)")) }
+                Button(L10n.text("继续支付")) { Task { await act(.pay) } }.disabled(busy)
+                Button(L10n.text("取消订单"), role: .destructive) { confirmCancel = true }.disabled(busy)
+            }
+        }
+        if order.status == "completed" {
+            NavigationLink(L10n.text("评价本次体验")) { NativeOrderReview(kind: "shop_order", orderID: order.id) }
+        }
+        if order.status == "shipped" {
+            Button(L10n.text("确认收货")) { confirmReceipt = true }.disabled(busy)
+                .accessibilityIdentifier("customer.shop.receive")
+        }
+    }
+
+    private var returnForm: some View {
+        Section(L10n.text("申请售后")) {
+            Text(L10n.text("未发货可申请退款。已发货商品审核通过后填写寄回物流。"))
+                .font(.footnote).foregroundStyle(Color.textSecondary)
+            TextField(L10n.text("填写退货或退款原因"), text: $reason, axis: .vertical)
+                .lineLimit(3...5).accessibilityIdentifier("customer.shop.return.reason")
+            Text("\(cleanReason.unicodeScalars.count) / 255").font(.caption).monospacedDigit()
+                .foregroundStyle(cleanReason.unicodeScalars.count > 255 ? Color.stateError : Color.textSecondary)
+            Button(L10n.text("提交售后申请")) { Task { await act(.requestReturn) } }
+                .disabled(!(1...255).contains(cleanReason.unicodeScalars.count))
+                .accessibilityIdentifier("customer.shop.return.submit")
+        }.disabled(busy)
+    }
+
+    private func afterSale(_ record: ShopReturnRecord) -> some View {
+        Section(L10n.text("售后进度")) {
+            Text(L10n.lookup(record.statusText)).font(.headline)
+                .accessibilityIdentifier("customer.shop.return.status")
+            Text(record.returnNo).font(AppTypography.caption).textSelection(.enabled)
+            Text(record.reason)
+            LabeledContent(L10n.text("申请金额"), value: amount(record.refundAmount))
+            if !record.reviewNote.isEmpty { LabeledContent(L10n.text("审核说明"), value: record.reviewNote) }
+            if !record.trackingNo.isEmpty { Text("\(record.carrier) · \(record.trackingNo)").textSelection(.enabled) }
+            if record.status == "approved" {
+                Text(L10n.text("请先与商家核对退货地址，寄出后填写运单。")).font(.footnote)
+                TextField(L10n.text("物流公司"), text: $carrier)
+                    .accessibilityIdentifier("customer.shop.return.carrier")
+                TextField(L10n.text("运单号"), text: $tracking)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .accessibilityIdentifier("customer.shop.return.tracking")
+                let tooLong = cleanCarrier.unicodeScalars.count > 80 || cleanTracking.utf8.count > 100
+                if tooLong { Text(L10n.text("物流公司最多 80 字，运单号最多 100 字节。")).foregroundStyle(Color.stateError) }
+                Button(L10n.text("提交寄回物流")) { Task { await act(.ship(record.id)) } }
+                    .disabled(cleanCarrier.isEmpty || cleanTracking.isEmpty || tooLong)
+                    .accessibilityIdentifier("customer.shop.return.ship")
+            }
+        }.disabled(busy)
+    }
+
+    @MainActor private func reload() async throws {
+        let latest: ShopOrder = try await APIClient.shared.request(.shopOrderById(orderId))
+        order = latest
+        returns = nil
+        returns = try await APIClient.shared.request(.shopReturns(orderId))
+    }
+
+    @MainActor private func load() async {
+        guard !busy else { return }
+        busy = true
+        errorMessage = nil
+        defer { busy = false }
+        do { try await reload() }
+        catch { if !Task.isCancelled { errorMessage = error.localizedDescription } }
+    }
+
+    @MainActor private func act(_ action: Action) async {
+        guard !busy, let order else { return }
+        busy = true
+        errorMessage = nil
+        defer { busy = false }
+        do {
+            switch action {
+            case .pay:
+                _ = try await CashCheckout.pay("shop_order", order.orderNo)
+                paymentConfirmed = true
+            case .cancel:
+                guard order.status == "pending_payment", !paymentConfirmed else { return }
+                self.order = try await APIClient.shared.request(.shopOrderCancel(orderId))
+            case .receive:
+                self.order = try await APIClient.shared.request(.shopOrderConfirm(orderId))
+            case .requestReturn:
+                let _: ShopReturnCreated = try await APIClient.shared.request(.shopReturnCreate(orderId, cleanReason))
+                reason = ""
+                returns = nil
+            case .ship(let id):
+                let result: PointsActionResult = try await APIClient.shared.request(.shopReturnShip(id, cleanCarrier, cleanTracking))
+                guard result.success else { throw APIError.serverError(409, "寄回物流尚未确认，请刷新订单") }
+                carrier = ""
+                tracking = ""
+                returns = nil
+            }
+            try await reload()
+        } catch is CancellationError { }
+        catch { errorMessage = error.localizedDescription }
     }
 }
 

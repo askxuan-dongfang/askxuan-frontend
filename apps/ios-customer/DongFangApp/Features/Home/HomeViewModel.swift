@@ -85,6 +85,11 @@ final class HomeViewModel: ObservableObject {
         isLoadingDesigns = false
     }
 
+    func refreshPromotions() async {
+        let updated = await fetchPromotions()
+        if !Task.isCancelled { banners = updated }
+    }
+
     private func fetchPromotions() async -> [HomePromotion] {
         do {
             let response: HomePromotionList = try await apiClient.request(.homePromotions)
@@ -199,7 +204,25 @@ struct IntentionResource: Codable, Identifiable, Hashable {
     let templeCode: String?
     let serviceCode: String?
     let masterCode: String?
-    var id: String { "\(resourceType):\(sourceId)" }
+    var id: String { [resourceType, sourceId, serviceCode ?? "", templeCode ?? ""].joined(separator: ":") }
+    var realTempleService: Bool {
+        resourceType == "service" && templeCode?.isEmpty == false && serviceCode?.isEmpty == false && !title.contains("（演示）")
+    }
+    var catalogKeys: [CustomerCatalog.Key] {
+        if resourceType == "master" { return [.init(.master, masterCode ?? "")] }
+        return [.init(.temple, templeCode ?? ""), .init(.service, sourceId)]
+    }
+    var providerName: String { title.components(separatedBy: " · ").first ?? title }
+    func localizedTitle(_ catalog: CustomerCatalog) -> String {
+        guard CustomerCatalog.english else { return L10n.lookup(title) }
+        let service = title.components(separatedBy: " · ").dropFirst().first ?? ""
+        let isMaster = resourceType == "master"
+        let key: CustomerCatalog.Key = isMaster ? .init(.master, masterCode ?? "") : .init(.temple, templeCode ?? "")
+        let provider = catalog.text(key, providerName)
+        let label = isMaster ? L10n.lookup(ServiceType.from(serviceCode: serviceCode ?? "")?.rawValue ?? service)
+                             : catalog.text(.init(.service, sourceId), service)
+        return [provider, label].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 }
 
 struct IntentionHubResponse: Codable {
@@ -376,7 +399,12 @@ enum NativePublicSearch {
         ("我的收藏", "收藏 关注", "/c/favorites"),
         ("对话", "私聊 消息 咨询", "/c/chats"),
         ("大师广场", "社区 动态 图文 视频", "/c/chats?tab=plaza"),
-        ("钱包与创作收益", "钱包 消费余额 收益 提现", "/c/wallet"),
+        ("收支记录与创作收益", "钱包 消费 退款 支付 收益 提现", "/c/records"),
+        ("在线祈福", "静修 木鱼 许愿 祈愿 供养 十方 造像 同游", "/c/quiet"),
+        ("庭院导览", "首页 问事 手串 心愿 商城 殿堂 积分", "/c/courtyard"),
+        ("公告", "消息 公告 活动通知", "/c/announcements"),
+        ("我的命盘", "命盘 排盘 小六壬 大六壬 六爻 梅花易数 塔罗 抽牌", "/c/ai/charts"),
+        ("消息与公告", "站内消息 通知 公告", "/c/messages"),
         ("活动奖池", "活动 奖池 抽奖", "/c/rewards")
     ]
 }
@@ -503,5 +531,100 @@ final class NativeGlobalSearchModel: ObservableObject {
             }
             return NativeSearchResult(id: record.id, title: title, summary: summary, route: route)
         }
+    }
+}
+
+struct WishCatalogPage {
+    var resources: [IntentionResource] = []
+    var tags: [IntentionTag] = []
+    var page = 0
+    var more = true
+
+    mutating func append(_ response: IntentionHubResponse) throws {
+        guard response.page == page + 1, response.size > 0, response.total >= 0,
+              response.list.count <= response.size else { throw APIError.serverError(400, "列表数据异常，请重试") }
+        var index = Dictionary(uniqueKeysWithValues: resources.enumerated().map { ($0.element.id, $0.offset) })
+        for item in response.list {
+            if let position = index[item.id] { resources[position] = item }
+            else { index[item.id] = resources.count; resources.append(item) }
+        }
+        tags = response.tags
+        page = response.page
+        more = !response.list.isEmpty && page * response.size < response.total
+    }
+}
+
+struct WishOffer: Identifiable {
+    let resource: IntentionResource
+    let date: String
+    let slot: AvailableBookingSlot
+    let serviceName: String
+    let fee: Double
+    var id: String { resource.id }
+    static func price(_ amount: Double) -> String {
+        "¥" + amount.formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never).precision(.fractionLength(0...2)))
+    }
+}
+
+struct WishAvailability {
+    var offers: [WishOffer] = []
+    var incomplete = false
+    var unspecified = false
+
+    mutating func consider(_ response: BookingAvailabilityResponse, for item: IntentionResource, date: String, mode: String, now: Date) {
+        guard item.realTempleService, response.bookingDate == date, response.templeId == item.templeCode,
+              response.serviceId == item.serviceCode else { incomplete = true; return }
+        for slot in response.slots.sorted(by: { $0.timeRange < $1.timeRange }) where slot.available {
+            guard let start = AppDateFormatter.full.date(from: date + " " + slot.timeRange.prefix(5) + ":00"), start > now else { continue }
+            if slot.participationMode?.isEmpty != false { unspecified = true }
+            if !mode.isEmpty && slot.participationMode != mode { continue }
+            offers.append(WishOffer(resource: item, date: date, slot: slot, serviceName: response.serviceName, fee: response.serviceFee))
+            return
+        }
+    }
+
+    static func load(code: String, mode: String, now: Date = Date()) async -> Self {
+        let days = (0..<2).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: now) }.map(AppDateFormatter.day.string)
+        var result = Self()
+        var seen = Set<String>()
+        var page = 1
+        while !Task.isCancelled && result.offers.count < 3 {
+            guard let data: IntentionHubResponse = try? await APIClient.shared.request(
+                .intentionHub(code: code, page: page, size: 100, bookingOnly: true)),
+                data.page == page, data.size > 0, data.total >= 0, data.list.count <= data.size
+            else { result.incomplete = true; break }
+            let services = data.list.filter { $0.realTempleService && seen.insert($0.id).inserted }
+            for start in stride(from: 0, to: services.count, by: 3) {
+                if Task.isCancelled || result.offers.count >= 3 { break }
+                await withTaskGroup(of: (Int, Self).self) { group in
+                    for index in start..<min(start + 3, services.count) {
+                        let item = services[index]
+                        group.addTask {
+                            var check = Self()
+                            for day in days {
+                                if Task.isCancelled { break }
+                                guard let availability: BookingAvailabilityResponse = try? await APIClient.shared.request(
+                                    .bookingAvailability(templeId: item.templeCode ?? "", serviceId: item.serviceCode ?? "", date: day, masterId: ""))
+                                else { check.incomplete = true; continue }
+                                check.consider(availability, for: item, date: day, mode: mode, now: now)
+                                if !check.offers.isEmpty { break }
+                            }
+                            return (index, check)
+                        }
+                    }
+                    var batch = [(Int, Self)]()
+                    for await row in group { batch.append(row) }
+                    for (_, check) in batch.sorted(by: { $0.0 < $1.0 }) {
+                        result.offers += check.offers
+                        result.incomplete = result.incomplete || check.incomplete
+                        result.unspecified = result.unspecified || check.unspecified
+                    }
+                }
+            }
+            if data.list.isEmpty || data.page * data.size >= data.total { break }
+            page += 1
+        }
+        result.offers = Array(result.offers.sorted { ($0.date, $0.slot.timeRange) < ($1.date, $1.slot.timeRange) }.prefix(3))
+        return result
     }
 }

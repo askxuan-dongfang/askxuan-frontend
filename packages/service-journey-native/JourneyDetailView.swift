@@ -5,8 +5,18 @@ import UniformTypeIdentifiers
 
 struct JourneyDetailView: View {
   let bookingId: String
+  var focusReceipts = false
+  @State private var mountedReceipts = false
   var body: some View {
-    ScrollView { JourneyRecordPanel(bookingId: bookingId).padding(16) }
+    ScrollViewReader { proxy in
+      ScrollView {
+        JourneyRecordPanel(bookingId: bookingId, onReceiptsReady: {
+          guard focusReceipts, !mountedReceipts else { return }
+          mountedReceipts = true
+          proxy.scrollTo("journey.receipts", anchor: .top)
+        }).padding(16)
+      }.scrollDismissesKeyboard(.interactively)
+    }
       .background(Color.bgPrimary).workspaceTitle(L10n.lookup(JourneyHost.provider ? L10n.text("服务履约") : L10n.text("我的服务记录")))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -18,11 +28,14 @@ struct JourneyDetailView: View {
 }
 struct JourneyRecordPanel: View {
   let bookingId: String
+  var bookingStatus: String? = nil
+  var onReceiptsReady: (() -> Void)? = nil
   var onStatusChange: ((String) -> Void)? = nil
   @State private var progress: JourneyProgress?
   @State private var error: String?
   @State private var loadGeneration = 0
   @State private var busy = false
+  @State private var advancingStatus: String?
   @State private var wish = ""
   @State private var wishExpanded = false
   @State private var wishID = UUID().uuidString
@@ -40,12 +53,21 @@ struct JourneyRecordPanel: View {
       }
       if let progress {
         statusCard(progress)
+        if !JourneyHost.provider && bookingStatus == nil && ["completed", "reviewed"].contains(progress.status) {
+          NavigationLink {
+            JourneyHost.orderDetail(bookingId, requestReview: progress.status == "completed")
+          } label: {
+            Label(L10n.lookup(progress.status == "completed" ? "评价本次服务" : "查看我的评价"), systemImage: "star.bubble")
+              .foregroundStyle(Color.textOnBrand)
+              .frame(maxWidth: .infinity, minHeight: 44)
+          }.buttonStyle(.borderedProminent).accessibilityIdentifier("journey.review")
+        }
         wishCard(progress)
         timelineCard(progress)
         if JourneyHost.provider && progress.status == "in_progress" {
           JourneyComposer(bookingId: bookingId, finalReceipt: false) { await load() }
         }
-        receiptsCard(progress)
+        receiptsCard(progress).id("journey.receipts").onAppear { onReceiptsReady?() }
         if JourneyHost.provider && progress.status == "in_progress" {
           JourneyComposer(bookingId: bookingId, finalReceipt: true) { await load() }
         }
@@ -59,13 +81,28 @@ struct JourneyRecordPanel: View {
     }.foregroundStyle(Color.textPrimary).tint(Color.brandDefault)
       .task(id: bookingId) {
         await load()
+        if let status = progress?.status, let bookingStatus, status != bookingStatus { onStatusChange?(status) }
         while !Task.isCancelled {
           do { try await Task.sleep(for: .seconds(15)) } catch { break }
-          if scenePhase == .active { await load() }
+          if scenePhase == .active && !busy { await load() }
         }
       }
+      .onChange(of: scenePhase) { _, phase in
+        if phase == .active && !busy { Task { await load() } }
+      }
+      .onChange(of: bookingStatus) { _, status in
+        if let status, status != progress?.status { Task { await load() } }
+      }
       .onChange(of: progress?.status) { previous, status in
-        if previous != nil, let status { onStatusChange?(status) }
+        if previous != nil, let status, status != bookingStatus { onStatusChange?(status) }
+      }
+      .confirmationDialog(L10n.lookup(advancingStatus == "pending" ? "确认接下这份预约？" : "确认开始本次服务？"),
+                          isPresented: Binding(get: { advancingStatus != nil }, set: { if !$0 { advancingStatus = nil } }),
+                          titleVisibility: .visible, presenting: advancingStatus) { expected in
+        Button(L10n.lookup(expected == "pending" ? "确认接单" : "开始执行")) {
+          Task { await advance(expected) }
+        }.accessibilityIdentifier("journey.advance.confirm")
+        Button(L10n.text("返回"), role: .cancel) {}
       }
       .sheet(isPresented: $completed) {
         VStack(spacing: 18) {
@@ -77,6 +114,7 @@ struct JourneyRecordPanel: View {
           Button(L10n.text("留存这份记录")) { completed = false }.buttonStyle(.borderedProminent).foregroundStyle(
             Color.textOnBrand)
         }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.bgPrimary)
+          .tint(Color.brandDefault)
           .presentationDetents([.medium]).presentationDragIndicator(.visible)
       }
   }
@@ -84,6 +122,7 @@ struct JourneyRecordPanel: View {
     JourneyCard {
       HStack {
         Text(L10n.lookup(JourneyText.status(progress.status))).font(.headline)
+          .contentTransition(.opacity).accessibilityIdentifier("journey.status")
         Spacer()
         Image(systemName: "leaf.circle").font(.title).foregroundStyle(Color.accentDefault)
           .accessibilityHidden(true)
@@ -92,10 +131,12 @@ struct JourneyRecordPanel: View {
       Text(L10n.lookup(statusHint(progress.status))).font(.subheadline).foregroundStyle(Color.textSecondary)
       if JourneyHost.provider && ["pending", "confirmed"].contains(progress.status) {
         Button(L10n.lookup(progress.status == "pending" ? L10n.text("确认接单") : L10n.text("开始执行"))) {
-          Task { await advance(progress.status) }
+          advancingStatus = progress.status
         }.buttonStyle(.borderedProminent).foregroundStyle(Color.textOnBrand).disabled(busy)
+          .accessibilityIdentifier(progress.status == "pending" ? "journey.confirm" : "journey.start")
       }
     }
+    .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: progress.status)
   }
 
   private func wishCard(_ progress: JourneyProgress) -> some View {
@@ -117,16 +158,17 @@ struct JourneyRecordPanel: View {
         Text(L10n.text("本次服务尚未留下心愿。")).font(.subheadline).foregroundStyle(Color.textSecondary)
       }
       if !JourneyHost.provider && ["pending", "confirmed"].contains(progress.status) {
-        DisclosureGroup(L10n.text("留一句心愿（选填）"), isExpanded: $wishExpanded) {
+        DisclosureGroup(L10n.lookup(progress.records.contains { $0.kind == "wish" } ? "补充或修改心愿" : "留一句心愿（选填）"), isExpanded: $wishExpanded) {
           TextField(L10n.text("写下心意或希望执行方留意的事项"), text: $wish, axis: .vertical).lineLimit(3...6)
             .textFieldStyle(.roundedBorder).accessibilityIdentifier("journey.wish")
             .onChange(of: wish) { _, value in
-              wish = String(value.prefix(300))
+              if value.unicodeScalars.count > 300 { wish = String(value.unicodeScalars.prefix(300)) }
               wishID = UUID().uuidString
             }
-          Text(L10n.text("\(wish.count)/300 · 填写与否不影响服务")).font(.caption)
+          Text(L10n.text("\(wish.unicodeScalars.count)/300 · 填写与否不影响服务")).font(.caption)
           Button(L10n.text("记下心愿")) { Task { await publishWish() } }.disabled(
-            busy || wish.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)
+            busy || wish.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count < 2)
+            .accessibilityIdentifier("journey.wish.submit")
         }
       }
     }
@@ -191,12 +233,14 @@ struct JourneyRecordPanel: View {
           .disabled(busy || !reviewed).accessibilityIdentifier("journey.accept")
         DisclosureGroup(L10n.text("需要补充回执")) {
           TextField(L10n.text("请描述需要补充的内容（至少 5 字）"), text: $reason, axis: .vertical).lineLimit(2...5)
-            .textFieldStyle(.roundedBorder).onChange(of: reason) { _, v in
-              reason = String(v.prefix(200))
+            .textFieldStyle(.roundedBorder).accessibilityIdentifier("journey.revision.reason")
+            .onChange(of: reason) { _, v in
+              if v.unicodeScalars.count > 200 { reason = String(v.unicodeScalars.prefix(200)) }
             }
           Button(L10n.text("要求补充回执")) {
             Task { await action("request-revision", body: ["remark": reason]) }
-          }.disabled(busy || reason.trimmingCharacters(in: .whitespacesAndNewlines).count < 5)
+          }.disabled(busy || reason.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count < 5)
+            .accessibilityIdentifier("journey.revision.submit")
         }
       }
     }
@@ -234,12 +278,14 @@ struct JourneyRecordPanel: View {
   }
   private func statusHint(_ status: String) -> String {
     switch status {
+    case "pending_payment": return "付款后，预约将送达执行方。"
     case "pending": return "预约已送达，等待执行方接单。"
     case "confirmed": return "已接单，等待按预约安排开始服务。"
     case "in_progress": return "服务正在执行，新的阶段记录会同步在这里。"
     case "pending_receipt": return JourneyHost.provider ? "回执已提交，等待信众查看并确认。" : "请查看执行说明与影像，再确认完成。"
     case "cancelled": return "预约已取消，已有记录保留。"
-    default: return "服务记录与回执已留存，可随时回看。"
+    case "completed", "reviewed": return "服务记录与回执已留存，可随时回看。"
+    default: return "状态更新中"
     }
   }
   @MainActor private func load() async {
@@ -252,18 +298,24 @@ struct JourneyRecordPanel: View {
       if result.receipts.count != progress?.receipts.count { reviewed = false }
       progress = result
       error = nil
-    } catch is CancellationError {} catch { self.error = error.localizedDescription }
+    } catch {
+      if generation == loadGeneration && !Task.isCancelled { self.error = error.localizedDescription }
+    }
   }
   @MainActor private func action(_ name: String, body: [String: Any] = [:]) async {
+    guard !busy else { return }
     busy = true
     defer { busy = false }
     error = nil
     do {
       try await JourneyAPI.action(bookingId, name, body: body)
+      reason = ""
+      reviewed = false
       await load()
     } catch { self.error = error.localizedDescription }
   }
   @MainActor private func publishWish() async {
+    guard !busy else { return }
     busy = true
     defer { busy = false }
     error = nil
@@ -278,6 +330,7 @@ struct JourneyRecordPanel: View {
     } catch { self.error = error.localizedDescription }
   }
   @MainActor private func accept() async {
+    guard !busy, reviewed, progress?.status == "pending_receipt" else { return }
     busy = true
     defer { busy = false }
     error = nil
@@ -289,6 +342,7 @@ struct JourneyRecordPanel: View {
     } catch { self.error = error.localizedDescription }
   }
   @MainActor private func advance(_ status: String) async {
+    guard !busy, progress?.status == status else { return }
     busy = true
     defer { busy = false }
     error = nil
@@ -310,7 +364,8 @@ struct JourneyComposer: View {
   @State private var error: String?
   @State private var success: String?
   @State private var importing = false
-  @State private var selectedPhoto: PhotosPickerItem?
+  @State private var selectedPhotos: [PhotosPickerItem] = []
+  @FocusState private var writing: Bool
   var body: some View {
     JourneyCard {
       Text(L10n.lookup(finalReceipt ? L10n.text("提交最终回执") : L10n.text("发布阶段记录"))).font(.headline)
@@ -319,20 +374,31 @@ struct JourneyComposer: View {
       TextField(L10n.text("执行内容、时间与情况"), text: $content, axis: .vertical).lineLimit(3...8).textFieldStyle(
         .roundedBorder
       ).accessibilityIdentifier(finalReceipt ? "journey.receipt.text" : "journey.progress.text")
+        .focused($writing)
+        .toolbar {
+          if writing {
+            ToolbarItemGroup(placement: .keyboard) {
+              Spacer()
+              Button(L10n.text("完成")) { writing = false }
+            }
+          }
+        }
         .onChange(of: content) { _, v in
-          content = String(v.prefix(2000))
+          if v.unicodeScalars.count > 2000 { content = String(v.unicodeScalars.prefix(2000)) }
           requestID = UUID().uuidString
         }
       HStack {
         PhotosPicker(
-          selection: $selectedPhoto, matching: .any(of: [.images, .videos]),
+          selection: $selectedPhotos, maxSelectionCount: max(1, 8 - files.count),
+          selectionBehavior: .ordered, matching: .any(of: [.images, .videos]),
           preferredItemEncoding: .compatible
         ) {
           Label(L10n.text("照片／视频"), systemImage: "photo")
         }.disabled(busy || files.count >= 8)
           .accessibilityIdentifier(finalReceipt ? "journey.receipt.photo" : "journey.progress.photo")
         Button(L10n.text("选取文件")) { importing = true }.disabled(busy || files.count >= 8)
-      }.font(.subheadline)
+          .accessibilityIdentifier(finalReceipt ? "journey.receipt.file" : "journey.progress.file")
+      }.font(.subheadline).frame(minHeight: 44)
       Text(L10n.text("JPG、PNG、WebP、MP4、WebM · 最多 8 个，每个 20 MB")).font(.caption2).foregroundStyle(
         Color.textSecondary)
       ForEach(files) { file in
@@ -353,11 +419,14 @@ struct JourneyComposer: View {
       ).foregroundStyle(Color.textOnBrand)
         .disabled(
           busy
-            || content.trimmingCharacters(in: .whitespacesAndNewlines).count
+            || content.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
               < (finalReceipt ? 5 : 2)
             || (finalReceipt && files.isEmpty))
+        .accessibilityIdentifier(finalReceipt ? "journey.receipt.submit" : "journey.progress.submit")
     }.fileImporter(isPresented: $importing, allowedContentTypes: [.image, .movie]) { result in
       Task {
+        busy = true
+        defer { busy = false }
         do {
           let url = try result.get()
           let scoped = url.startAccessingSecurityScopedResource()
@@ -365,57 +434,58 @@ struct JourneyComposer: View {
           let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
           guard size <= 20 * 1024 * 1024 else { throw JourneyFailure(message: L10n.text("每个文件最多 20 MB")) }
           let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? ""
-          await upload(try Data(contentsOf: url), name: url.lastPathComponent, mime: mime)
+          try await upload(try Data(contentsOf: url), name: url.lastPathComponent, mime: mime)
         } catch { self.error = error.localizedDescription }
       }
-    }.onChange(of: selectedPhoto) { _, item in
-      guard let item else { return }
+    }.onChange(of: selectedPhotos) { _, items in
+      guard !items.isEmpty else { return }
       Task {
+        writing = false
         busy = true
         defer {
           busy = false
-          selectedPhoto = nil
+          selectedPhotos = []
         }
         do {
-          guard let data = try await item.loadTransferable(type: Data.self) else {
-            throw JourneyFailure(message: L10n.text("未能读取所选文件"))
+          for item in items {
+            guard let data = try await item.loadTransferable(type: Data.self) else {
+              throw JourneyFailure(message: L10n.text("未能读取所选文件"))
+            }
+            let type = item.supportedContentTypes.first
+            let number = files.count + 1
+            try await upload(data, name: "现场记录\(number).\(type?.preferredFilenameExtension ?? "bin")",
+                             mime: type?.preferredMIMEType ?? "")
           }
-          let type = item.supportedContentTypes.first
-          await upload(
-            data, name: "现场记录.\(type?.preferredFilenameExtension ?? "bin")",
-            mime: type?.preferredMIMEType ?? "")
         } catch { self.error = error.localizedDescription }
       }
     }
   }
-  @MainActor private func upload(_ data: Data, name: String, mime: String) async {
+  @MainActor private func upload(_ data: Data, name: String, mime: String) async throws {
     guard files.count < 8 else { return }
-    busy = true
     error = nil
-    defer { busy = false }
-    do {
-      guard data.count <= 20 * 1024 * 1024 else { throw JourneyFailure(message: L10n.text("每个文件最多 20 MB")) }
-      let uploadData: Data
-      let uploadName: String
-      let uploadMime: String
-      if mime.hasPrefix("image/"), !["image/jpeg", "image/png", "image/webp"].contains(mime),
-        let image = UIImage(data: data), let jpg = image.jpegData(compressionQuality: 0.9)
-      {
-        uploadData = jpg
-        uploadName = "现场记录.jpg"
-        uploadMime = "image/jpeg"
-      } else {
-        uploadData = data
-        uploadName = name
-        uploadMime = mime
-      }
-      files.append(
-        try await JourneyAPI.upload(bookingId, data: uploadData, name: uploadName, mime: uploadMime)
-      )
-      requestID = UUID().uuidString
-    } catch { self.error = error.localizedDescription }
+    guard data.count <= 20 * 1024 * 1024 else { throw JourneyFailure(message: L10n.text("每个文件最多 20 MB")) }
+    let uploadData: Data
+    let uploadName: String
+    let uploadMime: String
+    if mime.hasPrefix("image/"), !["image/jpeg", "image/png", "image/webp"].contains(mime),
+      let image = UIImage(data: data), let jpg = image.jpegData(compressionQuality: 0.9)
+    {
+      uploadData = jpg
+      uploadName = "现场记录\(files.count + 1).jpg"
+      uploadMime = "image/jpeg"
+    } else {
+      uploadData = data
+      uploadName = name
+      uploadMime = mime
+    }
+    files.append(
+      try await JourneyAPI.upload(bookingId, data: uploadData, name: uploadName, mime: uploadMime)
+    )
+    requestID = UUID().uuidString
   }
   @MainActor private func submit() async {
+    guard !busy else { return }
+    writing = false
     busy = true
     error = nil
     success = nil
@@ -461,6 +531,7 @@ struct JourneyMediaView: View {
             L10n.lookup(loading ? L10n.text("正在读取…") : L10n.text("查看\(file.contentType.hasPrefix("video/") ? L10n.text("视频") : L10n.text("图片")) · \(file.name)")),
             systemImage: file.contentType.hasPrefix("video/") ? "play.rectangle" : "photo")
         }.font(.subheadline).disabled(loading)
+          .accessibilityIdentifier("journey.media.\(file.id)")
       }
       if let error { Text(L10n.lookup(error)).font(.caption).foregroundStyle(Color.red) }
     }.onDisappear {

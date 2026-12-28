@@ -14,6 +14,17 @@ struct HomeView: View {
     @StateObject private var viewModel = HomeViewModel()
     @EnvironmentObject private var authStore: AuthStore
     @State private var currentBanner: Int = 0
+    @State private var touchingBanner = false
+    @State private var catalog = CustomerCatalog()
+    private var catalogKeys: [CustomerCatalog.Key] {
+        let temples = viewModel.hotTemples.map { CustomerCatalog.Key(.temple, $0.id) }
+        let masters = viewModel.hotMasters.map { CustomerCatalog.Key(.master, $0.id) }
+        return temples + masters + viewModel.featuredDesigns.map { CustomerCatalog.Key(.design, $0.id) }
+    }
+    private var banners: [HomePromotion] { viewModel.banners.isEmpty ? HomePromotion.features : viewModel.banners }
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private let pageInset: CGFloat = 16
     private let columnSpacing: CGFloat = 12
@@ -27,17 +38,24 @@ struct HomeView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: sectionSpacing) {
-                    if !viewModel.banners.isEmpty { bannerSection }
+                    bannerSection
+                    if authStore.isLoggedIn {
+                        HomeContinuation(user: authStore.userId).id(authStore.sessionID)
+                    }
                     entryCardsSection(width: viewportWidth)
                     if viewModel.isLoading && viewModel.intentionEntries.isEmpty { ProgressView(L10n.text("正在加载首页")) }
                     if let error = viewModel.errorMessage {
                         HStack { Text(L10n.lookup(L10n.text("部分内容加载失败：") + error)).font(AppTypography.caption); Spacer(); Button(L10n.text("重试")) { Task { await viewModel.load() } } }.padding(16).appCardSurface().padding(.horizontal, pageInset)
                     }
-                    intentionSection(width: viewportWidth)
+                    if !viewModel.intentionEntries.isEmpty { intentionSection(width: viewportWidth) }
                     diySection
                     pointsSection
                     hotTemplesSection(width: viewportWidth)
                     hotMastersSection(width: viewportWidth)
+                    NavigationLink { NativeHomeCourtyard() } label: {
+                        Label(L10n.text("庭院导览"), systemImage: "building.columns")
+                            .font(AppTypography.body).frame(maxWidth: .infinity, minHeight: 48)
+                    }.buttonStyle(.bordered).padding(.horizontal, pageInset)
                     Color.clear.frame(height: AppSpacing.navBottom + 32)
                 }
                 .padding(.top, AppSpacing.sm)
@@ -61,6 +79,14 @@ struct HomeView: View {
             }
         }
         .task { await viewModel.load() }
+        .customerCatalog($catalog, keys: catalogKeys)
+        .task(id: phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                await viewModel.refreshPromotions()
+            }
+        }
         .refreshable { await viewModel.load() }
         .navigationDestination(for: HomePromotion.self) { NativePromotionDestination(promotion: $0) }
         .navigationDestination(for: Temple.self) { temple in
@@ -74,17 +100,7 @@ struct HomeView: View {
             case .templeList:  TempleListView()
             case .masterList:  MasterListView()
             case .service(let type):
-                // 服务详情页需要登录
-                if authStore.isLoggedIn {
-                    serviceDestination(for: type)
-                } else {
-                    LoginRequiredView(
-                        icon: "sparkles",
-                        title: L10n.text("登录后使用此服务"),
-                        subtitle: L10n.text("祈福 / 供灯 / 上香 / 超度 / 开光 / 化太岁"),
-                        isPresented: .constant(false)
-                    )
-                }
+                serviceDestination(for: type)
             case .diyBracelet:
                 DiyBraceletView()
             case .booking(let master):
@@ -127,6 +143,14 @@ struct HomeView: View {
 
             Spacer()
 
+            NavigationLink { ShifangView() } label: {
+                Label(L10n.text("在线祈福"), systemImage: "mountain.2")
+                    .font(AppTypography.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentDefault)
+                    .padding(.horizontal, 10).frame(minHeight: 34)
+                    .background(Color.accentDefault.opacity(0.09), in: Capsule())
+                    .frame(minHeight: 44)
+            }.buttonStyle(CardPressButtonStyle()).accessibilityIdentifier("home-shifang")
             NavigationLink { NativeGlobalSearchView() } label: {
                 Image(systemName: "magnifyingglass")
                     .font(AppTypography.reading.weight(.medium))
@@ -144,7 +168,7 @@ struct HomeView: View {
     // MARK: - 后台推荐，原生分页与导航
     private var bannerSection: some View {
         TabView(selection: $currentBanner) {
-            ForEach(Array(viewModel.banners.enumerated()), id: \.element.id) { index, banner in
+            ForEach(Array(banners.enumerated()), id: \.element.id) { index, banner in
                 NavigationLink(value: banner) {
                     GeometryReader { geometry in
                     ZStack(alignment: .bottomLeading) {
@@ -155,16 +179,28 @@ struct HomeView: View {
                             Text(L10n.text("精选推荐")).font(AppTypography.title(12, weight: .regular)).tracking(2)
                             Text(L10n.lookup(banner.title)).font(AppTypography.page).lineLimit(2)
                             Label(L10n.text("查看详情"), systemImage: "arrow.up.right").font(AppTypography.title(12, weight: .regular))
-                        }.foregroundStyle(.white).padding(20).padding(.bottom, viewModel.banners.count > 1 ? 12 : 0)
+                        }.foregroundStyle(.white).padding(20).padding(.bottom, banners.count > 1 ? 12 : 0)
                     }.frame(width: geometry.size.width, height: 184).clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
                     }.frame(height: 184)
                 }.buttonStyle(CardPressButtonStyle())
-                    .boardEntry(BoardAnalytics.board(for: banner.route), placement: .banner, enabled: index == currentBanner)
+                    .boardEntry(BoardAnalytics.board(for: banner.route), placement: .banner, enabled: banner.id > 0 && index == currentBanner)
                     .tag(index)
             }
         }
-        .tabViewStyle(.page(indexDisplayMode: viewModel.banners.count > 1 ? .automatic : .never))
+        .tabViewStyle(.page(indexDisplayMode: banners.count > 1 ? .automatic : .never))
         .frame(height: 184).padding(.horizontal, pageInset)
+        .simultaneousGesture(DragGesture(minimumDistance: 0)
+            .onChanged { _ in touchingBanner = true }
+            .onEnded { _ in touchingBanner = false })
+        .onChange(of: banners.count) { _, count in
+            if currentBanner >= count { currentBanner = 0 }
+        }
+        .task(id: "\(currentBanner)-\(touchingBanner)-\(phase)-\(voiceOver)-\(reduceMotion)-\(banners.count)") {
+            guard !touchingBanner, !voiceOver, !reduceMotion, phase == .active, banners.count > 1 else { return }
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            guard banners.count > 1 else { return }
+            withAnimation(AppMotion.reveal) { currentBanner = (currentBanner + 1) % banners.count }
+        }
     }
 
     private func entryCardsSection(width: CGFloat) -> some View {
@@ -420,7 +456,7 @@ struct HomeView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
-                    Text(verbatim: temple.name).font(AppTypography.title(16)).foregroundStyle(Color.textPrimary)
+                    Text(catalog.text(.init(.temple, temple.id), temple.name)).font(AppTypography.title(16)).foregroundStyle(Color.textPrimary)
                         .lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 0)
                     Text("★ \(temple.ratingText)").font(AppTypography.micro).foregroundStyle(Color.accentDefault)
@@ -470,7 +506,7 @@ struct HomeView: View {
                 .frame(width: width, height: width * 0.62).clipped()
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
-                    Text(verbatim: master.dharmaName).font(AppTypography.title(16)).foregroundStyle(Color.textPrimary)
+                    Text(catalog.text(.init(.master, master.id), master.dharmaName)).font(AppTypography.title(16)).foregroundStyle(Color.textPrimary)
                         .lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 0)
                     Text("★ " + master.ratingText).font(AppTypography.micro).foregroundStyle(Color.accentDefault)
@@ -478,7 +514,7 @@ struct HomeView: View {
                 Text(verbatim: [master.sect, master.templeName].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(AppTypography.micro).foregroundStyle(Color.textSecondary).lineLimit(1)
                 HStack(spacing: 4) {
-                    Text(verbatim: master.specialtiesText).font(AppTypography.micro)
+                    Text(catalog.text(.init(.master, master.id), master.specialtiesText, field: "specialties")).font(AppTypography.micro)
                         .foregroundStyle(Color.textSecondary).lineLimit(1)
                     Spacer(minLength: 0)
                     if let price = master.startPriceText {
@@ -525,140 +561,166 @@ struct HomeView: View {
     }
 }
 
-@MainActor
-private final class IntentionHubViewModel: ObservableObject {
-    @Published var tags: [IntentionTag] = []
-    @Published var resources: [IntentionResource] = []
-    @Published var selectedCode: String
-    @Published var isLoading = false
-    @Published var errorMessage: String?
-
-    init(code: String) { selectedCode = code }
-
-    /// 当前选中诉求名称（筛选按钮展示用）
-    var selectedTagName: String {
-        tags.first { $0.code == selectedCode }?.name ?? "全部"
-    }
-
-    func load() async {
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
-        do {
-            let response: IntentionHubResponse = try await APIClient.shared.request(.intentionHub(code: selectedCode, page: 1, size: 30))
-            tags = response.tags
-            resources = response.list
-        } catch {
-            errorMessage = error.localizedDescription
-            resources = []
-        }
-    }
-}
-
-private struct IntentionHubView: View {
+struct IntentionHubView: View {
     let entry: IntentionEntry
-    @StateObject private var viewModel: IntentionHubViewModel
+    @State private var page = WishCatalogPage()
+    @State private var catalog = CustomerCatalog()
+    @State private var mode: String
+    @State private var result: WishAvailability?
+    @State private var showAll = false
+    @State private var preview = false
+    @State private var retry = 0
+    @State private var loading = false
+    @State private var issue: String?
 
-    init(entry: IntentionEntry) {
+    init(entry: IntentionEntry, mode: String? = nil) {
         self.entry = entry
-        _viewModel = StateObject(wrappedValue: IntentionHubViewModel(code: entry.id))
+        _mode = State(initialValue: mode == "onsite" || mode == "proxy" ? (mode ?? "") : "")
+    }
+
+    private var title: String { page.tags.first { $0.code == entry.id }?.name ?? entry.title }
+    private var catalogKeys: [CustomerCatalog.Key] {
+        let rows = (result?.offers.map(\.resource) ?? []) + (showAll ? page.resources : [])
+        return rows.flatMap(\.catalogKeys)
     }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if viewModel.isLoading && viewModel.resources.isEmpty {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
-                } else if let message = viewModel.errorMessage {
-                    ContentUnavailableView(L10n.text("暂时无法读取"), systemImage: "wifi.exclamationmark", description: Text(L10n.lookup(message)))
-                    Button(L10n.text("重试")) { Task { await viewModel.load() } }
-                        .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
-                } else if viewModel.resources.isEmpty {
-                    ContentUnavailableView(L10n.text("暂无匹配内容"), systemImage: "square.grid.2x2")
-                } else {
-                    Text(L10n.text("相关寺院服务与大师服务"))
-                        .font(AppTypography.reading.weight(.semibold))
-                        .foregroundStyle(Color.textPrimary)
-                        .padding(.horizontal, 20)
-
-                    LazyVStack(spacing: 10) {
-                        ForEach(viewModel.resources) { item in
-                            NavigationLink { destination(for: item) } label: { resourceRow(item) }
-                                .buttonStyle(CardPressButtonStyle())
-                        }
-                    }.padding(.horizontal, 20)
-                }
-            }.padding(.vertical, 12)
+            LazyVStack(alignment: .leading, spacing: 16) {
+                heading
+                Text(L10n.text("近期可办理")).font(.headline).accessibilityAddTraits(.isHeader)
+                Picker(L10n.text("办理方式"), selection: $mode) {
+                    Text(L10n.text("不限方式")).tag("")
+                    Text(L10n.text("到场")).tag("onsite")
+                    Text(L10n.text("代办")).tag("proxy")
+                }.pickerStyle(.segmented)
+                appointments
+                HStack {
+                    Button(showAll ? L10n.text("收起服务") : L10n.text("查看全部服务")) {
+                        AppMotion.perform { showAll.toggle() }
+                    }.accessibilityValue(showAll ? L10n.text("已展开") : L10n.text("已收起"))
+                    Spacer()
+                    Button(L10n.text("体验预约")) { preview = true }
+                    Spacer()
+                    NavigationLink(L10n.text("预约记录")) {
+                        OrderListView(initialStatus: "booking").requireAuth(title: L10n.text("登录后查看预约"))
+                    }
+                }.font(.subheadline).frame(minHeight: 44)
+                if showAll { serviceList }
+                else if let issue, page.resources.isEmpty { retryPage(issue) }
+            }.padding(18).frame(maxWidth: 720)
         }
-        .workspaceTitle(L10n.lookup(entry.title))
+        .background(Color.bgPrimary)
+        .workspaceTitle(L10n.text("按心愿办"))
+        .toolbar(.visible, for: .navigationBar)
         .boardVisit(.wish)
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await viewModel.load() }
-    }
-
-    /// 当前选中诉求（跟随筛选切换；未加载到 tags 时回退入口诉求）
-    private var currentTag: IntentionTag? {
-        viewModel.tags.first { $0.code == viewModel.selectedCode }
-    }
-    private var heroTitle: String { currentTag?.name ?? entry.title }
-    private var heroSummary: String { currentTag?.description ?? entry.summary }
-    private var heroIcon: String { currentTag?.icon ?? entry.iconName }
-    private var heroLandingType: String { currentTag?.landingType ?? entry.landingType }
-    private var heroActionTitle: String { currentTag?.actionTitle ?? entry.actionTitle }
-    private var heroService: ServiceType? {
-        if let value = currentTag?.landingValue, !value.isEmpty {
-            return ServiceType.from(serviceCode: value)
+        .task(id: entry.id) { if page.page == 0 { await nextPage() } }
+        .task(id: "\(entry.id)-\(mode)-\(retry)") {
+            result = nil
+            let requested = mode
+            let response = await WishAvailability.load(code: entry.id, mode: requested)
+            if !Task.isCancelled && requested == mode { result = response }
         }
-        return entry.service
+        .customerCatalog($catalog, keys: catalogKeys)
+        .sheet(isPresented: $preview) { WishBookingPreview(title: title, mode: mode).appSheetSurface() }
     }
 
-    private var intentionHero: some View {
+    private var heading: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: heroIcon)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Color.brandDefault)
-                    .frame(width: 48, height: 48)
-                    .background(Color.brandDefault.opacity(0.12))
-                    .clipShape(Circle())
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.lookup(heroTitle))
-                        .font(AppTypography.title(22))
-                        .foregroundStyle(Color.textPrimary)
-                    Text(L10n.lookup(heroSummary))
-                        .font(AppTypography.supporting)
-                        .foregroundStyle(Color.textSecondary)
-                        .lineSpacing(4)
+            Label(L10n.lookup(title), systemImage: "leaf").font(.title2.weight(.semibold))
+                .foregroundStyle(Color.accentDefault).accessibilityAddTraits(.isHeader)
+            if entry.id == "peace" {
+                DisclosureGroup(L10n.text("祈福和供灯怎么选？")) {
+                    Text(L10n.text("祈福是按仪轨为心愿祈愿，供灯是供奉灯盏。具体安排以承办方说明为准。"))
+                        .font(.subheadline).foregroundStyle(Color.textSecondary).padding(.top, 8)
+                    HStack {
+                        NavigationLink(L10n.text("了解祈福")) { ServiceBlessingView() }
+                        Spacer()
+                        NavigationLink(L10n.text("了解供灯")) { ServiceLampView() }
+                    }.frame(minHeight: 44)
                 }
             }
-
-            if heroLandingType == "diy" {
-                NavigationLink(value: HomeRoute.diyBracelet) {
-                    actionLabel
-                }
-                .buttonStyle(CardPressButtonStyle())
-            } else if let service = heroService {
-                NavigationLink(value: HomeRoute.service(service)) {
-                    actionLabel
-                }
-                .buttonStyle(CardPressButtonStyle())
-            }
-        }
-        .padding(16)
-        .background(Color.bgSecondary)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .padding(.horizontal, 20)
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).appCardSurface()
     }
 
-    private var actionLabel: some View {
-        Label(L10n.lookup(heroActionTitle), systemImage: "arrow.right.circle.fill")
-            .font(AppTypography.body.weight(.semibold))
-            .foregroundStyle(Color.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 44)
-            .background(Color.brandDefault)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+    @ViewBuilder private var appointments: some View {
+        if let result {
+            ForEach(result.offers) { offer in
+                let item = offer.resource
+                NavigationLink {
+                    ServiceLanding(code: item.serviceCode ?? "", title: offer.serviceName, templeID: item.templeCode,
+                                   templeName: item.providerName, date: offer.date, slot: offer.slot.slotCode, mode: mode)
+                } label: { offerRow(offer) }
+                .buttonStyle(CardPressButtonStyle())
+            }
+            if result.incomplete {
+                HStack {
+                    Text(L10n.text("部分场次暂未核验")).foregroundStyle(Color.stateWarning)
+                    Spacer()
+                    Button(L10n.text("重试")) { retry += 1 }
+                }.frame(minHeight: 44)
+            } else if result.offers.isEmpty {
+                Text(!mode.isEmpty && result.unspecified ?
+                     L10n.text("近期场次尚未注明办理方式，可切换至不限方式查看。") :
+                     L10n.text("暂无已核验的近期场次。可查看服务详情，向承办方确认时间。"))
+                    .foregroundStyle(Color.textSecondary)
+            }
+        } else { ProgressView(L10n.text("正在核验近期场次…")).frame(minHeight: 60) }
+    }
+
+    private func offerRow(_ offer: WishOffer) -> some View {
+        let item = offer.resource
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(catalog.text(.init(.service, item.sourceId), offer.serviceName)).font(.headline)
+                Spacer()
+                Text(WishOffer.price(offer.fee)).monospacedDigit().foregroundStyle(Color.brandDefault)
+            }
+            Label(offer.date + " · " + offer.slot.timeRange, systemImage: "calendar")
+                .font(.subheadline).foregroundStyle(Color.textPrimary)
+            HStack {
+                Text(catalog.text(.init(.temple, item.templeCode ?? ""), item.providerName))
+                Spacer()
+                Text(L10n.lookup(offer.slot.modeLabel))
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }.font(.footnote).foregroundStyle(Color.textSecondary)
+        }.padding(16).appCardSurface()
+    }
+
+    @ViewBuilder private var serviceList: some View {
+        Text(L10n.text("相关寺院服务与大师服务")).font(.headline)
+        ForEach(page.resources) { item in
+            NavigationLink { destination(for: item) } label: { resourceRow(item) }
+                .buttonStyle(CardPressButtonStyle())
+        }
+        if loading { ProgressView() }
+        else if let issue { retryPage(issue) }
+        else if page.more {
+            Button(L10n.text("加载更多")) { Task { await nextPage() } }
+                .frame(maxWidth: .infinity, minHeight: 44)
+        } else {
+            Text(L10n.text("已显示全部 \(page.resources.count) 项服务"))
+                .font(.footnote).foregroundStyle(Color.textSecondary)
+        }
+    }
+
+    private func retryPage(_ message: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(message).foregroundStyle(Color.stateError)
+            Button(L10n.text("重试加载")) { Task { await nextPage() } }.disabled(loading)
+        }
+    }
+
+    private func nextPage() async {
+        guard !loading, page.more else { return }
+        loading = true; issue = nil
+        defer { loading = false }
+        do {
+            let data: IntentionHubResponse = try await APIClient.shared.request(
+                .intentionHub(code: entry.id, page: page.page + 1, size: 30))
+            try Task.checkCancellation()
+            try page.append(data)
+        } catch { if !Task.isCancelled { issue = error.localizedDescription } }
     }
 
     private func resourceRow(_ item: IntentionResource) -> some View {
@@ -677,11 +739,11 @@ private struct IntentionHubView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(L10n.lookup(resourceTypeLabel(item.resourceType)))
+                Text(L10n.lookup(resourceTypeLabel(item)) + (item.title.contains("（演示）") ? L10n.text(" · 演示资料") : ""))
                     .font(AppTypography.micro.weight(.semibold)).foregroundStyle(Color.accentDefault)
-                Text(L10n.lookup(item.title)).font(AppTypography.body.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(2)
-                Text(L10n.lookup(item.subtitle)).font(AppTypography.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
-                Text("¥\(Int(item.price))").font(AppTypography.body.weight(.semibold)).foregroundStyle(Color.brandDefault)
+                Text(item.localizedTitle(catalog)).font(AppTypography.body.weight(.semibold)).foregroundStyle(Color.textPrimary).lineLimit(2)
+                Text(item.resourceType == "service" ? catalog.text(.init(.temple, item.templeCode ?? ""), item.subtitle, field: "description") : L10n.lookup(item.subtitle)).font(AppTypography.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
+                Text(WishOffer.price(item.price)).font(AppTypography.body.weight(.semibold)).foregroundStyle(Color.brandDefault)
             }
             Spacer()
             Image(systemName: "chevron.right").font(AppTypography.caption).foregroundStyle(Color.textTertiary)
@@ -690,39 +752,52 @@ private struct IntentionHubView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
-    private func resourceTypeLabel(_ type: String) -> String {
-        switch type {
-        case "master": return "大师服务"
-        default: return "寺院服务"
-        }
+    private func resourceTypeLabel(_ item: IntentionResource) -> String {
+        guard item.resourceType == "master" else { return "寺院服务" }
+        return item.templeCode?.isEmpty == false ? "寺院师傅服务" : "师傅直约服务"
     }
 
     @ViewBuilder
     private func destination(for item: IntentionResource) -> some View {
-        if item.resourceType == "master" {
-            MasterProfileView(masterId: item.masterCode ?? "", initialServiceCode: item.serviceCode)
-        } else {
-            serviceView(for: item.serviceCode)
-        }
+        if item.resourceType == "master", let id = item.masterCode, !id.isEmpty {
+            MasterProfileView(masterId: id, initialServiceCode: item.serviceCode)
+        } else if let code = item.serviceCode, !code.isEmpty {
+            ServiceLanding(code: code, title: item.title, templeID: item.templeCode)
+        } else { ServicesView() }
+    }
+}
+
+private struct WishBookingPreview: View {
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var choice: String
+    @State private var complete = false
+
+    init(title: String, mode: String) {
+        self.title = title
+        _choice = State(initialValue: mode == "proxy" ? "proxy" : "onsite")
     }
 
-    @ViewBuilder
-    private func serviceView(for code: String?) -> some View {
-        switch code {
-        case "S002": ServiceLampView()
-        case "S003": ServiceIncenseView()
-        case "S004": ServiceVowView()
-        case "S005": ServiceRiteView()
-        case "S006": ServiceConsecrationView()
-        case "S007": ServiceTaisuiView()
-        case "S008": ServiceContainerView(serviceType: .love)
-        case "S009": ServiceContainerView(serviceType: .wealth)
-        case "S010": ServiceContainerView(serviceType: .career)
-        case "S011": ServiceContainerView(serviceType: .fengshui)
-        case "S012": ServiceContainerView(serviceType: .health)
-        case "S013": ServiceContainerView(serviceType: .study)
-        case "DIY": DiyBraceletView()
-        default: ServiceBlessingView()
+    var body: some View {
+        NavigationStack {
+            Form {
+                if complete {
+                    Label(L10n.text("预约体验已完成"), systemImage: "checkmark.circle")
+                    Button(L10n.text("完成")) { dismiss() }
+                } else {
+                    Section {
+                        LabeledContent(L10n.lookup(title), value: L10n.text("清和体验院"))
+                        LabeledContent(L10n.text("示例费用"), value: "¥18")
+                        Text(L10n.text("仅供体验，不占用实际场次，不产生订单或扣款。")).font(.footnote)
+                    }
+                    Picker(L10n.text("选择体验场次"), selection: $choice) {
+                        Text(L10n.text("到场") + " · 10:30–11:30").tag("onsite")
+                        Text(L10n.text("代办") + " · 18:00–19:00").tag("proxy")
+                    }.pickerStyle(.inline)
+                    Button(L10n.text("确认模拟预约")) { AppMotion.perform { complete = true } }
+                }
+            }.workspaceTitle(L10n.text("体验预约"))
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.text("关闭")) { dismiss() } } }
         }
     }
 }
@@ -864,6 +939,15 @@ struct HomePromotion: Decodable, Hashable, Identifiable {
     let title, placement, imageUrl, linkType, linkValue, status, startTime, endTime: String
     let sort: Int
 
+    static let features = [
+        ("按心愿，找寺院", "entry-temple", "/c/temples"),
+        ("从一张命盘开始", "ad-landing-hero", "/c/ai"),
+        ("配一串自己的珠子", "intention-diy", "/c/diy")
+    ].enumerated().map { index, item in
+        HomePromotion(id: -index-1, title: item.0, placement: "customer_home", imageUrl: item.1,
+                      linkType: "ad_landing", linkValue: item.2, status: "enabled", startTime: "", endTime: "", sort: index)
+    }
+
     var route: String? {
         if ["ai", "diy"].contains(linkType) { return linkValue.isEmpty ? "/c/" + linkType : nil }
         if linkType == "ad_landing" {
@@ -908,39 +992,184 @@ struct NativeDiscoveryDestination: View {
     @State private var error: String?
     @State private var loading = false
     private var parts: [String] { (URLComponents(string: route)?.path ?? route).split(separator: "/").map(String.init) }
-    private var routeTab: String? { URLComponents(string: route)?.queryItems?.first(where: { $0.name == "tab" })?.value }
+    @State private var intention: IntentionTag?
+    private var routeTab: String? { query("tab") }
     private var kind: String { parts.count > 1 ? parts[1] : "" }
     private var identifier: String? { parts.count > 2 ? parts[2] : nil }
+    private var child: String? { parts.count > 3 ? parts[3] : nil }
+    private func query(_ name: String) -> String? {
+        URLComponents(string: route)?.queryItems?.first { $0.name == name }?.value
+    }
+
     var body: some View {
-        Group {
-            switch kind {
-            case "temples":
-                if let id = identifier { TempleDetailView(templeId: id, templeName: title) } else { TempleListView() }
-            case "masters":
-                if let id = identifier { MasterProfileView(masterId: id) } else { MasterListView() }
-            case "diy": DiyBraceletView()
-            case "growth":
-                if routeTab == "rules" { GrowthView(initialTab: "rules", publicRead: true) }
-                else { GrowthView(initialTab: routeTab ?? "overview").requireAuth(title: L10n.text("登录后查看我的成长")) }
-            case "ai": AiDivinationView().requireAuth(title: L10n.text("登录后开启 AI 问事"))
-            case "shop":
-                if identifier == nil { ShopView() }
-                else if let product { ShopProductDetailView(product: product) }
-                else { VStack { DFTopNavBar(title); Spacer(); if loading { ProgressView() } else { Text(L10n.lookup(error ?? L10n.text("商品暂时无法加载"))); Button(L10n.text("重试")) { Task { await loadProduct() } } }; Spacer() } }
-            case "services":
-                if let id = identifier, let type = ServiceType.from(serviceCode: id) { ServiceContainerView(serviceType: type) }
-                else { ScrollView { VStack { DFTopNavBar("预约服务"); ForEach(ServiceType.allCases, id: \.self) { type in NavigationLink { ServiceContainerView(serviceType: type) } label: { HStack { Text(L10n.lookup(type.rawValue)); Spacer(); Image(systemName: "chevron.right") }.padding(18).appCardSurface() } } }.padding(.horizontal, 16) } }
-            case "rewards":
-                if let id = identifier.flatMap(Int64.init) {
-                    let prize = URLComponents(string: route)?.queryItems?.first { $0.name == "prize" }
-                    RewardDetailView(id: id, prizeID: prize.map { Int64($0.value ?? "") ?? -1 })
-                } else { RewardsView(initialTab: routeTab == "pool" ? 0 : 1) }
-            case "activities":
-                if let id = identifier { NativeMarketingActivityView(id: id) }
-            default: DFEmptyState(icon: "link", title: L10n.text("推荐已更新"), subtitle: L10n.text("请返回首页刷新后查看"))
+        destination
+            .background(Color.bgPrimary)
+            .task(id: route) {
+                if kind == "shop", identifier.flatMap(Int64.init) != nil { await loadProduct() }
+                if kind == "intentions", identifier != "diy" {
+                    do {
+                        let response: IntentionTagListResponse = try await APIClient.shared.request(.intentionTags)
+                        intention = response.list.first { $0.code == identifier }
+                        if intention == nil { error = L10n.text("暂无匹配内容") }
+                    } catch { self.error = error.localizedDescription }
+                }
             }
-        }.background(Color.bgPrimary).toolbar(.hidden, for: .navigationBar)
-            .task(id: route) { if kind == "shop", identifier != nil { await loadProduct() } }
+    }
+
+    @ViewBuilder private var destination: some View {
+        switch kind {
+        case "temples", "masters", "services", "intentions": serviceLink
+        case "shop", "diy", "rewards", "points", "activities": commerceLink
+        case "ai": aiLink
+        case "login":
+            if AuthStore.shared.isLoggedIn { ProfileView() } else { LoginView() }
+        case "live":
+            if let id = identifier.flatMap(Int64.init), id > 0 {
+                LiveViewerView(roomID: id).requireAuth(title: L10n.text("请先登录"))
+            } else { ChatView(initialTab: 2) }
+        case "courtyard": NativeHomeCourtyard(anchor: URLComponents(string: route)?.fragment)
+        case "quiet": ShifangView()
+        case "search": NativeGlobalSearchView()
+        case "community":
+            if let identifier { CommunityPostDetailView(postId: identifier).requireAuth(title: L10n.text("登录后查看内容动态")) }
+            else { ChatView(initialTab: 2).requireAuth(title: L10n.text("登录后查看内容动态")) }
+        case "growth":
+            if routeTab == "rules" { GrowthView(initialTab: "rules", publicRead: true) }
+            else { GrowthView(initialTab: routeTab ?? "overview").requireAuth(title: L10n.text("登录后查看我的成长")) }
+        case "profile" where query("panel") != "coupons": ProfileView()
+        default: accountLink.requireAuth(title: L10n.text("请先登录"))
+        }
+    }
+
+    @ViewBuilder private var accountLink: some View {
+        switch kind {
+        case "profile", "coupons": CouponView()
+        case "announcements": NativeAnnouncementList(role: "customer")
+        case "messages": NativeMessageCenterView()
+        case "addresses": AddressListView()
+        case "favorites": FavoritesView()
+        case "reviews": ReviewListView()
+        case "review":
+            if let id = child.flatMap(Int64.init), let identifier, ["shop","diy"].contains(identifier) {
+                NativeOrderReview(kind: identifier + "_order", orderID: id)
+            } else { ReviewListView() }
+        case "records", "wallet":
+            if query("panel") == "creator" { CreatorWalletView() } else { WalletView() }
+        case "bookings":
+            if let identifier {
+                CustomerBookingDetailView(bookingId: identifier, requestReview: URLComponents(string: route)?.fragment == "review")
+                    .requireAuth(title: L10n.text("登录后查看预约"))
+            }
+            else { OrderListView(initialStatus: "booking") }
+        case "service-progress":
+            if let identifier {
+                JourneyDetailView(bookingId: identifier, focusReceipts: URLComponents(string: route)?.fragment == "receipts")
+            } else { JourneyCenterView(route: route) }
+        case "chats":
+            if let identifier { ChatExperienceView(conversationID: identifier, role: "customer", accountID: AuthStore.shared.userId) }
+            else { ChatView(initialTab: routeTab == "plaza" ? 2 : 1) }
+        default: DFEmptyState(icon: "link", title: L10n.text("推荐已更新"), subtitle: L10n.text("请返回首页刷新后查看"))
+        }
+    }
+
+    @ViewBuilder private var serviceLink: some View {
+        switch kind {
+        case "temples":
+            if let identifier, child == "booking" {
+                BookingView(templeId: identifier, templeName: query("templeName") ?? "",
+                            recommendedService: query("serviceCode") ?? query("serviceId") ?? "",
+                            date: query("date"), slot: query("slotCode"), mode: query("mode") ?? "")
+                    .requireAuth(title: L10n.text("登录后预约服务"))
+            } else if let identifier { TempleDetailView(templeId: identifier, templeName: title) }
+            else { TempleListView(initialBeliefCode: query("beliefCode")) }
+        case "masters":
+            if let identifier { MasterProfileView(masterId: identifier, initialServiceCode: query("serviceCode"), initialAction: child) }
+            else { MasterListView(initialBeliefCode: query("beliefCode")) }
+        case "intentions":
+            if identifier == "diy" { DiyBraceletView() }
+            else if let intention { IntentionHubView(entry: IntentionEntry(tag: intention), mode: query("mode")) }
+            else if let error { ContentUnavailableView(error, systemImage: "leaf") }
+            else { ProgressView() }
+        default:
+            if let identifier {
+                ServiceLanding(code: identifier, title: title, templeID: query("templeId"),
+                               templeName: query("templeName") ?? "", date: query("date"), slot: query("slotCode"), mode: query("mode") ?? "")
+            } else { ServicesView() }
+        }
+    }
+
+    @ViewBuilder private var commerceLink: some View {
+        switch kind {
+        case "diy":
+            if let id = identifier.flatMap(Int64.init) {
+                if query("view") == "mine" {
+                    DiyDetailView(designId: id, mine: true).requireAuth(title: L10n.text("登录后查看我的设计"))
+                } else { DiyDetailView(designId: id) }
+            }
+            else if identifier == "orders" { OrderListView(initialStatus: "diy").requireAuth(title: L10n.text("登录后查看定制订单")) }
+            else if identifier == "editor" {
+                if let id = query("design").flatMap(Int64.init), id > 0 {
+                    DiyOwnedEditor(designID: id).requireAuth(title: L10n.text("登录后查看我的设计"))
+                } else if let id = query("sample").flatMap(Int64.init) { CourtyardSampleView(sampleID: id) }
+                else { DiyDesignView() }
+            } else if routeTab == "mine" { DiyMyDesignsView().requireAuth(title: L10n.text("登录后查看我的设计")) }
+            else {
+                let filtered = ["q", "fiveElement", "meaning"].contains { query($0) != nil }
+                DiyBraceletView(initialSection: routeTab == "plaza" || filtered ? .plaza : .workbench,
+                                keyword: query("q") ?? "", fiveElement: query("fiveElement") ?? "", meaning: query("meaning") ?? "")
+            }
+        case "shop":
+            if identifier == "cart" { ShopCartView() }
+            else if identifier == "orders" {
+                Group {
+                    if let id = child.flatMap(Int64.init) { ShopOrderDetailView(orderId: id) }
+                    else { ShopOrderListView() }
+                }.requireAuth(title: L10n.text("登录后查看订单"))
+            } else if identifier == nil { VStack(spacing: 0) { DFTopNavBar("商城"); ShopView() } }
+            else if let product { ShopProductDetailView(product: product) }
+            else if let error { ContentUnavailableView(error, systemImage: "bag") }
+            else if identifier.flatMap(Int64.init) != nil { ProgressView() }
+            else { ShopView() }
+        case "activities":
+            if let identifier { NativeMarketingActivityView(id: identifier) }
+        case "points":
+            Group {
+                if let index = ["ledger", "orders", "entries", "draws", "prizes"].firstIndex(of: routeTab ?? "") {
+                    PointsHistoryView(initialTab: index)
+                } else { PointsView(initialMode: ["wheel", "mall", "pool"].firstIndex(of: routeTab ?? "") ?? 0) }
+            }.requireAuth(title: L10n.text("登录后使用积分中心"))
+        default:
+            Group {
+                if let id = identifier.flatMap(Int64.init) {
+                    RewardDetailView(id: id, prizeID: query("prize").map { Int64($0) ?? -1 })
+                } else { RewardsView(initialTab: ["pool","wheel","entries","orders","draws"].firstIndex(of: routeTab ?? "") ?? 1) }
+            }.requireAuth(title: L10n.text("登录后使用积分中心"))
+        }
+    }
+
+    @ViewBuilder private var aiLink: some View {
+        switch identifier {
+        case "topics": if let child { AiReportTopicEntry(code: child) }
+        case "examples":
+            if let sample = AiReportCatalog.examples.first(where: { $0.code == child }) { AiReportExampleView(example: sample) }
+            else { NativeQuestionPortal(section: "探索") }
+        case "reports":
+            if let id = child.flatMap(Int64.init) { AiReportWorkspace(reportID: id).requireAuth(title: L10n.text("登录后查看报告")) }
+            else { NativeQuestionPortal(section: "我的报告") }
+        case "notes":
+            Group {
+                if let id = child.flatMap(Int64.init) { AiSavedNoteView(id: id) } else { AiNotebookView() }
+            }.requireAuth(title: L10n.text("请先登录"))
+        case "charts":
+            if let child, AiChart.studios.contains(where: { $0.0 == child }) { LinkedChart(code: child) }
+            else { NativeQuestionPortal(section: "命盘") }
+        case "experiences":
+            if let child, ["naming", "decision"].contains(child) { LinkedExperience(skill: child) }
+            else { NativeQuestionPortal(section: "探索") }
+        default:
+            let session = query("session").flatMap(Int64.init)
+            NativeQuestionPortal(section: session != nil || query("view") == "chat" ? "问 AI" : "探索", sessionID: session)
+        }
     }
     private func loadProduct() async {
         guard let id = identifier.flatMap(Int64.init) else { error = "商品编号无效"; return }
@@ -950,24 +1179,56 @@ struct NativeDiscoveryDestination: View {
     }
 }
 
+private struct LinkedExperience: View {
+    let skill: String
+    @State private var naming = AiNamingInput()
+    @State private var decision = AiDecisionInput()
+
+    var body: some View {
+        AiExperienceView(skill: skill, naming: $naming, decision: $decision)
+    }
+}
+
+private struct LinkedChart: View {
+    let code: String
+    @State private var catalog: AiSkillListResponse?
+    @State private var loaded = false
+    @State private var saved = false
+
+    var body: some View {
+        Group {
+            if loaded {
+                let skill = catalog?.list.first { $0.code == code }
+                AiChartStudio(code: code, title: skill?.name ?? AiChart.studios.first { $0.0 == code }?.1 ?? code,
+                              skill: skill) { _ in saved = true }
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: code) {
+            catalog = try? await APIClient.shared.request(.aiSkills)
+            if !Task.isCancelled { loaded = true }
+        }
+        .navigationDestination(isPresented: $saved) { NativeQuestionPortal(section: "命盘") }
+    }
+}
+
 struct NativeMarketingActivityView: View {
     let id: String
-    struct Activity: Decodable { let name, startTime, endTime, config: String }
-    struct Details: Decodable { let description: String?; let imageUrl: String?; let location: String? }
+    typealias Activity = CustomerMarketingActivity
     @State private var activity: Activity?
     @State private var error: String?
     var body: some View {
         VStack(spacing: 0) {
             DFTopNavBar("活动详情")
             if let activity {
-                let details = activity.config.data(using: .utf8).flatMap { try? JSONDecoder().decode(Details.self, from: $0) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        if let image = details?.imageUrl { RemoteImage(urlString: image, placeholderIcon: "photo").frame(height: 200).clipShape(RoundedRectangle(cornerRadius: 16)) }
+                        if let image = activity.imageUrl { RemoteImage(urlString: image, placeholderIcon: "photo").frame(height: 200).clipShape(RoundedRectangle(cornerRadius: 16)) }
                         Text(L10n.lookup(activity.name)).font(AppTypography.title(28))
                         Text(L10n.text("活动时间（北京时间）\n\(activity.startTime.isEmpty ? L10n.text("即日起") : activity.startTime) — \(activity.endTime.isEmpty ? L10n.text("长期有效") : activity.endTime)")).font(AppTypography.supporting).foregroundStyle(Color.textSecondary)
-                        if let location = details?.location { Text(L10n.lookup(L10n.text("活动地点：") + location)) }
-                        Text(L10n.lookup(details?.description ?? L10n.text("活动具体安排请以主办方公布的信息为准。"))).lineSpacing(6)
+                        if let location = activity.location { Text(L10n.lookup(L10n.text("活动地点：") + location)) }
+                        Text(L10n.lookup(activity.description ?? L10n.text("活动具体安排请以主办方公布的信息为准。"))).lineSpacing(6)
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
                 }
             } else if let error { ContentUnavailableView { Label(L10n.text("活动暂时无法加载"), systemImage: "wifi.exclamationmark") } description: { Text(L10n.lookup(error)) } actions: { Button(L10n.text("重试")) { Task { await load() } } } }
@@ -1070,7 +1331,9 @@ private struct NativeGlobalSearchDestination: View {
                 IntentionHubView(entry: IntentionEntry(tag: intention))
             } else {
                 switch path {
-                case "/c/points": PointsView()
+                case "/yunxiu", "/c/quiet": ShifangView()
+                case "/yunxiu/reading": ShifangView(reading: true)
+                case "/c/points": NativeDiscoveryDestination(route: result.route)
                 case "/c/growth":
                     if tab == "rules" { GrowthView(initialTab: "rules", publicRead: true) }
                     else { GrowthView(initialTab: tab ?? "overview").requireAuth(title: L10n.text("登录后查看我的成长")) }
@@ -1091,5 +1354,162 @@ private struct NativeGlobalSearchDestination: View {
                 }
             }
         }
+    }
+}
+
+// Alternative courtyard entry. Reuse native destinations, including their account gates.
+private struct NativeHomeCourtyard: View {
+    var anchor: String? = nil
+    @State private var delegated = false
+    @State private var wishTags = [IntentionTag]()
+    @State private var question = ""
+    @EnvironmentObject private var auth: AuthStore
+    var body: some View {
+        ScrollViewReader { reader in
+        List {
+            Section(L10n.text("问事")) {
+                TextField(L10n.text("输入问题"), text: $question, axis: .vertical).lineLimit(1...4)
+                NavigationLink(L10n.text("问 AI")) {
+                    NativeQuestionPortal(section: "问 AI", draft: question)
+                }.disabled(question.count > 200)
+                NavigationLink(L10n.text("专题解读")) { NativeQuestionPortal(section: "探索") }
+                NavigationLink(L10n.text("师傅咨询")) { MasterListView() }
+            }.id("courtyard-ask")
+            Section(L10n.text("手串定制")) {
+                NavigationLink { CourtyardSampleView() } label: {
+                    Label(L10n.text("挑选样款与试戴"), systemImage: "circle.dotted")
+                        .font(.headline).frame(minHeight: 44)
+                }
+                NavigationLink(L10n.text("自由设计")) { DiyDesignView() }
+                NavigationLink(L10n.text("创作收益")) { CreatorWalletView().requireAuth(title: L10n.text("登录后查看创作收益")) }
+                NavigationLink(L10n.text("设计广场")) { DiyBraceletView(initialSection: .plaza) }
+                NavigationLink(L10n.text("我的设计")) {
+                    DiyMyDesignsView().requireAuth(title: L10n.text("登录后查看我的设计"))
+                }
+            }.id("courtyard-gift")
+            Section(L10n.text("寺院服务")) {
+                Picker(L10n.text("办理方式"), selection: $delegated) {
+                    Text(L10n.text("到场")).tag(false)
+                    Text(L10n.text("代办")).tag(true)
+                }.pickerStyle(.segmented)
+                Text(delegated ? L10n.text("由确认接单的寺院安排执行。") : L10n.text("按预约时段到场办理。"))
+                    .font(.footnote).foregroundStyle(.secondary)
+                ForEach(wishTags) { tag in
+                    NavigationLink(L10n.lookup(tag.name)) {
+                        IntentionHubView(entry: IntentionEntry(tag: tag), mode: delegated ? "proxy" : "onsite")
+                    }
+                }
+                if delegated { NavigationLink(L10n.text("委托代办")) { ServicesView() } }
+                else { NavigationLink(L10n.text("到寺预约")) { TempleListView() } }
+                NavigationLink(L10n.text("我的预约")) { OrderListView(initialStatus: "booking").requireAuth(title: L10n.text("请先登录")) }
+            }.id("courtyard-wish")
+            Section(L10n.text("在线祈福")) {
+                NavigationLink(L10n.text("殿堂导览")) { ShifangView(reading: false) }
+                NavigationLink(L10n.text("轻量阅读")) { ShifangView(reading: true) }
+            }.id("courtyard-park")
+            Section(L10n.text("法物流通处")) {
+                NavigationLink(L10n.text("商城")) { VStack(spacing: 0) { DFTopNavBar("商城"); ShopView() } }
+                NavigationLink(L10n.text("我的订单")) {
+                    ShopOrderListView().requireAuth(title: L10n.text("登录后查看订单"))
+                }
+            }.id("courtyard-shop")
+            Section(L10n.text("积分活动")) {
+                ForEach(Array(["积分转盘","积分商城","积分奖池"].enumerated()), id: \.offset) { mode, title in
+                    NavigationLink(L10n.lookup(title)) {
+                        PointsView(initialMode: mode).requireAuth(title: L10n.text("登录后使用积分中心"))
+                    }
+                }
+            }.id("courtyard-points")
+            if auth.isLoggedIn {
+                Section {
+                    NavigationLink(L10n.text("积分记录")) { PointsHistoryView() }
+                    NavigationLink(L10n.text("收支记录")) { WalletView() }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden).background(Color.bgPrimary)
+        .workspaceTitle(L10n.text("庭院导览")).toolbar(.visible, for: .navigationBar)
+        .task {
+            if let response: IntentionTagListResponse = try? await APIClient.shared.request(.intentionTags) {
+                wishTags = response.list.filter { $0.landingType != "diy" }
+            }
+        }
+        .task(id: anchor) { if let anchor { await Task.yield(); reader.scrollTo(anchor, anchor: .top) } }
+        }
+    }
+}
+
+private struct NativeQuestionPortal: View {
+    let section: String
+    var draft = ""
+    var sessionID: Int64? = nil
+    var body: some View {
+        VStack(spacing: 0) {
+            DFTopNavBar("问玄")
+            AiDivinationView(initialSection: section, initialQuestion: draft, initialSessionID: sessionID)
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(for: AiNativeRoute.self) { route in
+            switch route {
+            case .topic(let code): AiReportTopicEntry(code: code)
+            case .example(let code):
+                if let sample = AiReportCatalog.examples.first(where: { $0.code == code }) { AiReportExampleView(example: sample) }
+            case .report(let id): AiReportWorkspace(reportID: id).requireAuth(title: L10n.text("登录后查看报告"))
+            }
+        }
+    }
+}
+
+/// The next actionable item is account-specific. Keep the information off the guest home.
+private struct HomeContinuation: View {
+    enum Target {
+        case receipt(String), report(Int64), conversation(Int64)
+        var label: String {
+            switch self {
+            case .receipt: return L10n.text("查看待确认回执")
+            case .report: return L10n.text("继续阅读报告")
+            case .conversation: return L10n.text("继续上次对话")
+            }
+        }
+    }
+
+    let user: String
+    @State private var target: Target?
+
+    var body: some View {
+        Group {
+            if let target {
+                NavigationLink {
+                    switch target {
+                    case .receipt(let id): CustomerBookingDetailView(bookingId: id)
+                    case .report(let id): AiReportWorkspace(reportID: id)
+                    case .conversation(let id): NativeQuestionPortal(section: "问 AI", sessionID: id)
+                    }
+                } label: {
+                    HStack {
+                        Label(target.label, systemImage: "arrow.uturn.forward.circle")
+                        Spacer()
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                    }.frame(minHeight: 48).padding(.horizontal).appCardSurface()
+                }.buttonStyle(CardPressButtonStyle()).padding(.horizontal)
+            }
+        }
+        .task(id: user) { await load() }
+    }
+
+    private func load() async {
+        let bookings: PageResponse<Booking>? = try? await APIClient.shared.request(.bookings(userId: user, status: "pending_receipt", page: 1, size: 1))
+        guard !Task.isCancelled else { return }
+        if let pending = bookings?.list.first(where: { $0.status == "pending_receipt" }) {
+            target = .receipt(pending.id)
+            return
+        }
+        async let reports: [AiReport]? = try? APIClient.shared.request(.aiReports(1))
+        async let conversations: PageResponse<AiConversation>? = try? APIClient.shared.request(.aiSessions(userId: user, page: 1, size: 1))
+        let report = await reports?.first { !["failed","generating"].contains($0.status) }
+        let conversation = await conversations?.list.first
+        guard !Task.isCancelled else { return }
+        if let report, report.createdAt >= (conversation?.updatedAt ?? "") { target = .report(report.id) }
+        else { target = conversation.map { .conversation($0.id) } }
     }
 }

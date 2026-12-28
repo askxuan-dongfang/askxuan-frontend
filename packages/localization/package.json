@@ -3,6 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
+    "generate:native": "node scripts/generate-native.mjs",
     "generate": "node scripts/generate.mjs",
     "test": "node --test language.test.mjs"
   },

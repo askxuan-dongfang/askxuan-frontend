@@ -57,10 +57,15 @@ import XCTest
         capture(app, "master-calendar-unsaved-draft")
         let refresh = app.buttons["calendar.reload"]
         for _ in 0..<10 where !refresh.isHittable { app.swipeDown() }
+        XCTAssertTrue(app.buttons["calendar.save"].isEnabled)
         refresh.tap()
+        let discard = app.buttons["放弃修改"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5)); discard.tap()
         XCTAssertTrue(empty.waitForExistence(timeout: 10))
         reveal(slot, in: app); XCTAssertFalse(slot.isSelected)
         let rest = app.buttons["设置休息日"]; reveal(rest, in: app); rest.tap()
+        let confirm = app.buttons["确认设为休息日"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
         XCTAssertTrue(app.staticTexts["已设为休息日"].waitForExistence(timeout: 15))
         let saved = try await read(path)
         let rows = try XCTUnwrap(saved["list"] as? [[String: Any]])
@@ -77,7 +82,7 @@ import XCTest
             let slot = app.buttons["calendar.slot." + time]; reveal(slot, in: app)
             if !slot.isSelected { slot.tap() }
         }
-        let save = app.buttons["保存日程"]; reveal(save, in: app); save.tap()
+        let save = app.buttons["calendar.save"]; reveal(save, in: app); save.tap()
         XCTAssertTrue(app.staticTexts["日程已保存"].waitForExistence(timeout: 15))
         let saved = try await read("/admin/masters/schedules?date=" + (try required("TEMPLE_OPS_DATE")))
         let row = try XCTUnwrap((saved["list"] as? [[String: Any]])?.first)

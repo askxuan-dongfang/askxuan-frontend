@@ -90,7 +90,7 @@ struct AiTopicEntrances: View {
                     }
                 }.padding(.top, 8)
             }
-            Text(L10n.lookup(auth.isLoggedIn ? L10n.text("免费生成摘要 · 完整解读使用钱包余额支付") : L10n.text("示例可直接阅读 · 登录后生成个人报告")))
+            Text(L10n.lookup(auth.isLoggedIn ? L10n.text("免费生成摘要 · 完整解读按份购买") : L10n.text("示例可直接阅读 · 登录后生成个人报告")))
                 .font(.caption).foregroundStyle(.secondary)
         }.foregroundStyle(Color.textPrimary).task(id: auth.isLoggedIn) { await load() }
     }
@@ -122,6 +122,7 @@ struct AiReportWorkspace: View {
     @State private var photoData: Data?
     @State private var photoLoading = false
     @State private var pdfURL: URL?
+    @State private var reflection: AiMemoryEntry?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var accent: Color { .accentDefault }
     private var fieldsReady: Bool { (skill?.inputSchema.fields ?? []).allSatisfy { $0.valid(in: inputs) } }
@@ -145,6 +146,7 @@ struct AiReportWorkspace: View {
         .boardVisit(.ai)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .sheet(item:$reflection) { entry in AiMemoryEditor(entry:entry) }
         .task(id: selectedPhoto) {
             guard let selectedPhoto else { return }
             photoLoading = true; defer { photoLoading = false }
@@ -227,7 +229,7 @@ struct AiReportWorkspace: View {
         } else {
             card { Text(L10n.text("分析摘要")).font(AppTypography.section); Text(L10n.lookup(r.summary)).lineSpacing(7) }
             if r.unlocked {
-                if let document = r.document, !(document.blocks ?? []).isEmpty { card { AiReportDocumentView(document: document) } }
+                if let document = r.document, !(document.blocks ?? []).isEmpty { card { AiReportDocumentView(document: document); SaveAiChart(source: "reportId", id: r.id) } }
                 card {
                     HStack { Text(L10n.text("完整分析 · 已解锁")).font(AppTypography.section); Spacer(); Button(L10n.lookup(largeType ? L10n.text("标准字号") : L10n.text("放大字号"))) { largeType.toggle() }.font(AppTypography.caption) }
                     DisclosureGroup(L10n.text("章节导航")) {
@@ -237,7 +239,8 @@ struct AiReportWorkspace: View {
                     }
                     AiMarkdownText(text: r.content, large: largeType).foregroundStyle(Color.textPrimary)
                     Text(L10n.text("✦ 让解读回到生活，让行动带来答案。")).font(AppTypography.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 20);
- Button(L10n.text("生成 PDF（含图表）")) { do { pdfURL = try AiReportPDF.export(r) } catch { self.error = error.localizedDescription } }
+                    Button(L10n.text("记录后续"), systemImage:"square.and.pencil") { reflection = .reflection(r) }
+                    Button(L10n.text("生成 PDF（含图表）")) { do { pdfURL = try AiReportPDF.export(r) } catch { self.error = error.localizedDescription } }
                     if let pdfURL { ShareLink(item: pdfURL) { Label(L10n.text("保存或分享 PDF"), systemImage: "square.and.arrow.up") } }
  ShareLink(item: r.title + "\n\n" + r.content) { Label(L10n.text("保存或分享报告"), systemImage: "square.and.arrow.up") }; primary("围绕这份报告继续问事 →") { Task { await followup(r) } }; Text(L10n.text("自动带入报告内容，聊天按账户正常额度使用。")).font(.footnote).foregroundStyle(.secondary) }
             } else {
@@ -251,9 +254,9 @@ struct AiReportWorkspace: View {
                         Text(L10n.text("一次购买 · 随时回看")).font(AppTypography.caption)
                     }
                     GrowthCatalogPriceView(items: [.init(itemType: "ai_report_order", itemId: r.reportNo)])
-                    primary("钱包余额支付 · 解锁完整报告") { Task { await unlockCash(r) } }
+                    primary("解锁完整报告") { Task { await unlockCash(r) } }
                         .accessibilityIdentifier("ai-report-wallet-pay")
-                    Text(L10n.text("确认支付前可查看钱包余额与实际支付金额；余额不足时可前往充值。"))
+                    Text(L10n.text("确认前可查看实际支付金额与可用支付方式。"))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

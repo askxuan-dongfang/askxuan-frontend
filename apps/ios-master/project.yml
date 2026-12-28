@@ -16,16 +16,21 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-    TARGETED_DEVICE_FAMILY: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_PREVIEWS: YES
     SWIFT_STRICT_CONCURRENCY: minimal
     GENERATE_INFOPLIST_FILE: NO
     INFOPLIST_FILE: MasterApp/Resources/Info.plist
     PRODUCT_BUNDLE_IDENTIFIER: com.askxuan.master
     MARKETING_VERSION: "0.0.1"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "20261228.2"
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     DEVELOPMENT_TEAM: ""
+
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC.git
+    exactVersion: 159.0.0
 
 configs:
   Debug: debug
@@ -35,6 +40,8 @@ targets:
   MasterApp:
     type: application
     platform: iOS
+    dependencies:
+      - package: WebRTC
     sources:
       - path: ../../packages/localization/native
       - path: ../../packages/localization/zh-Hant.json
@@ -52,9 +59,9 @@ targets:
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: MasterApp/Resources/MasterApp.entitlements
-        ASKXUAN_API_BASE_URL: "https://101.96.228.71/api/v1"
-        OPENIM_API_URL: "https://101.96.228.71/openim-api"
-        OPENIM_WS_URL: "wss://101.96.228.71/openim-ws"
+        ASKXUAN_API_BASE_URL: "https://master.eliaukcloud.cn:8443/api/v1"
+        OPENIM_API_URL: "https://master.eliaukcloud.cn:8443/openim-api"
+        OPENIM_WS_URL: "wss://master.eliaukcloud.cn:8443/openim-ws"
         DEVELOPMENT_TEAM: DQ3YY8MTFW
         APS_ENVIRONMENT: production
         INFOPLIST_FILE: MasterApp/Resources/Info.plist
@@ -74,16 +81,23 @@ targets:
         NSCameraUsageDescription: 用于视频咨询通话
         UIAppFonts: ["AskXuanSerif-Medium.ttf", "AskXuanSerif-Semibold.ttf"]
         CFBundleLocalizations: ["zh-Hans", "zh-Hant"]
-        CFBundleDisplayName: 问玄法师端
+        CFBundleDisplayName: 问玄大师
         CFBundleShortVersionString: "0.0.1"
-        CFBundleVersion: "1"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleURLTypes:
+          - CFBundleURLName: "$(PRODUCT_BUNDLE_IDENTIFIER)"
+            CFBundleURLSchemes: ["askxuan-master"]
         UILaunchScreen:
           UIColorName: "LaunchBackground"
           UIImageName: "launch-brand"
           UIImageRespectsSafeAreaInsets: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        UIRequiresFullScreen: true
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UIStatusBarStyle: UIStatusBarStyleDefault
         UIViewControllerBasedStatusBarAppearance: true
         NSAppTransportSecurity:

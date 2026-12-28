@@ -3,11 +3,16 @@
 //  DongFangApp
 //
 //  预约订单数据模型 + 创建请求体（对齐 booking-service）。
-//  状态值 snake_case：pending/confirmed/in_progress/reviewed/cancelled
-//  （reviewed 和 cancelled 是终态，无 completed）
+//  completed 等待评价，reviewed 为已评价。
 //
 
 import Foundation
+
+struct BookingEligibility: Decodable {
+    let masterId: String
+    let eligible: Bool
+    let requirement: String
+}
 
 /// 预约状态枚举（snake_case，与后端对齐）
 enum BookingStatus: String, Codable, Hashable, CaseIterable {
@@ -19,6 +24,7 @@ enum BookingStatus: String, Codable, Hashable, CaseIterable {
     case reviewed     = "reviewed"
     case cancelled    = "cancelled"
 	case completed    = "completed"
+    case unknown
 
     /// 中文展示文本
     var displayText: String {
@@ -31,6 +37,7 @@ enum BookingStatus: String, Codable, Hashable, CaseIterable {
         case .reviewed:    return "已评价"
         case .cancelled:   return "已取消"
 		case .completed:   return "已完成"
+        case .unknown:     return "状态更新中"
         }
     }
 
@@ -56,13 +63,47 @@ struct Booking: Codable, Identifiable, Hashable {
     var meritMoneyTier: String?
     var serviceFee: Double?
     var totalFee: Double?
+    var paymentStatus: String?
+    var paymentExpireTime: String?
+    var paymentNo: String?
+    var paymentChannel: String?
+    var participationMode: String?
+    var paymentChannelText: String? {
+        switch paymentChannel {
+        case "stripe": "Stripe 银行卡"
+        case "mock", "demo_balance": "演示支付"
+        case nil, "": nil
+        default: "历史支付"
+        }
+    }
+    var paymentStatusText: String? {
+        switch paymentStatus {
+        case "success": "支付成功"
+        case "pending": "待支付"
+        case "failed": "支付失败"
+        case "refunding": "退款中"
+        case "refunded": "已退款"
+        case "closed": "已关闭"
+        case nil, "": nil
+        default: "状态更新中"
+        }
+    }
+    var modeLabel: String? {
+        switch participationMode {
+        case "onsite": "到场"
+        case "proxy": "代办"
+        default: nil
+        }
+    }
+    var canCancel: Bool { ["pending_payment", "pending", "confirmed", "in_progress"].contains(status) }
+    var hasConversation: Bool { ["success", "refunding", "refunded"].contains(paymentStatus ?? "") }
     let status: String
     let note: String
     let createdAt: String
 
     /// 解析后的状态枚举
     var statusEnum: BookingStatus {
-        BookingStatus(rawValue: status) ?? .pending
+        BookingStatus(rawValue: status) ?? .unknown
     }
 
     /// 中文状态文本
@@ -71,7 +112,8 @@ struct Booking: Codable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, userId, templeId, templeName, masterId, masterName
         case serviceId, serviceName, bookingDate, timeSlot, meritMoney
-        case meritMoneyTier, serviceFee, totalFee, status, note, createdAt
+        case meritMoneyTier, serviceFee, totalFee, status, note, createdAt, paymentStatus, paymentExpireTime
+        case paymentNo, paymentChannel, participationMode
     }
 
     init(id: String, userId: String, templeId: String, templeName: String?,
@@ -110,8 +152,13 @@ struct Booking: Codable, Identifiable, Hashable {
         self.meritMoney = try c.decodeIfPresent(Double.self, forKey: .meritMoney) ?? 0
         self.meritMoneyTier = try c.decodeIfPresent(String.self, forKey: .meritMoneyTier)
         self.serviceFee = try c.decodeIfPresent(Double.self, forKey: .serviceFee)
+        paymentStatus = try c.decodeIfPresent(String.self, forKey: .paymentStatus)
+        paymentNo = try c.decodeIfPresent(String.self, forKey: .paymentNo)
+        paymentChannel = try c.decodeIfPresent(String.self, forKey: .paymentChannel)
+        participationMode = try c.decodeIfPresent(String.self, forKey: .participationMode)
+        paymentExpireTime = try c.decodeIfPresent(String.self, forKey: .paymentExpireTime)
         self.totalFee = try c.decodeIfPresent(Double.self, forKey: .totalFee)
-        self.status = try c.decodeIfPresent(String.self, forKey: .status) ?? "pending"
+        self.status = try c.decodeIfPresent(String.self, forKey: .status) ?? "unknown"
         self.note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
         self.createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
     }
@@ -182,6 +229,14 @@ struct BookingAvailabilityResponse: Codable {
 }
 
 struct AvailableBookingSlot: Codable, Identifiable, Hashable {
+    var participationMode: String? = nil
+    var modeLabel: String {
+        switch participationMode {
+        case "onsite": return "到场"
+        case "proxy": return "代办"
+        default: return "办理方式待确认"
+        }
+    }
 	let slotCode: String
 	let label: String
 	let timeRange: String
@@ -211,6 +266,22 @@ struct BookingReview: Codable, Identifiable {
     let images: [String]
     let masterReply: String
     let createTime: String
+
+    init(from decoder: Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        id = try row.decode(Int64.self, forKey: .id)
+        bookingId = try row.decode(String.self, forKey: .bookingId)
+        userId = try row.decodeIfPresent(String.self, forKey: .userId) ?? ""
+        rating = try row.decode(Int.self, forKey: .rating)
+        content = try row.decode(String.self, forKey: .content)
+        if let raw = try? row.decode(String.self, forKey: .images) {
+            images = (try? JSONDecoder().decode([String].self, from: Data(raw.utf8))) ?? []
+        } else {
+            images = try row.decodeIfPresent([String].self, forKey: .images) ?? []
+        }
+        masterReply = try row.decodeIfPresent(String.self, forKey: .masterReply) ?? ""
+        createTime = try row.decodeIfPresent(String.self, forKey: .createTime) ?? ""
+    }
 }
 
 extension Booking {

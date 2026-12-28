@@ -39,6 +39,7 @@ struct DiyOrderView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: AppSpacing.lg) {
                     designSummary
+                    if CustomerCatalog.english { CatalogNotice() }
                     addressSection.disabled(pendingOrder != nil || viewModel.isSubmitting)
                     blessingSection.disabled(pendingOrder != nil || viewModel.isSubmitting)
                     materialSection
@@ -380,10 +381,7 @@ struct DiyOrderView: View {
 
     private var checkoutSlots: [DiyBeadSlot] {
         if !viewModel.beadSlots.isEmpty { return viewModel.beadSlots }
-        guard let raw = viewModel.currentDesign?.designData,
-              let data = raw.data(using: .utf8),
-              let document = try? JSONDecoder().decode(DiyDesignDocument.self, from: data) else { return [] }
-        return document.beads.sorted { $0.position < $1.position }
+        return DiyDesignPreview.slots(from: viewModel.currentDesign?.designData)
     }
 
     private var materialLines: [DiyCheckoutMaterialLine] {
@@ -427,7 +425,7 @@ struct DiyOrderView: View {
             Spacer()
 
             DFPrimaryButton(title: pendingOrder != nil ? L10n.text("继续支付") : canSubmitCheckout ? L10n.text("提交订单") : L10n.text("材料需替换"), icon: "checkmark.circle.fill",
-                            isEnabled: pendingOrder != nil || canSubmitCheckout,
+                            isEnabled: !CustomerCatalog.english && (pendingOrder != nil || canSubmitCheckout),
                             isLoading: viewModel.isSubmitting) {
                 Task {
                     let order = await submitOrder()
@@ -466,6 +464,7 @@ struct DiyOrderView: View {
     }
 
     private func submitOrder() async -> DiyOrder? {
+        guard !CustomerCatalog.english else { return nil }
         if let pendingOrder { return pendingOrder }
         guard !viewModel.isSubmitting else { return nil }
         guard let addressId = selectedAddress?.id else {
@@ -595,7 +594,7 @@ private struct DiyPaymentFlowView: View {
             Text(L10n.text("支付方式"))
                 .font(.cardTitle)
                 .foregroundStyle(Color.textPrimary)
-            Label(L10n.text("本地模拟支付（仅开发/测试）"), systemImage: "testtube.2")
+            Label(payment.map { CashPayment.channelTitle($0.channel) } ?? L10n.text("确认前可查看实际金额与支付方式"), systemImage: "creditcard")
                 .font(AppTypography.body)
                 .foregroundStyle(Color.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -627,15 +626,6 @@ private struct DiyPaymentFlowView: View {
     private var actions: some View {
         VStack(spacing: AppSpacing.md) {
             if let paymentResult {
-                if let raw = paymentResult.payUrl, let url = URL(string: raw) {
-                    Link(destination: url) {
-                        Label(L10n.text("前往支付"), systemImage: "arrow.up.right.square")
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 46)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color.brandDefault)
-                }
                 Button {
                     Task { payment = await viewModel.loadPayment(id: paymentResult.id) }
                 } label: {
@@ -647,13 +637,13 @@ private struct DiyPaymentFlowView: View {
             } else {
                 Button {
                     Task {
-                        paymentResult = await viewModel.createPayment(for: order, channel: "mock")
+                        paymentResult = await viewModel.createPayment(for: order)
                         if let paymentResult {
                             payment = await viewModel.loadPayment(id: paymentResult.id)
                         }
                     }
                 } label: {
-                    Text(L10n.text("模拟支付 ¥\(String(format: "%.2f", order.totalFee))"))
+                    Text(L10n.text("确认支付 ¥\(String(format: "%.2f", order.totalFee))"))
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
@@ -772,7 +762,11 @@ struct DiyConsecrationSection: View {
                 if let time = task.completeTime, !time.isEmpty { LabeledContent(L10n.text("完成时间"), value: time) }
                 ForEach(Array((task.certificateUrls ?? []).enumerated()), id: \.offset) { index, raw in
                     if let url = URL(string: raw), ["https", "http"].contains(url.scheme ?? "") {
-                        Link(destination: url) {
+                        NavigationLink {
+                            AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { ProgressView() }
+                                .workspaceTitle(L10n.text("开光凭证"))
+                                .toolbar(.visible, for: .navigationBar)
+                        } label: {
                             HStack {
                                 AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Image(systemName: "photo") }
                                     .frame(width: 96, height: 72).clipped().clipShape(RoundedRectangle(cornerRadius: 8))

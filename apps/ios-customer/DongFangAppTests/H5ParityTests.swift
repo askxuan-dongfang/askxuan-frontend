@@ -238,3 +238,215 @@ struct AccountSettingsTests {
         _ = try Date(timestamp, strategy: .iso8601)
     }
 }
+
+struct CourtyardSampleTests {
+    @Test func liveInventoryControlsCompositionPriceAndSizing() {
+        func part(_ id: Int64, _ name: String, stock: Int = 30) -> Material {
+            Material(id: id, name: name, spec: "10 mm", unitPrice: id == 9 ? 2 : 1,
+                     unit: "颗", category: id == 10 ? "cord" : "main_bead", shape: "round",
+                     diameterMm: 10, image: "", stock: stock, status: "on_shelf")
+        }
+        let main = CourtyardBracelet.names.enumerated().map { part(Int64($0.offset + 1), $0.element) }
+        let cord = part(10, "弹力绳")
+        let inventory = main + [part(9, "小叶紫檀圆珠"), cord]
+        let samples = CourtyardBracelet.available(in: inventory)
+        #expect(samples.count == 4)
+        for item in samples {
+            let positions = item.beads.filter { $0.materialId == 9 }.map(\.position)
+            #expect(positions == [2, 6, 10, 14])
+            #expect(item.beads.count == 16)
+            #expect(item.price == 21)
+        }
+        let count = CourtyardBracelet.count(wrist: 160, allowance: 8)
+        #expect(count == 20)
+        #expect(CourtyardBracelet.available(in: inventory, count: count).first?.price == 26)
+        #expect(CourtyardBracelet.available(in: main + [part(9, "小叶紫檀圆珠", stock: 3), cord]).isEmpty)
+        #expect(CourtyardBracelet.available(in: Array(inventory.dropLast())).isEmpty)
+    }
+}
+
+struct WishHubTests {
+    func resource(_ service: String, temple: String = "temple", title: String = "甲 · 服务", price: Double = 18.5) -> IntentionResource {
+        IntentionResource(resourceType: "service", sourceId: "same-source", title: title, subtitle: "", price: price,
+                          image: "", orderTarget: "", templeCode: temple, serviceCode: service, masterCode: nil)
+    }
+
+    @Test func pagingKeepsSiblingServicesAndUpdatesAnOverlappingRecord() throws {
+        var page = WishCatalogPage()
+        let first = resource("S001")
+        let second = resource("S002")
+        let elsewhere = resource("S001", temple: "other")
+        try page.append(.init(tags: [], total: 5, list: [first, second, elsewhere], page: 1, size: 3))
+        #expect(page.resources.count == 3 && page.more)
+        try page.append(.init(tags: [], total: 5, list: [resource("S001", price: 9.95), resource("S003")], page: 2, size: 3))
+        #expect(page.resources.count == 4 && !page.more)
+        #expect(page.resources[0].price == 9.95)
+        #expect(page.resources[1] == second)
+        #expect(page.resources[2] == elsewhere)
+        #expect(WishOffer.price(18.09) == "¥18.09")
+        #expect(WishOffer.price(18.50) == "¥18.5")
+        #expect(WishOffer.price(18) == "¥18")
+        #expect(!resource("S001", title: "甲（演示）").realTempleService)
+        do {
+            try page.append(.init(tags: [], total: 0, list: [], page: 4, size: 0))
+            Issue.record("不应接受错误页码与页容量")
+        } catch {
+            #expect(page.page == 2 && page.resources.count == 4)
+        }
+    }
+
+    @Test func offersCheckTimeModeAndReturnedAppointmentIdentity() {
+        let day = "2030-01-01"
+        let now = AppDateFormatter.full.date(from: day + " 09:00:00")!
+        func slot(_ hour: String, _ mode: String?, available: Bool = true) -> AvailableBookingSlot {
+            AvailableBookingSlot(participationMode: mode, slotCode: hour, label: "", timeRange: hour + "-19:00",
+                                 capacity: 2, remaining: available ? 2 : 0, available: available)
+        }
+        let schedule = BookingAvailabilityResponse(
+            templeId: "temple", serviceId: "S001", serviceName: "项目", bookingDate: day, serviceFee: 18.09,
+            slots: [slot("18:00", "proxy"), slot("08:00", "onsite"), slot("09:00", "onsite"),
+                    slot("09:30", "proxy", available: false), slot("11:30", "onsite"), slot("10:00", nil)])
+        for (mode, expected) in [("", "10:00"), ("onsite", "11:30"), ("proxy", "18:00")] {
+            var result = WishAvailability()
+            result.consider(schedule, for: resource("S001"), date: day, mode: mode, now: now)
+            #expect(result.offers.first?.slot.slotCode == expected)
+            #expect(result.offers.first?.fee == 18.09)
+            #expect(result.unspecified && !result.incomplete)
+        }
+        var mismatch = WishAvailability()
+        mismatch.consider(schedule, for: resource("S002"), date: day, mode: "", now: now)
+        mismatch.consider(schedule, for: resource("S001", temple: "other"), date: day, mode: "", now: now)
+        mismatch.consider(schedule, for: resource("S001"), date: "2030-01-02", mode: "", now: now)
+        #expect(mismatch.incomplete && mismatch.offers.isEmpty)
+    }
+
+    @Test func pageAndBookingRequestsUseDifferentQueries() {
+        let plain = Endpoint.intentionHub(code: "peace", page: 2, size: 30)
+        let appointments = Endpoint.intentionHub(code: "peace", page: 1, size: 100, bookingOnly: true)
+        #expect(plain.queryItems?.contains(where: { $0.name == "bookingOnly" }) == false)
+        #expect(appointments.queryItems?.contains(where: { $0.name == "bookingOnly" && $0.value == "true" }) == true)
+    }
+}
+
+
+struct CustomerOrderFlowTests {
+    private func diy(snapshot: Any, pricing: [String: Any]? = nil, payment: String = "pending") throws -> DiyOrder {
+        func encoded(_ document: Any) throws -> String {
+            String(decoding: try JSONSerialization.data(withJSONObject: document), as: UTF8.self)
+        }
+        var payload: [String:Any] = [
+            "id": 1, "orderNo": "DIY", "designId": 2, "materialFee": 22, "blessFee": 0, "totalFee": 22,
+            "status": "pending_review", "paymentStatus": payment, "designSnapshot": try encoded(snapshot)
+        ]
+        if let pricing { payload["pricingSnapshot"] = try encoded(pricing) }
+        return try JSONDecoder().decode(DiyOrder.self, from: JSONSerialization.data(withJSONObject: payload))
+    }
+
+    @Test func historicalBeadsGroupByNameAndSpecWithoutBillingTheirOldPrices() throws {
+        let content: [String:Any] = [
+            "beads": [
+                ["materialName": "木珠", "spec": "8 mm", "unitPrice": 200],
+                ["materialName": "木珠", "spec": "8 mm", "unitPrice": 100],
+                ["materialName": "木珠", "spec": "6 mm", "unitPrice": 100],
+                ["unknown": true]
+            ],
+            "cord": ["materialName": "弹力绳", "quantity": 1]
+        ]
+        let design = String(decoding: try JSONSerialization.data(withJSONObject: content), as: UTF8.self)
+        let order = try diy(snapshot: ["name": "旧款", "designData": design])
+        let summary = DiyOrderSummary(order: order)
+        #expect(summary.title == "旧款")
+        #expect(summary.rows.map(\.quantity) == [2, 1, 1])
+        #expect(!summary.priced && summary.rows.allSatisfy { $0.subtotal == nil })
+        #expect(order.canPay)
+    }
+
+    @Test func pricingTakesPriorityOverDesignWhileLiveItemsTakePriorityOverBoth() throws {
+        let historic: [[String:Any]] = [["materialName":"木珠", "quantity":3, "unitPrice":200]]
+        let price: [[String:Any]] = [["materialName":"材料", "quantity":2, "unitPrice":11]]
+        var order = try diy(snapshot: historic, pricing: ["items":price], payment:"refunding")
+        let summary = DiyOrderSummary(order: order)
+        #expect(summary.priced && summary.rows.first?.subtotal == 22)
+        #expect(!order.canPay && order.statusDisplayText == "退款中")
+        order.items = [DiyOrderItem(materialId: 8, materialName: "新用料", spec: "", unitPrice: 22, quantity: 1)]
+        #expect(DiyOrderSummary(order: order).rows.first?.name == "新用料")
+        let old = try diy(snapshot: historic)
+        #expect(DiyOrderSummary(order: old).rows.first?.subtotal == nil)
+    }
+
+    @Test func freightIsNeverInferredFromDiscountedPayment() throws {
+        var data: [String:Any] = [
+            "id": 1, "orderNo":"EXO-local", "userId":"1", "addressId":2, "totalAmount": 40, "payAmount": 20,
+            "status":"paid", "createTime":"2026-12-26", "note":"",
+            "items":[["id": 1, "productId": 2, "productName":"礼盒", "price":10.05, "quantity":3]]
+        ]
+        func decode() throws -> ShopOrder {
+            try JSONDecoder().decode(ShopOrder.self, from: JSONSerialization.data(withJSONObject: data))
+        }
+        let unresolved = try decode()
+        #expect(unresolved.merchandiseAmount == 30.15 && unresolved.freight == nil)
+        data["totalAmount"] = 30.15
+        #expect(try decode().freight == 0)
+        data["freightAmount"] = 9.85
+        #expect(try decode().freight == 9.85)
+    }
+}
+
+struct CustomerJourneyTests {
+    @Test func archiveDatesFiltersAndSearchAreRoleScoped() {
+        let archive = JourneyScope(route: "/c/service-progress?filter=archive&from=2026-12-30&to=2026-12-31&q=%E4%B8%8A%E9%A6%99&page=2", provider: false)
+        #expect(archive.filter == "archive")
+        #expect(archive.query == "上香")
+        #expect(archive.page == 2)
+        #expect(JourneyScope.key(archive.from) == "2026-12-30")
+        #expect(JourneyScope.key(archive.to) == "2026-12-31")
+        let provider = JourneyScope(route: "/m/fulfillment?filter=revision&page=0", provider: true)
+        #expect(provider.filter == "revision" && provider.page == 1)
+        let unsupported = JourneyScope(route: "/c/service-progress?filter=revision&page=10001", provider: false)
+        #expect(unsupported.filter == "all" && unsupported.page == 1)
+        let invalid = JourneyScope(route: "/c/service-progress?filter=archive&from=2026-02-29&to=2026-1-1", provider: false)
+        #expect(invalid.from == nil && invalid.to == nil)
+    }
+
+    @Test func notebookSupportsHistoricPrivateFields() throws {
+        let raw = #"{"id":2,"createdAt":"2026-10-04T15:42:01+08:00","data":{"input":{"skill":"naming","naming":{"purpose":"pen","style":"nature","surname":"","avoid":""}},"result":{"skill":"naming","version":"2026-09-21.1","basis":"依据","summary":"一个名字","nextSteps":[]}}}"#
+        let item = try JSONDecoder().decode(AiExperienceNote.self, from: Data(raw.utf8))
+        #expect(item.data.favorites.isEmpty && item.data.note.isEmpty)
+        #expect(item.displayTime == "2026-10-04 15:42")
+    }
+
+    @Test func experienceChecksMatchNamingAndComparisonRules() {
+        var request = AiExperienceInput(skill: "naming", naming: .init(surname: "欧阳"))
+        #expect(request.validationIssue == nil)
+        request.naming?.avoid = "alpha"
+        #expect(request.validationIssue != nil)
+        request.naming?.avoid = ""
+        request.naming?.purpose = "pen"
+        #expect(request.validationIssue != nil)
+        var decision = AiDecisionInput()
+        decision.a = "散步"
+        decision.b = "  散步 "
+        request = AiExperienceInput(skill: "decision", decision: decision)
+        #expect(request.validationIssue != nil)
+        request.decision?.b = "读书"
+        #expect(request.validationIssue == nil)
+        request.decision?.factors = [.init(label: "时间", weight: 0, a: 2, b: 2),
+                                     .init(label: "心情", weight: 0, a: 4, b: 5)]
+        #expect(request.validationIssue != nil)
+        request.decision?.factors[0].weight = 2
+        #expect(request.validationIssue == nil)
+        request.decision?.factors[1].label = "时间"
+        #expect(request.validationIssue != nil)
+    }
+}
+
+struct CouponTermsTests {
+    @Test(arguments: [(0.8, "8折"), (0.85, "8.5折"), (8.5, "8.5折"), (1.0, "1折"), (10.0, "10折")])
+    func discountUnits(_ example: (Double, String)) {
+        let coupon = UserCoupon(id: 1, couponId: 1, couponNo: "", userId: "1", status: "unused",
+                                orderNo: "", useTime: "", createdAt: "", name: "示例", type: "discount",
+                                value: example.0, minAmount: 9.99, endTime: "")
+        #expect(coupon.valueText == example.1)
+        #expect(coupon.minimumText == "9.99")
+    }
+}

@@ -83,10 +83,6 @@ final class APIClient {
 
     /// Recover only within the login that sent this request. Never replay a write as another account.
     func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
-        if case .paymentCreate(let payment) = endpoint {
-            let result = try await CashCheckout.pay(payment.orderType, payment.orderNo)
-            guard let typed = result as? T else { throw APIError.invalidURL }; return typed
-        }
         let context = await MainActor.run { AuthStore.shared.requestSession }
         let request = try buildRequest(endpoint)
         let result: T = try await withSessionRecovery(context, usesSession: endpoint.usesSessionAuthorization, allowsRefresh: endpoint.shouldAttemptTokenRefresh) { [self] current in
@@ -115,7 +111,7 @@ final class APIClient {
     /// Same-origin native chat endpoints and attachment downloads share the main JWT policy.
     func sessionData(for request: URLRequest, context supplied: AuthRequestSession? = nil) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url, url.scheme == baseURL.scheme, url.host == baseURL.host,
-              url.port == baseURL.port, url.path.hasPrefix(baseURL.path + "/") else { throw APIError.invalidURL }
+              url.port == baseURL.port, url.path == "/yunxiu/api" || url.path.hasPrefix(baseURL.path + "/") else { throw APIError.invalidURL }
         let context: AuthRequestSession
         if let supplied { context = supplied }
         else { context = await MainActor.run { AuthStore.shared.requestSession } }
@@ -129,18 +125,6 @@ final class APIClient {
             guard let http = response as? HTTPURLResponse else { throw APIError.networkError(URLError(.badServerResponse)) }
             if let error = responseError(http, data: data) { throw error }
             return (data, http)
-        }
-    }
-
-    /// Recover an expired embedded token once; server revocation always ends the captured login.
-    func recoverEmbeddedSession(_ context: AuthRequestSession, allowsRefresh: Bool, terminalRevocation: Bool = false) async throws -> AuthRequestSession {
-        var initialAttempt = true
-        return try await withSessionRecovery(context, allowsRefresh: allowsRefresh) { current in
-            if initialAttempt {
-                initialAttempt = false
-                throw AuthenticationFailure(code: terminalRevocation ? 40105 : 40102, message: L10n.text("登录已过期，请重新登录"))
-            }
-            return current
         }
     }
 

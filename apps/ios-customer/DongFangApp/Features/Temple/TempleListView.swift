@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct TempleListView: View {
+    @State private var catalog = CustomerCatalog()
     @State private var searchVisible = false
     @State private var isDirectoryFilterPresented = false
     @FocusState private var searchFocused: Bool
@@ -83,6 +84,7 @@ struct TempleListView: View {
         }
         .background(Color.bgPrimary)
         .toolbar(.hidden, for: .navigationBar)
+        .customerCatalog($catalog, keys: viewModel.filteredTemples.map { .init(.temple, $0.id) })
         .task {
             await viewModel.loadIfNeeded()
         }
@@ -156,7 +158,7 @@ struct TempleListView: View {
             // 卡片 body
             VStack(spacing: 0) {
                 HStack(alignment: .center, spacing: 8) {
-                    Text(L10n.lookup(temple.name))
+                    Text(catalog.text(.init(.temple, temple.id), temple.name))
                         .font(AppTypography.body.weight(.semibold))
                         .foregroundStyle(Color.textPrimary)
                     HStack(spacing: 4) {
@@ -180,7 +182,7 @@ struct TempleListView: View {
                     }
                 }
 
-                // 位置 + 价格
+                // 地区与公开地址
                 HStack(spacing: 4) {
                     Image(systemName: "mappin.circle.fill")
                         .font(AppTypography.micro)
@@ -189,9 +191,10 @@ struct TempleListView: View {
                         .font(AppTypography.caption)
                         .foregroundStyle(Color.textTertiary)
                     Spacer()
-                    Text(L10n.lookup(startPriceText(for: temple)))
-                        .font(AppTypography.supporting.weight(.semibold))
-                        .foregroundStyle(priceColor(for: temple))
+                    if !temple.address.isEmpty {
+                        Text(catalog.text(.init(.temple, temple.id), temple.address, field: "address"))
+                            .font(AppTypography.caption).foregroundStyle(Color.textSecondary).lineLimit(2)
+                    }
                 }
                 .padding(.top, 4)
 
@@ -235,16 +238,6 @@ struct TempleListView: View {
         }
     }
 
-    private func startPriceText(for temple: Temple) -> String {
-        // 灵隐寺免费，其他显示起价
-        if temple.name == "灵隐寺" { return "免费" }
-        return "¥\(Int(temple.rating * 10))起"
-    }
-
-    private func priceColor(for temple: Temple) -> Color {
-        if temple.name == "灵隐寺" { return Color.stateSuccess }
-        return Color.brandDefault
-    }
 }
 
 #Preview {
