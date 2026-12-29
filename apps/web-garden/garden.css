@@ -1780,10 +1780,7 @@ body.office.embedded #panel[open] {
   border-radius: 0;
   box-shadow: none;
 }
-body.office.embedded #panel section {
-  max-width: 1080px;
-  margin: auto;
-}
+body.office.embedded #panel section { width: 100%; min-width: 0; }
 body.office.embedded .panelHead button {
   display: none;
 }

@@ -9,7 +9,6 @@ html:root {
   --admin-sidebar-width: 244px;
   --admin-sidebar-collapsed-width: 96px;
   --admin-header-height: 64px;
-  --admin-content-max: 1680px;
   --admin-bg: var(--color-bg-primary);
   --admin-surface: var(--color-bg-secondary);
   --admin-surface-muted: var(--color-bg-tertiary);
@@ -406,7 +405,7 @@ a:focus-visible,
 }
 
 .ax-admin-page {
-  width: min(100%, var(--admin-content-max));
+  width: 100%;
   margin: 0 auto;
   padding: var(--admin-page-padding);
 }
@@ -554,7 +553,7 @@ a:focus-visible,
 .page-wrap,
 .page-container,
 .page-body {
-  width: min(100%, var(--admin-content-max));
+  width: 100%;
   min-width: 0;
   margin-right: auto;
   margin-left: auto;

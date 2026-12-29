@@ -208,7 +208,7 @@ onMounted(load)
 </template>
 
 <style scoped>
-.ai-settings { --ai-border: var(--admin-border); max-width: 1380px; margin-inline:auto; }
+.ai-settings { --ai-border: var(--admin-border); width:100%; min-width:0; }
 .ai-settings-embedded { padding:0; max-width:none; width:100%; }
 .storage-warning { margin-bottom:20px; }
 .ai-settings-layout { display:grid; grid-template-columns:minmax(0, 1.65fr) minmax(270px, 1fr); gap:24px; align-items:start; }

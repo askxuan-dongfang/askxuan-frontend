@@ -10,6 +10,11 @@ async function setup(page: Page, role: 'customer'|'master', language = 'zh-Hans'
     const path = new URL(route.request().url()).pathname;
     let data: unknown = {list:[],total:0,counts:{}};
     if (path.endsWith('/incoming-call')) data = {call:null};
+    if (path.endsWith('/points')) data = {balance:0};
+    if (/\/points\/(products|ledger)$/.test(path)) data = [];
+    if (path.endsWith('/rewards/campaigns')) data = [];
+    if (path.endsWith('/masters/earnings/summary')) data = {monthIncome:0};
+    if (path.endsWith('/masters/profile')) data = {id:1,dharmaName:'示例师傅',manageBy:'platform'};
     if (path.endsWith('/users/addresses')) data = { list:[{id:1,name:'测试地址',phone:'13800000000',province:'浙江省',city:'杭州市',district:'西湖区',detail:'演示路一号',isDefault:true}] };
     if (path.endsWith('/masters/bookings')) data = {list:[{id:'B1', bookingDate:'2026-12-29',timeSlot:'09:00',serviceName:'祈福',status:'pending',templeName:'示例寺院',userId:'C1',meritMoney:20}],total:1};
     return route.fulfill({json:{code:0,data}});
@@ -74,5 +79,41 @@ for(const width of [900,1237,1920]) {
     await expect(calendar).toHaveAttribute('aria-current','page');
     await expect(page.locator('.web-primary-item a[aria-current]')).toHaveAttribute('href','/m/bookings');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  });
+}
+
+for (const [role, paths] of [
+  ['customer', [
+    ['/c', '.lookup-area'],
+    ['/c/masters', '.directory-page'],
+    ['/c/temples', '.directory-page'],
+    ['/c/shop', '.market-storefront'],
+    ['/c/points', '.points-page'],
+    ['/c/addresses', '.h5-main[data-workspace=section]'],
+    ['/c/search', '.global-search-content'],
+    ['/c/diy', '.diy-plaza .page'],
+  ]],
+  ['master', [['/m', '.workspace-refined'], ['/m/bookings', '.h5-main[data-workspace=section]']]],
+] as const) {
+  test('wide screens use the available page and navigation width — ' + role, async ({page}) => {
+    await setup(page, role);
+    for (const [path, selector] of paths) {
+      await page.setViewportSize({width:1920,height:1024});
+      await page.goto(path);
+      const content = page.locator(selector).first();
+      await expect(content, path).toBeVisible();
+      await expect(page.locator('.web-top'), path).toBeVisible();
+      for (const width of [1920,2560]) {
+        await page.setViewportSize({width, height:1024});
+        const available = await page.evaluate(() => document.documentElement.clientWidth);
+        for (const item of [page.locator('.web-top'),content]) {
+          const box = (await item.boundingBox())!;
+          expect(box.width, path + ' at ' + width).toBeGreaterThanOrEqual(available - 82);
+          expect(box.x, path).toBeGreaterThanOrEqual(-1);
+          expect(box.x+box.width, path).toBeLessThanOrEqual(available + 1);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(available + 1);
+      }
+    }
   });
 }

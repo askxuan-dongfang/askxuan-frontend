@@ -10,8 +10,7 @@
 }
 main > .sf-console {
   padding: var(--admin-page-padding);
-  margin: auto;
-  max-width: 1680px;
+  width: 100%;
 }
 .sf-console :is(h1, h2, p) {
   margin: 0;

@@ -483,3 +483,29 @@ test('platform menu separates payments, settlement, reporting and design moderat
  await expect(page.locator('#admin-page-heading').getByRole('heading',{name:'手串设计广场'})).toBeVisible()
  await expect(main.getByText(/查看已发布作品/)).toBeVisible()
 })
+
+for (const [role,path,selector] of [
+  ['platform_super','/admin/dashboard','.dashboard'],
+  ['shop_admin','/admin/commerce/dashboard','.dashboard'],
+  ['temple_admin','/temple/dashboard','.temple-workspace']
+]) {
+  test('wide dashboard fills the space beside either sidebar — '+role, async ({page})=>{
+    await session(page,role)
+    await fixture(page)
+    await page.setViewportSize({width:2560,height:1200})
+    await page.goto(origin+path)
+    const body=page.locator('.ax-admin-main')
+    const board=body.locator(selector).first()
+    await expect(board).toBeVisible()
+    for(const label of ['收起主导航','展开主导航']) {
+      const toggle=page.getByRole('button',{name:label,exact:true})
+      await expect(toggle).toBeVisible()
+      const frame=(await body.boundingBox())!, panel=(await board.boundingBox())!
+      expect(Math.abs(panel.width-frame.width)).toBeLessThanOrEqual(2)
+      expect(frame.x+frame.width).toBeCloseTo(await page.evaluate(()=>document.documentElement.clientWidth),0)
+      expect(await body.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+      await toggle.click()
+      await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))))
+    }
+  })
+}

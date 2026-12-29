@@ -47,21 +47,36 @@ async function seedCrowdedDraft(page: Page) {
   return draft;
 }
 
+async function stringFromTray(page: Page) {
+  const tray = page.getByRole('region', { name: '散珠托盘' });
+  await expect(tray).toBeVisible();
+  await page.getByRole('button', { name: '穿成串', exact: true }).click();
+  await expect(tray).toBeHidden();
+  const bracelet = page.getByRole('region', { name: '3D 手串工作台' });
+  await expect(bracelet).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  await expect(bracelet.getByRole('button', { name: '回托盘' })).toBeVisible();
+  return bracelet;
+}
+
 for (const [width, height] of [[480, 913], [1440, 900]]) {
   test(`nine-bead preview switches the painted tabletop and resets to a circle at ${width}`, async ({page}) => {
+    test.setTimeout(90_000);
     const fixture = await setup(page);
     const star = { ...materials[0], name: '星月菩提', colorHex: '#e4dbc3', unitPrice: 18 };
     await page.route('**/api/v1/diy/materials*', route => route.fulfill({json:{code:0,data:{list:[star],total:1}}}));
     await page.setViewportSize({width, height});
     await page.goto('/c/diy/editor');
-    const preview = page.getByRole('region', {name:'3D 手串工作台'});
-    const canvas = preview.locator('canvas');
-    const area = preview.locator('.diy-3d-canvas-area');
-    await expect(preview).toHaveAttribute('data-ready','true');
+    await page.getByRole('button',{name:'切换到玻璃盘'}).click();
+    await page.getByRole('button',{name:'切换到原木盘'}).click();
     const add = page.getByRole('button',{name:'添加星月菩提',exact:true});
     for (let n=0; n<9; n++) await add.click();
     const count = page.locator('.studio-stage-top small');
     const price = page.locator('.studio-total strong');
+    await expect(count).toHaveText('9 / 60 颗');
+    await expect(price).toContainText('162.00');
+    const preview = await stringFromTray(page);
+    const canvas = preview.locator('canvas');
+    const area = preview.locator('.diy-3d-canvas-area');
     await expect(count).toHaveText('9 / 60 颗');
     await expect(price).toContainText('162.00');
 
@@ -72,7 +87,9 @@ for (const [width, height] of [[480, 913], [1440, 900]]) {
     const paper = page.getByRole('button',{name:'切换为浅色台面'});
     const velvet = page.getByRole('button',{name:'切换为深色台面'});
     if (await paper.isVisible()) await paper.click();
-    await expect(area).toHaveCSS('background-color','rgb(238, 233, 221)');
+    // The light tabletop follows the page paper. The contrast surface stays green.
+    const pagePaper = await page.locator('.studio-editor').evaluate(el => getComputedStyle(el).backgroundColor);
+    await expect(area).toHaveCSS('background-color', pagePaper);
     const lightPixels = await clearCorner();
     await velvet.click();
     await expect(area).toHaveCSS('background-color','rgb(38, 59, 50)');
@@ -114,7 +131,7 @@ for (const [width, height] of [[480, 913], [1440, 900]]) {
       await expect(preview.locator('[data-flat-bead]')).toHaveCount(9);
       const flatDark=await clearCorner();
       await paper.click();
-      await expect(area).toHaveCSS('background-color','rgb(238, 233, 221)');
+      await expect(area).toHaveCSS('background-color', pagePaper);
       expect((await clearCorner()).equals(flatDark)).toBe(false);
       await page.getByRole('button',{name:'收起预览'}).click();
     }
@@ -144,6 +161,7 @@ test('compact material cards show the full price and size on one line', async ({
   for (const [width,height,gutter] of [[480,913,0],[480,913,15],[390,844,0],[390,844,15],[320,568,0],[1440,900,0]]) {
     await page.setViewportSize({width,height});
     const classic = gutter ? await page.addStyleTag({content:`body{max-width:${width-gutter}px}`}) : null;
+    await page.evaluate(() => document.fonts.ready);
     const layout = await page.locator('.studio-material-scroll').evaluate(list => {
       const pane = list.getBoundingClientRect();
       const cards = [...list.querySelectorAll('.studio-material')].map(card => {
@@ -158,7 +176,7 @@ test('compact material cards show the full price and size on one line', async ({
       return {fits:cards.every(card=>card.sameLine&&card.fits), ratio:cards[0].box.height/cards[0].box.width, gridWidth:grid.width, columns,
         fullyVisible:cards.filter(card=>card.box.top>=pane.top&&card.box.bottom<=pane.bottom+.5).length};
     });
-    expect(layout.fits).toBe(true);
+    expect(layout.fits, JSON.stringify({width,gutter,...layout})).toBe(true);
     expect(layout.ratio).toBeLessThan(1.4);
     if(width===480 || width===390){
       const diagnostic=JSON.stringify({width,gutter,...layout});
@@ -219,6 +237,7 @@ test('DIY gravity materials preserve editing and toolbar access across phone wid
   await page.getByRole('button', { name: '添加测试木珠', exact: true }).click();
   await expect(page.getByRole('button', { name: /切换为(悬挂|平放)展示/ })).toHaveCount(0);
   await page.getByRole('button', { name: '添加普通流苏', exact: true }).click();
+  await stringFromTray(page);
   await expect(preview).toHaveAttribute('data-ready', 'true');
   await expect(count).toHaveText('2 / 60 颗');
 
@@ -271,6 +290,8 @@ test('DIY gravity materials preserve editing and toolbar access across phone wid
 
       // Icon-only history actions retain their accessible name and keyboard focus.
       await page.getByRole('button', { name: '扩大预览', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button',{name:'回托盘',exact:true})).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button',{name:'重置 3D 视角'})).toBeFocused();
       await page.keyboard.press('Tab');
@@ -541,6 +562,8 @@ test('authored part categories, dimensions and multi-material generated models d
   await expect(page.locator('.studio-materials>button')).toHaveCount(3);
   await page.getByRole('button',{name:'添加生成的刚性挂件',exact:true}).click();
   await page.getByRole('button',{name:'添加模板柔性挂件',exact:true}).click();
+  await expect(page.locator('.studio-stage-top small')).toHaveText('3 / 60 颗');
+  await stringFromTray(page);
   await expect(page.locator('.studio-stage-top small')).toHaveText('3 / 60 颗');
   const inspect=()=>page.evaluate(async()=>{
     const modulePath='/node_modules/.vite/deps/@react-three_fiber.js';
