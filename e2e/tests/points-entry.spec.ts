@@ -860,7 +860,7 @@ test('home keeps pending receipts and bracelet drafts stay in the signed-in cust
   await expect(resume).toHaveAttribute('href','/c/diy/editor?sample=99026');
 });
 
-for (const width of [320, 470, 1280]) {
+for (const width of [320, 463, 899, 900, 1237, 1440]) {
   test(`points have one records entrance and compact expandable rows at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await setup(page, { token: 'local-only' });
@@ -869,19 +869,54 @@ for (const width of [320, 470, 1280]) {
       createdAt: '2026-12-14T21:54:00+08:00', referenceNo: 'WX-RECORD-' + i,
     }));
     await page.route('**/api/v1/points/ledger**', r => r.fulfill({ json: { code: 0, data: entries } }));
+    await page.route('**/api/v1/payments/simulated-rewards**', r => r.fulfill({json:{
+      code:0,data:{mode:'simulation',points:0,rewardCents:0,orders:0,total:0,list:[]},
+    }}));
     await page.goto('/c/points?tab=wheel');
     const account = page.locator('.points-account-card');
     await expect(account.getByRole('link')).toHaveCount(1);
     const history = account.getByRole('link', { name: '积分记录', exact: true });
     await expect(history).toHaveAttribute('href', '/c/points?tab=ledger');
-    await page.getByRole('link', { name: '去积分商城', exact: true }).click();
+    const desktop = width >= 900;
+    await expect(page.getByRole('tablist',{name:'积分模式'})).toHaveAttribute('aria-orientation', desktop ? 'vertical' : 'horizontal');
+    for (const [mode,empty] of [['积分转盘','暂无转盘活动'],['积分奖池','暂无奖池活动'],['积分商城','暂无积分商品']]) {
+      await page.getByRole('tab', {name:mode,exact:true}).click();
+      await expect(page.getByText(empty)).toBeVisible();
+      await expect(page.locator('.points-quiet :is(a,button)')).toHaveCount(0);
+      await expect(page.getByText(/随身平安卡|体验兑换|去积分商城/)).toHaveCount(0);
+    }
     await expect(page.getByRole('tab', { name: '积分商城' })).toHaveAttribute('aria-selected', 'true');
     await history.click();
     const tabs = page.getByRole('tablist', { name: '记录类型' });
-    await expect(tabs.getByRole('tab')).toHaveText(['明细', '兑换', '奖品']);
+    await expect(tabs.getByRole('tab')).toHaveText(desktop ? ['积分明细','兑换记录','我的奖品'] : ['明细', '兑换', '奖品']);
+    await expect(tabs).toHaveAttribute('aria-orientation', desktop ? 'vertical' : 'horizontal');
     expect(await tabs.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
     const lines = page.locator('.points-ledger-item');
     await expect(lines).toHaveCount(3);
+    await expect(page.getByRole('region', {name:'模拟积分'})).toBeVisible();
+    if (desktop) {
+      await expect(page.locator('.web-nav .h5-shell-brand')).toBeVisible();
+      await expect(page.locator('.points-rail .sim-rewards')).toBeVisible();
+      await expect(page.locator('.web-nav .flow-nav')).toHaveCount(0);
+      const rules = page.getByRole('button',{name:'积分规则',exact:true});
+      const lineCount = await rules.evaluate(el => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return text.getClientRects().length;
+      });
+      expect(lineCount).toBe(1);
+      await expect(page.locator('.points-column-head span')).toHaveText(['积分事项','时间','积分变动','余额']);
+      const rail = (await tabs.boundingBox())!, row = (await lines.first().boundingBox())!;
+      expect(rail.x + rail.width).toBeLessThan(row.x);
+      const headers = await page.locator('.points-column-head span').evaluateAll(cells => cells.map(el => el.getBoundingClientRect().x));
+      const data = await lines.first().locator('summary :is(strong,small)').evaluateAll(cells => cells.map(el => el.getBoundingClientRect().x));
+      expect(data).toHaveLength(4);
+      data.forEach((x, i) => expect(Math.abs(x-headers[i])).toBeLessThan(2));
+    } else {
+      await expect(page.locator('.points-rail,.points-column-head')).toHaveCount(0);
+      await expect(page.locator('.points-content .sim-rewards')).toBeVisible();
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
     await expect(lines.locator('.points-entry-amount strong')).toHaveText(['+4', '-2', '+8']);
     const first = lines.first();
     const head = first.locator('summary');

@@ -132,7 +132,7 @@ test('all booking wishes show verified slots and an isolated preview', async ({ 
   expect(mutations).toBe(0);
 });
 
-test('the empty points shelf can preview redemption without touching the account', async ({ page }) => {
+test('the empty points shelf offers no simulated redemption and never touches the account', async ({ page }) => {
   await customer(page);
   let mutations = 0;
   await page.route('**/api/v1/**', async route => {
@@ -142,12 +142,14 @@ test('the empty points shelf can preview redemption without touching the account
   });
   await page.goto('http://127.0.0.1:5376/c/points?tab=mall');
   await expect(page.locator('.points-account-value')).toHaveText('25');
-  await page.getByRole('button', { name: /随身平安卡/ }).click();
-  const preview = page.getByRole('dialog', { name: '随身平安卡 · 兑换体验' });
-  await preview.getByRole('button', { name: '确认模拟兑换' }).click();
-  await expect(preview.getByRole('status')).toContainText('380 体验积分');
-  await preview.getByRole('button', { name: '取消模拟兑换' }).click();
-  await expect(preview.getByRole('status')).toContainText('体验积分恢复到 500');
+  await expect(page.getByText('暂无积分商品')).toBeVisible();
+  await expect(page.getByText(/随身平安卡|体验兑换/)).toHaveCount(0);
+  await expect(page.locator('.points-quiet :is(a,button)')).toHaveCount(0);
+  await page.getByLabel('搜索积分商品').fill('测试礼盒');
+  await page.locator('.points-search').getByRole('button',{name:'搜索',exact:true}).click();
+  await expect(page.getByText('暂未找到这份好物')).toBeVisible();
+  await page.getByRole('button',{name:'查看全部好礼'}).click();
+  await expect(page.getByText('暂无积分商品')).toBeVisible();
   await expect(page.locator('.points-account-value')).toHaveText('25');
   expect(mutations).toBe(0);
 });
