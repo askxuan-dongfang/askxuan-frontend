@@ -878,7 +878,7 @@ for (const width of [320, 470, 1280]) {
     await expect(page.getByRole('tab', { name: '积分商城' })).toHaveAttribute('aria-selected', 'true');
     await history.click();
     const tabs = page.getByRole('tablist', { name: '记录类型' });
-    await expect(tabs.getByRole('tab')).toHaveCount(5);
+    await expect(tabs.getByRole('tab')).toHaveText(['明细', '兑换', '奖品']);
     expect(await tabs.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
     const lines = page.locator('.points-ledger-item');
     await expect(lines).toHaveCount(3);
@@ -897,10 +897,68 @@ for (const width of [320, 470, 1280]) {
     await expect(first.locator('code')).toBeHidden();
     await tabs.getByRole('tab', { name: '兑换记录' }).click();
     await expect(page).toHaveURL(/tab=orders/);
+    await expect(page.getByText('暂无兑换记录')).toBeVisible();
+    await expect(page.getByText('去积分商城')).toHaveCount(0);
+    await page.getByRole('button', { name: '待发货', exact: true }).click();
+    await expect(page.getByText('暂无兑换记录')).toBeVisible();
+    await expect(page.getByText('去积分商城')).toHaveCount(0);
     await page.getByRole('button', { name: '返回', exact: true }).click();
     await expect(page.getByRole('tab', { name: '积分商城' })).toHaveAttribute('aria-selected', 'true');
   });
 }
+
+test('points show each draw once next to its debit, while public results stay in the pool', async ({page}) => {
+  await page.setViewportSize({ width: 463, height: 954 });
+  await setup(page, { token: 'local-only' });
+  const draws = ['pending', 'lost', 'won'].map((outcome, i) => ({
+    id: i+1, campaignId: 10+i, prizeId: 20+i, code: 'DRAW-'+i, title: '活动'+i,
+    pointsSpent: 5, createdAt: 1785139200, outcome,
+  }));
+  const ledger = draws.map((draw, i) => ({
+    id: 100+i, kind: i===1 ? 'reward_wheel' : 'reward_pool', delta: -5,
+    balanceAfter: 30-i*5, referenceNo: draw.code, createdAt: '2026-12-14 21:54:00',
+  }));
+  await page.route('**/api/v1/points/ledger**', r => r.fulfill({ json: { code: 0, data: ledger } }));
+  let fail = true;
+  await page.route('**/api/v1/marketing/rewards/entries**', r => r.fulfill({
+    json: fail ? { code: 503, message: 'unavailable' } : { code: 0, data: [...draws].reverse() },
+  }));
+  await page.route('**/api/v1/marketing/rewards/campaigns**', r => {
+    const publicResults = new URL(r.request().url()).searchParams.get('kind') === 'draws';
+    const prizes = [{id: 22, name:'已开奖礼盒', drawnAt:1785139200, awardedCount:1}, {id:23, name:'尚未开奖', phase:'open'}];
+    return r.fulfill({json:{code:0, data: publicResults ? [{id:12, kind:'pool', prizes}] : []}});
+  });
+  await page.goto('/c/points?tab=ledger');
+  const lines = page.locator('.points-ledger-item');
+  await expect(lines).toHaveCount(3);
+  fail = false;
+  await page.getByRole('button', { name:'抽奖结果加载失败，点此重试' }).click();
+  await expect(lines.locator('.points-outcome')).toHaveText(['等待开奖', '未中奖', '中奖']);
+  await expect(lines.locator('.points-entry-amount strong')).toHaveText(['-5','-5','-5']);
+  await lines.first().locator('summary').click();
+  await expect(lines.first().getByRole('link')).toHaveAttribute('href','/c/rewards/10?prize=20');
+  await lines.last().locator('summary').click();
+  await lines.last().getByRole('link', {name:'我的奖品'}).click();
+  await expect(page.getByRole('tab',{name:'我的奖品'})).toHaveAttribute('aria-selected','true');
+  await page.goto('/c/points?tab=entries');
+  await expect(page.getByRole('tab', {name:'积分明细'})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('button', {name:'只看抽奖'})).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.reward-entry-row')).toHaveCount(3);
+  await page.goto('/c/rewards?tab=draws');
+  await expect(page.getByRole('tab', {name:'积分奖池'})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('button', {name:'开奖公示'})).toHaveAttribute('aria-pressed','true');
+  const announcements = page.locator('.reward-draw-record');
+  await expect(announcements).toHaveCount(1);
+  await expect(announcements).toHaveAttribute('href','/c/rewards/12?prize=22');
+  await page.getByRole('button', { name:'全部奖池' }).click();
+  await expect(announcements).toHaveCount(0);
+  await page.getByRole('button', { name:'开奖公示' }).click();
+  await expect(announcements).toHaveCount(1);
+  await page.getByRole('link', {name:'积分记录'}).click();
+  await expect(page.getByRole('button',{name:'开奖公示'})).toHaveCount(0);
+  await page.getByRole('button',{name:'返回', exact:true}).click();
+  await expect(page.getByRole('tab',{name:'积分奖池'})).toHaveAttribute('aria-selected','true');
+});
 
 test('DIY artwork, benefits and gaps are not links', async ({page}) => {
   await setup(page, { token:'local-only' });
