@@ -68,7 +68,7 @@ onMounted(load)
 </template>
 
 <style scoped>
-.report-pricing { max-width: 1200px; margin-inline: auto; }
+.report-pricing { width: 100%; min-width: 0; }
 .pricing-note,.topic-description { color: var(--dfx-text-secondary); font-size: var(--type-size-caption); line-height: 1.7; }
 .pricing-note { margin: 0 0 24px; }
 .topic-description { margin: 5px 0; }

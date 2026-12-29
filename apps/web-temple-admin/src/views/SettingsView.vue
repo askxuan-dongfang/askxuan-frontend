@@ -37,7 +37,7 @@ async function logout() {
   </div>
 </template>
 <style scoped>
-.account-settings-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:20px; max-width:1024px; }
+.account-settings-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:20px; }
 .settings-card { min-width:0; padding:clamp(16px,3vw,24px); }
 .settings-card h2 { font:var(--wx-name); margin:0; }
 dl { margin:16px 0; }

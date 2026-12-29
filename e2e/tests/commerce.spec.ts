@@ -215,6 +215,35 @@ test('DIY shipped order can be confirmed',async({page})=>{
 })
 test('platform commerce separates cash and points',async({page}, testInfo) =>{
  const token='e30.'+Buffer.from(JSON.stringify({roles:['platform_super']})).toString('base64url')+'.test';await page.addInitScript(t=>localStorage.setItem('df_platform_admin_token',t),token)
- await page.route('**/api/v1/**',async route=>{const path=new URL(route.request().url()).pathname;let data:any={total:1,list:[{...order,status:'paid'}]};if(path.endsWith('/orders/11'))data={...order,status:'paid'};else if(path.endsWith('/orders/report'))data={totalSales:200,pendingShip:1};else if(path.endsWith('/points/report'))data={pendingCount:3,pointsSpent:7};await route.fulfill({json:{code:0,message:'ok',data}})})
- await page.goto('http://127.0.0.1:5370/commerce');await expect(page.getByRole('heading',{name:'商城运营中心'})).toBeVisible();await expect(page.getByText('兑换消耗 7 积分，不计入现金销售')).toBeVisible();await page.getByRole('button',{name:'查看详情'}).first().click();await expect(page.getByRole('button',{name:'安排发货'})).toBeVisible();await page.screenshot({path: testInfo.outputPath('commerce-platform.png'),fullPage:true})
+ const writes: string[] = [];
+ const paid = { ...order, status: 'paid' };
+ await page.route('**/api/v1/**', async route => {
+   const req = route.request(), path = new URL(req.url()).pathname;
+   if (isBusinessMutation(req.method(), path)) writes.push(req.method() + ' ' + path);
+   let data: unknown = { total: 0, list: [] };
+   if (path.endsWith('/orders/report')) data = { todayOrders: 1, todaySales: 200, totalSales: 200, pendingShip: 1, trend: [], topProducts: [] };
+   else if (path.endsWith('/points/report')) data = { pendingCount: 3, pointsSpent: 7, orderCount: 8, productCount: 2 };
+   else if (path.endsWith('/points/orders')) data = [];
+   else if (path.endsWith('/orders/11')) data = paid;
+   else if (path.endsWith('/orders') && !path.endsWith('/diy/orders')) data = { total: 1, list: [paid] };
+   await route.fulfill({ json: { code: 0, message: 'ok', data } });
+ });
+ const main = page.getByRole('main');
+ const metric = (label: string) => main.locator('.aui-stat-card').filter({ has: page.getByText(label, { exact: true }) }).locator('.aui-stat-card__value');
+ await page.goto('http://127.0.0.1:5370/commerce');
+ await expect(page.getByRole('heading', { name: '商城概览' })).toBeVisible();
+ await expect(metric('现金商城累计销售额')).toHaveText('¥200.00');
+ await expect(main.getByRole('link', { name: /商城待发货/ })).toContainText('1');
+ const redemptions = main.getByRole('link', { name: /积分兑换待发货/ });
+ await expect(redemptions).toContainText('3');
+ await redemptions.click();
+ await expect(page).toHaveURL(/\/commerce\/points-orders\?status=pending/);
+ await expect(metric('已兑换积分（扣除取消）')).toHaveText('7');
+ await page.goBack();
+ await expect(metric('现金商城累计销售额')).toHaveText('¥200.00');
+ await main.getByRole('row').filter({ hasText: order.orderNo }).getByRole('button', { name: '详情' }).click();
+ await expect(page).toHaveURL(/\/commerce\/orders\/11$/);
+ await expect(main.getByRole('button', { name: '发货', exact: true })).toBeEnabled();
+ expect(writes).toEqual([]);
+ await page.screenshot({path: testInfo.outputPath('commerce-platform.png'),fullPage:true});
 })

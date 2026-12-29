@@ -357,7 +357,7 @@ onBeforeUnmount(() => { alive = false; clearTimeout(pollTimer); configKey.value 
   }
 }
 .authoring-steps span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--bg-color); color: var(--color-primary); }
-.authoring-columns { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(340px, 1fr); gap: 36px; align-items: start; max-width: 1400px; }
+.authoring-columns { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(340px, 1fr); gap: 36px; align-items: start; }
 .authoring-section { min-width: 0; margin-bottom: 28px; }
 .authoring-section h2 { font-size: var(--type-size-title-sm, 18px); font-weight: 600; margin: 0 0 20px; }
 .authoring-fields .authoring-section + .authoring-section { padding-top: 24px; border-top: 1px solid var(--border-color-light, rgba(128, 110, 80, .1)); }
