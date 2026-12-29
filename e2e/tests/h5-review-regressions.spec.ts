@@ -480,7 +480,7 @@ test('DIY refresh shares the title row, preserves the filter and distinguishes u
     await route.fulfill({json:{code:0,data:{list:[paid,{...paid,id:5,orderNo:'DIY-B',paymentStatus:'pending'}]}}})
   })
   await page.goto('/c/diy/orders')
-  await expect(page.getByText('已付款，待商城核对款式、用料和价格，确认后开始制作。')).toBeVisible()
+  await expect(page.getByText('已付款，待商家审核定稿。确认后可在「我的设计」发布。')).toBeVisible()
   await expect(page.getByText('付款后，平台将核对款式、用料和价格。')).toBeVisible()
   const refresh=page.getByRole('button',{name:'刷新进度',exact:true})
   for(const width of [320,443,768,1024,1440]){

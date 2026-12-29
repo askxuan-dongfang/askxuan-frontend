@@ -5,7 +5,7 @@ import { defineConfig } from '@playwright/test';
 const server = process.env.H5_REVIEW_BUILT === '1' ? 'preview' : 'dev';
 
 export default defineConfig({
-  testDir: './tests', testMatch: ['h5-review-regressions.spec.ts', 'diy-plaza.spec.ts', 'report-example-reading.spec.ts'],
+  testDir: './tests', testMatch: ['desktop-workspaces.spec.ts', 'h5-review-regressions.spec.ts', 'diy-plaza.spec.ts', 'report-example-reading.spec.ts'],
   timeout: 45_000, expect: { timeout: 10_000 }, workers: 1,
   reporter: 'list', outputDir: './test-results/h5-review',
   use: { baseURL: 'http://127.0.0.1:5589', viewport: { width: 390, height: 844 }, trace: 'retain-on-failure',

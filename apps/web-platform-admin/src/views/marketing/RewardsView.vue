@@ -161,5 +161,5 @@ onMounted(load)
 </style>
 
 <style>
-.rewards-dialog.el-dialog{display:flex;flex-direction:column;max-width:calc(100vw - 24px);max-height:calc(100dvh - 40px);margin:20px auto!important}.rewards-dialog .el-dialog__header,.rewards-dialog .el-dialog__footer{flex-shrink:0}.rewards-dialog .el-dialog__body{overflow:auto;min-height:0}.rewards-dialog .el-form-item{margin-bottom:20px}
+.rewards-dialog.el-dialog{display:flex;flex-direction:column;max-width:calc(100vw - 24px);max-height:min(100%,calc(100dvh - 40px));margin:0 auto!important}.rewards-dialog .el-dialog__header,.rewards-dialog .el-dialog__footer{flex-shrink:0}.rewards-dialog .el-dialog__body{overflow:auto;min-height:0}.rewards-dialog .el-form-item{margin-bottom:20px}
 </style>

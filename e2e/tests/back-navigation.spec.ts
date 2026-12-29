@@ -4,14 +4,16 @@ import {emptyCreatorWallet} from '../fixtures/creator-wallet';
 const bead = { position:0, materialId:1, materialName:'测试木珠', spec:'10mm', unitPrice:10, subtype:'wood', diameterMm:10 };
 const design = { id:1, userId:'42', authorName:'返回测试用户', useCount:0, fiveElements:[], meanings:[], name:'返回测试手串', status:'public', revision:1, totalPrice:10, designData:JSON.stringify({version:2,wristSizeMm:160,beads:[bead],items:[{...bead,quantity:1}]}) };
 type Eligibility = { canPublish: boolean; reason: string; message: string; orderId?: number };
-type FixtureOptions = { eligibility?: Eligibility | null; status?: string; draftName?: string; publicationError?: string; reads?: URL[]; language?: string; theme?: string };
+type FixtureOptions = { otherAuthor?: boolean; existingCopy?: boolean; eligibility?: Eligibility | null; status?: string; draftName?: string; publicationError?: string; reads?: URL[]; language?: string; theme?: string };
 const ready: Eligibility = { canPublish:true, reason:'ready', message:'订单已付款，款式、用料和价格已确认。', orderId:9 };
 async function setup(page: Page, options: FixtureOptions = {}) {
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(options => {localStorage.setItem('askxuan-language',options.language || 'zh-Hans');localStorage.setItem('askxuan-theme',options.theme || 'light');localStorage.setItem('h5_token','fixture');localStorage.setItem('h5-auth',JSON.stringify({state:{token:'fixture',role:'customer',userId:42},version:0}));}, {language:options.language,theme:options.theme});
  const writes:string[]=[];
  let current:any={...design,status:options.status || design.status,name:options.draftName || design.name,draftChanged:!!options.draftName,publication:{id:11,designRevision:1,materialFee:10,publishedAt:'2026-10-20T10:00:00Z'}}; let copied:any=null;
- let published:any={...current,name:design.name,draftChanged:false};
+ let published:any={...current,userId:options.otherAuthor?'88':design.userId,name:design.name,draftChanged:false};
+ const makeCopy=()=>({...published,id:2,userId:'42',sourceDesignId:1,sourcePublicationId:published.publication.id,status:'private',name:published.name+' · 副本',revision:1,publication:undefined,draftChanged:false,publicationEligibility:{canPublish:false,reason:'order_required',message:'副本需完成自己的定制订单后再发布。'}});
+ if(options.existingCopy)copied=makeCopy();
  const owned=()=>({...current,publicationEligibility:options.eligibility === undefined ? ready : options.eligibility ?? undefined});
  await page.route('**/api/v1/**', async route => {
   const req=route.request(),url=new URL(req.url()),path=url.pathname;
@@ -23,7 +25,7 @@ async function setup(page: Page, options: FixtureOptions = {}) {
   else if(path.endsWith('/points'))data={balance:0};
   else if(path.endsWith('/diy/creator-wallet'))data=emptyCreatorWallet();
   else if(path.endsWith('/payments/records'))data={summary:{paidCents:0,refundedCents:0,refundingCents:0},list:[],total:0,page:1,pageSize:20,mode:'channel'};
-  else if(path.endsWith('/diy/designs/1/copy')){copied={...published,id:2,sourceDesignId:1,sourcePublicationId:published.publication.id,status:'private',name:published.name+' · 副本',revision:1,publication:undefined,draftChanged:false,publicationEligibility:{canPublish:false,reason:'order_required',message:'副本需完成自己的定制订单后再发布。'}};data=copied;}
+  else if(path.endsWith('/diy/designs/1/copy')){copied=makeCopy();data=copied;}
   else if(path.endsWith('/diy/designs/1/status')){
    const body=req.postDataJSON(),eligibility=owned().publicationEligibility;
    if(body.revision!==current.revision)return route.fulfill({json:{code:40914,message:'设计已更新，请刷新后重试'}});
@@ -35,7 +37,7 @@ async function setup(page: Page, options: FixtureOptions = {}) {
   else if(path.endsWith('/diy/designs/1'))data=url.searchParams.get('view')==='published'?published:owned();
   else if(path.endsWith('/diy/designs/2'))data=copied;
   else if(path.endsWith('/diy/designs')&&req.method()==='POST'){const body=req.postDataJSON();expect(body).not.toHaveProperty('status');if(body.id===2){copied={...copied,...body,status:'private',revision:copied.revision+1};data={id:2,revision:copied.revision};}else{current={...current,...body,draftChanged:current.status==='public',revision:current.revision+1};data={id:1,revision:current.revision};}}
-  else if(path.endsWith('/diy/my-designs'))data={list:copied?[owned(),copied]:[owned()],total:copied?2:1};
+  else if(path.endsWith('/diy/my-designs'))data={list:options.otherAuthor?[copied]:copied?[owned(),copied]:[owned()],total:copied&&!options.otherAuthor?2:1};
   else if(path.endsWith('/diy/designs'))data={list:current.status==='public'?[published]:[],total:current.status==='public'?1:0};
   else if(path.endsWith('/diy/materials'))data={list:[{id:1,name:'测试木珠',spec:'10mm',unitPrice:10,category:'wood',stock:100,status:'on_shelf',image:'',diameterMm:10}],total:1};
   else if(path.endsWith('/diy/orders/availability'))data={orderable:true,materialFee:10,originalMaterialFee:10,priceChanged:false,issues:[]};
@@ -92,7 +94,7 @@ for (const entry of ['direct', 'plaza'] as const) test(`DIY preview fills viewpo
  await page.getByRole('button',{name:'添加测试木珠',exact:true}).click();
  await expect(page.locator('.studio-stage-top small')).toHaveText('1 / 60 颗');
  await viewport.focus();await viewport.press('ArrowRight');
- await expect(page.locator('.studio-accessible-selection')).toHaveText('第 1 颗 测试木珠');
+ await expect(page.locator('.studio-accessible-selection[aria-live]')).toHaveText('第 1 颗 测试木珠');
  await expand.click();
  const collapse=page.getByRole('button',{name:'收起预览',exact:true});
  await expect(collapse).toHaveAttribute('aria-pressed','true');
@@ -136,30 +138,37 @@ test('saving a published design preserves its public snapshot and returns once t
 test('even the authors public detail is a read-only viewer',async({page})=>{
  const reads:URL[]=[];const writes=await setup(page,{reads,draftName:'未发布的新标题'});await viewer(page);
  await expect(page.getByText('作者：返回测试用户',{exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'用料',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'复制并编辑',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'分享作品',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'复制并编辑',exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:'继续编辑',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:/下架|发布到|按此设计定制/})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:design.name,exact:true})).toBeVisible();
  expect(reads.some(url=>url.pathname.endsWith('/diy/designs/1')&&url.searchParams.get('view')==='published')).toBe(true);
  expect(writes).toEqual([]);await back(page).click();await expect(page).toHaveURL(/tab=plaza$/);
 });
 test('copy opens a new private design without modifying the viewed work',async({page})=>{
- const writes=await setup(page,{draftName:'作者未发布的草稿'});await viewer(page);await page.getByRole('button',{name:'复制并编辑',exact:true}).click();
+ const writes=await setup(page,{otherAuthor:true,draftName:'作者未发布的草稿'});await viewer(page);await page.getByRole('button',{name:'复制并编辑',exact:true}).click();
  await expect(page).toHaveURL(/editor\?design=2$/);await expect(page.getByRole('button',{name:'保存设计',exact:true})).toBeVisible();
  expect(writes.filter(path=>path.includes('/diy/designs'))).toEqual(['/api/v1/diy/designs/1/copy']);
  await back(page).click();await expect(page).toHaveURL(/\/c\/diy\/1$/);await expect(page.getByRole('heading',{name:'返回测试手串',exact:true})).toBeVisible();
  await page.goto('/c/diy?tab=mine');
  const copy=page.locator('.diy-gallery-card').filter({has:page.getByRole('heading',{name:'返回测试手串 · 副本',exact:true})});
- await copy.getByRole('button',{name:'发布',exact:true}).click();
+ await copy.getByRole('button',{name:'去定制',exact:true}).click();
  await expect(page.getByText('副本需完成自己的定制订单后再发布。',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'确认发布',exact:true})).toHaveCount(0);
  expect(writes).toEqual(['/api/v1/diy/designs/1/copy']);
 });
+async function verifySharedSnapshot(page:Page){
+ await expect(page).toHaveURL(/\/c\/diy\/1\?share=1$/);
+ await expect(page.getByRole('dialog',{name:'分享作品'})).toBeVisible();
+ await page.goto('/c/diy?tab=mine');
+ await expect(page.getByText('已发布',{exact:true})).toBeVisible();
+}
 test('publishing controls belong to my list and preserve revision state',async({page})=>{
  const writes=await setup(page);await page.goto('/c/diy?tab=mine');await page.getByRole('button',{name:'下架',exact:true}).click();
  await page.getByRole('button',{name:'取消',exact:true}).click();expect(writes).toEqual([]);
  await page.getByRole('button',{name:'下架',exact:true}).click();await page.getByRole('button',{name:'确认下架',exact:true}).click();
- await expect(page.getByText('未发布',{exact:true})).toBeVisible();await page.getByRole('button',{name:'发布',exact:true}).click();await page.getByRole('button',{name:'确认发布',exact:true}).click();
- await expect(page.getByText('已发布',{exact:true})).toBeVisible();expect(writes).toEqual(['/api/v1/diy/designs/1/status','/api/v1/diy/designs/1/status']);
+ await expect(page.getByText('未发布',{exact:true})).toBeVisible();await page.getByRole('button',{name:/^(发布并分享|待商家定稿|待付款|去定制|查看发布条件)$/}).click();await page.getByRole('button',{name:'确认发布',exact:true}).click();
+ await verifySharedSnapshot(page);expect(writes).toEqual(['/api/v1/diy/designs/1/status','/api/v1/diy/designs/1/status']);
 });
 for(const eligibility of [
  {canPublish:false,reason:'order_required',message:'请先完成本款定制订单。'},
@@ -169,7 +178,7 @@ for(const eligibility of [
  null,
 ] as const)test(`publishing stays blocked for ${eligibility?.reason || 'missing server eligibility'}`,async({page})=>{
  const writes=await setup(page,{status:'private',eligibility});await page.goto('/c/diy?tab=mine');
- await page.getByRole('button',{name:'发布',exact:true}).click();
+ await page.getByRole('button',{name:/^(发布并分享|待商家定稿|待付款|去定制|查看发布条件)$/}).click();
  await expect(page.getByText(eligibility?.message || '发布资格暂未同步，请刷新后重试。',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'确认发布',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'刷新资格',exact:true})).toBeVisible();
@@ -177,7 +186,7 @@ for(const eligibility of [
 });
 test('refresh uses server eligibility and a later server rejection never shows a published success',async({page})=>{
  const options:FixtureOptions={status:'private',eligibility:{canPublish:false,reason:'confirmation_required',message:'等待确认款式、用料和价格。',orderId:9}};
- const writes=await setup(page,options);await page.goto('/c/diy?tab=mine');await page.getByRole('button',{name:'发布',exact:true}).click();
+ const writes=await setup(page,options);await page.goto('/c/diy?tab=mine');await page.getByRole('button',{name:/^(发布并分享|待商家定稿|待付款|去定制|查看发布条件)$/}).click();
  await expect(page.getByText(options.eligibility!.message,{exact:true})).toBeVisible();
  options.eligibility=ready;options.publicationError='订单状态已变化，请重新核验。';
  await page.getByRole('button',{name:'刷新资格',exact:true}).click();
@@ -186,17 +195,16 @@ test('refresh uses server eligibility and a later server rejection never shows a
  await expect(page.getByText('未发布',{exact:true})).toBeVisible();await expect(page.getByText('已发布',{exact:true})).toHaveCount(0);
  options.publicationError=undefined;
  await page.getByRole('button',{name:'刷新资格',exact:true}).click();await page.getByRole('button',{name:'确认发布',exact:true}).click();
- await expect(page.getByText('已发布',{exact:true})).toBeVisible();
+ await verifySharedSnapshot(page);
  expect(writes).toEqual(['/api/v1/diy/designs/1/status','/api/v1/diy/designs/1/status']);
 });
 test('publishing a new finalized draft updates the public snapshot without changing existing copies',async({page})=>{
- await setup(page,{draftName:'新定稿标题'});await viewer(page);await page.getByRole('button',{name:'复制并编辑',exact:true}).click();
- await expect(page).toHaveURL(/editor\?design=2$/);await page.goto('/c/diy?tab=mine');
- await page.getByRole('button',{name:'发布新定稿',exact:true}).click();
+ await setup(page,{draftName:'新定稿标题',existingCopy:true});await page.goto('/c/diy?tab=mine');
+ await page.getByRole('button',{name:'发布并分享',exact:true}).click();
  await expect(page.getByText('更新后，广场将展示本次定稿作品，已有副本与订单不受影响。',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'确认更新',exact:true}).click();
- await expect(page.getByText('已发布',{exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'发布新定稿',exact:true})).toHaveCount(0);
+ await verifySharedSnapshot(page);
+ await expect(page.getByRole('button',{name:'发布并分享',exact:true})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'返回测试手串 · 副本',exact:true})).toBeVisible();
  await page.goto('/c/diy/1');await expect(page.getByRole('heading',{name:'新定稿标题',exact:true})).toBeVisible();
 });
@@ -219,14 +227,14 @@ for(const language of ['zh-Hans','zh-Hant'])for(const width of [320,390,509])tes
       return bounds.left>=sample.left-1 && bounds.right<=sample.right+1 && bounds.top>=sample.top-1 && bounds.bottom<=sample.bottom+1;
     });
     const phraseLines=[...options.children].map(phrase=>{const range=document.createRange();range.selectNodeContents(phrase.lastChild!);return range.getClientRects().length;});
-    return {drawingFits:drawing.top>=sample.top-1&&drawing.bottom<=sample.bottom+1,beadsFit,height:box.height,width:sample.width,font:parseFloat(getComputedStyle(element.querySelector('strong')!).fontSize),caption:parseFloat(getComputedStyle(options).fontSize),
+    return {drawingFits:drawing.top>=sample.top-1&&drawing.bottom<=sample.bottom+1,beadsFit,height:box.height,width:sample.width,expectedWidth:Math.min(144,Math.max(68,box.width*.21)),font:parseFloat(getComputedStyle(element.querySelector('strong')!).fontSize),caption:parseFloat(getComputedStyle(options).fontSize),
       aligned:Math.abs((copy.top+copy.bottom)-(sample.top+sample.bottom))<=2,phraseLines,
       fits:Math.abs(sample.left-box.left)<=1&&sample.right<=copy.left&&copy.right<=arrow.left+1&&Math.abs(arrow.right-box.right)<=1&&sample.bottom<=box.bottom+1&&copy.bottom<=box.bottom+1};
   });
   expect(geometry.drawingFits).toBe(true);expect(geometry.beadsFit).toBe(true);
-  expect(geometry.height).toBeLessThanOrEqual(200);expect(geometry.width).toBeGreaterThanOrEqual(90);
-  expect(geometry.aligned).toBeTruthy();expect(geometry.phraseLines).toEqual([1,1,1]);
-  expect(geometry.font).toBeGreaterThanOrEqual(20);expect(geometry.caption).toBeGreaterThanOrEqual(15);expect(geometry.fits).toBeTruthy();
+  expect(geometry.height).toBeLessThanOrEqual(200);expect(geometry.width).toBeCloseTo(geometry.expectedWidth,1);
+  expect(geometry.aligned).toBeTruthy();expect(geometry.phraseLines).toEqual([1,1]);
+  expect(geometry.font).toBe(16);expect(geometry.caption).toBeGreaterThanOrEqual(15);expect(geometry.fits).toBeTruthy();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
  }
 });
@@ -236,7 +244,7 @@ test('editor checkout browser Back keeps saved design and keyboard bead editing'
  await page.goBack();await expect(page.getByRole('button',{name:'保存设计',exact:true})).toBeEnabled();
  const count=page.locator('.studio-stage-top small'),preview=page.getByRole('group',{name:/^手串预览/});
  await expect(count).toHaveText('1 / 60 颗');await preview.focus();await preview.press('ArrowRight');
- await expect(page.locator('.studio-accessible-selection')).toHaveText('第 1 颗 测试木珠');
+ await expect(page.locator('.studio-accessible-selection[aria-live]')).toHaveText('第 1 颗 测试木珠');
  await expect(page.locator('.studio-bead-menu')).toHaveCount(0);await preview.press('Delete');await expect(count).toHaveText('0 / 60 颗');
  await page.locator('.studio-history').getByRole('button',{name:'撤销',exact:true}).click();await expect(count).toHaveText('1 / 60 颗');
  await back(page).click();await expect(page).toHaveURL(/tab=mine$/);
@@ -283,7 +291,7 @@ test('legacy growth rules open within benefits and retain rule history retry and
  await expect(rules.getByRole('heading',{name:'升级规则',exact:true})).toBeVisible();
  await expect(rules.getByRole('heading',{name:'折扣规则',exact:true})).toBeVisible();
  await rules.getByRole('button',{name:'下一页',exact:true}).click();
- await expect(rules.getByRole('alert')).toContainText('历史版本暂时不可用');
+ await expect(rules.getByRole('alert')).toContainText('成长规则暂时无法读取。');
  failPageTwo=false;await rules.getByRole('button',{name:'重试',exact:true}).click();
  await expect(rules.locator('summary')).toContainText('fixture-v1');
  expect(rulePages.filter(p=>p===2).length).toBeGreaterThanOrEqual(2);

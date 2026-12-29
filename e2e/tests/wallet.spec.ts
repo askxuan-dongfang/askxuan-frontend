@@ -239,7 +239,7 @@ for (const width of [320, 390]) test('mobile ledger prioritises bills, keeps ear
   await expect(earnings).toBeVisible();
   await expect(billTotal(page)).toHaveCount(0);
   await earnings.getByText('奖励规则', {exact:true}).click();
-  await expect(earnings.getByText(/新订单奖励/)).toBeVisible();
+  await expect(earnings.getByText(/真实成交奖励/)).toBeVisible();
   await earnings.getByRole('button', {name:'申请提现', exact:true}).click();
   await expect(earnings.getByLabel('银行卡号')).toBeVisible();
   await expect(earnings.getByRole('button', {name:'确认申请'})).toBeEnabled();

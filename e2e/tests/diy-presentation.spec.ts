@@ -233,7 +233,7 @@ test('DIY gravity materials preserve editing and toolbar access across phone wid
 
   await page.getByRole('button', { name: '添加中国结流苏', exact: true }).click();
   await expect(count).toHaveText('3 / 60 颗');
-  await expect(page.locator('.studio-accessible-selection')).toContainText('中国结流苏');
+  await expect(page.locator('.studio-accessible-selection[aria-live]')).toContainText('中国结流苏');
   await expect.poll(() => fixture.meshes.some(path => path.endsWith('/geometry-tassel.json')) && fixture.meshes.some(path => path.endsWith('/geometry-tassel_knot.json'))).toBe(true);
   await viewport.focus();
   await viewport.press('Delete');
@@ -448,7 +448,7 @@ test('multiple pendants and tassels respond continuously to manipulation and set
     await page.mouse.down();
     await page.mouse.move(pickup.x+10,pickup.y+6,{steps:4});
     await expect(preview).toHaveAttribute('data-dragging','true');
-    await expect(page.locator('.studio-accessible-selection')).toContainText('普通流苏');
+    await expect(page.locator('.studio-accessible-selection[aria-live]')).toContainText('普通流苏');
     const picked = (await sampleScene(page))[0];
     expect(maxDifference(picked.orientation!,beforeDrag.orientation!)).toBeLessThan(1e-7);
     expect(maxDifference(picked.bodies.find(body=>body.id===pickup.id)!.matrix,beforeDrag.bodies.find(body=>body.id===pickup.id)!.matrix)).toBeGreaterThan(1e-4);
@@ -480,7 +480,7 @@ test('pendant and tassel replacement preserves the slot and correct rendered dim
     const viewport = page.locator('.studio-viewport');
     await viewport.focus();
     for (let press=0;press<13;press++) await viewport.press('ArrowRight');
-    await expect(page.locator('.studio-accessible-selection')).toContainText('莲花金饰');
+    await expect(page.locator('.studio-accessible-selection[aria-live]')).toContainText('莲花金饰');
     const replace = page.getByRole('button',{name:'替换材料',exact:true});
     await replace.focus(); await replace.press('Enter');
     await page.getByRole('button',{name:'替换为普通流苏',exact:true}).click();

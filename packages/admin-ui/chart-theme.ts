@@ -85,7 +85,16 @@ export function withAdminChartTheme(option: Record<string, any>): Record<string,
 /** Keep charts aligned with the admin content area and current appearance. */
 export function watchAdminCharts(refresh: () => void, resize: () => void): () => void {
   const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const observer = new ResizeObserver(resize)
+  // Chart rendering also changes the observed content box. Defer writes until
+  // the next paint so one layout pass cannot trigger another in the same frame.
+  let frame = 0
+  const observer = new ResizeObserver(() => {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      resize()
+    })
+  })
   const content = document.querySelector('.ax-admin-main')
   if (content) observer.observe(content)
   window.addEventListener(ADMIN_THEME_EVENT, refresh)
@@ -93,6 +102,7 @@ export function watchAdminCharts(refresh: () => void, resize: () => void): () =>
   query.addEventListener('change', refresh)
   return () => {
     observer.disconnect()
+    cancelAnimationFrame(frame)
     window.removeEventListener(ADMIN_THEME_EVENT, refresh)
     window.removeEventListener(LANGUAGE_EVENT, refresh)
     query.removeEventListener('change', refresh)

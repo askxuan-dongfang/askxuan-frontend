@@ -71,8 +71,12 @@ function choose(group: Group, keyboard = false) {
   if (compact.value) flyout.value = !same || !flyout.value || keyboard
   nextTick(() => {
     const panel = root.value?.querySelector<HTMLElement>(split.value ? '.menu-panel' : '[aria-expanded=true] + .menu-children')
-    if (panel && split.value) panel.scrollTop = 0
-    if (keyboard) panel?.querySelector('a')?.focus()
+    const active = panel?.querySelector<HTMLElement>('a[aria-current=page]')
+    if (panel && split.value) {
+      panel.scrollTop = 0
+      active?.scrollIntoView({ block: 'nearest' })
+    }
+    if (keyboard) (active ?? panel?.querySelector('a'))?.focus()
     else if (!split.value) panel?.querySelector('a')?.scrollIntoView({ block: 'nearest' })
   })
 }
@@ -113,15 +117,20 @@ function onKey(event: KeyboardEvent) {
     target.click()
     return
   }
-  if (event.key === 'ArrowLeft' && target.closest('.menu-children') && !flat.value) {
+  if ((event.key === 'ArrowLeft' || (event.key === 'Escape' && !props.mobile)) &&
+      target.closest('.menu-children') && !flat.value) {
     event.preventDefault()
     backToGroup()
+    if (!split.value) expanded.value = ''
     return
   }
   if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
-  const list = target.closest('.menu-children, .menu-results, .menu-groups')
+  const list = flat.value && !term.value
+    ? target.closest('.menu-groups')
+    : target.closest('.menu-children, .menu-results, .menu-groups')
   if (!list) return
-  const links = Array.from(list.querySelectorAll<HTMLElement>(list.matches('.menu-groups') ? '.menu-group' : 'a'))
+  const selector = list.matches('.menu-groups') ? (flat.value ? '.menu-group, a.menu-link' : '.menu-group') : 'a'
+  const links = Array.from(list.querySelectorAll<HTMLElement>(selector))
   const index = links.indexOf(target)
   if (index < 0) return
   event.preventDefault()

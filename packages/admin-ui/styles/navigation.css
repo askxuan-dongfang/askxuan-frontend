@@ -169,6 +169,10 @@ html .menu-navigation .ax-work-mark { margin: 0; }
   .menu-results .menu-link { min-height: 48px; }
   .menu-navigation:not(.is-split) .menu-group { min-height: 48px; }
   .ax-admin-sidebar .menu-body { border-top: 1px solid var(--wx-rule); }
+  /* Changing from a wide layout must not leave the old search field above the page. */
+  .ax-admin-shell:not(.is-drawer-open) .ax-admin-sidebar {
+    visibility:hidden; pointer-events:none;
+  }
   .ax-admin-shell .ax-admin-sidebar { transition-timing-function: var(--motion-travel); }
   .ax-admin-header .ax-admin-header__eyebrow { font: var(--wx-body); color: var(--wx-ink); }
 }
@@ -230,3 +234,28 @@ html .ax-admin-shell .ops-page-head:has(> .ops-heading-actions:only-child) {just
 .ax-admin-content:has(.ax-admin-header-back) .aui-page-header .ax-local-back {display:none}
 .ax-admin-content:has(.ax-admin-header-back) .aui-page-header__actions > .ax-local-back:first-child + .el-button {margin-inline-start:0}
 .ax-admin-content:has(.ax-admin-header-back) .aui-page-header__actions:has(> .ax-local-back:only-child) {display:none}
+
+@media screen and (min-width: 992px) {
+  .menu-navigation .menu-groups, .menu-navigation .menu-results, .menu-navigation .menu-panel {
+    scroll-padding-block:8px;
+  }
+  .menu-navigation :is(.menu-link,.menu-group):focus-visible {
+    outline:2px solid var(--wx-jade); outline-offset:-3px;
+  }
+  .menu-navigation:not(.is-split) .menu-link { min-height:44px; line-height:1.45; }
+  .menu-navigation.is-rail .menu-panel {
+    width:clamp(220px,19vw,280px);
+    max-height:calc(100dvh - var(--admin-header-height));
+    padding-block:8px 16px;
+    border-block-start:1px solid var(--wx-rule);
+  }
+  .menu-navigation.is-rail .menu-heading {
+    position:sticky; top:-8px; z-index:1;
+    background:var(--wx-paper); font:var(--wx-control); color:var(--wx-ink);
+    padding-block:12px; margin-bottom:4px; border-bottom:1px solid var(--wx-rule);
+  }
+  .menu-navigation.is-rail .menu-panel { scroll-padding-top:60px; }
+  .ax-admin-shell .ax-admin-page-name :is(h1,.ax-page-fallback) {
+    display:block; white-space:normal; overflow-wrap:anywhere; text-wrap:balance;
+  }
+}

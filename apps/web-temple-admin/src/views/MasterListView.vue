@@ -102,7 +102,7 @@ onMounted(load)
         row-key="id"
         @change="onPageChange"
       >
-        <el-table-column :label='$t("法师")' min-width="180">
+        <el-table-column :label='$t("法师")' min-width="232">
           <template #default="{ row }">
             <div class="master-cell">
               <el-avatar :size="36" :src="row.avatar">{{ $t(row.dharmaName?.charAt(0)) }}</el-avatar>
