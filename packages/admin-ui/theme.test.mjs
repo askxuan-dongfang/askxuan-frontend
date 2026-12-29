@@ -94,7 +94,10 @@ test('chart theme changes repaint chrome and gradients while preserving data, ca
   })[name] || ''
   const favicon = { href: 'https://example.test/temple/logos/favicon-temple.svg' }
   const meta = { content: '', setAttribute(_key, value) { this.content = value } }
+  const frames = new Map()
   const context = vm.createContext({
+    requestAnimationFrame(fn) { frames.set(1, fn); return 1 },
+    cancelAnimationFrame(id) { frames.delete(id) },
     tokens, ADMIN_THEME_EVENT: 'askxuan:admin-theme-change', LANGUAGE_EVENT: 'askxuan:language-change', t: value => value,
     document: { documentElement: {}, querySelector: selector => selector === '.ax-admin-main' ? chartContainer : null },
     getComputedStyle: () => ({ getPropertyValue: variable }),
@@ -138,6 +141,11 @@ test('chart theme changes repaint chrome and gradients while preserving data, ca
   const stop = context.watch(() => { current = context.repaint(current) }, () => { resized++ })
   assert.equal(observedContainer, chartContainer)
   resizeCallback()
+  resizeCallback()
+  assert.equal(resized, 0)
+  assert.equal(frames.size, 1)
+  frames.get(1)()
+  frames.clear()
   assert.equal(resized, 1)
   assert.equal(current, dark)
   assert.equal(windowEvents.size, 2)
@@ -155,7 +163,9 @@ test('chart theme changes repaint chrome and gradients while preserving data, ca
   mediaEvents.get('change')()
   assert.equal(current.animation, true)
   assert.equal(current.animationDuration, 280)
+  resizeCallback()
   stop()
+  assert.equal(frames.size, 0)
   assert.equal(observedContainer, undefined)
   assert.equal(resizeCallback, undefined)
   assert.equal(windowEvents.size, 0)

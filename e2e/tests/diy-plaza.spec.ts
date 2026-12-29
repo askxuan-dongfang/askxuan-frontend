@@ -58,7 +58,7 @@ for (const width of [320, 390, 1280]) test(`plaza keeps the primary action and a
   await expect(action).toBeVisible();
   const buttonBox = await action.boundingBox(); expect(buttonBox!.height).toBeGreaterThanOrEqual(56);
   const caption = action.locator('.diy-entry-options');
-  await expect(caption.locator('li')).toHaveText(['3D 换珠','可选加持','分享返利']);
+  await expect(caption.locator('li')).toHaveText(['3D 换珠','自由搭配']);
   const title = (await action.locator('strong').boundingBox())!;
   const options = (await caption.boundingBox())!;
   if (width < 900) expect(options.y).toBeGreaterThanOrEqual(title.y + title.height);
@@ -236,6 +236,10 @@ test('saved bracelet preview fits its actual beads and honors a supplied cover',
 
 test('design progress counts paid rewards separately from copies and reversals', async ({page}) => {
   const {writes} = await setup(page);
+  await page.route('**/api/v1/payments/simulated-rewards**', route => route.fulfill({json:{code:0,data:{
+    mode:'simulation',points:0,rewardCents:1200,orders:1,total:1,
+    list:[{designId:31,baseCents:24000,points:0,rewardCents:1200,reversedPoints:0,refunded:false,createdAt:'2026-12-14 12:00:00'}],
+  }}}));
   await page.route('**/api/v1/diy/creator-wallet?designId=31', route => route.fulfill({json:{code:0,data:{
     designId:31,groups:[
       {status:'pending',kind:'cash',orders:1,amountCents:1551},
@@ -246,7 +250,8 @@ test('design progress counts paid rewards separately from copies and reversals',
   await page.goto('/c/diy?tab=mine');
   await page.getByRole('link',{name:'创作进度'}).click();
   const progress = page.getByRole('region',{name:'创作进度'});
-  await expect(progress).toContainText('同款计奖成交 3 单');
+  await expect(progress.locator('.design-stat').filter({hasText:'真实成交'}).locator('strong')).toHaveText('3');
+  await expect(progress.locator('.design-stat').filter({hasText:'模拟返利'}).locator('strong')).toHaveText('¥12.00');
   await expect(progress).toContainText('¥31.02');
   await expect(progress).toContainText('已撤销');
   await expect(progress).not.toContainText('8672');

@@ -4,8 +4,8 @@
   inset: auto;
   top: var(--ax-overlay-top, 0px);
   left: var(--ax-overlay-left, 0px);
-  width: var(--ax-overlay-width, 100vw);
-  height: var(--ax-overlay-height, 100dvh);
+  width: min(100dvw, var(--ax-overlay-width, 100vw));
+  height: min(100dvh, var(--ax-overlay-height, 100dvh));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -28,21 +28,21 @@
 .el-overlay-dialog .el-dialog.is-fullscreen { height: 100%; width: 100%; margin: 0; }
 .el-overlay .el-drawer:is(.rtl, .ltr) {
   top: var(--ax-overlay-top, 0px);
-  height: var(--ax-overlay-height, 100dvh);
-  max-width: var(--ax-overlay-width, 100vw);
+  height: min(100dvh, var(--ax-overlay-height, 100dvh));
+  max-width: min(100dvw, var(--ax-overlay-width, 100vw));
 }
-.el-overlay .el-drawer:is(.ttb, .btt) { max-height: var(--ax-overlay-height, 100dvh); }
+.el-overlay .el-drawer:is(.ttb, .btt) { max-height: min(100dvh, var(--ax-overlay-height, 100dvh)); }
 .el-overlay .el-drawer.ttb { top: var(--ax-overlay-top, 0px); }
-.el-overlay .el-drawer.btt { bottom: calc(100dvh - var(--ax-overlay-top, 0px) - var(--ax-overlay-height, 100dvh)); }
+.el-overlay .el-drawer.btt { bottom: calc(100dvh - var(--ax-overlay-top, 0px) - min(100dvh, var(--ax-overlay-height, 100dvh))); }
 .el-drawer__body { min-height: 0; overscroll-behavior: contain; }
 .el-overlay-message-box {
   top: var(--ax-overlay-top, 0px);
   left: var(--ax-overlay-left, 0px);
-  width: var(--ax-overlay-width, 100vw);
-  height: var(--ax-overlay-height, 100dvh);
+  width: min(100dvw, var(--ax-overlay-width, 100vw));
+  height: min(100dvh, var(--ax-overlay-height, 100dvh));
 }
 .el-overlay-message-box .el-message-box {
-  max-height: calc(var(--ax-overlay-height, 100dvh) - 32px);
+  max-height: calc(min(100dvh, var(--ax-overlay-height, 100dvh)) - 32px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -97,4 +97,26 @@
   }
   html .el-overlay .el-dialog :is(.el-dialog__header,.el-dialog__footer) { padding-block: 4px; margin: 0; }
   html .el-overlay .el-dialog .el-dialog__body { padding-block: 10px; min-height: 0; }
+}
+
+@media screen and (min-width: 768px) {
+  .el-overlay :is(.el-dialog__header,.el-drawer__header) {
+    min-width:0; overflow-wrap:anywhere; align-items:center;
+  }
+  .el-overlay .el-dialog__header { padding-inline-end:48px; }
+  .el-overlay :is(.el-dialog__body,.el-drawer__body) :is(.el-form-item__content,.el-form-item__label) {
+    min-width:0; overflow-wrap:anywhere;
+  }
+  .el-overlay :is(.el-dialog__body,.el-drawer__body) .el-form-item__label {
+    padding-block:8px; height:auto; line-height:1.4; white-space:normal;
+  }
+  .el-overlay :is(.el-dialog__footer,.el-drawer__footer) {
+    display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px;
+  }
+  .el-overlay :is(.el-dialog__footer,.el-drawer__footer) > .el-button {
+    margin:0; max-width:100%; white-space:normal; height:auto; line-height:1.45;
+  }
+  .el-overlay .el-form-item.is-error .el-form-item__error {
+    position:static; width:100%; line-height:1.45; overflow-wrap:anywhere;
+  }
 }

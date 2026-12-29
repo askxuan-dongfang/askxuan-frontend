@@ -10,6 +10,19 @@ const route = useRoute()
 const router = useRouter()
 const menu = ref<DropdownInstance>()
 const open = ref(false)
+const trigger = ref<HTMLButtonElement>()
+watch(open, (visible, _, cleanup) => {
+  if (!visible) return
+  // A pointer-opened menu can leave focus on the header rather than the popper.
+  function closeOnEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.isComposing) return
+    event.preventDefault()
+    menu.value?.handleClose()
+    trigger.value?.focus()
+  }
+  document.addEventListener('keydown', closeOnEscape)
+  cleanup(() => document.removeEventListener('keydown', closeOnEscape))
+})
 const rail = ref<HTMLElement>()
 watch(() => route.path, async () => {
   await nextTick()
@@ -27,8 +40,8 @@ const path = computed(() => route.path.replace(/\/$/, '') === '/ai/agent' ? '/ai
   </nav>
   <el-dropdown v-else ref="menu" trigger="click" placement="bottom-start"
     @visible-change="open=$event" @command="router.push($event)">
-    <button class="workspace-switcher" type="button" :aria-label="$t(label)" :title="$t(label)" :aria-expanded="open">
-      <el-icon><ArrowDown /></el-icon>
+    <button ref="trigger" class="workspace-switcher" type="button" :aria-label="$t(label)" :title="$t(label)" :aria-expanded="open">
+      <span>{{ $t(label) }}</span><el-icon><ArrowDown /></el-icon>
     </button>
     <template #dropdown>
       <el-dropdown-menu class="workspace-tabs" :aria-label="$t(label)">
@@ -69,6 +82,18 @@ const path = computed(() => route.path.replace(/\/$/, '') === '/ai/agent' ? '/ai
   background:none;
   color:var(--wx-jade);
   cursor:pointer;
+}
+.workspace-switcher span { display:none; }
+@media (min-width: 1200px) {
+  .workspace-switcher {
+    margin-inline-start:4px; padding:4px 10px; gap:6px; border-radius:var(--wx-corner);
+    min-width:max-content; color:var(--wx-secondary); font:var(--wx-label);
+  }
+  .workspace-switcher span { display:inline; }
+  .workspace-switcher:is(:hover,:focus-visible,[aria-expanded=true]) {
+    background:var(--wx-active-bg);color:var(--wx-jade);
+  }
+  .editor-sections { flex-wrap:wrap; }
 }
 .workspace-switcher[aria-expanded=true] .el-icon { transform:rotate(180deg) }
 .workspace-tabs {max-height:min(70dvh,440px);overflow:auto}

@@ -194,8 +194,9 @@ export function pages({
     if (shop && k.startsWith('gift')) return shop(k, arg)
     if (k === 'library') {
       const info = siteMode ? (await call('open')).sites.find((o) => o.site === site) : null
+      const expanded = matchMedia('(min-width: 960px) and (min-height: 700px)').matches
       const section = (title, items) =>
-        '<details><summary>' + title + '</summary>' + list(items) + '</details>'
+        '<details' + (expanded ? ' open' : '') + '><summary>' + title + '</summary>' + list(items) + '</details>'
       return open(
         '祈福堂',
         landscape(site) +

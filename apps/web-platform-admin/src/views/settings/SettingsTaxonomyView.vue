@@ -124,10 +124,10 @@ onMounted(load)
         <el-table-column prop="sort" :label='$t("排序")' width="70" />
         <el-table-column prop="name" :label='$t("名称")' min-width="130" />
         <el-table-column prop="code" :label='$t("编码")' min-width="170" />
-        <el-table-column prop="icon" label="SF Symbol" min-width="150" />
+        <el-table-column prop="icon" label="SF Symbol" min-width="240" />
         <el-table-column prop="summary" :label='$t("摘要")' min-width="220" show-overflow-tooltip />
         <el-table-column :label='$t("状态")' width="90"><template #default="{ row }"><el-tag :type="row.status === 'enabled' ? 'success' : 'info'">{{ $t((row.status === 'enabled' ? $t('启用') : $t('停用'))) }}</el-tag></template></el-table-column>
-        <el-table-column :label='$t("操作")' width="190">
+        <el-table-column :label='$t("操作")' width="190" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openBelief(row)">{{ $t("编辑") }}</el-button>
             <CatalogTranslationButton :key="row.code" :api="catalogTranslations" kind="belief" :record-id="row.code" link />
@@ -143,11 +143,11 @@ onMounted(load)
         <el-table-column prop="sort" :label='$t("排序")' width="70" />
         <el-table-column prop="name" :label='$t("名称")' min-width="120" />
         <el-table-column prop="code" :label='$t("编码")' min-width="130" />
-        <el-table-column prop="icon" label="SF Symbol" min-width="150" />
+        <el-table-column prop="icon" label="SF Symbol" min-width="240" />
         <el-table-column :label='$t("落地")' min-width="150"><template #default="{ row }">{{ $t(row.landingType) }}<span v-if="row.landingValue"> · {{ $t(row.landingValue) }}</span></template></el-table-column>
         <el-table-column prop="actionTitle" :label='$t("按钮文案")' min-width="150" />
         <el-table-column :label='$t("状态")' width="90"><template #default="{ row }"><el-tag :type="row.status === 'enabled' ? 'success' : 'info'">{{ $t((row.status === 'enabled' ? $t('启用') : $t('停用'))) }}</el-tag></template></el-table-column>
-        <el-table-column :label='$t("操作")' width="160"><template #default="{ row }"><el-button link type="primary" @click="openIntention(row)">{{ $t("编辑") }}</el-button><el-button link :type="row.status === 'enabled' ? 'danger' : 'success'" @click="toggleIntention(row)">{{ $t((row.status === 'enabled' ? $t('停用') : $t('启用'))) }}</el-button></template></el-table-column>
+        <el-table-column :label='$t("操作")' width="160" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openIntention(row)">{{ $t("编辑") }}</el-button><el-button link :type="row.status === 'enabled' ? 'danger' : 'success'" @click="toggleIntention(row)">{{ $t((row.status === 'enabled' ? $t('停用') : $t('启用'))) }}</el-button></template></el-table-column>
       </el-table>
     </section>
 

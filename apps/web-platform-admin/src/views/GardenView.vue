@@ -144,22 +144,26 @@ onBeforeUnmount(() => clearInterval(timer))
           {{ g[0] }}
         </button>
       </nav>
-      <nav class="sf-local" aria-label="当前工作" v-if="group.length > 2">
-        <button v-for="name in group.slice(1)" :key="name" :aria-pressed="name === page" @click="open(name)">
-          {{ name === '运营概览' ? '数据总览' : name }}
-        </button>
-      </nav>
-      <Overview v-if="page === '运营概览'" :home="home" @open="open" />
-      <Catalog v-else-if="directory" :home="home" :page="page" @open="open" @changed="refresh" />
-      <WorkQueue v-else-if="queue" :key="page + site" :home="home" :page="page" :site="site" @changed="refresh" />
-      <Voices v-else-if="group[0] === 'AI 与语音'" :key="page + site" :page="page" :site="site" :home="home" />
-      <Ledger
-        v-else-if="group[0] === '商品与订单' || ['供奉与敬香', '追思纪念'].includes(page)"
-        :key="page"
-        :home="home"
-        :page="page"
-      />
-      <Governance v-else :home="home" :page="page" :key="page" @changed="refresh" />
+      <div class="sf-workspace">
+        <nav class="sf-local" aria-label="当前工作" v-if="group.length > 2">
+          <button v-for="name in group.slice(1)" :key="name" :aria-pressed="name === page" @click="open(name)">
+            {{ name === '运营概览' ? '数据总览' : name }}
+          </button>
+        </nav>
+        <div class="sf-work-content">
+          <Overview v-if="page === '运营概览'" :home="home" @open="open" />
+          <Catalog v-else-if="directory" :home="home" :page="page" @open="open" @changed="refresh" />
+          <WorkQueue v-else-if="queue" :key="page + site" :home="home" :page="page" :site="site" @changed="refresh" />
+          <Voices v-else-if="group[0] === 'AI 与语音'" :key="page + site" :page="page" :site="site" :home="home" />
+          <Ledger
+            v-else-if="group[0] === '商品与订单' || ['供奉与敬香', '追思纪念'].includes(page)"
+            :key="page"
+            :home="home"
+            :page="page"
+          />
+          <Governance v-else :home="home" :page="page" :key="page" @changed="refresh" />
+        </div>
+      </div>
     </template>
     <p v-else-if="busy" role="status">正在读取十方工作台…</p>
   </div>
