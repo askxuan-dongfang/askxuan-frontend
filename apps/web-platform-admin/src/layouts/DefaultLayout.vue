@@ -129,9 +129,13 @@ async function onCommand(cmd: string) {
               <Fold v-else />
             </el-icon>
           </button>
+          <span v-if="!mobile && pageWorkspace && pageWorkspace.title !== pageList?.title" class="ax-context-group">
+            {{ $t(pageWorkspace.title) }}
+          </span>
           <router-link v-if="listLink" :to="listLink.path" class="ax-admin-header-back"
             :title="$t(listLink.title)" :aria-label="$t('返回') + ' ' + $t(listLink.title)">
             <el-icon aria-hidden="true"><ArrowLeft /></el-icon>
+            <span v-if="!mobile">{{ $t(listLink.title) }}</span>
           </router-link>
           <div class="ax-admin-page-name">
             <div id="admin-page-heading" />

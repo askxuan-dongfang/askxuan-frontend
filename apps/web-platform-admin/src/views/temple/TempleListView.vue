@@ -31,7 +31,10 @@
                 <template #error><div class="temple-cell__img-fallback">{{ $t("寺") }}</div></template>
               </el-image>
               <div>
-                <div class="temple-cell__name">{{ $t(row.name) }}</div>
+                <div class="temple-cell__name">
+                  <RecordPreview title="寺院详情" :label="row.name || row.id" :to="`/temple/detail/${row.id}`"
+                    :fields="[['地区', row.region], ['类型', row.type], ['信仰分类', beliefName(row.beliefCode)], ['地区标签', row.regionName], ['评分', row.rating]]" />
+                </div>
                 <div class="temple-cell__id">{{ $t(row.id) }}</div>
               </div>
             </div>
@@ -93,6 +96,7 @@
 </template>
 
 <script setup lang="ts">
+import RecordPreview from '../../../../../packages/admin-ui/components/RecordPreview.vue'
 import { ElMessage, ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../../packages/localization/language'
 

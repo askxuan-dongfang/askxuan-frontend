@@ -401,3 +401,25 @@ test("双账号视频通话交换媒体并在挂断时释放设备", async ({ br
   await a.close();
   await b.close();
 });
+
+for (const role of ["customer", "master"] as const) {
+  test(role + " 宽屏会话保留同角色的列表，缩窄后保留当前草稿", async ({page,context}) => {
+    const state = fixture();
+    await setup(context,role,state);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page,role);
+    const list = page.locator(".desktop-thread > aside");
+    await expect(list.locator(".conversation-row[aria-current=page]")).toHaveCount(1);
+    await expect(list.locator("a").first()).toHaveAttribute("href",role === "master" ? "/m/chats?tab=chat" : "/c/chats?tab=private");
+    const input = page.getByRole("textbox", {name:"输入消息"});
+    await input.fill("待确认时间");
+    const left = (await list.boundingBox())!;
+    const right = (await page.locator(".chat-room").boundingBox())!;
+    expect(right.x).toBeGreaterThanOrEqual(left.x + left.width - 1);
+    expect(right.x + right.width).toBeGreaterThan(1380);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(list).toHaveCount(0);
+    await expect(input).toHaveValue("待确认时间");
+    expect(state.sentIDs).toHaveLength(0);
+  });
+}

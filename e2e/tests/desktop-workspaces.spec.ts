@@ -12,7 +12,7 @@ async function setup(page: Page, role: 'customer'|'master', language = 'zh-Hans'
     if (path.endsWith('/incoming-call')) data = {call:null};
     if (path.endsWith('/points')) data = {balance:0};
     if (/\/points\/(products|ledger)$/.test(path)) data = [];
-    if (path.endsWith('/rewards/campaigns')) data = [];
+    if (path.endsWith('/rewards/campaigns') || path.endsWith('/ai/notes')) data = [];
     if (path.endsWith('/masters/earnings/summary')) data = {monthIncome:0};
     if (path.endsWith('/masters/profile')) data = {id:1,dharmaName:'示例师傅',manageBy:'platform'};
     if (path.endsWith('/users/addresses')) data = { list:[{id:1,name:'测试地址',phone:'13800000000',province:'浙江省',city:'杭州市',district:'西湖区',detail:'演示路一号',isDefault:true}] };
@@ -116,4 +116,45 @@ for (const [role, paths] of [
       }
     }
   });
+}
+
+for (const [role, path, label, target] of [
+  ['master','/m/content','工作台','/m/content'],
+  ['master','/m/fulfillment','预约','/m/fulfillment'],
+  ['master','/m/announcements','消息','/m/announcements'],
+  ['master','/m/settings','我的','/m/settings'],
+  ['customer','/c/messages','对话','/c/messages'],
+  ['customer','/c/addresses','我的','/c/addresses'],
+  ['customer','/c/ai/notes','问玄','/c/ai/notes'],
+  ['customer','/c/diy?tab=mine','手串设计','/c/diy?tab=mine'],
+  ['customer','/c/points?tab=mall','商城','/c/points?tab=mall']
+] as const) {
+  test('route and both menu levels agree — '+path,async({page})=>{
+    await setup(page,role)
+    await page.setViewportSize({width:1440,height:900})
+    await page.goto(path)
+    const primary=page.locator('.web-primary-item > a[aria-current=page]')
+    await expect(primary).toContainText(label)
+    if (path === '/c/ai/notes') await expect(page.locator('.ai-note-empty')).toBeVisible()
+    await primary.focus()
+    await page.keyboard.press('ArrowDown')
+    const chosen=page.locator('.web-secondary a[aria-current=page]')
+    await expect(chosen).toHaveAttribute('href', target)
+    if (role==='master'||['/c/messages','/c/addresses'].includes(path)) {
+      const rail=page.locator('.desktop-sections a[aria-current=page]')
+      await expect(rail).toHaveAttribute('href',target)
+      await expect(rail).toHaveText(await chosen.innerText())
+    }
+    await page.keyboard.press('Escape')
+    await expect(primary).toBeFocused()
+    await expect(page.locator('.web-secondary')).toHaveCount(0)
+    if(role==='customer'){
+      await page.setViewportSize({width:940,height:800})
+      const compact=page.locator('.compact-navigation > button')
+      await compact.click()
+      await expect(page.locator('#compact-links a[aria-current=page]')).toHaveAttribute('href',target)
+      await page.keyboard.press('Escape')
+      await expect(compact).toBeFocused()
+    }
+  })
 }

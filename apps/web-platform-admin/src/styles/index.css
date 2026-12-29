@@ -9,6 +9,7 @@
 @import '../../../../packages/admin-ui/styles/mobile.css';
 @import '../../../../packages/admin-ui/styles/workspaces.css';
 @import '../../../../packages/admin-ui/styles/navigation.css';
+@import '../../../../packages/admin-ui/styles/console.css';
 
 @tailwind base;
 @tailwind components;

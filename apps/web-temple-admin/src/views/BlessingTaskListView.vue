@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordPreview from '../../../../packages/admin-ui/components/RecordPreview.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Refresh, Search, View } from '@element-plus/icons-vue'
@@ -61,9 +62,7 @@ onMounted(load)
 
 <template>
   <div class="df-page">
-    <PageHeader :title='$t("加持任务")'>
-      <el-button :icon="Refresh" @click="load">{{ $t("刷新") }}</el-button>
-    </PageHeader>
+    <PageHeader :title='$t("加持任务")' />
 
     <div class="df-card list-card">
       <div class="filter-bar ax-quick-filter">
@@ -71,6 +70,7 @@ onMounted(load)
           <el-option v-for="item in statusOptions" :key="item.value" :label="$t(item.label)" :value="item.value" />
         </el-select>
         <el-button class="ax-desktop-only" :icon="Search" type="primary" plain @click="search">{{ $t("查询") }}</el-button>
+        <el-button class="ax-filter-refresh" :icon="Refresh" :loading="loading" @click="load">{{ $t("刷新") }}</el-button>
       </div>
 
       <div v-if="loadError" class="ax-page-feedback is-error" role="status">
@@ -90,7 +90,14 @@ onMounted(load)
         row-key="id"
         @change="pageChange"
       >
-        <el-table-column prop="taskNo" :label='$t("任务编号")' min-width="170" />
+        <el-table-column prop="taskNo" :label='$t("任务编号")' min-width="170">
+          <template #default="{ row }">
+            <RecordPreview title="开光任务详情" :label="row.taskNo || row.id" :to="`/blessing-tasks/${row.id}`"
+              :fields="[['DIY 订单', row.diyOrderNo], ['执行法师', row.masterCode], ['创建时间', formatDate(row.createTime)]]">
+              <StatusTag :status="row.status" kind="blessing" />
+            </RecordPreview>
+          </template>
+        </el-table-column>
         <el-table-column prop="diyOrderNo" :label='$t("DIY 订单")' min-width="170" />
         <el-table-column prop="masterCode" :label='$t("执行法师")' width="130">
           <template #default="{ row }">{{ $t((row.masterCode || $t('待分配'))) }}</template>

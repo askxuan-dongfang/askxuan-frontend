@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordPreview from '../../../../packages/admin-ui/components/RecordPreview.vue'
 import { ref, reactive, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Refresh, Search, View } from '@element-plus/icons-vue'
@@ -88,9 +89,7 @@ onMounted(load)
 
 <template>
   <div class="df-page">
-    <PageHeader :title='$t("预约管理")'>
-      <el-button :icon="Refresh" @click="load">{{ $t("刷新") }}</el-button>
-    </PageHeader>
+    <PageHeader :title='$t("预约管理")' />
 
     <div class="df-card list-card temple-register">
       <div class="filter-bar ax-quick-filter">
@@ -98,6 +97,7 @@ onMounted(load)
           <el-option v-for="s in statusOptions" :key="s.value" :label="$t(s.label)" :value="s.value" />
         </el-select>
         <el-button class="ax-desktop-only" :icon="Search" type="primary" plain @click="onSearch">{{ $t("查询") }}</el-button>
+        <el-button class="ax-filter-refresh" :icon="Refresh" :loading="loading" @click="load">{{ $t("刷新") }}</el-button>
       </div>
 
       <div v-if="loadError" class="ax-page-feedback is-error" role="status">
@@ -117,7 +117,14 @@ onMounted(load)
         row-key="id"
         @change="onPageChange"
       >
-        <el-table-column prop="id" :label='$t("预约号")' width="150" />
+        <el-table-column prop="id" :label='$t("预约号")' min-width="150">
+          <template #default="{ row }">
+            <RecordPreview title="预约详情" :label="row.id" :to="`/bookings/${row.id}`"
+              :fields="[['服务', row.serviceName], ['法师', row.masterName], ['预约时间', [row.bookingDate,row.timeSlot].filter(Boolean).join(' ')], ['合同总额', formatMoney(row.totalFee)], ['提交时间', formatDate(row.createdAt)]]">
+              <StatusTag :status="row.status" kind="booking" />
+            </RecordPreview>
+          </template>
+        </el-table-column>
         <el-table-column prop="serviceName" :label='$t("服务")' min-width="120" show-overflow-tooltip />
         <el-table-column prop="masterName" :label='$t("法师")' width="100" />
         <el-table-column :label='$t("预约时间")' width="180">

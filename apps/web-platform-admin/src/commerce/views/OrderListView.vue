@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordPreview from '../../../../../packages/admin-ui/components/RecordPreview.vue'
 // 商城订单列表
 import { ref, reactive, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -137,7 +138,14 @@ onMounted(() => {
           style="width: 100%"
           :empty-text='$t("暂无订单")'
         >
-          <el-table-column :label='$t("订单号")' prop="orderNo" width="200" />
+          <el-table-column :label='$t("订单号")' prop="orderNo" min-width="200">
+            <template #default="{row}">
+              <RecordPreview title="订单详情" :label="row.orderNo || row.id" :to="`/commerce/orders/${row.id}`"
+                :fields="[['用户 ID', row.userId], ['订单金额', formatMoney(row.payAmount)], ['下单时间', row.createTime], ['备注', row.note]]">
+                <el-tag :type="orderStatusType(row.status)">{{ row.isExperience ? $t('体验 · ') : '' }}{{ $t(orderStatusLabel(row.status)) }}</el-tag>
+              </RecordPreview>
+            </template>
+          </el-table-column>
           <el-table-column :label='$t("用户 ID")' prop="userId" width="160" />
           <el-table-column :label='$t("订单金额")' width="130">
             <template #default="{ row }">

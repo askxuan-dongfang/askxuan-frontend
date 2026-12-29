@@ -25,7 +25,12 @@
             <div class="user-cell">
               <el-avatar :size="38" :src="row.avatar">{{ row.nickname?.slice(0, 1) }}</el-avatar>
               <div>
-                <div class="user-cell__name">{{ row.nickname }}</div>
+                <div class="user-cell__name">
+                  <RecordPreview title="用户详情" :label="row.nickname || row.userId" :to="`/user/detail/${row.userId}`"
+                    :fields="[['用户 ID', row.userId], ['手机号', maskMobile(row.mobile)], ['地区', row.region], ['已付订单', row.totalOrders], ['净消费', formatMoney(row.totalSpent)], ['注册时间', formatDate(row.createTime)]]">
+                    <StatusTag :status="row.status" />
+                  </RecordPreview>
+                </div>
                 <div class="user-cell__id">ID: {{ $t(row.userId) }}</div>
               </div>
             </div>
@@ -78,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import RecordPreview from '../../../../../packages/admin-ui/components/RecordPreview.vue'
 import { useAuthStore } from '@/stores/auth'
 import { hasPlatformPermission } from '@/router/access'
 import { ElMessage, ElMessageBox } from '@/i18n'
