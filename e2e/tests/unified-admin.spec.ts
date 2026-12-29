@@ -509,3 +509,38 @@ for (const [role,path,selector] of [
     }
   })
 }
+
+for (const [role, path, api, title, label, record] of [
+ ['platform_super','/admin/user/list','/admin/users','用户详情','示例信众',{userId:91,nickname:'示例信众',mobile:'13900000000',region:'杭州',totalOrders:0,totalSpent:0,status:'normal'}],
+ ['platform_super','/admin/master/list','/admin/platform/masters','法师详情','示例师傅',{dharmaName:'示例师傅',authStatus:'approved',manageBy:'platform',specialties:[]}],
+ ['platform_super','/admin/temple/list','/admin/platform/temples','寺院详情','示例场所',{name:'示例场所',region:'杭州',type:'寺院'}],
+ ['shop_admin','/admin/commerce/orders?status=paid&page=2','/admin/orders','订单详情','ORDER-91',{orderNo:'ORDER-91',userId:11,payAmount:128,status:'paid'}],
+ ['temple_admin','/temple/bookings','/admin/bookings','预约详情','BOOK-91',{id:'BOOK-91',masterName:'示例师傅',serviceName:'祈福',totalFee:68,status:'pending'}],
+ ['temple_admin','/temple/blessing-tasks','/admin/temples/blessing-tasks','开光任务详情','TASK-91',{taskNo:'TASK-91',masterCode:'M001',status:'assigned'}]
+] as const) {
+ test('list preview preserves route and keyboard focus — '+title,async({page})=>{
+  await session(page,role)
+  await fixture(page)
+  await page.setViewportSize({width:1440,height:900})
+  await page.route('**/api/v1/**',route=>{
+    if(new URL(route.request().url()).pathname!=='/api/v1'+api)return route.fallback()
+    return route.fulfill({json:{code:0,data:{list:[{id:91,createTime:'2026-12-12',createdAt:'2026-12-12',...record}],total:31}}})
+  })
+  await page.goto(origin+path)
+  const trigger=page.locator('.ax-preview-trigger').filter({hasText:label}).first()
+  await expect(trigger).toBeVisible()
+  const start=page.url()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  const drawer=page.getByRole('dialog',{name:title})
+  await expect(drawer).toBeVisible()
+  await expect(drawer).toContainText(label)
+  await expect(drawer.getByRole('link',{name:'查看详情'})).toBeVisible()
+  if(role==='platform_super') await expect(drawer).not.toContainText('13900000000')
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await expect(page).toHaveURL(start)
+  if(role==='shop_admin') await expect(page).toHaveURL(/status=paid&page=2/)
+ })
+}

@@ -30,7 +30,13 @@
             <div class="master-cell">
               <el-avatar :size="40" :src="row.avatar">{{ $t(row.dharmaName?.slice(0, 1)) }}</el-avatar>
               <div>
-                <div class="master-cell__name">{{ $t(row.dharmaName) }}<span class="master-cell__lay">（{{ $t(row.layName) }}）</span></div>
+                <div class="master-cell__name">
+                  <RecordPreview title="法师详情" :label="row.dharmaName || row.id" :to="`/master/detail/${row.id}`"
+                    :fields="[['管理方', $t(row.manageBy === 'platform' ? '独立执业' : '寺庙绑定')], ['所属寺院', row.templeName], ['职位', row.position], ['地区标签', row.regionName]]">
+                    <StatusTag :status="row.authStatus" />
+                  </RecordPreview>
+                  <span v-if="row.layName" class="master-cell__lay">（{{ $t(row.layName) }}）</span>
+                </div>
                 <div class="master-cell__id">{{ $t(row.id) }}</div>
               </div>
             </div>
@@ -146,6 +152,7 @@
 </template>
 
 <script setup lang="ts">
+import RecordPreview from '../../../../../packages/admin-ui/components/RecordPreview.vue'
 import { ElMessage, ElMessageBox } from '@/i18n'
 import { t as uiText } from '../../../../../packages/localization/language'
 
